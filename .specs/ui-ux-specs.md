@@ -1,0 +1,239 @@
+---
+id: ui-ux-specs
+title: Todo26 UI/UX Specifications
+status: consolidated            # draft | in-review | consolidated | frozen
+version: 1.14
+owners: [Christian Melchiorre]
+contributors: [Christian Melchiorre]
+language: en
+normative: true          # this document is the source of truth for the visual and interaction style of the user interface
+last-updated: 2026-11-09
+---
+
+# 0. Document Scope
+
+## 0.1 Purpose
+
+This document defines the **presentation rules of the user interface**: the visual identity, the UI/UX principles, and the concrete style elements such as colors, typography, spacing, components, and tone of the texts. Its goal is to make the interface consistent, recognizable, and easy to use, regardless of who builds each part of it, human or AI agent.
+
+It answers the question *"how does it look and feel?"*, not *"what is required?"* nor *"how is it built?"*.
+
+Applicability: this document is relevant only for projects that include a user interface. Projects without a UI omit it.
+
+# 1. Style Guidelines
+
+## 1.1 Visual identity
+
+Todo26 looks like a **premium, soft-modern SaaS dashboard**: calm, clean, spacious, trustworthy. Soft healthcare/fintech visual language, with a subtle neumorphic influence (soft elevation, low surface contrast) but **not** full neumorphism.
+
+The UI MUST NOT resemble a generic Bootstrap dashboard, Material Design, or glassmorphism. It MUST avoid technical, flashy, high-contrast or dense aesthetics.
+
+All style values below are defined once as named design tokens (WPF `ResourceDictionary` keys, e.g. `Color.Accent`, `Radius.Card`) and referenced by name. Views MUST NOT hardcode colors, radii, spacing or font sizes.
+
+## 1.2 Color system
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `Color.PageBackground` | `#EEF2FC` | Window / page background (very light cool blue-lavender) |
+| `Color.Surface` | `#F9FAFE` | Panels, secondary surfaces |
+| `Color.SurfaceRaised` | `#FFFFFF` | Cards, inputs, secondary buttons |
+| `Color.Accent` | `#3F4FA0` | Primary actions, selection, focus (muted indigo) |
+| `Color.TextPrimary` | `#1F2A44` | Main text (very dark blue-gray) |
+| `Color.TextSecondary` | `#6B7694` | Secondary text (muted gray-blue) |
+| `Color.Separator` | `#E3E8F5` | Separators, grid lines |
+| `Color.Pastel.Blue` | `#E3EBFB` | Contextual surfaces |
+| `Color.Pastel.Lavender` | `#E9E6F8` | Contextual surfaces |
+| `Color.Pastel.Yellow` | `#FFF4D6` | Contextual surfaces |
+| `Color.Pastel.Green` | `#E1F3E6` | Contextual surfaces |
+| `Color.Pastel.Peach` | `#FDE8DC` | Contextual surfaces |
+
+Rules:
+- Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used.
+- Pure black (`#000000`) MUST NOT be used for text, borders or shadows.
+- The text of a TAG badge is `Color.TextPrimary` on light TAG colors and `Color.SurfaceRaised` on dark ones: whichever of the two has the higher contrast ratio (WCAG relative luminance) against the TAG color. This applies to every TAG badge, including the neutral badge of a TAG that no longer exists.
+
+## 1.3 Layout and spacing
+
+- All spacing (margins, paddings, gaps) MUST be a multiple of **8 DIPs** (a 4 DIP half-step is allowed for fine adjustments inside compact controls).
+- Layouts are spacious, with a strong visual hierarchy. Dense layouts MUST be avoided.
+- Corner radii:
+
+| Token | Value (DIPs) | Use |
+| --- | --- | --- |
+| `Radius.Container` | 28–32 | Major surfaces (main window panels) |
+| `Radius.Card` | 12–20 | Cards, inputs, buttons, navigation controls |
+
+## 1.4 Surfaces, elevation and cards
+
+- Surfaces are separated by **subtle contrast, not visible borders**. Heavy or dark borders MUST NOT be used.
+- Elevation uses very soft shadows: large, diffuse, low-opacity. Reference: `DropShadowEffect` with `Color=#3C4B82`, `Opacity=0.07`, `BlurRadius=40`, `ShadowDepth=12`, `Direction=270` (equivalent to CSS `0 12px 40px rgba(60,75,130,0.07)`). Dark or sharp shadows MUST NOT be used.
+- Cards: rounded corners, very subtle elevation, optional pastel background for contextual cards, optional thin colored accent indicator. Strong gradients MUST NOT be used.
+
+## 1.5 Typography
+
+- Modern sans-serif, precise and understated. Family: **Inter**, embedded in the application as a resource (the build stays self-contained). Fallback: `Segoe UI Variable`, then `Segoe UI`.
+- Titles: semibold/bold. Body: regular. Secondary information: smaller and `Color.TextSecondary`.
+- Oversized typography MUST be avoided.
+- Type scale (DIPs): Title 20, Subtitle 16, Body 14, Secondary 12.
+
+## 1.6 Iconography
+
+- Minimal **outline** icons, stroke 1.5–2 DIPs; preferred sets: Lucide, Phosphor, Heroicons (all MIT-licensed, vector).
+- Icons are embedded as vector geometry (`PathGeometry` resources), not as bitmaps, so they scale with DPI and take the text/accent color.
+- Filled, cartoonish, 3D or overly detailed icons MUST NOT be used.
+
+## 1.7 Controls
+
+- Inputs, buttons and navigation controls are rounded (`Radius.Card`).
+- Inputs: white surface (`Color.SurfaceRaised`) with subtle contrast, no hard borders.
+- Buttons: generous height (at least 40 DIPs). Primary actions use `Color.Accent`; secondary actions use white/light surfaces.
+- Compact navigation prefers **circular icon buttons**.
+
+## 1.8 Data and content surfaces
+
+- Very light separators and thin, low-contrast grid lines (`Color.Separator`).
+- Rounded content blocks on pastel contextual surfaces. Dense black borders MUST NOT be used.
+
+## 1.9 Decorative elements
+
+- Subtle abstract geometric shapes MAY appear in the background: extremely low opacity, soft blue/lavender tones.
+- They MUST remain secondary to the UI and MUST NOT reduce legibility or intercept input.
+
+## 1.10 Interaction and motion
+
+- Calm, subtle micro-interactions; transitions 150–200 ms with ease.
+- Hover changes the surface/background or elevation slightly.
+- Exaggerated animations MUST NOT be used.
+
+## 1.11 Form and page composition
+
+- **No field labels.** A field's purpose is made clear by its position and formatting. An empty field shows placeholder text that names it (e.g. "Title", "Add a description…"); a filled field shows only its value.
+- **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set.
+- **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
+- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Save. The column below holds Title, Description, Tags, Contents and Links.
+
+
+# 2. Action Registry
+
+The Action Registry binds every `<Action:…>` defined in `system-use-cases.md` to its concrete user-interface trigger. The use cases define *what* an action does; this section defines *how the USER invokes it*.
+
+Rules:
+- Every `<Action:…>` in `system-use-cases.md` MUST have exactly one row here. An action without a row has no UI trigger and is a specification gap.
+- Rows are grouped by the action ID prefix, which names the surface where the action lives. `Undo` and `Redo` have no prefix and are grouped under *Application*.
+- Variants (`:Confirm`, `:Cancel`, `:Clear`, …) share the row of their parent action unless their trigger differs.
+- **Trigger:** the control and the gesture (e.g. "circular icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
+- **Shortcut:** keyboard shortcut. Empty means none. A shortcut MUST be unique within its surface.
+- **Label:** visible text or tooltip, and the icon name for icon-only controls. Empty means the implementing agent chooses it, in line with §1 (tone, iconography). A value is mandatory.
+- Availability, preconditions and disabled states are defined only in the use cases and are not repeated here.
+
+## 2.1 Application
+
+| Action | Trigger | Shortcut | Label |
+| --- | --- | --- | --- |
+| `<Action:Undo>` | Circular icon button, shown on every page where a history applies; it is disabled when the applicable history is empty. Placement on the page is not mandated, except on the ITEM PAGE, where §1.11 fixes it. | `Ctrl+Z` | |
+| `<Action:Redo>` | Circular icon button next to Undo, with the same rules. | `Ctrl+Y`, `Ctrl+Shift+Z` | |
+
+Rules:
+- Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.
+- On the ITEM PAGE, while a text field has focus, `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` perform the field's native text undo and redo. The page-history action applies when no text field has focus, and always when the button is clicked.
+
+## 2.2 Dashboard
+
+| Action | Trigger | Shortcut | Label |
+| --- | --- | --- | --- |
+| `<Action:Dashboard.ShowBacklog>` | Click on the Backlog item in the DASHBOARD main menu | `Ctrl+1` | |
+| `<Action:Dashboard.ShowArchive>` | Click on the Archive item in the DASHBOARD main menu | `Ctrl+2` | |
+| `<Action:Dashboard.ShowSetting>` | Click on the Settings item in the DASHBOARD main menu | `Ctrl+3` | |
+
+Rules:
+- The DASHBOARD main menu is a vertical navigation menu on the left side of the DASHBOARD, with one entry per page. Each entry has an outline icon and a text label, and the entry of the active page is highlighted with `Color.Accent`.
+- The menu and its shortcuts are hidden while the ITEM PAGE is open.
+- While the Data Path is unavailable, the Backlog and Archive entries are disabled and shown muted. The Settings entry stays enabled and is the active page.
+
+## 2.3 Backlog
+
+| Action | Trigger | Shortcut | Label |
+| --- | --- | --- | --- |
+| `<Action:Backlog.CreateItem>` | Primary button "New item" in the BACKLOG page header (`Color.Accent`). | `Ctrl+N` | New item |
+| `<Action:Backlog.CreateItem:Confirm>` | Primary button "Create" in the capture dialog; also `Enter` in the Title field. | `Enter` (in the dialog) | Create |
+| `<Action:Backlog.CreateItem:Cancel>` | Secondary button "Cancel" in the capture dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
+| `<Action:Backlog.OpenEditItem>` | Double-click on the card body. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. | | Edit |
+| `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the circular search button next to it. | `Enter` (in the field) | Filter by text or #tag |
+| `<Action:Backlog.Filter:Clear>` | Circular "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
+| `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in the filtering area, with a sort icon. Disabled while filtered results are shown. | | Default order |
+| `<Action:Backlog.MoveItem>` | Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then. | | Grip handle (drag) |
+| `<Action:Backlog.ToggleStatus>` | Circular icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. | | Status icon (OPEN / SCHEDULED) |
+| `<Action:Backlog.ArchiveOrDelete>` | Circular icon button on the card (archive-box icon). Opens the three-choice dialog. | | Archive or delete |
+| `<Action:Backlog.ArchiveOrDelete:Archive>` | Button "Archive" in the dialog (primary). | | Archive |
+| `<Action:Backlog.ArchiveOrDelete:Delete>` | Button "Delete" in the dialog, in a neutral (non-saturated) style, not the primary accent. | | Delete |
+| `<Action:Backlog.ArchiveOrDelete:Cancel>` | Button "Cancel" in the dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
+
+## 2.4 EditItem
+
+| Action | Trigger | Shortcut | Label |
+| --- | --- | --- | --- |
+| `<Action:EditItem.EditTitle>` | Click in the Title field at the top of the column. | `Ctrl+T` | Title |
+| `<Action:EditItem.EditDescription>` | Click in the Description field, below the Title. | | Add a description… |
+| `<Action:EditItem.AddTag>` | Type `#` in the tag bar. | | #tag |
+| `<Action:EditItem.AddTag:SelectExisting>` | Click a suggested TAG, or type a terminator (space, tab, Enter) after the name. | `Enter` (on a highlighted suggestion) | Tag suggestion |
+| `<Action:EditItem.AddTag:Cancel>` | `Esc` while typing in the tag bar. | `Esc` (in the tag bar) | Cancel |
+| `<Action:EditItem.RemoveTag>` | Circular "×" on each TAG badge in the tag bar. | | Remove tag |
+| `<Action:EditItem.ReorderTags>` | Click on the body of a TAG badge in the tag bar and drag it to the target position. | | Tag (drag) |
+| `<Action:EditItem.EditContent>` | Click in the Contents editor; focus goes into the editor. | | Add content… |
+| `<Action:EditItem.EditContent:EditLink>` | Circular link icon in the Contents toolbar; opens the link dialog for the current selection or embedded link. | `Ctrl+K` | Link |
+| `<Action:EditItem.EditPriority>` | Priority control in the top bar (icon + value); opens a selector with Highest, High, Medium, Low. | | Priority |
+| `<Action:EditItem.SetDeadline>` | Deadline control in the top bar (calendar icon, plus the date when set); opens the date selection control. | | Deadline |
+| `<Action:EditItem.SetDeadline:ClearDeadline>` | Button "Clear" inside the open date selection control. | | Clear |
+| `<Action:EditItem.ClearDeadline>` | Small circular "×" on the Deadline control, shown only when a Deadline is set. | | Clear deadline |
+| `<Action:EditItem.SetReminder>` | Reminder control in the top bar (bell icon, plus the date when set); opens the Reminder editor dialog. | | Reminder |
+| `<Action:EditItem.SetReminder.ReminderEditor:ClearReminder>` | Button "Clear reminder" inside the open Reminder editor. | | Clear reminder |
+| `<Action:EditItem.ClearReminder>` | Small circular "×" on the Reminder control, shown only when a Reminder is set. | | Clear reminder |
+| `<Action:EditItem.RefreshReminder>` | Refresh icon on the Reminder control, shown only when the Reminder is expired and recurring. | | Refresh reminder |
+| `<Action:EditItem.AddLink:Manual>` | Button "Add link" on the Links control; opens the link dialog. | | Add link |
+| `<Action:EditItem.AddLink:CreateAndLink>` | Button "New document" on the Links control; | | New document |
+| `<Action:EditItem.EditLink>` | Circular pencil icon on each row of the Links list. Also, Ctrl-click on the row of the link list.| | Edit link |
+| `<Action:EditItem.RemoveLink>` | Circular "×" on each row of the Links list; opens the confirmation dialog. | | Remove link |
+| `<Action:EditItem.MoveLink>` | Grip handle on each row of the Links list; drag to the target position. | `Esc` (while dragging) | Grip handle |
+| `<Action:EditItem.OpenLink>` | Click on the caption of a LINK in the Links list, or of an embedded link in the Contents. | | Open link |
+| `<Action:EditItem.Save>` | Primary button "Save" at the end of the top bar. | `Ctrl+S` | Save |
+| `<Action:EditItem.Close>` | Circular "×" as the first control of the top bar. | `Esc` (when no dialog is open) | Close |
+| `<Action:EditItem.Close:Save>` | Primary button "Save" in the unsaved-changes dialog. | | Save |
+| `<Action:EditItem.Close:Discard>` | Button "Discard" in the unsaved-changes dialog. | | Discard |
+| `<Action:EditItem.Close:Cancel>` | Button "Cancel" in the unsaved-changes dialog; also `Esc`. | `Esc` (in the dialog) | Cancel |
+
+Rules:
+- On the ITEM PAGE, Up and Down move focus between Title, Description, Tags and Contents, in that order.
+- Title, Description and Tags are single-line: Up and Down always move focus from them, except as stated below. Up does nothing in Title.
+- Contents is multiline: Up and Down move the caret as usual, and Up moves focus to Tags only when the caret is on the first visual line of Contents. Down does nothing at the last visual line.
+- While the tag suggestion list is open, Up and Down move the highlight in the list (`EditItem.AddTag:SelectExisting`) and do not move focus.
+- When focus enters Contents, the caret goes to its start.
+
+## 2.5 Archive
+
+| Action | Trigger | Shortcut | Label |
+| --- | --- | --- | --- |
+| `<Action:Archive.OpenItem>` | Double-click on the card body. Clicks on the card's own controls (Reopen) do not open the ITEM PAGE. | | View |
+| `<Action:Archive.ReopenItem>` | Circular icon button on the card (archive-restore icon). Opens the confirmation dialog. | | Reopen |
+| `<Action:Archive.ReopenItem:Confirm>` | Primary button "Reopen" in the confirmation dialog (`Color.Accent`). | `Enter` (in the dialog) | Reopen |
+| `<Action:Archive.ReopenItem:Cancel>` | Button "Cancel" in the dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
+| `<Action:Archive.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the circular search button next to it. | `Enter` (in the field) | Filter by text or #tag |
+| `<Action:Archive.Filter:Clear>` | Circular "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
+| `<Action:Archive.SortBy>` | Sort control in the filtering area, with the choices Archive date and Relevance. | | Sort by |
+| `<Action:Archive.Export>` | Button "Export" on the ARCHIVE PAGE, outside the filtering area. Opens the export dialog. | | Export |
+
+## 2.6 Settings
+
+| Action | Trigger | Shortcut | Label |
+| --- | --- | --- | --- |
+| `<Action:Settings.ChangeDataPath>` | Button "Change" next to the browse control of the Data Path field; also `Enter` in the field. | `Enter` (in the field) | Change |
+| `<Action:Settings.ChangeDataPath:Move>` | Primary button "Move" in the confirmation dialog (`Color.Accent`). | | Move |
+| `<Action:Settings.CreateNewTag>` | Primary button "New TAG" in the header of the TAG list (`Color.Accent`). | `Ctrl+N` | New TAG |
+| `<Action:Settings.EditTag>` | Circular pencil icon on each TAG badge in the TAG list. | | Edit TAG |
+| `<Action:Settings.DeleteTag>` | Circular "×" on each TAG badge in the TAG list. | | Delete TAG |
+
+
+# 3. Open Points
+
+None at present.
+
+
