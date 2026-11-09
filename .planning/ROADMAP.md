@@ -35,7 +35,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. If `settings.yaml` is unreadable or invalid, the USER sees an error notification and the app runs on the default Data Path without overwriting the file.
   4. If the Data Path is unavailable, the USER sees an error naming the path and the cause and lands on the SETTINGS PAGE; the Backlog and Archive entries are disabled and muted, Settings stays active, and no data is created, modified or deleted; a store operation that fails midway leaves the data exactly as before (no partial state).
   5. Every screen looks like the soft-modern style: Inter renders (Segoe UI Variable / Segoe UI as fallback) on the 20/16/14/12 type scale, icons are embedded outline vectors that take the text or accent color, and all colors, radii, spacing and font sizes come from named design tokens in `ResourceDictionary` (no hardcoded values in views).
-**Plans**: TBD
+**Plans**: 7 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Toolchain (.NET 10 SDK, Smart App Control probe) and runnable self-contained shell: scaffold, build policy, publish and smoke scripts (wave 1)
+- [ ] 01-02-PLAN.md — First launch creates settings.yaml and the empty LiteDB store at the default Data Path and shows the empty BACKLOG; relaunch reuses both (wave 2)
+- [ ] 01-03-PLAN.md — Design system: tokens, embedded Inter, Heroicons outline icons, text styles, token-enforcement tests (wave 2)
+- [ ] 01-04-PLAN.md — Persisted ITEM/TAG/ordering shapes shown in stored order, transactional writes, session-history infrastructure (wave 3)
+- [ ] 01-05-PLAN.md — DASHBOARD: Action Registry, menu and Ctrl+1/2/3 navigation, SETTINGS PAGE with the Data Path, styled shell (wave 3)
+- [ ] 01-06-PLAN.md — Invalid settings.yaml: dismissible error banner, default Data Path, file untouched (wave 4)
+- [ ] 01-07-PLAN.md — Unavailable Data Path: error with path and cause, SETTINGS active, Backlog/Archive disabled, nothing touched; phase gate on the published build (wave 5)
 **UI hint**: yes
 
 Foundation laid here without owning a requirement (consumed by later phases): the DI composition root (`Microsoft.Extensions.DependencyInjection`, single `LiteDatabase` singleton), the Action Registry binding mechanism (label, shortcut, trigger per action), and the session-history infrastructure (bounded, depth at least 20) that Phase 2 turns into user-visible Undo/Redo.
@@ -132,7 +141,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Walking Skeleton | 0/TBD | Not started | - |
+| 1. Walking Skeleton | 0/7 | Planned | - |
 | 2. Backlog Core | 0/TBD | Not started | - |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
