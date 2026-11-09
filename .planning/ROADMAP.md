@@ -1,0 +1,140 @@
+# Roadmap: Todo26 (Todo2026)
+
+## Overview
+
+Todo2026 is built as six vertical slices. Phase 1 is a thin walking skeleton: a self-contained WPF executable that resolves its Data Path, opens its LiteDB store and shows a styled DASHBOARD with three navigable pages, including the first-run and failure paths. Phases 2 and 3 deliver the daily loop (capture ITEMs on the BACKLOG, order them, archive or delete them, then edit them on the ITEM PAGE with a save/discard draft model). Phase 4 adds rich Contents, colored TAGs and the fuzzy filter. Phase 5 delivers the core value of the product: LINKs to files, folders, web pages and Outlook emails, added by drag and drop and opened with one click. Phase 6 completes the ARCHIVE PAGE (view, reopen, filter, export) and the SETTINGS PAGE (Change Data Path), and closes with an end-to-end check of the Action Registry and keyboard access.
+
+The specs in `.specs/` are normative; the use cases are the acceptance criteria. Every phase below cites the use cases it realizes.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Walking Skeleton** - Self-contained app that starts, resolves its Data Path, opens LiteDB and shows the styled DASHBOARD with navigation, including first-run and failure paths
+- [ ] **Phase 2: Backlog Core** - Create, show, toggle, archive/delete and order ITEMs on the BACKLOG, with session-level undo/redo
+- [ ] **Phase 3: ITEM Page Core** - Edit Title, Description, Priority, Deadline and Reminder in an unsaved draft with Save, Close and page-level undo/redo
+- [ ] **Phase 4: Rich Contents, TAGs & Filter** - Rich-text Contents with embedded links, colored TAGs (ITEM PAGE and SETTINGS PAGE) and the fuzzy text/#tag BACKLOG filter
+- [ ] **Phase 5: LINKs & Windows Integration** - Manual and drag-and-drop LINKs (Explorer, Outlook), managed `.eml`/`.docx` files and one-click opening of every target
+- [ ] **Phase 6: Archive & Settings Completion** - ARCHIVE PAGE (view, reopen, filter, export JSON/DOCX), Change Data Path, and final Action Registry/keyboard conformance
+
+## Phase Details
+
+### Phase 1: Walking Skeleton
+**Goal:** As the USER, I want to launch Todo2026 and land on a styled DASHBOARD from which I can reach the BACKLOG, ARCHIVE and SETTINGS pages, so that I have a working, persistent application, with its first-run and failure paths, on which every later feature is built.
+**Mode:** mvp
+**Depends on**: Nothing (first phase)
+**Use cases**: Start APPLICATION (main flow, 2a, 2b, 3a, 3b); Show BACKLOG PAGE (3a, empty state); Show SETTINGS PAGE (Data Path display only); `ui-ux-specs.md` §1 (style guidelines) and §2.2 (Dashboard)
+**Requirements**: APP-01, APP-02, APP-03, APP-04, DASH-01, DASH-02, DASH-04, BKLG-02, STORE-01, STORE-02, STORE-03, UI-01, UI-02, UI-03, UI-04, INTEG-03
+**Success Criteria** (what must be TRUE):
+  1. The USER launches the self-contained `Todo2026` executable and, on first run, `settings.yaml` is created in `%APPDATA%\Todo2026\` and an empty LiteDB store is created at the default Data Path (resolved from the executable folder); the DASHBOARD opens on the BACKLOG PAGE with its empty-state message, and on the next launch the same Data Path and store are reused without being modified.
+  2. The USER moves between the Backlog, Archive and Settings pages from a vertical menu (outline icons, text labels, accent-highlighted active entry) and with `Ctrl+1`, `Ctrl+2`, `Ctrl+3`; the SETTINGS PAGE shows the current Data Path.
+  3. If `settings.yaml` is unreadable or invalid, the USER sees an error notification and the app runs on the default Data Path without overwriting the file.
+  4. If the Data Path is unavailable, the USER sees an error naming the path and the cause and lands on the SETTINGS PAGE; the Backlog and Archive entries are disabled and muted, Settings stays active, and no data is created, modified or deleted; a store operation that fails midway leaves the data exactly as before (no partial state).
+  5. Every screen looks like the soft-modern style: Inter renders (Segoe UI Variable / Segoe UI as fallback) on the 20/16/14/12 type scale, icons are embedded outline vectors that take the text or accent color, and all colors, radii, spacing and font sizes come from named design tokens in `ResourceDictionary` (no hardcoded values in views).
+**Plans**: TBD
+**UI hint**: yes
+
+Foundation laid here without owning a requirement (consumed by later phases): the DI composition root (`Microsoft.Extensions.DependencyInjection`, single `LiteDatabase` singleton), the Action Registry binding mechanism (label, shortcut, trigger per action), and the session-history infrastructure (bounded, depth at least 20) that Phase 2 turns into user-visible Undo/Redo.
+
+### Phase 2: Backlog Core
+**Goal:** As the USER, I want to capture ITEMs on the BACKLOG, see them as cards, switch them between OPEN and SCHEDULED, archive or delete them and order them by rule or by hand, so that I can keep my list of things to do, decide what to work on today, and undo my mistakes.
+**Mode:** mvp
+**Depends on**: Phase 1
+**Use cases**: Show BACKLOG PAGE; Create New ITEM; Toggle ITEM Status; Delete or Archive ITEM (Archive; Delete without managed files, 3a.1); Order BACKLOG, Default Ordering; Order BACKLOG, Manual Ordering; Open ITEM for Editing; Undo Last Change; Redo Last Undone Change; Start APPLICATION (steps 3-4, persisted data); `ui-ux-specs.md` §2.1, §2.3
+**Requirements**: BKLG-01, BKLG-03, BKLG-04, BKLG-05, BKLG-06, BKLG-07, BKLG-09, BKLG-10, BKLG-16, BKLG-17, DASH-03, APP-05, APP-06, APP-07, APP-08, STORE-05
+**Success Criteria** (what must be TRUE):
+  1. The USER creates an ITEM with `Ctrl+N` or the "New item" button: a capture dialog takes a required Title and optional Description (`Enter` confirms, `Esc` cancels, a blank Title is rejected, cancelling creates nothing); the ITEM appears first on the BACKLOG as OPEN with Medium priority and a minimal ITEM PAGE host opens on it with the DASHBOARD menu and its shortcuts hidden and a Close control that returns to the BACKLOG; the ITEM stays on the BACKLOG even if the page is closed without further edits. (This host is only a navigation target; editing arrives in Phase 3.)
+  2. The USER sees every OPEN or SCHEDULED ITEM as a card (Title, Description, Status as background, Archive/Delete control, area for TAGs and Deadline/Reminder expiration) in the persisted current ordering; after closing and relaunching the app the same cards appear in the same order; double-clicking a card body opens the ITEM, while clicks on the card's own controls do not; toggling Status switches OPEN and SCHEDULED without moving the card.
+  3. The USER clicks the Archive/Delete control and gets a three-choice dialog (Archive, Delete, Cancel): Archive removes the ITEM from the BACKLOG with ArchivedDate set and without re-sorting the others; Delete permanently removes an ITEM that has no managed files with no further confirmation; Cancel changes nothing; nothing is ever deleted without that explicit choice.
+  4. The USER presses "Default order" to reorder (SCHEDULED first, then expired Deadline, expired Reminder, higher Priority, ties keep their current order) and drags a card by its grip handle to a new position; both results survive an app restart.
+  5. The USER undoes and redoes create, status toggle, archive, default ordering and each manual move with `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z` or the circular buttons (disabled when there is nothing to undo or redo); at least 20 steps are kept, a Delete empties the history, the history is gone after closing the app, and a failed persist during Undo or Redo shows an error and leaves data and history as before.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 3: ITEM Page Core
+**Goal:** As the USER, I want to open an ITEM and edit its Title, Description, Priority, Deadline and Reminder in an unsaved draft that I can save, undo or discard, so that I can refine ITEMs without ever losing or half-saving my work.
+**Mode:** mvp
+**Depends on**: Phase 2
+**Use cases**: Edit ITEM Title; Edit ITEM Description; Edit ITEM Priority; Set ITEM Deadline; Set ITEM Reminder; Save ITEM; Close ITEM PAGE; Undo Last Change and Redo Last Undone Change (page history); `ui-ux-specs.md` §1.11, §2.1, §2.4
+**Requirements**: ITEM-01, ITEM-02, ITEM-07, ITEM-08, ITEM-09, ITEM-10, ITEM-19, ITEM-20, ITEM-21, ITEM-22
+**Success Criteria** (what must be TRUE):
+  1. The ITEM PAGE shows a compact top bar (close, Priority, Deadline, Reminder, Undo, Redo, Save) above a single full-width column that starts with Title and Description, with placeholder text instead of field labels (Tags, Contents and Links join the column in later phases); the USER edits the Title (a blank Title is accepted in the draft but disables Save and signals that the Title is required) and the single-line Description (may be empty).
+  2. The USER changes Priority among Highest, High, Medium and Low; sets or clears the Deadline with the date selector or the "×" on the control; sets, edits or clears a Reminder (date plus optional recurring interval in whole days; an invalid interval or a missing date is rejected); and refreshes an expired recurring Reminder to the first `date + k × interval` strictly after today; Deadline and Reminder never affect each other.
+  3. `Ctrl+S` saves all fields at once, sets LastModifiedDate, and leaves the ITEM's Status and BACKLOG position unchanged (saving never reorders; "Default order" afterwards applies the new Priority, Deadline and Reminder); Save is disabled when nothing changed; a failed save shows an error and keeps the draft; a successful save empties both histories.
+  4. Closing the page (circular "×" or `Esc`) with unsaved changes offers Save, Discard or Cancel (Save disabled with a Title-required message when the Title is blank; Discard leaves the persisted ITEM and its LastModifiedDate untouched); with no changes it closes silently; either way the USER returns to the BACKLOG, whose card shows the updated data.
+  5. Undo and Redo (circular buttons, `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`) step through the draft edits of the page history when no text field has focus, and always when the buttons are clicked; a focused text field uses its native undo.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Rich Contents, TAGs & Filter
+**Goal:** As the USER, I want to describe an ITEM with formatted Contents and colored TAGs, manage the global TAG set, and find ITEMs on the BACKLOG by fuzzy text and `#tag`, so that ITEMs carry the detail I need and I can find any of them quickly.
+**Mode:** mvp
+**Depends on**: Phase 3
+**Use cases**: Add TAG to ITEM; Remove TAG from ITEM; Order TAGs, Manual Ordering; Edit ITEM Contents; Filter BACKLOG; Show SETTINGS PAGE (TAG list); Create new TAG; Edit TAG; Delete TAG; Open ITEM for Editing (filter reset); `architectural-decisions.md` §1.4 (Contents format) and §1.4a (fuzzy contract); `ui-ux-specs.md` §1.2, §2.3, §2.4, §2.6
+**Requirements**: ITEM-03, ITEM-04, ITEM-05, ITEM-06, ITEM-23, SETT-01, SETT-05, SETT-06, SETT-07, BKLG-11, BKLG-12, BKLG-13, BKLG-14, BKLG-15, STORE-04, INTEG-04, UI-05
+**Success Criteria** (what must be TRUE):
+  1. In the tag bar the USER types `#name`, picks a suggestion or ends the name with space, Tab or Enter; an unknown name creates the TAG with an unused random color; the "×" on a badge removes it from the ITEM only; dragging a badge reorders the ITEM's TAGs; badge text is always readable against its color; the TAGs are saved with the ITEM and shown on its BACKLOG card.
+  2. The USER edits Contents as rich text (bold, italic, underline, text color, background color), inserts or edits an embedded link with `Ctrl+K` (caption and target both required), and finds text, formatting and embedded links intact after Save and after relaunching the app; Up and Down move focus between Title, Description, Tags and Contents as specified.
+  3. The SETTINGS PAGE shows the Data Path and the alphabetically sorted TAG set as colored badges (or an empty-state message); the USER creates a TAG (no spaces, unique case-insensitively; an existing name just recolors it), renames or recolors it (all OPEN and SCHEDULED ITEMs update without changing their LastModifiedDate or position), and deletes it (confirmation when active ITEMs carry it; archived ITEMs untouched); each of these is undoable with the session history.
+  4. The USER filters the BACKLOG with free text (typos, partial words and any word order still match) and `#tag` tokens (all must match), results ranked by relevance with Title above Description and Contents and embedded link text not searched; typing `#` suggests TAGs; "Clear" or `Esc` restores the full BACKLOG; "Default order" and dragging are disabled while results are shown; an unmatched filter shows a "no matching items" message distinct from the empty-BACKLOG message; leaving the BACKLOG PAGE, including to the ITEM PAGE, resets the filter.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 5: LINKs & Windows Integration
+**Goal:** As the USER, I want to attach files, folders, web pages and Outlook emails to an ITEM by drag and drop (or create a new Word note) and open any of them with one click, so that every ITEM connects to the rest of my work.
+**Mode:** mvp
+**Depends on**: Phase 4
+**Use cases**: Add LINK to ITEM (Manual); Add LINK to ITEM (Drag and Drop); Create FILE and add LINK; Edit LINK; Remove LINK from ITEM; Order LINKS, Manual Ordering; Open LINK; Delete or Archive ITEM (Delete with managed files, 3a.2-3a.5, 3a.3a); Save ITEM (3a); Close ITEM PAGE (2b.3, 2b.3a); `architectural-decisions.md` §1.5; `ui-ux-specs.md` §2.4
+**Requirements**: ITEM-11, ITEM-12, ITEM-13, ITEM-14, ITEM-15, ITEM-16, ITEM-17, ITEM-18, BKLG-08, INTEG-01, INTEG-02
+**Success Criteria** (what must be TRUE):
+  1. The USER adds a LINK manually (Caption and Target both required, duplicates allowed), edits its Caption and Target without changing its position, removes it (for a managed file choosing between deleting the file on Save or keeping it), and reorders LINKs by dragging the grip handle with `Esc` cancelling the drag; each LINK shows as a clickable caption.
+  2. The USER drops one file, folder, URL or Outlook email on the Links control and a LINK appears; multiple or unsupported drops are rejected with a message; a dropped Outlook email is saved as an `.eml` copy under `Files\<YYYY>\<MM>\` with a path relative to the Data Path, and cancelling the dialog leaves no copy.
+  3. The USER clicks "New document" and a new `.docx` note is stored as a managed file, opened in the associated application and added as a LINK; creating it empties the page history.
+  4. One click on a LINK caption or on an embedded link in Contents opens a URL in the default browser, a folder in Explorer and a file in its associated application through the operating system (managed files resolve against the Data Path, no application is hardcoded); a missing target, a missing association or a launch failure shows an error and leaves the ITEM and its draft unchanged.
+  5. Discarding on close deletes the managed files created since the last save, and Save deletes the files staged for removal, reporting any it cannot delete; deleting an ITEM that has managed files offers "Delete ITEM and files", "Delete ITEM only" or "Cancel" and reports files left on disk.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 6: Archive & Settings Completion
+**Goal:** As the USER, I want to browse, search, reopen and export my completed ITEMs and to move my data folder safely, so that I keep a trace of what I have done and can relocate my data without losing anything.
+**Mode:** mvp
+**Depends on**: Phase 5
+**Use cases**: Show ARCHIVE PAGE; Open ITEM for Viewing; Reopen ITEM; Filter ARCHIVE; Export ARCHIVE; Change Data Path (including 3b/7a); Edit TAG (archived ITEMs, neutral color); Close ITEM PAGE (read-only origin); Start APPLICATION (3b recovery); `ui-ux-specs.md` §2 (full Action Registry), §2.5, §2.6
+**Requirements**: ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05, ARCH-06, ARCH-07, ARCH-08, SETT-02, SETT-03, SETT-04, UI-06, UI-07
+**Success Criteria** (what must be TRUE):
+  1. The ARCHIVE PAGE lists every ARCHIVED ITEM as a card with its ArchivedDate, most recent first (or an empty-state message); double-clicking a card opens the ITEM read-only, with all modifying actions disabled and Open LINK still working, and Close returns to the ARCHIVE PAGE; an archived ITEM keeps its TAG names and a TAG that no longer exists shows in a neutral color.
+  2. The USER reopens an archived ITEM after a confirmation: it returns OPEN at the first BACKLOG position with any missing TAGs re-created, and the reopen is undoable; the USER filters the ARCHIVE with the same fuzzy text and `#tag` rules and sorts by Archive date or Relevance, and both reset on leaving the page.
+  3. The USER exports the archived ITEMs of an inclusive date range to one JSON or DOCX file chosen in Save As (suggested name `Todo2026-archive-<From>_<To>.<ext>`): JSON holds all data fields with Contents as `text` and `html`, DOCX has one section per ITEM preserving formatting and links; the USER may delete the exported ITEMs afterwards with an extra confirmation, a DOCX data-loss warning and the managed-files choice; the export itself leaves the histories untouched.
+  4. The USER changes the Data Path on the SETTINGS PAGE and, after a Move/Cancel confirmation, all data and managed files move all-or-nothing and `settings.yaml` is updated (the move empties the session history); an invalid, nested, same or already-populated target is rejected with an error and nothing changes; when the current Data Path is unavailable the USER can switch to a folder, even one with existing data, without moving anything, and the app reloads and Backlog and Archive become usable again.
+  5. Every action in the Action Registry exists with its specified trigger, shortcut and label, and every operation of the app is reachable from the keyboard where practical (checked across all pages as the last step of the project).
+**Plans**: TBD
+**UI hint**: yes
+
+## Cross-Cutting Conventions
+
+These apply to every phase and are not repeated in each one. Requirements are mapped to exactly one phase (the first that can deliver them); the clauses below say where later phases extend them.
+
+- **Action Registry (UI-06, UI-07):** every `<Action:...>` a phase introduces ships with the trigger, shortcut and label of `ui-ux-specs.md` §2 and is keyboard reachable where practical. Phase 1 supplies the mechanism; Phase 6 audits the whole registry.
+- **Design tokens (UI-01):** views never hardcode colors, radii, spacing or font sizes; they use the tokens established in Phase 1.
+- **Session history (APP-05 to APP-08):** owned by Phase 2. Each phase that adds a session-history step (Create/Edit/Delete TAG in Phase 4, Reopen in Phase 6) or a not-undoable change that must empty a history (Save in Phase 3, Create FILE in Phase 5, Change Data Path in Phase 6; Export changes nothing) implements that clause as part of its own acceptance.
+- **Atomicity (STORE-02, STORE-05):** every phase that writes data does so transactionally; deleting an ITEM, TAG or file is always an explicit USER choice.
+- **Use cases as acceptance criteria:** every plan cites the use case(s) it realizes (`architectural-decisions.md` §1.7).
+- **Spec write-back:** decisions the specs leave open (DOCX generation library in Phase 6, Outlook email conversion in Phase 5, component-level design choices) are raised as one-point-at-a-time decision requests with a spec diff, and recorded in `.specs/` with a `version` bump after the USER confirms (root `CLAUDE.md`).
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Walking Skeleton | 0/TBD | Not started | - |
+| 2. Backlog Core | 0/TBD | Not started | - |
+| 3. ITEM Page Core | 0/TBD | Not started | - |
+| 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
+| 5. LINKs & Windows Integration | 0/TBD | Not started | - |
+| 6. Archive & Settings Completion | 0/TBD | Not started | - |

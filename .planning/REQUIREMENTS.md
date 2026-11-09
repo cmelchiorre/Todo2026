@@ -135,16 +135,101 @@ None. The specs define no deferred features; ideas the specs mention for future 
 
 ## Traceability
 
-Which phases cover which requirements. Filled during roadmap creation.
+Which phases cover which requirements. Each requirement maps to exactly one phase (the first that can deliver it); see ROADMAP.md "Cross-Cutting Conventions" for where later phases extend a requirement.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| APP-01 | Phase 1 | Pending |
+| APP-02 | Phase 1 | Pending |
+| APP-03 | Phase 1 | Pending |
+| APP-04 | Phase 1 | Pending |
+| APP-05 | Phase 2 | Pending |
+| APP-06 | Phase 2 | Pending |
+| APP-07 | Phase 2 | Pending |
+| APP-08 | Phase 2 | Pending |
+| DASH-01 | Phase 1 | Pending |
+| DASH-02 | Phase 1 | Pending |
+| DASH-03 | Phase 2 | Pending |
+| DASH-04 | Phase 1 | Pending |
+| BKLG-01 | Phase 2 | Pending |
+| BKLG-02 | Phase 1 | Pending |
+| BKLG-03 | Phase 2 | Pending |
+| BKLG-04 | Phase 2 | Pending |
+| BKLG-05 | Phase 2 | Pending |
+| BKLG-06 | Phase 2 | Pending |
+| BKLG-07 | Phase 2 | Pending |
+| BKLG-08 | Phase 5 | Pending |
+| BKLG-09 | Phase 2 | Pending |
+| BKLG-10 | Phase 2 | Pending |
+| BKLG-11 | Phase 4 | Pending |
+| BKLG-12 | Phase 4 | Pending |
+| BKLG-13 | Phase 4 | Pending |
+| BKLG-14 | Phase 4 | Pending |
+| BKLG-15 | Phase 4 | Pending |
+| BKLG-16 | Phase 2 | Pending |
+| BKLG-17 | Phase 2 | Pending |
+| ITEM-01 | Phase 3 | Pending |
+| ITEM-02 | Phase 3 | Pending |
+| ITEM-03 | Phase 4 | Pending |
+| ITEM-04 | Phase 4 | Pending |
+| ITEM-05 | Phase 4 | Pending |
+| ITEM-06 | Phase 4 | Pending |
+| ITEM-07 | Phase 3 | Pending |
+| ITEM-08 | Phase 3 | Pending |
+| ITEM-09 | Phase 3 | Pending |
+| ITEM-10 | Phase 3 | Pending |
+| ITEM-11 | Phase 5 | Pending |
+| ITEM-12 | Phase 5 | Pending |
+| ITEM-13 | Phase 5 | Pending |
+| ITEM-14 | Phase 5 | Pending |
+| ITEM-15 | Phase 5 | Pending |
+| ITEM-16 | Phase 5 | Pending |
+| ITEM-17 | Phase 5 | Pending |
+| ITEM-18 | Phase 5 | Pending |
+| ITEM-19 | Phase 3 | Pending |
+| ITEM-20 | Phase 3 | Pending |
+| ITEM-21 | Phase 3 | Pending |
+| ITEM-22 | Phase 3 | Pending |
+| ITEM-23 | Phase 4 | Pending |
+| ARCH-01 | Phase 6 | Pending |
+| ARCH-02 | Phase 6 | Pending |
+| ARCH-03 | Phase 6 | Pending |
+| ARCH-04 | Phase 6 | Pending |
+| ARCH-05 | Phase 6 | Pending |
+| ARCH-06 | Phase 6 | Pending |
+| ARCH-07 | Phase 6 | Pending |
+| ARCH-08 | Phase 6 | Pending |
+| SETT-01 | Phase 4 | Pending |
+| SETT-02 | Phase 6 | Pending |
+| SETT-03 | Phase 6 | Pending |
+| SETT-04 | Phase 6 | Pending |
+| SETT-05 | Phase 4 | Pending |
+| SETT-06 | Phase 4 | Pending |
+| SETT-07 | Phase 4 | Pending |
+| STORE-01 | Phase 1 | Pending |
+| STORE-02 | Phase 1 | Pending |
+| STORE-03 | Phase 1 | Pending |
+| STORE-04 | Phase 4 | Pending |
+| STORE-05 | Phase 2 | Pending |
+| UI-01 | Phase 1 | Pending |
+| UI-02 | Phase 1 | Pending |
+| UI-03 | Phase 1 | Pending |
+| UI-04 | Phase 1 | Pending |
+| UI-05 | Phase 4 | Pending |
+| UI-06 | Phase 6 | Pending |
+| UI-07 | Phase 6 | Pending |
+| INTEG-01 | Phase 5 | Pending |
+| INTEG-02 | Phase 5 | Pending |
+| INTEG-03 | Phase 1 | Pending |
+| INTEG-04 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 83 total
-- Mapped to phases: 0
-- Unmapped: 83
+- Mapped to phases: 83
+- Unmapped: 0
+
+**By phase:** Phase 1: 16, Phase 2: 16, Phase 3: 10, Phase 4: 17, Phase 5: 11, Phase 6: 13.
 
 ---
 *Requirements defined: 2026-11-09*
-*Last updated: 2026-11-09 after initial definition*
+*Last updated: 2026-11-09 after roadmap creation (traceability filled)*
