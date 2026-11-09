@@ -1,0 +1,71 @@
+## Workspace temp folder
+.temp/
+
+## Reference material, not part of the repository
+.specs_raw/
+
+## Target di compilazione (Build Outputs)
+**/bin/
+**/obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+bld/
+[Oo]ut/
+*.sublime-workspace
+
+## File utente e impostazioni specifiche dell'IDE (Visual Studio)
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln.cmd
+
+## Cache e Strumenti di .NET
+.dotnet/
+.packages/
+.tools/
+project.lock.json
+project.assets.json
+
+## Pacchetti NuGet
+*.nupkg
+*.snupkg
+**/packages/*
+!**/packages/build/
+
+## Risultati dei Test e Copertura di Codice
+GeneratedReports/
+TestResults/
+*.codecoverage
+_NCrunch_*
+.*crunch*.config
+AutoTest.Net/
+
+## File di diagnostica e Log
+*.log
+*.binlog
+*.svclog
+*.tracelog
+
+## File specifici per WPF / XAML Designer shadow cache
+*.g.cs
+*.g.i.cs
+*.baml
+
+## Sistemi operativi
+Thumbs.db
+Desktop.ini
+.DS_Store
+$RECYCLE.BIN/
