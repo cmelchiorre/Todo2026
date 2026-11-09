@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.50
+version: 1.51
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -479,7 +479,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * TAG names are matched case-insensitively and ignoring leading and trailing whitespace: "Work", "work" and " Work " are the same TAG. A TAG keeps the capitalization it was created with. This matching rule applies wherever this document says a name "matches" or "already exists" (also in *Create new TAG*).
 * A TAG name never contains spaces, because a space (or tab) ends the entry of the name. The `#` is part of the entry syntax in the tag bar, not of the name; the TAG is displayed as a badge showing its name.
 * The USER can repeat <Action:EditItem.AddTag> to add more TAGs without leaving the ITEM PAGE.
-* TAGs are displayed in the order they are added, after the TAGs already attached to the ITEM. Reordering TAGs is <Action:EditItem.ReorderTags> and is specified separately.
+* TAGs are displayed in the order they are added, after the TAGs already attached to the ITEM. Reordering TAGs is <Action:EditItem.ReorderTags>, see *Order TAGs, Manual Ordering*.
 * The ITEM–TAG association is persisted only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. A newly created TAG enters the global set of available TAGs when it is created, even if the ITEM draft is later discarded.
 * Removing a TAG from the ITEM is specified in *Remove TAG from ITEM*.
 * In read-only mode the tag bar is displayed but cannot be changed (see §3 shared behavior).
@@ -515,6 +515,39 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * The ITEM–TAG association is persisted only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. If the changes are discarded (see *Close ITEM PAGE*), the TAG remains attached to the persisted ITEM.
 * The USER can repeat <Action:EditItem.RemoveTag> until the tag bar is empty. Removing all TAGs is valid for saving.
 * In read-only mode the tag bar is displayed but cannot be changed (see §3 shared behavior).
+
+
+## Order TAGs, Manual Ordering
+
+**Description:**
+* The USER manually reorders the TAGs of the ITEM loaded on the ITEM PAGE. The new sequence is held in the page's unsaved draft until the USER saves or discards it.
+
+**Preconditions:**
+* The ITEM PAGE is the active view.
+* The ITEM PAGE is in editable mode.
+* An ITEM is loaded on the ITEM PAGE.
+* At least two TAG badges are displayed in the tag bar.
+
+**Main Flow:**
+1. The USER triggers <Action:EditItem.ReorderTags> on a TAG badge in the tag bar to move it to a target position.
+2. The SYSTEM places the moved TAG at the target position in the ITEM PAGE's unsaved draft, shifting the intervening TAGs between its previous and new position by one.
+3. The SYSTEM updates the tag bar to reflect the new sequence.
+
+**Alternate Flows:**
+* 1a. The USER drops the TAG at its current position: the SYSTEM leaves the draft unchanged; the action does not mark the draft as changed.
+* 1b. The USER drops the TAG outside the tag bar or cancels the drag operation (e.g. by pressing Escape): the SYSTEM aborts the move; the order of the TAGs in the draft is unchanged.
+
+**Postconditions:**
+* The moved TAG occupies the target position in the ITEM PAGE's unsaved draft.
+* The persisted ITEM is unchanged, including its Tags, LastModifiedDate and position in the BACKLOG ordering.
+* The set of TAGs attached to the ITEM is unchanged; no TAG is created, removed or recolored.
+* No other ITEM field is changed.
+* *Cancel*: the draft is unchanged.
+
+**Additional Information:**
+* The target position is the zero-based index the TAG occupies in the resulting list of TAGs.
+* Reordering the TAGs does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. Discarding the changes (see *Close ITEM PAGE*) restores the persisted order.
+* In read-only mode the tag bar is displayed but reordering is disabled (see §3 shared behavior).
 
 
 ## Edit ITEM Contents
