@@ -1,0 +1,16 @@
+<UserControl x:Class="Todo2026.App.Views.BacklogPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="Page.Backlog">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+  </UserControl.Resources>
+  <StackPanel>
+    <TextBlock Text="Backlog" />
+    <TextBlock AutomationProperties.AutomationId="Backlog.EmptyState"
+               Text="The BACKLOG is empty."
+               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+    <TextBlock Text="ITEMs you create will appear here."
+               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+  </StackPanel>
+</UserControl>

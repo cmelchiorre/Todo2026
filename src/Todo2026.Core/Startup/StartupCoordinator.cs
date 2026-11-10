@@ -1,0 +1,117 @@
+using Todo2026.Core.Settings;
+using Todo2026.Core.Storage;
+
+namespace Todo2026.Core.Startup;
+
+// Start APPLICATION decision table (system-use-cases; research Pattern 4; DC-07).
+public sealed class StartupCoordinator(SettingsLocator locator, string baseDirectory)
+{
+    public StartupResult Run()
+    {
+        var notices = new List<StartupNotice>();
+        var settingsPath = locator.SettingsFilePath;
+        var isFirstRun = false;
+        var storedDataPath = DataPathResolver.DefaultStoredDataPath;
+        var settingsAreValid = false;
+
+        var load = SettingsFile.Load(settingsPath);
+        switch (load.Status)
+        {
+            case SettingsLoadStatus.Missing:
+                isFirstRun = true;
+                var write = SettingsFile.CreateNew(settingsPath, DataPathResolver.DefaultStoredDataPath);
+                if (write.Outcome == SettingsWriteOutcome.Failed)
+                {
+                    notices.Add(new StartupNotice(
+                        "Settings could not be saved",
+                        $"{settingsPath}: {write.Problem}. Todo2026 uses the default Data Path for this session."));
+                }
+                else if (write.Outcome == SettingsWriteOutcome.AlreadyExists)
+                {
+                    // Another launch created the file first: continue with what it says.
+                    (storedDataPath, settingsAreValid) = ApplyReloaded(settingsPath, notices);
+                }
+                else
+                {
+                    settingsAreValid = true;
+                }
+
+                break;
+
+            case SettingsLoadStatus.Valid:
+                storedDataPath = load.StoredDataPath!;
+                settingsAreValid = true;
+                break;
+
+            default:
+                var problem = load.Problem ?? "the file could not be read";
+                notices.Add(new StartupNotice(
+                    "Settings could not be read",
+                    $"{settingsPath}: {problem}. Todo2026 uses the default Data Path {DataPathResolver.DefaultStoredDataPath} for this session and has not changed the file."));
+                break;
+        }
+
+        string dataPath;
+        try
+        {
+            dataPath = DataPathResolver.Resolve(storedDataPath, baseDirectory);
+        }
+        catch (ArgumentException ex)
+        {
+            return Unavailable(settingsPath, storedDataPath, Path.Combine(baseDirectory, storedDataPath), isFirstRun, notices, ex.Message);
+        }
+        catch (NotSupportedException ex)
+        {
+            return Unavailable(settingsPath, storedDataPath, Path.Combine(baseDirectory, storedDataPath), isFirstRun, notices, ex.Message);
+        }
+
+        // Only the default path, and only in a first run or a session with unusable settings, may be created (DC-07).
+        var mayCreateFolder = isFirstRun || !settingsAreValid;
+        var store = StoreFile.OpenOrCreate(dataPath, mayCreateFolder);
+
+        return new StartupResult
+        {
+            SettingsFilePath = settingsPath,
+            StoredDataPath = storedDataPath,
+            DataPath = dataPath,
+            IsFirstRun = isFirstRun,
+            Status = store.IsReady ? StoreStatus.Ready : StoreStatus.Unavailable,
+            Database = store.Database,
+            UnavailableCause = store.UnavailableCause,
+            Notices = notices,
+        };
+    }
+
+    private static (string StoredDataPath, bool Valid) ApplyReloaded(string settingsPath, List<StartupNotice> notices)
+    {
+        var reloaded = SettingsFile.Load(settingsPath);
+        if (reloaded.Status == SettingsLoadStatus.Valid)
+        {
+            return (reloaded.StoredDataPath!, true);
+        }
+
+        notices.Add(new StartupNotice(
+            "Settings could not be read",
+            $"{settingsPath}: {reloaded.Problem}. Todo2026 uses the default Data Path {DataPathResolver.DefaultStoredDataPath} for this session and has not changed the file."));
+        return (DataPathResolver.DefaultStoredDataPath, false);
+    }
+
+    private static StartupResult Unavailable(
+        string settingsPath,
+        string storedDataPath,
+        string dataPath,
+        bool isFirstRun,
+        List<StartupNotice> notices,
+        string cause) =>
+        new()
+        {
+            SettingsFilePath = settingsPath,
+            StoredDataPath = storedDataPath,
+            DataPath = dataPath,
+            IsFirstRun = isFirstRun,
+            Status = StoreStatus.Unavailable,
+            Database = null,
+            UnavailableCause = cause,
+            Notices = notices,
+        };
+}

@@ -1,0 +1,159 @@
+using System.Text;
+using YamlDotNet.Core;
+using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.NamingConventions;
+
+namespace Todo2026.Core.Settings;
+
+// Concrete type only: no tag-driven type selection (T-1-05).
+public sealed class SettingsDocument
+{
+    public string? DataPath { get; set; }
+}
+
+public enum SettingsLoadStatus
+{
+    Missing,
+    Valid,
+    Invalid,
+    Unreadable,
+}
+
+public sealed record SettingsLoadResult(SettingsLoadStatus Status, string? StoredDataPath, string? Problem)
+{
+    public static SettingsLoadResult Missing() => new(SettingsLoadStatus.Missing, null, null);
+
+    public static SettingsLoadResult Valid(string storedDataPath) => new(SettingsLoadStatus.Valid, storedDataPath, null);
+
+    public static SettingsLoadResult Invalid(string problem) => new(SettingsLoadStatus.Invalid, null, problem);
+
+    public static SettingsLoadResult Unreadable(string problem) => new(SettingsLoadStatus.Unreadable, null, problem);
+}
+
+public enum SettingsWriteOutcome
+{
+    Created,
+    AlreadyExists,
+    Failed,
+}
+
+public sealed record SettingsWriteResult(SettingsWriteOutcome Outcome, string? Problem);
+
+public static class SettingsFile
+{
+    public const long MaxSizeBytes = 65536;
+
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
+    public static SettingsLoadResult Load(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return SettingsLoadResult.Missing();
+        }
+
+        try
+        {
+            if (new FileInfo(path).Length > MaxSizeBytes)
+            {
+                return SettingsLoadResult.Invalid("the file is larger than 64 KB");
+            }
+
+            var text = File.ReadAllText(path, Encoding.UTF8);
+            var deserializer = new DeserializerBuilder()
+                .WithNamingConvention(CamelCaseNamingConvention.Instance)
+                .Build();
+
+            SettingsDocument? document = deserializer.Deserialize<SettingsDocument?>(text);
+            if (document is null || string.IsNullOrWhiteSpace(document.DataPath))
+            {
+                return SettingsLoadResult.Invalid("dataPath is missing or empty");
+            }
+
+            if (!DataPathValidator.TryValidate(document.DataPath, out var problem))
+            {
+                return SettingsLoadResult.Invalid(problem);
+            }
+
+            return SettingsLoadResult.Valid(document.DataPath);
+        }
+        catch (YamlException ex)
+        {
+            return SettingsLoadResult.Invalid(ex.Message);
+        }
+        catch (IOException ex)
+        {
+            return SettingsLoadResult.Unreadable(ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return SettingsLoadResult.Unreadable(ex.Message);
+        }
+    }
+
+    // Temp file plus a no-overwrite move: an interrupted write leaves no settings.yaml or a complete one,
+    // and an existing settings.yaml is never overwritten (T-1-09).
+    public static SettingsWriteResult CreateNew(string path, string storedDataPath)
+    {
+        if (File.Exists(path))
+        {
+            return new SettingsWriteResult(SettingsWriteOutcome.AlreadyExists, null);
+        }
+
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+            var serializer = new SerializerBuilder()
+                .WithNamingConvention(CamelCaseNamingConvention.Instance)
+                .Build();
+            // The file contract uses LF line endings on every platform.
+            var yaml = serializer.Serialize(new SettingsDocument { DataPath = storedDataPath })
+                .Replace("\r\n", "\n", StringComparison.Ordinal);
+            if (!yaml.EndsWith('\n'))
+            {
+                yaml += "\n";
+            }
+
+            File.WriteAllText(tempPath, yaml, Utf8NoBom);
+
+            try
+            {
+                File.Move(tempPath, path, overwrite: false);
+                return new SettingsWriteResult(SettingsWriteOutcome.Created, null);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                TryDelete(tempPath);
+                return new SettingsWriteResult(SettingsWriteOutcome.AlreadyExists, null);
+            }
+        }
+        catch (IOException ex)
+        {
+            TryDelete(tempPath);
+            return new SettingsWriteResult(SettingsWriteOutcome.Failed, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            TryDelete(tempPath);
+            return new SettingsWriteResult(SettingsWriteOutcome.Failed, ex.Message);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // best effort: the temp file name is unique and never read back
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // best effort: the temp file name is unique and never read back
+        }
+    }
+}

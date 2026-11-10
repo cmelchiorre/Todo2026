@@ -128,6 +128,57 @@ $Scenarios['Launch'] = {
     }
 }
 
+$Scenarios['FirstRun'] = {
+    param($Sandbox)
+    if (Test-Path -LiteralPath $Sandbox.SettingsFile) {
+        throw 'sandbox already has settings.yaml before the first launch'
+    }
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+    if (-not (Test-Path -LiteralPath $Sandbox.SettingsFile)) {
+        throw 'settings.yaml was not created'
+    }
+    $settingsText = Get-Content -LiteralPath $Sandbox.SettingsFile -Raw
+    if ($settingsText -notmatch 'dataPath:\s*Data') {
+        throw "settings.yaml does not contain 'dataPath: Data'"
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $Sandbox.DataPath 'Todo2026.db'))) {
+        throw "store was not created at $($Sandbox.DataPath)"
+    }
+}
+
+$Scenarios['SecondRun'] = {
+    param($Sandbox)
+    $first = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $first
+        [void](Find-ByAutomationId -Process $first -AutomationId 'Backlog.EmptyState')
+    }
+    finally {
+        Stop-Todo2026 -Process $first
+    }
+    $settingsBefore = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+
+    $second = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $second
+        [void](Find-ByAutomationId -Process $second -AutomationId 'Backlog.EmptyState')
+    }
+    finally {
+        Stop-Todo2026 -Process $second
+    }
+    $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+    if ($settingsBefore -ne $settingsAfter) {
+        throw 'settings.yaml changed between the first and second launch'
+    }
+}
+
 # --- Runner -----------------------------------------------------------------
 
 if ($Scenario -eq 'All') {
