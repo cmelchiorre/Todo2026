@@ -10,13 +10,16 @@ public static class StoreCollections
     public const string BacklogOrder = "backlog_order";
 }
 
-public sealed record StoreOpenResult(LiteDatabase? Database, bool Created, string? UnavailableCause)
+// Owns the database when ready: disposing the result closes the store.
+public sealed record StoreOpenResult(LiteDatabase? Database, bool Created, string? UnavailableCause) : IDisposable
 {
     public bool IsReady => Database is not null;
 
     public static StoreOpenResult Ready(LiteDatabase database, bool created) => new(database, created, null);
 
     public static StoreOpenResult Unavailable(string cause) => new(null, false, cause);
+
+    public void Dispose() => Database?.Dispose();
 }
 
 // The only place in src/ that constructs a LiteDatabase (arch §1.4, DC-05).

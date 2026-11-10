@@ -2,15 +2,35 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Page.Backlog">
-  <UserControl.Resources>
-    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-  </UserControl.Resources>
   <StackPanel>
-    <TextBlock Text="Backlog" />
-    <TextBlock AutomationProperties.AutomationId="Backlog.EmptyState"
-               Text="The BACKLOG is empty."
-               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
-    <TextBlock Text="ITEMs you create will appear here."
-               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+    <TextBlock Text="Backlog"
+               Style="{StaticResource Style.Text.Title}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource Converter.BoolToVisibility}}">
+      <Border TextElement.Foreground="{StaticResource Brush.TextSecondary}"
+              HorizontalAlignment="Left"
+              Margin="{StaticResource Margin.StackItemSmall}">
+        <Path Style="{StaticResource Style.Icon}"
+              Data="{StaticResource Icon.EmptyBacklog}" />
+      </Border>
+      <TextBlock AutomationProperties.AutomationId="Backlog.EmptyState"
+                 Text="The BACKLOG is empty."
+                 Style="{StaticResource Style.Text.Subtitle}" />
+      <TextBlock Text="ITEMs you create will appear here."
+                 Style="{StaticResource Style.Text.Secondary}" />
+    </StackPanel>
+
+    <ItemsControl AutomationProperties.AutomationId="Backlog.Items"
+                  ItemsSource="{Binding Items}"
+                  Visibility="{Binding HasItems, Converter={StaticResource Converter.BoolToVisibility}}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <TextBlock Text="{Binding Title}"
+                     Style="{StaticResource Style.Text.Body}"
+                     Margin="{StaticResource Margin.StackItemSmall}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
   </StackPanel>
 </UserControl>

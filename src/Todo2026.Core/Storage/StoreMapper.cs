@@ -1,5 +1,6 @@
 using System.Globalization;
 using LiteDB;
+using Todo2026.Core.Domain;
 
 namespace Todo2026.Core.Storage;
 
@@ -20,6 +21,8 @@ public static class StoreMapper
             value => new BsonValue(value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             value => DateOnly.ParseExact(value.AsString, "yyyy-MM-dd", CultureInfo.InvariantCulture));
 
+        mapper.Entity<Item>().Id(x => x.Id, autoId: false);
+        mapper.Entity<Tag>().Id(x => x.Id, autoId: false);
         mapper.Entity<BacklogOrder>().Id(x => x.Id, autoId: false);
 
         return mapper;
