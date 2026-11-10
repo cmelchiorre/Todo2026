@@ -34,19 +34,3 @@ experience, and the technical choices. Code that contradicts them is a defect, e
   record it in the relevant document and bump its `version`. A `frozen` document is never changed. Do not keep
   such decisions only in code or in planning files.
 
-## Procedure
-
-We will discuss specifications together. Do not guess silently and do not stall. Reply with a short decision request:
-
-When discussing questions, doubts or other issues, don't dump a set of points all together. Let's discuss one point at a time then go the the next issue.
-
-For each discussion point, you'll provide:
-1. **Preferred answer** — what you would do as a senior architect, in one or two sentences, with
-   the rationale and the spec sections it touches.
-2. **Alternatives** — only if genuinely worth considering, each with its trade-off.
-3. **Recommendation** — which option you would choose and why.
-
-Wait for my decision. Then record the outcome in the relevant spec document, bump its `version`,
-and implement.
-When proposing or applying changes to documents, s
-how me first the changes you' intend to make in a diff format, then wait for my confirmation.
