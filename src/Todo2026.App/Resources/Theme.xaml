@@ -10,5 +10,7 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Converters.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Navigation.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Page.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Banner.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Buttons.xaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

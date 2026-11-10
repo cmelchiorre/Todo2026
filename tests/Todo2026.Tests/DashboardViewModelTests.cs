@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 
@@ -85,6 +86,19 @@ public sealed class DashboardViewModelTests
             var active = entries.Single(e => e.IsActive);
             Assert.AreEqual(active.ActionId, ((TestPage)viewModel.ActivePage!).ActionId, $"page after step {step}");
         }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DismissNotificationCommand_RemovesTheNotification()
+    {
+        var notifications = new NotificationCenter();
+        notifications.ShowError("Settings could not be read", "detail");
+        var viewModel = new DashboardViewModel(ThreeEntries(), ActionRegistry.DashboardShowBacklog.Id, notifications);
+        var notice = viewModel.Notifications.Single();
+
+        viewModel.DismissNotificationCommand.Execute(notice);
+
+        Assert.AreEqual(0, viewModel.Notifications.Count);
     }
 
     [TestMethod, TestCategory("Unit")]

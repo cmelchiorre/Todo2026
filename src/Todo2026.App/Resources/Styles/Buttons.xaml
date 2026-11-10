@@ -1,0 +1,58 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Tokens.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <!-- Circular icon button (§1.7): hover tint over Duration.Fast, accent focus ring. -->
+  <Style x:Key="Style.IconButton.Circular" TargetType="Button">
+    <Setter Property="Width" Value="{StaticResource Size.IconButton}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconButton}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid>
+            <!-- The fill is a template-local brush, so the hover animation never touches a shared frozen brush. -->
+            <Ellipse x:Name="Disc">
+              <Ellipse.Fill>
+                <SolidColorBrush Color="{StaticResource Color.SurfaceRaised}" />
+              </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse x:Name="Ring"
+                     Stroke="{StaticResource Brush.Accent}"
+                     StrokeThickness="{StaticResource Stroke.Focus}"
+                     Visibility="Hidden" />
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <EventTrigger RoutedEvent="Mouse.MouseEnter">
+              <BeginStoryboard>
+                <Storyboard>
+                  <ColorAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
+                                  To="{StaticResource Color.Pastel.Blue}"
+                                  Duration="{StaticResource Duration.Fast}" />
+                </Storyboard>
+              </BeginStoryboard>
+            </EventTrigger>
+            <EventTrigger RoutedEvent="Mouse.MouseLeave">
+              <BeginStoryboard>
+                <Storyboard>
+                  <ColorAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
+                                  To="{StaticResource Color.SurfaceRaised}"
+                                  Duration="{StaticResource Duration.Fast}" />
+                </Storyboard>
+              </BeginStoryboard>
+            </EventTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

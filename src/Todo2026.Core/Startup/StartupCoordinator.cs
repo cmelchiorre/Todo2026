@@ -13,6 +13,7 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
         var isFirstRun = false;
         var storedDataPath = DataPathResolver.DefaultStoredDataPath;
         var settingsAreValid = false;
+        var defaultDataPath = DataPathResolver.Resolve(DataPathResolver.DefaultStoredDataPath, baseDirectory);
 
         var load = SettingsFile.Load(settingsPath);
         switch (load.Status)
@@ -24,12 +25,12 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
                 {
                     notices.Add(new StartupNotice(
                         "Settings could not be saved",
-                        $"{settingsPath}: {write.Problem}. Todo2026 uses the default Data Path for this session."));
+                        $"{settingsPath}: {write.Problem}. Todo2026 uses the default Data Path {defaultDataPath} for this session."));
                 }
                 else if (write.Outcome == SettingsWriteOutcome.AlreadyExists)
                 {
                     // Another launch created the file first: continue with what it says.
-                    (storedDataPath, settingsAreValid) = ApplyReloaded(settingsPath, notices);
+                    (storedDataPath, settingsAreValid) = ApplyReloaded(settingsPath, defaultDataPath, notices);
                 }
                 else
                 {
@@ -47,7 +48,7 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
                 var problem = load.Problem ?? "the file could not be read";
                 notices.Add(new StartupNotice(
                     "Settings could not be read",
-                    $"{settingsPath}: {problem}. Todo2026 uses the default Data Path {DataPathResolver.DefaultStoredDataPath} for this session and has not changed the file."));
+                    $"{settingsPath}: {problem}. Todo2026 uses the default Data Path {defaultDataPath} for this session and has not changed the file."));
                 break;
         }
 
@@ -82,7 +83,7 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
         };
     }
 
-    private static (string StoredDataPath, bool Valid) ApplyReloaded(string settingsPath, List<StartupNotice> notices)
+    private static (string StoredDataPath, bool Valid) ApplyReloaded(string settingsPath, string defaultDataPath, List<StartupNotice> notices)
     {
         var reloaded = SettingsFile.Load(settingsPath);
         if (reloaded.Status == SettingsLoadStatus.Valid)
@@ -92,7 +93,7 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
 
         notices.Add(new StartupNotice(
             "Settings could not be read",
-            $"{settingsPath}: {reloaded.Problem}. Todo2026 uses the default Data Path {DataPathResolver.DefaultStoredDataPath} for this session and has not changed the file."));
+            $"{settingsPath}: {reloaded.Problem}. Todo2026 uses the default Data Path {defaultDataPath} for this session and has not changed the file."));
         return (DataPathResolver.DefaultStoredDataPath, false);
     }
 

@@ -165,4 +165,126 @@ public sealed class StartupCoordinatorTests
             Environment.CurrentDirectory = originalDirectory;
         }
     }
+
+    [TestMethod, TestCategory("Unit")]
+    public void InvalidSettings_NoticeNamesSettingsFileAndProblem()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        Directory.CreateDirectory(locator.SettingsDirectory);
+        File.WriteAllText(locator.SettingsFilePath, "dataPath: 'C:\\CON\\x'\n", new UTF8Encoding(false));
+
+        var result = new StartupCoordinator(locator, baseDirectory.Path).Run();
+        try
+        {
+            Assert.AreEqual(1, result.Notices.Count);
+            Assert.AreEqual("Settings could not be read", result.Notices[0].Title);
+            StringAssert.Contains(result.Notices[0].Detail, locator.SettingsFilePath);
+            StringAssert.Contains(result.Notices[0].Detail, "reserved");
+            StringAssert.Contains(result.Notices[0].Detail, Path.Combine(baseDirectory.Path, "Data"));
+        }
+        finally
+        {
+            result.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Locked_SettingsHeldByAnotherProgram_UsesDefaultPath_AndDoesNotWrite()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, "Data").Outcome);
+        var before = File.ReadAllBytes(locator.SettingsFilePath);
+
+        StartupResult result;
+        using (new FileStream(locator.SettingsFilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = new StartupCoordinator(locator, baseDirectory.Path).Run();
+        }
+
+        try
+        {
+            Assert.AreEqual(StoreStatus.Ready, result.Status);
+            Assert.AreEqual(1, result.Notices.Count);
+            Assert.AreEqual("Settings could not be read", result.Notices[0].Title);
+            Assert.AreEqual(Path.Combine(baseDirectory.Path, "Data"), result.DataPath);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(locator.SettingsFilePath));
+        }
+        finally
+        {
+            result.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FirstRun_SettingsCannotBeSaved_NoticesAndContinuesOnDefaultPath()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        // A plain file named Todo2026 blocks the settings folder.
+        var blocker = Path.Combine(appData.Path, "Todo2026");
+        File.WriteAllText(blocker, "not a folder", new UTF8Encoding(false));
+        var before = File.ReadAllBytes(blocker);
+
+        var result = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            Assert.AreEqual(StoreStatus.Ready, result.Status);
+            Assert.IsTrue(result.IsFirstRun);
+            Assert.AreEqual(1, result.Notices.Count);
+            Assert.AreEqual("Settings could not be saved", result.Notices[0].Title);
+            Assert.AreEqual(Path.Combine(baseDirectory.Path, "Data"), result.DataPath);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(blocker));
+        }
+        finally
+        {
+            result.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NoticeWording_NeverShowsStackTracesExceptionNamesOrExclamations()
+    {
+        string[] variants =
+        [
+            "",
+            "::: not yaml",
+            "dataPath: 'C:\\CON\\x'\n",
+            "dataPath:\n",
+            "dataPath: Data\nlanguage: en\n",
+        ];
+
+        foreach (var content in variants)
+        {
+            using var appData = new TempFolder();
+            using var baseDirectory = new TempFolder();
+            var locator = new SettingsLocator(appData.Path);
+            Directory.CreateDirectory(locator.SettingsDirectory);
+            File.WriteAllText(locator.SettingsFilePath, content, new UTF8Encoding(false));
+
+            var result = new StartupCoordinator(locator, baseDirectory.Path).Run();
+            try
+            {
+                foreach (var notice in result.Notices)
+                {
+                    AssertPlainWording(notice.Title);
+                    AssertPlainWording(notice.Detail);
+                }
+            }
+            finally
+            {
+                result.Database?.Dispose();
+            }
+        }
+    }
+
+    private static void AssertPlainWording(string text)
+    {
+        Assert.IsFalse(text.Contains("   at ", StringComparison.Ordinal), text);
+        Assert.IsFalse(text.Contains("Exception", StringComparison.Ordinal), text);
+        Assert.IsFalse(text.Contains('!'), text);
+    }
 }

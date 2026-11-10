@@ -60,6 +60,11 @@ public static class SettingsFile
             }
 
             var text = File.ReadAllText(path, Encoding.UTF8);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return SettingsLoadResult.Invalid("the file is empty");
+            }
+
             var deserializer = new DeserializerBuilder()
                 .WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .Build();
@@ -79,15 +84,16 @@ public static class SettingsFile
         }
         catch (YamlException ex)
         {
-            return SettingsLoadResult.Invalid(ex.Message);
+            // Plain words with the line; the parser's own message can name internal types.
+            return SettingsLoadResult.Invalid($"line {ex.Start.Line} is not a setting Todo2026 understands (the only setting is dataPath)");
         }
-        catch (IOException ex)
+        catch (IOException)
         {
-            return SettingsLoadResult.Unreadable(ex.Message);
+            return SettingsLoadResult.Unreadable("the file could not be read because another program may be using it");
         }
-        catch (UnauthorizedAccessException ex)
+        catch (UnauthorizedAccessException)
         {
-            return SettingsLoadResult.Unreadable(ex.Message);
+            return SettingsLoadResult.Unreadable("the file could not be read: access to it is denied");
         }
     }
 

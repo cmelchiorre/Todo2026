@@ -189,16 +189,16 @@ function Select-Element {
     $Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
 }
 
-function Get-PixelColor {
-    # Captures the window with PrintWindow (full content) and returns the pixel at a client point
-    # (clientX from the left, clientFromBottom from the bottom edge of the client area).
-    param($Process, [int]$ClientX, [int]$ClientFromBottom)
+function Initialize-WinCapture {
     if (-not ('WinCapture' -as [type])) {
         Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 public static class WinCapture {
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
+    // SW_MAXIMIZE: keeps the whole window on the primary monitor, so PrintWindow sees rendered pixels.
+    public static bool Maximize(IntPtr hwnd) { return ShowWindow(hwnd, 3); }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
@@ -225,6 +225,13 @@ public static class WinCapture {
 }
 '@
     }
+}
+
+function Get-PixelColor {
+    # Captures the window with PrintWindow (full content) and returns the pixel at a client point
+    # (clientX from the left, clientFromBottom from the bottom edge of the client area).
+    param($Process, [int]$ClientX, [int]$ClientFromBottom)
+    Initialize-WinCapture
     return [WinCapture]::PixelAt($Process.MainWindowHandle, $ClientX, $ClientFromBottom)
 }
 
@@ -265,8 +272,10 @@ $Scenarios['Theme'] = {
     $process = Start-Todo2026 -Sandbox $Sandbox
     try {
         Wait-MainWindow -Process $process
-        [void](Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')
-        Start-Sleep -Milliseconds 500
+        # Capture before any UI Automation call: after a UIA lookup PrintWindow returned black frames here.
+        Initialize-WinCapture
+        [void][WinCapture]::Maximize($process.MainWindowHandle)
+        Start-Sleep -Milliseconds 800
         # 16 px from the left and 16 px above the bottom edge: the window background, outside the menu column.
         $pixel = Get-PixelColor -Process $process -ClientX 16 -ClientFromBottom 16
         $hex = '#{0:X2}{1:X2}{2:X2}' -f $pixel.R, $pixel.G, $pixel.B
@@ -276,6 +285,55 @@ $Scenarios['Theme'] = {
     }
     finally {
         Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['InvalidSettings'] = {
+    param($Sandbox)
+    New-Item -ItemType Directory -Path (Split-Path -Parent $Sandbox.SettingsFile) -Force | Out-Null
+    [System.IO.File]::WriteAllText($Sandbox.SettingsFile, '::: not yaml', (New-Object System.Text.UTF8Encoding($false)))
+    $settingsBefore = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        $title = Find-ByAutomationId -Process $process -AutomationId 'Banner.Title'
+        if ($title.Current.Name -ne 'Settings could not be read') {
+            throw "banner title was '$($title.Current.Name)'"
+        }
+        $detail = Find-ByAutomationId -Process $process -AutomationId 'Banner.Detail'
+        if ($detail.Current.Name -notlike "*$($Sandbox.SettingsFile)*") {
+            throw "banner detail does not name the settings file: '$($detail.Current.Name)'"
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $Sandbox.DataPath 'Todo2026.db'))) {
+            throw "the default Data Path store was not created at $($Sandbox.DataPath)"
+        }
+
+        $dismiss = Find-ByAutomationId -Process $process -AutomationId 'Banner.Dismiss'
+        $dismiss.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $deadline = (Get-Date).AddSeconds(5)
+        $gone = $false
+        while ((Get-Date) -lt $deadline) {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+            $condition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Banner.Title')
+            if ($null -eq $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                $gone = $true
+                break
+            }
+            Start-Sleep -Milliseconds 200
+        }
+        if (-not $gone) {
+            throw 'the banner was still shown 5 seconds after Dismiss'
+        }
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+
+    $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+    if ($settingsBefore -ne $settingsAfter) {
+        throw 'settings.yaml changed while the app ran on the default Data Path'
     }
 }
 

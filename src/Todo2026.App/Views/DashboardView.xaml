@@ -48,8 +48,56 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Border Grid.Column="1" Style="{StaticResource Style.ContentPanel}">
-      <ContentControl Content="{Binding ActivePage}" />
-    </Border>
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+
+      <!-- Error notices: non-modal, stay until dismissed (DC-09). -->
+      <ItemsControl Grid.Row="0"
+                    ItemsSource="{Binding Notifications}"
+                    Margin="{StaticResource Inset.Page}"
+                    VerticalAlignment="Top">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Style.Banner}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Path Grid.Column="0"
+                      Style="{StaticResource Style.Icon}"
+                      Data="{StaticResource Icon.Error}"
+                      VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}">
+                  <TextBlock AutomationProperties.AutomationId="Banner.Title"
+                             Text="{Binding Title}"
+                             Style="{StaticResource Style.Text.Subtitle}" />
+                  <TextBlock AutomationProperties.AutomationId="Banner.Detail"
+                             Text="{Binding Detail}"
+                             Style="{StaticResource Style.Text.Body}" />
+                </StackPanel>
+                <Button Grid.Column="2"
+                        Style="{StaticResource Style.IconButton.Circular}"
+                        ToolTip="Dismiss"
+                        AutomationProperties.Name="Dismiss notification"
+                        AutomationProperties.AutomationId="Banner.Dismiss"
+                        Command="{Binding DataContext.DismissNotificationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}">
+                  <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Grid.Row="1" Style="{StaticResource Style.ContentPanel}">
+        <ContentControl Content="{Binding ActivePage}" />
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>

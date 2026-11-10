@@ -1,19 +1,28 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.Services;
 
 namespace Todo2026.App.ViewModels;
 
 // Navigation state machine of the DASHBOARD: exactly one entry is active at any time.
 public sealed partial class DashboardViewModel : ObservableObject
 {
+    private readonly NotificationCenter _notifications;
     private readonly bool _initialized;
     private bool _synchronizing;
 
     public DashboardViewModel(IReadOnlyList<NavigationEntry> entries, string initialActionId)
+        : this(entries, initialActionId, new NotificationCenter())
+    {
+    }
+
+    public DashboardViewModel(IReadOnlyList<NavigationEntry> entries, string initialActionId, NotificationCenter notifications)
     {
         Entries = entries;
+        _notifications = notifications;
 
         var commands = new Dictionary<string, ICommand>(StringComparer.Ordinal);
         foreach (var entry in entries)
@@ -34,6 +43,8 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public IReadOnlyDictionary<string, ICommand> CommandsByActionId { get; }
 
+    public ObservableCollection<Notification> Notifications => _notifications.Items;
+
     [ObservableProperty]
     public partial ObservableObject? ActivePage { get; private set; }
 
@@ -47,6 +58,9 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         ActivateCore(entry);
     }
+
+    [RelayCommand]
+    private void DismissNotification(Notification notification) => _notifications.Dismiss(notification);
 
     private void OnEntryPropertyChanged(NavigationEntry entry, PropertyChangedEventArgs args)
     {

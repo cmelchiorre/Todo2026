@@ -68,6 +68,61 @@ public sealed class SettingsFileTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    [DataRow("", "empty", DisplayName = "empty file")]
+    [DataRow("  \n\t ", "empty", DisplayName = "whitespace only")]
+    [DataRow("dataPath:\n", "missing or empty", DisplayName = "dataPath without value")]
+    [DataRow("dataPath: Data\nlanguage: en\n", "understands", DisplayName = "unknown key")]
+    [DataRow("dataPath: \"bad\\x01name\"\n", "characters", DisplayName = "character Windows forbids")]
+    [DataRow("dataPath: '\\\\.\\C:\\x'\n", "device", DisplayName = "device path")]
+    [DataRow("dataPath: 'C:\\CON\\data'\n", "reserved", DisplayName = "reserved device name")]
+    [DataRow("dataPath: '\\foo'\n", "not fully qualified", DisplayName = "rooted but not fully qualified")]
+    public void Load_InvalidVariant_IsInvalid_WithAPlainProblem(string content, string problemFragment)
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("settings.yaml");
+        File.WriteAllText(path, content, new UTF8Encoding(false));
+
+        var result = SettingsFile.Load(path);
+
+        Assert.AreEqual(SettingsLoadStatus.Invalid, result.Status);
+        StringAssert.Contains(result.Problem!, problemFragment);
+        Assert.IsFalse(result.Problem!.Contains("Exception", StringComparison.Ordinal));
+        Assert.IsFalse(result.Problem.Contains('!'));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Load_ByteOrderMark_IsValid()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("settings.yaml");
+        File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("dataPath: Data\n")]);
+
+        var result = SettingsFile.Load(path);
+
+        Assert.AreEqual(SettingsLoadStatus.Valid, result.Status);
+        Assert.AreEqual("Data", result.StoredDataPath);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Load_LockedByAnotherProgram_IsUnreadable_AndFileIsUntouched()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("settings.yaml");
+        File.WriteAllText(path, "dataPath: Data\n", new UTF8Encoding(false));
+        var before = File.ReadAllBytes(path);
+
+        SettingsLoadResult result;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = SettingsFile.Load(path);
+        }
+
+        Assert.AreEqual(SettingsLoadStatus.Unreadable, result.Status);
+        StringAssert.Contains(result.Problem!, "another program");
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void CreateNew_WritesDataPathLine_AndNeverOverwrites()
     {
         using var folder = new TempFolder();
