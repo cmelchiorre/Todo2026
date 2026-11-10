@@ -1,0 +1,52 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-11-10T09:02:39.009Z",
+  "phase": "01",
+  "phase_name": "Walking Skeleton",
+  "phase_dir": ".planning/phases/01-walking-skeleton",
+  "plan": 1,
+  "task": 2,
+  "total_tasks": 3,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "Install the .NET 10 SDK (checkpoint:human-action, blocking-human)", "status": "done", "commit": "none (no files changed)"},
+    {"id": 2, "name": "Tracer: SAC probe, solution scaffold, publish, launch", "status": "in_progress", "progress": "All Task 2 files written and acceptance greps pass; build 0 warnings/0 errors; publish + smoke Launch PASSED. Blocked at verification: SAC blocked rebuilt Todo2026.Tests.dll (0x800711C7). NOT committed."}
+  ],
+  "remaining_tasks": [
+    {"id": 2, "name": "Re-run dotnet test, then commit Task 2 files", "status": "not_started"},
+    {"id": 3, "name": "Task 3 of 01-01-PLAN.md", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "Smart App Control blocked a freshly rebuilt test assembly (non-deterministic per-binary reputation check)", "type": "human_action", "workaround": "USER chose option (a): turn SAC off. Registry VerifiedAndReputablePolicyState read 0 (off) at 2026-11-10T09:02Z. Resolved pending test re-run."}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {"decision": "SAC checkpoint resolved with option (a): USER turned Smart App Control off", "rationale": "SAC blocks locally built binaries non-deterministically and has no exclusion list; standard developer setup. Re-enable path per Microsoft FAQ is uncertain because optional diagnostic data is off (AllowTelemetry=1). Record this in 01-01-SUMMARY.md with the per-binary SAC table.", "phase": "01"},
+    {"decision": "Executors run sequentially (no worktree isolation) in sessions opened as C:\\projects\\Todo26", "rationale": "Harness refused isolation worktree: cwd spelled C:\\projects but git reports C:/Projects (case mismatch). Opening the folder as C:\\Projects\\Todo26 may restore parallel worktrees.", "phase": "01"},
+    {"decision": "Task 1 checkpoint presented by orchestrator without spawning an executor", "rationale": "SDK absence verified directly; spawning an executor only to return the same checkpoint was wasteful.", "phase": "01"}
+  ],
+  "uncommitted_files": [
+    " M .gitignore",
+    "?? Directory.Build.props",
+    "?? Directory.Packages.props",
+    "?? Todo2026.slnx",
+    "?? global.json",
+    "?? scripts/publish.ps1",
+    "?? scripts/smoke-phase1.ps1",
+    "?? src/Todo2026.App/App.xaml",
+    "?? src/Todo2026.App/App.xaml.cs",
+    "?? src/Todo2026.App/AssemblyInfo.cs",
+    "?? src/Todo2026.App/Todo2026.App.csproj",
+    "?? src/Todo2026.App/Views/MainWindow.xaml",
+    "?? src/Todo2026.App/Views/MainWindow.xaml.cs",
+    "?? src/Todo2026.App/app.manifest",
+    "?? src/Todo2026.Core/Todo2026.Core.csproj",
+    "?? tests/Todo2026.Tests/MSTestSettings.cs",
+    "?? tests/Todo2026.Tests/ProjectSettingsTests.cs",
+    "?? tests/Todo2026.Tests/Support/RepoRoot.cs",
+    "?? tests/Todo2026.Tests/Todo2026.Tests.csproj"
+  ],
+  "next_action": "Verify SAC is off (VerifiedAndReputablePolicyState == 0), then run /gsd-execute-phase 1 and dispatch a CONTINUATION executor for 01-01 resuming at Task 2 verification (dotnet test), with Task 1 done and user_response 'a - SAC turned off'.",
+  "context_notes": "Plan commit ledger .git/gsd-plan-head-before-01-01 = f3c50bc. Do NOT delete or reset the uncommitted Task 2 files. SDK output is Italian-localized ('Compilazione completata', 'Superato!'). WPF SDK drops System.IO from implicit usings. dotnet may need absolute path /c/Program Files/dotnet/dotnet.exe in shells started before install."
+}
