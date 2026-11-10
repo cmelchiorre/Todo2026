@@ -2,6 +2,7 @@ using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
 using Todo2026.Tests.Support;
@@ -32,5 +33,48 @@ public sealed class CompositionRootTests
         {
             startup.Database?.Dispose();
         }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_ResolvesDashboardStartingOnBacklog()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+
+            Assert.IsTrue(dashboard.Entries.All(entry => entry.IsEnabled));
+            Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage);
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Unavailable_ResolvesDashboardOnSettings_WithBacklogAndArchiveDisabled_AndNoLiteDatabase()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        var missing = baseDirectory.Combine("gone");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, missing).Outcome);
+        var startup = new StartupCoordinator(locator, baseDirectory.Path).Run();
+        Assert.AreEqual(StoreStatus.Unavailable, startup.Status);
+
+        using var provider = CompositionRoot.Build(startup);
+
+        var dashboard = provider.GetRequiredService<DashboardViewModel>();
+        var byId = dashboard.Entries.ToDictionary(entry => entry.ActionId);
+        Assert.IsFalse(byId[ActionRegistry.DashboardShowBacklog.Id].IsEnabled);
+        Assert.IsFalse(byId[ActionRegistry.DashboardShowArchive.Id].IsEnabled);
+        Assert.IsTrue(byId[ActionRegistry.DashboardShowSetting.Id].IsEnabled);
+        Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage);
+        Assert.IsNull(provider.GetService<LiteDatabase>());
     }
 }

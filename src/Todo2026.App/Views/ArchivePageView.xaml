@@ -1,0 +1,10 @@
+<UserControl x:Class="Todo2026.App.Views.ArchivePageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="Page.Archive">
+  <StackPanel>
+    <TextBlock Text="Archive"
+               Style="{StaticResource Style.Text.Title}"
+               Margin="{StaticResource Margin.StackItem}" />
+  </StackPanel>
+</UserControl>

@@ -1,7 +1,9 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
+using Todo2026.Core.Actions;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
 
@@ -15,21 +17,36 @@ public static class CompositionRoot
         var services = new ServiceCollection();
         services.AddSingleton(startup);
 
-        if (startup.Status == StoreStatus.Ready && startup.Database is not null)
+        var ready = startup.Status == StoreStatus.Ready && startup.Database is not null;
+        if (ready)
         {
-            services.AddSingleton<LiteDatabase>(startup.Database);
+            services.AddSingleton<LiteDatabase>(startup.Database!);
             services.AddSingleton<BacklogRepository>();
             services.AddTransient<BacklogPageViewModel>();
         }
 
+        services.AddTransient<ArchivePageViewModel>();
+        services.AddTransient<SettingsPageViewModel>();
+
+        // Page factories live here only (no service locator in view models). Unavailable entries carry no factory.
         services.AddSingleton(provider =>
         {
-            var window = new MainWindow();
-            window.DataContext = startup.Status == StoreStatus.Ready
-                ? provider.GetRequiredService<BacklogPageViewModel>()
-                : null;
-            return window;
+            Func<ObservableObject>? backlogPage = ready ? () => provider.GetRequiredService<BacklogPageViewModel>() : null;
+            Func<ObservableObject>? archivePage = ready ? () => provider.GetRequiredService<ArchivePageViewModel>() : null;
+
+            var entries = new List<NavigationEntry>
+            {
+                new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", ready, backlogPage),
+                new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", ready, archivePage),
+                new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true,
+                    () => provider.GetRequiredService<SettingsPageViewModel>()),
+            };
+
+            var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
+            return new DashboardViewModel(entries, initial);
         });
+
+        services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));
 
         return services.BuildServiceProvider(new ServiceProviderOptions
         {

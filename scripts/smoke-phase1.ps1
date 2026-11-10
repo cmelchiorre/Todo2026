@@ -179,6 +179,106 @@ $Scenarios['SecondRun'] = {
     }
 }
 
+function Get-IsSelected {
+    param($Element)
+    return [bool]$Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+}
+
+function Select-Element {
+    param($Element)
+    $Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+}
+
+function Get-PixelColor {
+    # Captures the window with PrintWindow (full content) and returns the pixel at a client point
+    # (clientX from the left, clientFromBottom from the bottom edge of the client area).
+    param($Process, [int]$ClientX, [int]$ClientFromBottom)
+    if (-not ('WinCapture' -as [type])) {
+        Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+public static class WinCapture {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
+    public static Color PixelAt(IntPtr hwnd, int clientX, int clientFromBottom) {
+        RECT windowRect; GetWindowRect(hwnd, out windowRect);
+        RECT clientRect; GetClientRect(hwnd, out clientRect);
+        POINT origin = new POINT(); ClientToScreen(hwnd, ref origin);
+        int width = windowRect.Right - windowRect.Left;
+        int height = windowRect.Bottom - windowRect.Top;
+        int offsetX = origin.X - windowRect.Left;
+        int offsetY = origin.Y - windowRect.Top;
+        using (Bitmap bitmap = new Bitmap(width, height)) {
+            using (Graphics graphics = Graphics.FromImage(bitmap)) {
+                IntPtr hdc = graphics.GetHdc();
+                try { PrintWindow(hwnd, hdc, 2); } finally { graphics.ReleaseHdc(hdc); }
+            }
+            int clientY = (clientRect.Bottom - clientRect.Top) - clientFromBottom;
+            return bitmap.GetPixel(offsetX + clientX, offsetY + clientY);
+        }
+    }
+}
+'@
+    }
+    return [WinCapture]::PixelAt($Process.MainWindowHandle, $ClientX, $ClientFromBottom)
+}
+
+$Scenarios['Navigation'] = {
+    param($Sandbox)
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog'))) {
+            throw 'Nav.Backlog is not selected after a normal start'
+        }
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+
+        Select-Element (Find-ByAutomationId -Process $process -AutomationId 'Nav.Archive')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Archive')
+        if (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')) {
+            throw 'Nav.Backlog is still selected after Nav.Archive was selected'
+        }
+
+        Select-Element (Find-ByAutomationId -Process $process -AutomationId 'Nav.Settings')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Settings')
+        $dataPathField = Find-ByAutomationId -Process $process -AutomationId 'Settings.DataPath'
+        $shown = $dataPathField.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        if ($shown -ne $Sandbox.DataPath) {
+            throw "the Data Path field shows '$shown', expected '$($Sandbox.DataPath)'"
+        }
+
+        Select-Element (Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['Theme'] = {
+    param($Sandbox)
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')
+        Start-Sleep -Milliseconds 500
+        # 16 px from the left and 16 px above the bottom edge: the window background, outside the menu column.
+        $pixel = Get-PixelColor -Process $process -ClientX 16 -ClientFromBottom 16
+        $hex = '#{0:X2}{1:X2}{2:X2}' -f $pixel.R, $pixel.G, $pixel.B
+        if ([math]::Abs($pixel.R - 0xEE) -gt 3 -or [math]::Abs($pixel.G - 0xF2) -gt 3 -or [math]::Abs($pixel.B - 0xFC) -gt 3) {
+            throw "the window background pixel is $hex, expected #EEF2FC"
+        }
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
 # --- Runner -----------------------------------------------------------------
 
 if ($Scenario -eq 'All') {

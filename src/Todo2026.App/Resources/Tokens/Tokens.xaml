@@ -61,6 +61,7 @@
   <Thickness x:Key="Inset.Control">16,8</Thickness>
   <Thickness x:Key="Margin.StackItem">0,0,0,16</Thickness>
   <Thickness x:Key="Margin.StackItemSmall">0,0,0,8</Thickness>
+  <Thickness x:Key="Margin.IconGap">8,0,0,0</Thickness>
 
   <!-- Sizes, strokes, opacity -->
   <sys:Double x:Key="Size.Icon">24</sys:Double>

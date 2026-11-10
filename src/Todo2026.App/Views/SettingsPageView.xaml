@@ -1,0 +1,15 @@
+<UserControl x:Class="Todo2026.App.Views.SettingsPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="Page.Settings">
+  <StackPanel>
+    <TextBlock Text="Settings"
+               Style="{StaticResource Style.Text.Title}"
+               Margin="{StaticResource Margin.StackItem}" />
+    <TextBox AutomationProperties.AutomationId="Settings.DataPath"
+             AutomationProperties.Name="Data Path"
+             ToolTip="Data Path"
+             Style="{StaticResource Style.Input.ReadOnly}"
+             Text="{Binding DataPath, Mode=OneWay}" />
+  </StackPanel>
+</UserControl>
