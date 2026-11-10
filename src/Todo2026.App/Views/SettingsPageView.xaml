@@ -6,10 +6,25 @@
     <TextBlock Text="Settings"
                Style="{StaticResource Style.Text.Title}"
                Margin="{StaticResource Margin.StackItem}" />
+
     <TextBox AutomationProperties.AutomationId="Settings.DataPath"
              AutomationProperties.Name="Data Path"
              ToolTip="Data Path"
              Style="{StaticResource Style.Input.ReadOnly}"
              Text="{Binding DataPath, Mode=OneWay}" />
+
+    <!-- The automation id sits on the heading: a Border has no automation peer, so it would not be visible to UI Automation. -->
+    <Border Style="{StaticResource Style.Banner}"
+            Visibility="{Binding IsDataPathUnavailable, Converter={StaticResource Converter.BoolToVisibility}}">
+      <StackPanel>
+        <TextBlock AutomationProperties.AutomationId="Settings.DataPathStatus"
+                   Text="The Data Path is unavailable"
+                   Style="{StaticResource Style.Text.Subtitle}" />
+        <TextBlock Text="{Binding UnavailableCause}"
+                   Style="{StaticResource Style.Text.Body}" />
+        <TextBlock Text="{Binding RecoveryHint}"
+                   Style="{StaticResource Style.Text.Secondary}" />
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

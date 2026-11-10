@@ -77,4 +77,26 @@ public sealed class CompositionRootTests
         Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage);
         Assert.IsNull(provider.GetService<LiteDatabase>());
     }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Unavailable_BacklogAndArchiveShortcutsCannotExecute_SettingsIsActive()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        var missing = baseDirectory.Combine("gone");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, missing).Outcome);
+        var startup = new StartupCoordinator(locator, baseDirectory.Path).Run();
+
+        using var provider = CompositionRoot.Build(startup);
+
+        var dashboard = provider.GetRequiredService<DashboardViewModel>();
+        Assert.IsFalse(dashboard.CommandsByActionId[ActionRegistry.DashboardShowBacklog.Id].CanExecute(null));
+        Assert.IsFalse(dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].CanExecute(null));
+        Assert.IsTrue(dashboard.CommandsByActionId[ActionRegistry.DashboardShowSetting.Id].CanExecute(null));
+        var settings = dashboard.ActivePage as SettingsPageViewModel;
+        Assert.IsNotNull(settings);
+        Assert.IsFalse(settings.IsDataPathAvailable);
+        Assert.IsTrue(settings.IsDataPathUnavailable);
+    }
 }

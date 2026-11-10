@@ -337,10 +337,62 @@ $Scenarios['InvalidSettings'] = {
     }
 }
 
+$Scenarios['Unavailable'] = {
+    param($Sandbox)
+    $missing = Join-Path $Sandbox.Root 'missing'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $Sandbox.SettingsFile) -Force | Out-Null
+    # The absolute path is quoted, so its backslashes and colon are read literally.
+    [System.IO.File]::WriteAllText($Sandbox.SettingsFile, "dataPath: '$missing'`n", (New-Object System.Text.UTF8Encoding($false)))
+    $settingsBefore = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        $backlog = Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog'
+        $archive = Find-ByAutomationId -Process $process -AutomationId 'Nav.Archive'
+        $settings = Find-ByAutomationId -Process $process -AutomationId 'Nav.Settings'
+        if ($backlog.Current.IsEnabled) { throw 'Nav.Backlog is enabled while the Data Path is unavailable' }
+        if ($archive.Current.IsEnabled) { throw 'Nav.Archive is enabled while the Data Path is unavailable' }
+        if (-not $settings.Current.IsEnabled) { throw 'Nav.Settings is disabled' }
+        if (-not (Get-IsSelected $settings)) { throw 'Nav.Settings is not the active entry' }
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Settings')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Settings.DataPathStatus')
+
+        $title = Find-ByAutomationId -Process $process -AutomationId 'Banner.Title'
+        if ($title.Current.Name -ne 'Data Path unavailable') {
+            throw "banner title was '$($title.Current.Name)'"
+        }
+        $detail = Find-ByAutomationId -Process $process -AutomationId 'Banner.Detail'
+        if ($detail.Current.Name -notlike "*$missing*") {
+            throw "banner detail does not name the missing folder: '$($detail.Current.Name)'"
+        }
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+
+    if (Test-Path -LiteralPath $missing) { throw 'the missing Data Path folder was created' }
+    if (Test-Path -LiteralPath $Sandbox.DataPath) { throw 'the default Data Path was created' }
+    $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+    if ($settingsBefore -ne $settingsAfter) { throw 'settings.yaml changed' }
+}
+
 # --- Runner -----------------------------------------------------------------
 
 if ($Scenario -eq 'All') {
+    # Each scenario runs in its own PowerShell process. In one shared process, UI Automation calls made by an
+    # earlier scenario left the next window capture black (see the Theme scenario).
     $names = @($Scenarios.Keys)
+    foreach ($name in $names) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ExeDir $ExeDir -Scenario $name
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "FAIL ${name}: the scenario exited with code $LASTEXITCODE (its output is above)"
+            exit 1
+        }
+    }
+    Write-Host ('Scenarios run: ' + ($names -join ', '))
+    Write-Host 'SMOKE PASSED'
+    exit 0
 }
 elseif ($Scenarios.Contains($Scenario)) {
     $names = @($Scenario)
@@ -366,5 +418,6 @@ foreach ($name in $names) {
     }
 }
 
+Write-Host ('Scenarios run: ' + ($names -join ', '))
 Write-Host 'SMOKE PASSED'
 exit 0

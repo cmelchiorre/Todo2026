@@ -57,18 +57,24 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
         {
             dataPath = DataPathResolver.Resolve(storedDataPath, baseDirectory);
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            return Unavailable(settingsPath, storedDataPath, Path.Combine(baseDirectory, storedDataPath), isFirstRun, notices, ex.Message);
+            return Unavailable(settingsPath, storedDataPath, Path.Combine(baseDirectory, storedDataPath), isFirstRun, notices, StoreFailure.InvalidPath);
         }
-        catch (NotSupportedException ex)
+        catch (NotSupportedException)
         {
-            return Unavailable(settingsPath, storedDataPath, Path.Combine(baseDirectory, storedDataPath), isFirstRun, notices, ex.Message);
+            return Unavailable(settingsPath, storedDataPath, Path.Combine(baseDirectory, storedDataPath), isFirstRun, notices, StoreFailure.InvalidPath);
         }
 
         // Only the default path, and only in a first run or a session with unusable settings, may be created (DC-07).
         var mayCreateFolder = isFirstRun || !settingsAreValid;
         var store = StoreFile.OpenOrCreate(dataPath, mayCreateFolder);
+        if (!store.IsReady)
+        {
+            notices.Add(new StartupNotice(
+                "Data Path unavailable",
+                $"{dataPath}: {store.UnavailableCause} Backlog and Archive stay unavailable until the Data Path can be read; the SETTINGS PAGE shows what to do."));
+        }
 
         return new StartupResult
         {
@@ -103,8 +109,12 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
         string dataPath,
         bool isFirstRun,
         List<StartupNotice> notices,
-        string cause) =>
-        new()
+        string cause)
+    {
+        notices.Add(new StartupNotice(
+            "Data Path unavailable",
+            $"{dataPath}: {cause} Backlog and Archive stay unavailable until the Data Path can be read; the SETTINGS PAGE shows what to do."));
+        return new()
         {
             SettingsFilePath = settingsPath,
             StoredDataPath = storedDataPath,
@@ -115,4 +125,5 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
             UnavailableCause = cause,
             Notices = notices,
         };
+    }
 }

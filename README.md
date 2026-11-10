@@ -38,3 +38,18 @@ Copies the published output into a temp sandbox and drives the real window with 
 
 - Settings are stored in `%APPDATA%\Todo2026\settings.yaml`. They hold only the Data Path.
 - The default Data Path is the `Data` folder next to `Todo2026.exe`. Put the application in a folder you can write to, not under `Program Files`.
+
+## If the Data Path is unavailable
+
+When the folder that holds your data cannot be used, Todo2026 shows a "Data Path unavailable" notice that names the folder and the cause. It then opens on the SETTINGS PAGE, which shows the cause and how to recover. The BACKLOG and ARCHIVE entries stay disabled until the data can be read. Nothing is created, changed or deleted on the way.
+
+To recover, do one of these, then restart Todo2026:
+
+- Reconnect the drive, or restore the folder.
+- Or set `dataPath` in `%APPDATA%\Todo2026\settings.yaml` to another folder you can write to, for example `dataPath: 'D:\Todo2026\Data'`.
+
+Changing the Data Path from inside the app arrives in a later version.
+
+## Where to put Todo2026
+
+Put the application in a folder you can write to. The default Data Path is the `Data` folder next to `Todo2026.exe`, so the application folder must be writable. Avoid cloud-synced folders for the Data Path: sync clients can lock the data file while Todo2026 is running.

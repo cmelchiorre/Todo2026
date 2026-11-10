@@ -47,26 +47,28 @@ public static class StoreFile
         database.UserVersion = SchemaVersion;
     }
 
+    // Nothing is created before the decision to create is made (research Pitfall 2).
     public static StoreOpenResult OpenOrCreate(string dataPath, bool mayCreateFolder)
     {
         if (!Directory.Exists(dataPath))
         {
+            if (File.Exists(dataPath))
+            {
+                return StoreOpenResult.Unavailable(StoreFailure.NotAFolder);
+            }
+
             if (!mayCreateFolder)
             {
-                return StoreOpenResult.Unavailable("The folder does not exist; the drive may be disconnected or the folder removed.");
+                return StoreOpenResult.Unavailable(StoreFailure.FolderMissing);
             }
 
             try
             {
                 Directory.CreateDirectory(dataPath);
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                return StoreOpenResult.Unavailable(ex.Message);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return StoreOpenResult.Unavailable(ex.Message);
+                return StoreOpenResult.Unavailable(StoreFailure.CannotCreate + " " + StoreFailure.Describe(ex));
             }
         }
 
@@ -81,7 +83,7 @@ public static class StoreFile
             if (version > SchemaVersion)
             {
                 database.Dispose();
-                return StoreOpenResult.Unavailable("The data was created by a newer version of Todo2026.");
+                return StoreOpenResult.Unavailable(StoreFailure.NewerVersion);
             }
 
             if (version == SchemaVersion)
@@ -90,20 +92,19 @@ public static class StoreFile
             }
 
             // UserVersion 0: either a fresh file or an interrupted creation.
-            var hasCollections = database.GetCollectionNames().Any();
-            if (hasCollections)
+            if (database.GetCollectionNames().Any())
             {
                 database.Dispose();
-                return StoreOpenResult.Unavailable("The file is not a Todo2026 data file.");
+                return StoreOpenResult.Unavailable(StoreFailure.Damaged);
             }
 
             InitializeNew(database);
             return StoreOpenResult.Ready(database, created: !existed);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LiteException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             database?.Dispose();
-            return StoreOpenResult.Unavailable(ex.Message);
+            return StoreOpenResult.Unavailable(StoreFailure.DescribeOpen(ex));
         }
     }
 }
