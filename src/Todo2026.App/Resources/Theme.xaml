@@ -1,0 +1,12 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Single merge point for tokens, icons and styles. Order matters: tokens first, then icons, then styles. -->
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Tokens.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Icons.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Window.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Text.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Icon.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Converters.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

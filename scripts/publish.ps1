@@ -17,7 +17,8 @@ $expectedFiles = @(
     'CommunityToolkit.Mvvm.dll',
     'coreclr.dll',
     'hostfxr.dll',
-    'PresentationFramework.dll'
+    'PresentationFramework.dll',
+    'LICENSE-Inter.txt'
 )
 
 function Fail([string]$reason) {

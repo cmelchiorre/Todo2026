@@ -1,0 +1,88 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    mc:Ignorable="po">
+  <!-- Every value token of the design system (ui-ux-specs §1.1). Views and styles reference these keys only. -->
+
+  <!-- Colors (§1.2) -->
+  <Color x:Key="Color.PageBackground">#EEF2FC</Color>
+  <Color x:Key="Color.Surface">#F9FAFE</Color>
+  <Color x:Key="Color.SurfaceRaised">#FFFFFF</Color>
+  <Color x:Key="Color.Accent">#3F4FA0</Color>
+  <Color x:Key="Color.TextPrimary">#1F2A44</Color>
+  <Color x:Key="Color.TextSecondary">#6B7694</Color>
+  <Color x:Key="Color.Separator">#E3E8F5</Color>
+  <Color x:Key="Color.Pastel.Blue">#E3EBFB</Color>
+  <Color x:Key="Color.Pastel.Lavender">#E9E6F8</Color>
+  <Color x:Key="Color.Pastel.Yellow">#FFF4D6</Color>
+  <Color x:Key="Color.Pastel.Green">#E1F3E6</Color>
+  <Color x:Key="Color.Pastel.Peach">#FDE8DC</Color>
+  <Color x:Key="Color.Shadow">#3C4B82</Color>
+
+  <!-- Brushes: one frozen brush per color except the shadow color -->
+  <SolidColorBrush x:Key="Brush.PageBackground" Color="{StaticResource Color.PageBackground}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Surface" Color="{StaticResource Color.Surface}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.SurfaceRaised" Color="{StaticResource Color.SurfaceRaised}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.TextPrimary" Color="{StaticResource Color.TextPrimary}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.TextSecondary" Color="{StaticResource Color.TextSecondary}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Separator" Color="{StaticResource Color.Separator}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Pastel.Blue" Color="{StaticResource Color.Pastel.Blue}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Pastel.Lavender" Color="{StaticResource Color.Pastel.Lavender}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Pastel.Yellow" Color="{StaticResource Color.Pastel.Yellow}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Pastel.Green" Color="{StaticResource Color.Pastel.Green}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Pastel.Peach" Color="{StaticResource Color.Pastel.Peach}" po:Freeze="True" />
+
+  <!-- Typography (§1.5): Inter embedded, Segoe UI Variable and Segoe UI as fallbacks -->
+  <FontFamily x:Key="FontFamily.Base">/Todo2026;component/Resources/Fonts/#Inter, Segoe UI Variable, Segoe UI</FontFamily>
+  <sys:Double x:Key="FontSize.Title">20</sys:Double>
+  <sys:Double x:Key="FontSize.Subtitle">16</sys:Double>
+  <sys:Double x:Key="FontSize.Body">14</sys:Double>
+  <sys:Double x:Key="FontSize.Secondary">12</sys:Double>
+  <FontWeight x:Key="FontWeight.Title">SemiBold</FontWeight>
+  <FontWeight x:Key="FontWeight.Body">Normal</FontWeight>
+
+  <!-- Radii (§1.3) -->
+  <CornerRadius x:Key="Radius.Container">32</CornerRadius>
+  <CornerRadius x:Key="Radius.Card">16</CornerRadius>
+
+  <!-- Spacing (§1.3): 4 or multiples of 8 -->
+  <sys:Double x:Key="Space.Half">4</sys:Double>
+  <sys:Double x:Key="Space.1">8</sys:Double>
+  <sys:Double x:Key="Space.2">16</sys:Double>
+  <sys:Double x:Key="Space.3">24</sys:Double>
+  <sys:Double x:Key="Space.4">32</sys:Double>
+  <sys:Double x:Key="Space.5">40</sys:Double>
+  <sys:Double x:Key="Space.6">48</sys:Double>
+  <Thickness x:Key="Inset.Page">32</Thickness>
+  <Thickness x:Key="Inset.Panel">24</Thickness>
+  <Thickness x:Key="Inset.Control">16,8</Thickness>
+  <Thickness x:Key="Margin.StackItem">0,0,0,16</Thickness>
+  <Thickness x:Key="Margin.StackItemSmall">0,0,0,8</Thickness>
+
+  <!-- Sizes, strokes, opacity -->
+  <sys:Double x:Key="Size.Icon">24</sys:Double>
+  <sys:Double x:Key="Size.NavWidth">240</sys:Double>
+  <sys:Double x:Key="Size.ButtonHeight">40</sys:Double>
+  <sys:Double x:Key="Size.IconButton">40</sys:Double>
+  <sys:Double x:Key="Stroke.Icon">1.5</sys:Double>
+  <sys:Double x:Key="Stroke.Focus">2</sys:Double>
+  <sys:Double x:Key="Opacity.Muted">0.5</sys:Double>
+  <Thickness x:Key="Border.None">0</Thickness>
+  <Thickness x:Key="Border.Focus">2</Thickness>
+
+  <!-- Soft elevation (§1.4): container and card borders only, never large scrolling surfaces -->
+  <DropShadowEffect x:Key="Effect.Elevation"
+                    Color="{StaticResource Color.Shadow}"
+                    Opacity="0.07"
+                    BlurRadius="40"
+                    ShadowDepth="12"
+                    Direction="270"
+                    po:Freeze="True" />
+
+  <!-- Motion (§1.10): 150-200 ms -->
+  <Duration x:Key="Duration.Fast">0:0:0.15</Duration>
+  <Duration x:Key="Duration.Normal">0:0:0.2</Duration>
+</ResourceDictionary>
