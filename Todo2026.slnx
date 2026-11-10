@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Todo2026.App/Todo2026.App.csproj" />
+    <Project Path="src/Todo2026.Core/Todo2026.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Todo2026.Tests/Todo2026.Tests.csproj" />
+  </Folder>
+</Solution>
