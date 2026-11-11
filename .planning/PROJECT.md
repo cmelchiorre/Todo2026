@@ -64,7 +64,7 @@ Requirements are specified normatively in `.specs/`; the catalog of REQ-IDs live
 | Vertical MVP roadmap with a thin foundation phase | Use cases are end-to-end flows; a working app early validates specs against reality | ✓ Good — Phase 1 skeleton shipped; its verification found a real startup-failure gap early |
 | Domain research skipped at initialization | Stack and behavior already fixed by consolidated specs | — Pending |
 | Startup never repairs, upgrades or relocates data; an unreadable store degrades to the Data Path unavailable flow (SETTINGS active, BACKLOG and ARCHIVE disabled) | Data-integrity constraint; use case Start Application 3b (Phase 1, commit a05a43c) | ✓ Good — reproduced on a running build, data file byte-identical |
-| Smart App Control turned off on the development machine (USER decision, plan 01-01) | It blocked locally built, unsigned test binaries non-deterministically; no exclusion list exists | ⚠️ Revisit — signing is out of Phase 1 scope; a note in `architectural-decisions.md` awaits the USER's confirmation |
+| Smart App Control turned off on the development machine (USER decision, plan 01-01) | It blocked locally built, unsigned test binaries non-deterministically; no exclusion list exists | ⚠️ Revisit — signing is out of scope; the unsigned-executable constraint is recorded in `architectural-decisions.md` v1.12, §1.6 |
 | `NU1900` excluded from warnings-as-errors, `NU1901`–`NU1904` stay errors | The vulnerability feed is unreachable offline | ✓ Good — build policy in `Directory.Build.props` |
 
 ## Evolution

@@ -2,12 +2,12 @@
 id: architectural-decisions
 title: Todo26 Architectural Decisions Document
 status: consolidated     # draft | in-review | consolidated | frozen
-version: 1.11
+version: 1.12
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the technical choices of the project
-last-updated: 2026-11-09
+last-updated: 2026-11-11
 ---
 
 # 0. Document Scope
@@ -88,6 +88,7 @@ The scorer is a single service, with no index and no external library. Its contr
 
 - Not applicable: single-user, offline, local application. Data-at-rest protection relies on Windows file-system permissions.
 - An optional app-level PIN/password lock is out of scope, to be considered for future versions. Do not build it unless explicitly requested; at most leave a marked stub/TODO.
+- The executable is not code-signed. Windows protections that trust only signed or reputable binaries (for example Smart App Control), where enabled, can block it, including freshly built copies. Code signing is out of scope; do not add it unless explicitly requested.
 
 ## 1.7 Guidance for the implementation process
 
