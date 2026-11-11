@@ -46,7 +46,19 @@ The USER delegated these choices to Claude acting as designer and senior develop
 ### Header and toolbar
 - **D-19:** Header row: page title "Backlog", then Undo, Redo and the "New item" button (`Ctrl+N`). A toolbar row beneath holds the "Default order" button with a sort icon (always enabled in Phase 2); Phase 4's filter field will be added to its left, which is the "filtering area" the Action Registry names.
 
+### Decided during planning (research follow-ups)
+Questions raised by `02-RESEARCH.md`; the USER delegated these choices to Claude as developer on 2026-11-11. None needs a spec change.
+
+- **D-20:** Undo/Redo scope follows APP-05, which names three pages. The shortcuts (`Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`) are window-level and work on the BACKLOG, ARCHIVE and SETTINGS pages (not on the ITEM PAGE, which has its own page history in Phase 3). The circular Undo/Redo buttons are one reusable control placed in the header of all three pages (this extends D-15, which placed them on the BACKLOG header). The active view is refreshed after every Undo or Redo.
+- **D-21:** "Default order" on a BACKLOG that is already in default order writes nothing and adds no history step; the button stays enabled.
+- **D-22:** Delete of an ITEM with managed-file LINKs belongs to Phase 5. Phase 2 implements only the no-managed-files path (use case *Delete or Archive ITEM*, 3a.1); the dialog's Delete choice remains the only code path that deletes (STORE-05).
+- **D-23:** Status icon pair (outline Heroicons v2.2.0): SCHEDULED = `clock`, OPEN = `play-circle`. The executor may adjust the pair visually.
+- **D-24:** Expiry of Deadline and Reminder is evaluated when the BACKLOG page is built or refreshed, with no timer; "expired" means the date is today or earlier (`entity-model.md` §1), computed with an injectable `TimeProvider`.
+- **D-25:** Returning from the ITEM PAGE shows the BACKLOG from the top (the page is rebuilt; a newly created ITEM is first).
+- **D-26:** `Esc` is bound by two dialogs on the Backlog prefix, while `ui-ux-specs.md` §2 says a shortcut is unique within its surface. The dialogs are never open together; the Action Registry gives each dialog its own `Surface` value. This is reported to the USER as a minor spec observation (no spec edit was made).
+
 ### Claude's Discretion
+- Follow the patterns in `02-RESEARCH.md` (Patterns 1-11: a Core `BacklogService` with whole-state snapshot steps, a singleton `ChangeHistory`, a `Thumb` grip with an adorner, a reusable dialog host, window-level gated shortcuts, an in-process STA test host) unless the plan shows a concrete reason to differ.
 - The exact icons, chosen from the pinned Heroicons v2.2.0 outline set where one exists (for example plus, undo/redo arrows, sort, calendar, archive box) and a custom 6-dot geometry for the grip, each recorded in `Icons.README.md` with the licence note and covered by the icon bounds test.
 - The drag technique (WPF `DoDragDrop` with an adorner versus mouse capture), the history-step representation (command objects or captured snapshots, as long as a failed persist leaves data and history unchanged), tooltip wording, animation durations within 150-200 ms, and how the BACKLOG list becomes observable (today `BacklogPageViewModel.Items` is a fixed list).
 
