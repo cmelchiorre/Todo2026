@@ -281,6 +281,25 @@ public sealed class StartupCoordinatorTests
         }
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void DegradeToUnavailable_KeepsPathAndCause_AndHasNoDatabase()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        startup.Database!.Dispose();
+
+        var degraded = StartupCoordinator.DegradeToUnavailable(startup, StoreFailure.Damaged);
+
+        Assert.AreEqual(StoreStatus.Unavailable, degraded.Status);
+        Assert.IsNull(degraded.Database);
+        Assert.AreEqual(StoreFailure.Damaged, degraded.UnavailableCause);
+        Assert.AreEqual(startup.DataPath, degraded.DataPath);
+        Assert.AreEqual("Data Path unavailable", degraded.Notices[^1].Title);
+        StringAssert.Contains(degraded.Notices[^1].Detail, StoreFailure.Damaged);
+        StringAssert.Contains(degraded.Notices[^1].Detail, startup.DataPath);
+    }
+
     private static void AssertPlainWording(string text)
     {
         Assert.IsFalse(text.Contains("   at ", StringComparison.Ordinal), text);

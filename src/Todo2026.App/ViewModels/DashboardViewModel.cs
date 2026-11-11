@@ -78,6 +78,9 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private void ActivateCore(NavigationEntry entry)
     {
+        // The page is created first: if its factory throws, the menu and the page stay as they were.
+        var page = entry.CreatePage?.Invoke();
+
         _synchronizing = true;
         try
         {
@@ -91,6 +94,6 @@ public sealed partial class DashboardViewModel : ObservableObject
             _synchronizing = false;
         }
 
-        ActivePage = entry.CreatePage?.Invoke();
+        ActivePage = page;
     }
 }

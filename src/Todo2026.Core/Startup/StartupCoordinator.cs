@@ -89,6 +89,30 @@ public sealed class StartupCoordinator(SettingsLocator locator, string baseDirec
         };
     }
 
+    // A failure after the store opened (for example an unreadable record on the first page) degrades the start to the
+    // unavailable flow (Start APPLICATION 3b): the caller closes the store; the notice names the path and the cause.
+    public static StartupResult DegradeToUnavailable(StartupResult result, string cause)
+    {
+        var notices = new List<StartupNotice>(result.Notices)
+        {
+            new(
+                "Data Path unavailable",
+                $"{result.DataPath}: {cause} Backlog and Archive stay unavailable until the Data Path can be read; the SETTINGS PAGE shows what to do."),
+        };
+
+        return new StartupResult
+        {
+            SettingsFilePath = result.SettingsFilePath,
+            StoredDataPath = result.StoredDataPath,
+            DataPath = result.DataPath,
+            IsFirstRun = result.IsFirstRun,
+            Status = StoreStatus.Unavailable,
+            Database = null,
+            UnavailableCause = cause,
+            Notices = notices,
+        };
+    }
+
     private static (string StoredDataPath, bool Valid) ApplyReloaded(string settingsPath, string defaultDataPath, List<StartupNotice> notices)
     {
         var reloaded = SettingsFile.Load(settingsPath);

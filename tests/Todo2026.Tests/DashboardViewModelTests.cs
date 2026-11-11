@@ -89,6 +89,23 @@ public sealed class DashboardViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void PageFactoryThrows_LeavesTheMenuAndThePageAsTheyWere()
+    {
+        var entries = new List<NavigationEntry>
+        {
+            Entry(ActionRegistry.DashboardShowBacklog),
+            new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", true, () => throw new InvalidOperationException("broken page")),
+        };
+        var viewModel = new DashboardViewModel(entries, ActionRegistry.DashboardShowBacklog.Id);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => viewModel.Activate(entries[1]));
+
+        Assert.IsTrue(entries[0].IsActive);
+        Assert.IsFalse(entries[1].IsActive);
+        Assert.AreEqual(ActionRegistry.DashboardShowBacklog.Id, ((TestPage)viewModel.ActivePage!).ActionId);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void DismissNotificationCommand_RemovesTheNotification()
     {
         var notifications = new NotificationCenter();

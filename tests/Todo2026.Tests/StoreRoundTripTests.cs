@@ -176,6 +176,21 @@ public sealed class StoreRoundTripTests
         Assert.AreEqual(1, tags.GetAll().Count);
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void MalformedRecord_MakesTheFirstPageReadFail_ThatStartupDegradesFrom()
+    {
+        using var folder = new TempFolder();
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
+        {
+            store.Database!.GetCollection(StoreCollections.Items).Insert(
+                new BsonDocument { ["_id"] = Guid.NewGuid(), ["Status"] = "Open", ["CreatedDate"] = "not-a-date" });
+        }
+
+        using var reopened = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false);
+
+        Assert.ThrowsExactly<FormatException>(() => new BacklogRepository(reopened.Database!).GetOrderedBacklog());
+    }
+
     private static Item WithCreated(Item item, DateOnly created)
     {
         item.CreatedDate = created;
