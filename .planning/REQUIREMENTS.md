@@ -9,10 +9,10 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### Application (APP)
 
-- [ ] **APP-01**: User launches the app and sees the BACKLOG PAGE with the persisted data, unchanged and in its stored order (UC *Start APPLICATION*)
-- [ ] **APP-02**: On first run the app creates `settings.yaml` and an empty data store at the default Data Path (resolved from the executable folder) (UC *Start APPLICATION* 2a, 3a)
-- [ ] **APP-03**: If `settings.yaml` is unreadable or invalid, user sees an error and the app runs on the default Data Path without overwriting the file (UC *Start APPLICATION* 2b)
-- [ ] **APP-04**: If the Data Path is unavailable, user sees an error naming the path and cause, lands on the SETTINGS PAGE, and no data is touched (UC *Start APPLICATION* 3b)
+- [x] **APP-01**: User launches the app and sees the BACKLOG PAGE with the persisted data, unchanged and in its stored order (UC *Start APPLICATION*)
+- [x] **APP-02**: On first run the app creates `settings.yaml` and an empty data store at the default Data Path (resolved from the executable folder) (UC *Start APPLICATION* 2a, 3a)
+- [x] **APP-03**: If `settings.yaml` is unreadable or invalid, user sees an error and the app runs on the default Data Path without overwriting the file (UC *Start APPLICATION* 2b)
+- [x] **APP-04**: If the Data Path is unavailable, user sees an error naming the path and cause, lands on the SETTINGS PAGE, and no data is touched (UC *Start APPLICATION* 3b)
 - [ ] **APP-05**: User can undo the last change on the BACKLOG, ARCHIVE and SETTINGS pages (session history, depth at least 20, lost at app close) (UC *Undo Last Change*)
 - [ ] **APP-06**: User can redo the last undone change in the same history (UC *Redo Last Undone Change*)
 - [ ] **APP-07**: Not-undoable changes (Save ITEM, Delete, Change Data Path, Export, Create FILE) empty the history they would contradict (UC *Undo Last Change*, Additional Information)
@@ -20,15 +20,15 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### Dashboard (DASH)
 
-- [ ] **DASH-01**: User navigates between BACKLOG, ARCHIVE and SETTINGS pages from a vertical menu with outline icons and an accent-highlighted active entry (`ui-ux-specs.md` §2.2)
-- [ ] **DASH-02**: User switches pages with `Ctrl+1`, `Ctrl+2`, `Ctrl+3` (`ui-ux-specs.md` §2.2)
+- [x] **DASH-01**: User navigates between BACKLOG, ARCHIVE and SETTINGS pages from a vertical menu with outline icons and an accent-highlighted active entry (`ui-ux-specs.md` §2.2)
+- [x] **DASH-02**: User switches pages with `Ctrl+1`, `Ctrl+2`, `Ctrl+3` (`ui-ux-specs.md` §2.2)
 - [ ] **DASH-03**: The menu and its shortcuts are hidden while the ITEM PAGE is open (`entity-model.md` §4)
-- [ ] **DASH-04**: While the Data Path is unavailable the Backlog and Archive entries are disabled and muted; Settings stays active (`ui-ux-specs.md` §2.2)
+- [x] **DASH-04**: While the Data Path is unavailable the Backlog and Archive entries are disabled and muted; Settings stays active (`ui-ux-specs.md` §2.2)
 
 ### Backlog (BKLG)
 
 - [ ] **BKLG-01**: User sees every OPEN or SCHEDULED ITEM as a card (Title, Description, Tags, Deadline/Reminder expiration, Status as background, Archive/Delete control) in the persisted current ordering (UC *Show BACKLOG PAGE*)
-- [ ] **BKLG-02**: User sees an empty-state message when the BACKLOG has no ITEMs (UC *Show BACKLOG PAGE* 3a)
+- [x] **BKLG-02**: User sees an empty-state message when the BACKLOG has no ITEMs (UC *Show BACKLOG PAGE* 3a)
 - [ ] **BKLG-03**: User can create an ITEM from a capture dialog (Title required, Description optional); it is inserted first with defaults (OPEN, Medium) and opens on the ITEM PAGE (UC *Create New ITEM*)
 - [ ] **BKLG-04**: User can cancel creation, and a blank Title is rejected (UC *Create New ITEM* 3a, 3b)
 - [ ] **BKLG-05**: User can toggle an ITEM between OPEN and SCHEDULED without changing its position (UC *Toggle ITEM Status*)
@@ -94,18 +94,18 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### Storage and reliability (STORE)
 
-- [ ] **STORE-01**: All ITEMs, TAGs with colors and the current ordering persist in one LiteDB file under the Data Path through a single DI-registered database instance (`architectural-decisions.md` §1.4)
-- [ ] **STORE-02**: A failed operation leaves data exactly as before; multi-record changes are transactional (`architectural-decisions.md` §1.1, §1.4)
-- [ ] **STORE-03**: The Data Path can be moved as a whole: managed LINK files use paths relative to it and the default path is relative to the executable folder (`architectural-decisions.md` §1.4)
+- [x] **STORE-01**: All ITEMs, TAGs with colors and the current ordering persist in one LiteDB file under the Data Path through a single DI-registered database instance (`architectural-decisions.md` §1.4)
+- [x] **STORE-02**: A failed operation leaves data exactly as before; multi-record changes are transactional (`architectural-decisions.md` §1.1, §1.4)
+- [x] **STORE-03**: The Data Path can be moved as a whole: managed LINK files use paths relative to it and the default path is relative to the executable folder (`architectural-decisions.md` §1.4)
 - [ ] **STORE-04**: ITEM Contents are stored as XAML of the FlowDocument, with plain text derived for the filter by skipping `Hyperlink` inlines (`architectural-decisions.md` §1.4)
 - [ ] **STORE-05**: Deleting an ITEM, TAG or file is always an explicit choice; the app never silently loses or corrupts data (`requirements.md` §1.4)
 
 ### User interface (UI)
 
-- [ ] **UI-01**: All colors, radii, spacing and font sizes are named design tokens in `ResourceDictionary`; views hardcode none (`ui-ux-specs.md` §1.1)
-- [ ] **UI-02**: The interface follows the soft-modern look: pastel semantic colors, spacing in multiples of 8 DIPs, soft elevation, no heavy borders, 150-200 ms transitions (`ui-ux-specs.md` §1.2-1.4, §1.10)
-- [ ] **UI-03**: Inter is embedded as a resource with Segoe UI Variable / Segoe UI fallback; the type scale is 20/16/14/12 (`ui-ux-specs.md` §1.5)
-- [ ] **UI-04**: Icons are embedded outline vector geometry (Lucide, Phosphor or Heroicons) that takes the text or accent color (`ui-ux-specs.md` §1.6)
+- [x] **UI-01**: All colors, radii, spacing and font sizes are named design tokens in `ResourceDictionary`; views hardcode none (`ui-ux-specs.md` §1.1)
+- [x] **UI-02**: The interface follows the soft-modern look: pastel semantic colors, spacing in multiples of 8 DIPs, soft elevation, no heavy borders, 150-200 ms transitions (`ui-ux-specs.md` §1.2-1.4, §1.10)
+- [x] **UI-03**: Inter is embedded as a resource with Segoe UI Variable / Segoe UI fallback; the type scale is 20/16/14/12 (`ui-ux-specs.md` §1.5)
+- [x] **UI-04**: Icons are embedded outline vector geometry (Lucide, Phosphor or Heroicons) that takes the text or accent color (`ui-ux-specs.md` §1.6)
 - [ ] **UI-05**: TAG badge text uses whichever of `TextPrimary` / `SurfaceRaised` has the higher contrast against the TAG color (`ui-ux-specs.md` §1.2)
 - [ ] **UI-06**: Every `<Action:…>` has the trigger, shortcut and label defined in the Action Registry (`ui-ux-specs.md` §2)
 - [ ] **UI-07**: Every operation is reachable from the keyboard where practical (`requirements.md` §1.4)
@@ -114,7 +114,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 - [ ] **INTEG-01**: Targets open through the OS (default browser, Explorer, associated app) with no hardcoded application (`architectural-decisions.md` §1.5)
 - [ ] **INTEG-02**: Explorer file/folder drag and drop uses the standard Windows file-drop mechanism (`architectural-decisions.md` §1.5)
-- [ ] **INTEG-03**: The app builds as a self-contained `WinExe` on `net10.0-windows` (WPF, C# 14) (`architectural-decisions.md` §1.2)
+- [x] **INTEG-03**: The app builds as a self-contained `WinExe` on `net10.0-windows` (WPF, C# 14) (`architectural-decisions.md` §1.2)
 - [ ] **INTEG-04**: The fuzzy scorer is a single in-house service with named threshold and weight constants (Title > Description >= Contents) (`architectural-decisions.md` §1.4a)
 
 ## v2 Requirements
@@ -139,20 +139,20 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| APP-01 | Phase 1 | Pending |
-| APP-02 | Phase 1 | Pending |
-| APP-03 | Phase 1 | Pending |
-| APP-04 | Phase 1 | Pending |
+| APP-01 | Phase 1 | Complete |
+| APP-02 | Phase 1 | Complete |
+| APP-03 | Phase 1 | Complete |
+| APP-04 | Phase 1 | Complete |
 | APP-05 | Phase 2 | Pending |
 | APP-06 | Phase 2 | Pending |
 | APP-07 | Phase 2 | Pending |
 | APP-08 | Phase 2 | Pending |
-| DASH-01 | Phase 1 | Pending |
-| DASH-02 | Phase 1 | Pending |
+| DASH-01 | Phase 1 | Complete |
+| DASH-02 | Phase 1 | Complete |
 | DASH-03 | Phase 2 | Pending |
-| DASH-04 | Phase 1 | Pending |
+| DASH-04 | Phase 1 | Complete |
 | BKLG-01 | Phase 2 | Pending |
-| BKLG-02 | Phase 1 | Pending |
+| BKLG-02 | Phase 1 | Complete |
 | BKLG-03 | Phase 2 | Pending |
 | BKLG-04 | Phase 2 | Pending |
 | BKLG-05 | Phase 2 | Pending |
@@ -206,21 +206,21 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | SETT-05 | Phase 4 | Pending |
 | SETT-06 | Phase 4 | Pending |
 | SETT-07 | Phase 4 | Pending |
-| STORE-01 | Phase 1 | Pending |
-| STORE-02 | Phase 1 | Pending |
-| STORE-03 | Phase 1 | Pending |
+| STORE-01 | Phase 1 | Complete |
+| STORE-02 | Phase 1 | Complete |
+| STORE-03 | Phase 1 | Complete |
 | STORE-04 | Phase 4 | Pending |
 | STORE-05 | Phase 2 | Pending |
-| UI-01 | Phase 1 | Pending |
-| UI-02 | Phase 1 | Pending |
-| UI-03 | Phase 1 | Pending |
-| UI-04 | Phase 1 | Pending |
+| UI-01 | Phase 1 | Complete |
+| UI-02 | Phase 1 | Complete |
+| UI-03 | Phase 1 | Complete |
+| UI-04 | Phase 1 | Complete |
 | UI-05 | Phase 4 | Pending |
 | UI-06 | Phase 6 | Pending |
 | UI-07 | Phase 6 | Pending |
 | INTEG-01 | Phase 5 | Pending |
 | INTEG-02 | Phase 5 | Pending |
-| INTEG-03 | Phase 1 | Pending |
+| INTEG-03 | Phase 1 | Complete |
 | INTEG-04 | Phase 4 | Pending |
 
 **Coverage:**

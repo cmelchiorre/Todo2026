@@ -3,7 +3,7 @@ status: complete
 phase: 01-walking-skeleton
 source: 01-01-SUMMARY.md, 01-02-SUMMARY.md, 01-03-SUMMARY.md, 01-04-SUMMARY.md, 01-05-SUMMARY.md, 01-06-SUMMARY.md, 01-07-SUMMARY.md
 started: 2026-11-10T11:00:00+01:00
-updated: 2026-11-10T10:05:45.999Z
+updated: 2026-11-11T10:50:20+01:00
 ---
 
 ## Current Test
@@ -47,10 +47,15 @@ expected: With a dataPath pointing at a missing folder, a banner names the path 
 result: pass
 reported: "ok"
 
+### 8. Minimum window size and display scaling (verification: backstop, plan 01-05)
+expected: At the 960x640 minimum window size and at 100, 150 and 200 percent display scaling (and across two monitors with different scaling), the vertical menu shows Backlog, Archive and Settings, each with icon and label, and the page content is not clipped
+result: pass
+reported: "100% ok, 150% ok, 200% ok on a 2560x1600 display; two monitors with different scaling: layout redraws crisply, nothing clipped. Menu shows three entries with icon and label, no label cut off." Limitation: the Debug build was launched with settings.yaml `dataPath: Data` resolved against the Debug build folder, which has no Data folder, so the app was in the Data Path unavailable state (by design, DC-07: a folder is created only on a first run). Backlog and Archive were greyed out, so only the menu, the unavailable banner and the Settings page were exercised at each scale; the Backlog and Archive pages were not.
+
 ## Summary
 
-total: 7
-passed: 7
+total: 8
+passed: 8
 issues: 0
 pending: 0
 skipped: 0

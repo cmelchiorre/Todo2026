@@ -14,7 +14,7 @@ The specs in `.specs/` are normative; the use cases are the acceptance criteria.
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Walking Skeleton** - Self-contained app that starts, resolves its Data Path, opens LiteDB and shows the styled DASHBOARD with navigation, including first-run and failure paths
+- [x] **Phase 1: Walking Skeleton** - Self-contained app that starts, resolves its Data Path, opens LiteDB and shows the styled DASHBOARD with navigation, including first-run and failure paths (completed 2026-11-11)
 - [ ] **Phase 2: Backlog Core** - Create, show, toggle, archive/delete and order ITEMs on the BACKLOG, with session-level undo/redo
 - [ ] **Phase 3: ITEM Page Core** - Edit Title, Description, Priority, Deadline and Reminder in an unsaved draft with Save, Close and page-level undo/redo
 - [ ] **Phase 4: Rich Contents, TAGs & Filter** - Rich-text Contents with embedded links, colored TAGs (ITEM PAGE and SETTINGS PAGE) and the fuzzy text/#tag BACKLOG filter
@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. If `settings.yaml` is unreadable or invalid, the USER sees an error notification and the app runs on the default Data Path without overwriting the file.
   4. If the Data Path is unavailable, the USER sees an error naming the path and the cause and lands on the SETTINGS PAGE; the Backlog and Archive entries are disabled and muted, Settings stays active, and no data is created, modified or deleted; a store operation that fails midway leaves the data exactly as before (no partial state).
   5. Every screen looks like the soft-modern style: Inter renders (Segoe UI Variable / Segoe UI as fallback) on the 20/16/14/12 type scale, icons are embedded outline vectors that take the text or accent color, and all colors, radii, spacing and font sizes come from named design tokens in `ResourceDictionary` (no hardcoded values in views).
-**Plans**: 7/7 plans executed
+**Plans**: 7/7 plans complete
 
 Plans:
 - [x] 01-01-PLAN.md — Toolchain (.NET 10 SDK, Smart App Control probe) and runnable self-contained shell: scaffold, build policy, publish and smoke scripts (wave 1)
@@ -141,7 +141,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Walking Skeleton | 7/7 | In Progress | - |
+| 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
 | 2. Backlog Core | 0/TBD | Not started | - |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
