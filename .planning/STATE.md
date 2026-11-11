@@ -20,10 +20,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-09)
+See: .planning/PROJECT.md (updated 2026-11-11)
 
 **Core value:** An ITEM is only useful if it connects to the rest of the USER's work: files, folders, web pages and emails (Outlook) can be attached as links by drag and drop and opened with one click.
-**Current focus:** Phase 01 — Walking Skeleton
+**Current focus:** Phase 2 — Backlog Core
 
 ## Current Position
 
@@ -64,6 +64,9 @@ Recent decisions affecting current work:
 - [Roadmap]: APP-05..08 (Undo/Redo) are owned by Phase 2, where the first undoable changes exist; later phases wire their own history steps/clauses (see ROADMAP.md Cross-Cutting Conventions)
 - [Roadmap]: UI-06/UI-07 (Action Registry, keyboard access) are owned by Phase 6 as the end-to-end conformance check; the mechanism is built in Phase 1
 - [Roadmap]: Phase 2 includes a minimal ITEM PAGE host (navigation target for Create/Open); full editing lands in Phase 3
+- [Phase 1]: A store that fails to read at startup (damaged, foreign, newer, malformed record, locked) degrades to the Data Path unavailable flow: SETTINGS active, BACKLOG and ARCHIVE disabled, nothing written, lock released (commit a05a43c)
+- [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
+- [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
 
 ### Pending Todos
 
@@ -73,6 +76,12 @@ None yet.
 
 - [Spec] `ui-ux-specs.md` §1.11 lists the editable ITEM PAGE top bar as "close, Priority, Deadline, Reminder, Undo, Save" (no Redo), while §2.1 puts Redo next to Undo on every page where a history applies and REQUIREMENTS ITEM-22 includes Redo. Raise as a decision request before Phase 3 planning; ROADMAP follows ITEM-22 (with Redo).
 - [Phase 1] Until Change Data Path ships in Phase 6, the SETTINGS PAGE only displays the Data Path; recovery from an unavailable Data Path (APP-04) is by fixing the folder/drive and restarting the app.
+- [Phase 1, open, non-blocking] Review warnings WR-02..WR-05 (01-REVIEW.md). WR-02 is also security threat T-1-26 (low): the unhandled-UI-exception notice shows raw `Exception.Message` (`App.xaml.cs`); the USER has not yet decided to fix it or accept it as a risk. A fix to covered files makes the Phase 1 verification report stale, so batch it with Phase 2 code.
+- [Phase 1, hardening candidates] 01-SECURITY.md Auditor Notes W1 (device-path prefixes `//./`, `\\./`, `//?/`, `\??\` pass the validator) and W2 (folder creation does not also require the default stored path in the first-run race).
+- [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist audit (`/gsd-validate-phase 1`) was not completed, and `/gsd-ui-review 1` was not run (no UI-SPEC.md). Both are advisory.
+- [Phase 1, spec] The SAC finding (01-01-SUMMARY) is a candidate note for `architectural-decisions.md`; per CLAUDE.md it needs a decision request with a diff and the USER's confirmation before it is recorded.
+- [Phase 1, observation] The default stored Data Path `Data` is relative and resolves against the executable's folder, while `settings.yaml` lives in `%APPDATA%`. A different build folder (Debug vs publish) with the same settings file shows "Data Path unavailable" (by design, DC-07). Decide whether that is acceptable or a spec question.
+- [Phase 1] Scaling check (UAT 8) ran in the unavailable state: the menu and Settings page were checked at 100/150/200%, the Backlog and Archive pages were not.
 - [Phase 4] Heaviest phase (17 requirements: tag bar, rich-text editor, TAG CRUD, fuzzy scorer, filter). If planning shows it is too large, split it with `/gsd-phase --insert` rather than compressing.
 - [Phase 5/6] Libraries not fixed by the specs: Outlook email conversion (Phase 5) and DOCX generation (Phase 6). Choose during planning, then record in `architectural-decisions.md` after the USER confirms.
 
@@ -86,6 +95,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-10
-Stopped at: Phase 01 complete, ready to plan Phase 2
-Resume file: .planning/HANDOFF.json (delete after resumption is complete)
+Last session: 2026-11-11
+Stopped at: Phase 01 complete (verified passed, UAT 8/8, security threats_open 0), ready to plan Phase 2
+Resume file: None

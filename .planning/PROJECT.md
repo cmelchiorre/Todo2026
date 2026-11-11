@@ -12,7 +12,8 @@ An ITEM is only useful if it connects to the rest of the USER's work: files, fol
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Launch to a styled DASHBOARD with navigation to BACKLOG, ARCHIVE and SETTINGS through the Action Registry (APP-01, DASH-01, DASH-02, DASH-04, UI-01..UI-04) — Phase 1
+- ✓ Persistent store: `settings.yaml` Data Path, LiteDB single file, first-run creation, and the unavailable-Data-Path failure paths that never repair, upgrade or relocate data (APP-02..APP-04, STORE-01..STORE-03, BKLG-02, INTEG-03) — Phase 1
 
 ### Active
 
@@ -40,7 +41,7 @@ Requirements are specified normatively in `.specs/`; the catalog of REQ-IDs live
 - The use cases are the acceptance criteria; every implementation task cites the use case(s) it realizes (`architectural-decisions.md` §1.7).
 - Implementation decisions the specs leave open are written back into the specs after the USER's confirmation (diff shown first), with a `version` bump. They are not kept only in code or planning files (see root `CLAUDE.md`).
 - Domain vocabulary (ITEM, BACKLOG, ARCHIVE, TAG, LINK, Data Path, …) is defined in `entity-model.md` and used for names in code.
-- Greenfield: no application code exists yet.
+- Phase 1 (Walking Skeleton) is complete and verified (7/7 plans, UAT 8/8, security audit with no blocking threats). The application launches, shows the DASHBOARD, and opens an empty BACKLOG; ITEM features start in Phase 2.
 
 ## Constraints
 
@@ -56,12 +57,15 @@ Requirements are specified normatively in `.specs/`; the catalog of REQ-IDs live
 
 | Decision | Rationale | Outcome |
 | --- | --- | --- |
-| Native WPF desktop, not web/cross-platform | Windows integration (Explorer/Outlook drag and drop) is a critical requirement (`requirements.md` §1.5) | — Pending |
-| LiteDB embedded single-file store | Offline, no server, data folder movable as a whole (`architectural-decisions.md` §1.4) | — Pending |
+| Native WPF desktop, not web/cross-platform | Windows integration (Explorer/Outlook drag and drop) is a critical requirement (`requirements.md` §1.5) | ✓ Good — Phase 1 app builds, publishes and runs at 100/150/200% scaling |
+| LiteDB embedded single-file store | Offline, no server, data folder movable as a whole (`architectural-decisions.md` §1.4) | ✓ Good — Phase 1: exclusive lock, transactions, damaged/foreign/newer files refused unchanged |
 | ITEM Contents stored as XAML of the FlowDocument | Built-in `RichTextBox`, no third-party editor (§1.4) | — Pending |
 | In-house token-based fuzzy scorer | No library needed; contract fixed in §1.4a | — Pending |
-| Vertical MVP roadmap with a thin foundation phase | Use cases are end-to-end flows; a working app early validates specs against reality | — Pending |
+| Vertical MVP roadmap with a thin foundation phase | Use cases are end-to-end flows; a working app early validates specs against reality | ✓ Good — Phase 1 skeleton shipped; its verification found a real startup-failure gap early |
 | Domain research skipped at initialization | Stack and behavior already fixed by consolidated specs | — Pending |
+| Startup never repairs, upgrades or relocates data; an unreadable store degrades to the Data Path unavailable flow (SETTINGS active, BACKLOG and ARCHIVE disabled) | Data-integrity constraint; use case Start Application 3b (Phase 1, commit a05a43c) | ✓ Good — reproduced on a running build, data file byte-identical |
+| Smart App Control turned off on the development machine (USER decision, plan 01-01) | It blocked locally built, unsigned test binaries non-deterministically; no exclusion list exists | ⚠️ Revisit — signing is out of Phase 1 scope; a note in `architectural-decisions.md` awaits the USER's confirmation |
+| `NU1900` excluded from warnings-as-errors, `NU1901`–`NU1904` stay errors | The vulnerability feed is unreachable offline | ✓ Good — build policy in `Directory.Build.props` |
 
 ## Evolution
 
@@ -81,4 +85,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-09 after initialization*
+*Last updated: 2026-11-11 after Phase 1*
