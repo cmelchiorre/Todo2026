@@ -73,7 +73,7 @@ created: "2026-11-11"
 | T-1-SC (01-05) | Tampering | NuGet installs | high | mitigate | No new packages in this plan | closed |
 | T-1-24 | Tampering | Overwriting an invalid settings.yaml | high | mitigate | No write path for an existing file; bytes-unchanged tests | closed |
 | T-1-25 | Denial of Service | Oversized or deeply nested YAML | medium | mitigate | 64 KB cap before parse; strict DTO; YamlDotNet 18.1.0 limits | closed |
-| T-1-26 | Information Disclosure | Raw exception text in notices | low | mitigate | Problems mapped to plain sentences and tested, EXCEPT the unhandled-UI-exception notice, which still passes `e.Exception.Message` as detail (`App.xaml.cs` OnDispatcherUnhandledException; same as review WR-02) | open — below high threshold (non-blocking) |
+| T-1-26 | Information Disclosure | Raw exception text in notices | low | mitigate | Problems mapped to plain sentences and tested, EXCEPT the unhandled-UI-exception notice, which still passes `e.Exception.Message` as detail (`App.xaml.cs` OnDispatcherUnhandledException; same as review WR-02). Residual risk accepted by the USER on 2026-11-11 (AR-4) | closed — risk accepted |
 | T-1-27 | Repudiation | Unhandled UI exceptions disappearing silently | low | mitigate | Handler writes to Debug and raises a notice; pre-window failures are left unhandled or degrade with a notice (see auditor note W4) | closed |
 | T-1-SC (01-06) | Tampering | NuGet installs | high | mitigate | No new packages in this plan | closed |
 | T-1-28 | Tampering | OpenOrCreate on an unavailable path | high | mitigate | Existence checks before any open; nine matrix tests assert an unchanged directory snapshot; the a05a43c degrade path writes nothing | closed |
@@ -96,8 +96,7 @@ created: "2026-11-11"
 | AR-1 | T-1-01 | Publish is a folder, not single-file; the USER places the app in a USER-owned folder (README); signing is a later-phase item (01-RESEARCH.md Security Domain) | Plan 01-01 disposition | 2026-11-11 (recorded) |
 | AR-2 | T-1-21 | The Data Path is the USER's own path on the USER's own machine; shown read-only, never logged or transmitted | Plan 01-05 disposition | 2026-11-11 (recorded) |
 | AR-3 | T-1-32 | Unsigned exe under Smart App Control; the USER chose to turn Smart App Control off (01-01-SUMMARY); signing outside Phase 1 | USER (decision in plan 01-01) | 2026-11-11 (recorded) |
-
-T-1-26 is NOT in this log: it is open and non-blocking, and awaits a USER decision to accept it or to fix it (see Auditor Notes).
+| AR-4 | T-1-26 | The unhandled-UI-exception notice (`App.xaml.cs`, OnDispatcherUnhandledException) shows the raw `Exception.Message`. Low severity: no stack trace, the message is not transmitted or logged, and all other notice sources are mapped to plain sentences and tested. The auditor's suggested fix (a fixed plain sentence, message kept for Debug only) is not made now. Same as review warning WR-02 | USER | 2026-11-11 |
 
 ---
 
@@ -120,6 +119,7 @@ Not part of the register; none changes a status. Candidates for later phases:
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-11 | 39 | 38 | 1 (non-blocking, low) | gsd-security-auditor (opus), orchestrated by /gsd-secure-phase 1 |
+| 2026-11-11 | 39 | 39 | 0 | T-1-26 accepted by the USER (AR-4); no code change |
 
 ---
 
@@ -130,4 +130,4 @@ Not part of the register; none changes a status. Candidates for later phases:
 - [x] `threats_open: 0` confirmed (no open threat at or above `high`)
 - [x] `status: verified` set in frontmatter
 
-**Approval:** verified 2026-11-11 by the audit above; T-1-26 (low) stays open pending a USER decision to accept or fix.
+**Approval:** verified 2026-11-11 by the audit above; all 39 threats closed (3 plan-time accepts plus T-1-26 accepted by the USER on 2026-11-11).
