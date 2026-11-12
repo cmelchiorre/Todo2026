@@ -25,7 +25,12 @@ public static class ActionKeyBindings
         return bindings;
     }
 
-    // Parses "Ctrl+1" style text. Digit keys are mapped explicitly (A4): the WPF converter does not accept the digit names.
+    // Bindings of a single action for a dialog view (Enter and Esc inside the dialog). The caller owns the lifetime.
+    public static IReadOnlyList<KeyBinding> CreateScoped(ActionDefinition action, ICommand command) =>
+        action.Shortcuts.Select(shortcut => new KeyBinding(command, ParseGesture(shortcut))).ToList();
+
+    // Parses "Ctrl+1" style text. Digit keys and Esc are mapped explicitly (A4, Pitfall 2): Enum.Parse<Key> accepts
+    // neither "1" nor "Esc", and a throw here would stop the window from being constructed.
     public static KeyGesture ParseGesture(string text)
     {
         var parts = text.Split('+', StringSplitOptions.TrimEntries);
@@ -42,9 +47,12 @@ public static class ActionKeyBindings
         }
 
         var keyText = parts[^1];
-        var key = keyText.Length == 1 && char.IsAsciiDigit(keyText[0])
-            ? Enum.Parse<Key>("D" + keyText)
-            : Enum.Parse<Key>(keyText, ignoreCase: true);
+        var key = keyText switch
+        {
+            "Esc" => Key.Escape,
+            _ when keyText.Length == 1 && char.IsAsciiDigit(keyText[0]) => Enum.Parse<Key>("D" + keyText),
+            _ => Enum.Parse<Key>(keyText, ignoreCase: true),
+        };
         return new KeyGesture(key, modifiers);
     }
 }

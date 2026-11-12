@@ -4,6 +4,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.ViewModels;
 
@@ -13,7 +14,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly NotificationCenter _notifications;
     private readonly Func<Guid, ObservableObject>? _itemPageFactory;
-    private readonly List<RelayCommand> _navigationCommands = [];
+    private readonly List<RelayCommand> _windowCommands = [];
     private readonly bool _initialized;
     private bool _synchronizing;
     private NavigationEntry? _returnEntry;
@@ -51,12 +52,33 @@ public sealed partial class DashboardViewModel : ObservableObject
         {
             var current = entry;
             var command = new RelayCommand(() => Activate(current), () => current.IsEnabled && IsMenuVisible);
-            _navigationCommands.Add(command);
+            _windowCommands.Add(command);
             commands[current.ActionId] = command;
             current.PropertyChanged += (_, args) => OnEntryPropertyChanged(current, args);
         }
 
+        // Window-level proxies: the keyboard binds one command per registry action, whichever page is active.
+        // Each can execute only where its action applies and never behind an open dialog (D-08).
+        AddProxy(
+            commands,
+            ActionRegistry.BacklogCreateItem,
+            () => (ActivePage as BacklogPageViewModel)?.NewItemCommand.Execute(null),
+            () => ActivePage is BacklogPageViewModel page && !Dialogs.IsOpen && page.NewItemCommand.CanExecute(null));
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemClose,
+            CloseItemPage,
+            () => IsItemPageOpen && !Dialogs.IsOpen);
+
         CommandsByActionId = commands;
+
+        Dialogs.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DialogHost.IsOpen))
+            {
+                RefreshCommands();
+            }
+        };
 
         navigator.ItemOpenRequested += (_, itemId) => ShowItemPage(itemId);
         navigator.ItemCloseRequested += (_, _) => CloseItemPage();
@@ -138,17 +160,25 @@ public sealed partial class DashboardViewModel : ObservableObject
     [RelayCommand]
     private void DismissNotification(Notification notification) => _notifications.Dismiss(notification);
 
-    partial void OnIsMenuVisibleChanged(bool value) => RefreshNavigationCommands();
+    partial void OnIsMenuVisibleChanged(bool value) => RefreshCommands();
 
     partial void OnActivePageChanged(ObservableObject? value)
     {
         OnPropertyChanged(nameof(IsItemPageOpen));
-        RefreshNavigationCommands();
+        RefreshCommands();
     }
 
-    private void RefreshNavigationCommands()
+    private void AddProxy(Dictionary<string, ICommand> commands, ActionDefinition action, Action execute, Func<bool> canExecute)
     {
-        foreach (var command in _navigationCommands)
+        var command = new RelayCommand(execute, canExecute);
+        _windowCommands.Add(command);
+        commands[action.Id] = command;
+    }
+
+    // Every window-level command re-evaluates when the page, the menu or the dialog state changes.
+    private void RefreshCommands()
+    {
+        foreach (var command in _windowCommands)
         {
             command.NotifyCanExecuteChanged();
         }
