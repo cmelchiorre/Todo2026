@@ -94,4 +94,57 @@ public sealed class InsertionSlotTests
     {
         Assert.AreEqual(0, InsertionSlot.LineY([], 0, gap: 20));
     }
+
+    // AutoScrollStep(pointerY, viewport 500, band 40, maxStep 20): negative near the top, positive near the bottom.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(250.0, 0.0)]
+    [DataRow(40.0, 0.0)]
+    [DataRow(460.0, 0.0)]
+    [DataRow(20.0, -10.0)]
+    [DataRow(0.0, -20.0)]
+    [DataRow(-30.0, -20.0)]
+    [DataRow(480.0, 10.0)]
+    [DataRow(500.0, 20.0)]
+    [DataRow(560.0, 20.0)]
+    public void AutoScrollStep_IsProportionalToTheDepthInTheBand(double pointerY, double expected)
+    {
+        var step = InsertionSlot.AutoScrollStep(pointerY, viewportHeight: 500, band: 40, maxStep: 20);
+
+        Assert.AreEqual(expected, step, 0.0001);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void AutoScrollStep_GrowsAsThePointerApproachesTheEdge_AndNeverExceedsMaxStep()
+    {
+        var previousTop = 0.0;
+        for (var y = 39.0; y >= -50; y -= 1)
+        {
+            var step = InsertionSlot.AutoScrollStep(y, 500, 40, 20);
+            Assert.IsTrue(step < 0, $"scrolls up at {y}");
+            Assert.IsTrue(step <= previousTop, $"the step grows toward the top edge at {y}");
+            Assert.IsTrue(Math.Abs(step) <= 20, $"the step stays within maxStep at {y}");
+            previousTop = step;
+        }
+
+        var previousBottom = 0.0;
+        for (var y = 461.0; y <= 550; y += 1)
+        {
+            var step = InsertionSlot.AutoScrollStep(y, 500, 40, 20);
+            Assert.IsTrue(step > 0, $"scrolls down at {y}");
+            Assert.IsTrue(step >= previousBottom, $"the step grows toward the bottom edge at {y}");
+            Assert.IsTrue(step <= 20, $"the step stays within maxStep at {y}");
+            previousBottom = step;
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void AutoScrollStep_InAViewportSmallerThanTwoBands_NeverExceedsMaxStep()
+    {
+        for (var y = -10.0; y <= 80; y += 5)
+        {
+            var step = InsertionSlot.AutoScrollStep(y, 60, 40, 20);
+
+            Assert.IsTrue(Math.Abs(step) <= 20, $"at {y}");
+        }
+    }
 }

@@ -18,6 +18,18 @@ public static class InsertionSlot
         return (slot, target);
     }
 
+    // How far the list scrolls on one tick for a pointer at pointerY in a viewport of viewportHeight: negative (up) inside the
+    // top band, positive (down) inside the bottom band, 0 elsewhere. It grows in proportion to how deep the pointer is in the
+    // band and never exceeds maxStep in size.
+    public static double AutoScrollStep(double pointerY, double viewportHeight, double band, double maxStep)
+    {
+        _ = pointerY;
+        _ = viewportHeight;
+        _ = band;
+        _ = maxStep;
+        return 0;
+    }
+
     // The Y of the insertion line for a slot: just above card `slot`, or just below the last card for slot N. `gap` is the
     // space between two cards, so the line sits in the middle of it.
     public static double LineY(IReadOnlyList<(double Top, double Height)> cards, int slot, double gap)

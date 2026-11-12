@@ -475,6 +475,54 @@ public sealed class BacklogCardViewTests
         });
     }
 
+    // D-12: the grip is always visible at low contrast and brightens under the mouse.
+    [TestMethod, TestCategory("Wpf")]
+    public void Grip_RestsAtLowContrast_AndBrightensOnHover()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("First", "text", Today));
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var grip = WpfTestHost.Find<System.Windows.Controls.Primitives.Thumb>(Cards(view)[0], "Card.Grip");
+                var rest = (double)view.FindResource("Opacity.GripRest");
+                Assert.IsTrue(grip.IsVisible, "always visible");
+                Assert.AreEqual(rest, grip.Opacity, "faint at rest");
+
+                grip.RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
+                var brightened = false;
+                for (var attempt = 0; attempt < 30 && !brightened; attempt++)
+                {
+                    WpfTestHost.DoEvents();
+                    brightened = grip.Opacity >= 1;
+                    Thread.Sleep(15);
+                }
+
+                Assert.IsTrue(brightened, "the grip brightens on hover");
+
+                grip.RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
+                var dimmed = false;
+                for (var attempt = 0; attempt < 30 && !dimmed; attempt++)
+                {
+                    WpfTestHost.DoEvents();
+                    dimmed = grip.Opacity <= rest;
+                    Thread.Sleep(15);
+                }
+
+                Assert.IsTrue(dimmed, "and fades back when the mouse leaves");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // Raises a left MouseDown the way the input system does for a double-click: the click count is set on the event.
     private static void DoubleClick(IInputElement target, int clickCount = 2)
     {

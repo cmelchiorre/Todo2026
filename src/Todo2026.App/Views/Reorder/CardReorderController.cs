@@ -37,6 +37,9 @@ public sealed class CardReorderController
         _list.AddHandler(Thumb.DragCompletedEvent, _completed);
     }
 
+    // True from DragStarted until the drag completes, is cancelled with Esc, or the page unloads.
+    public bool IsDragging => _drag is not null;
+
     // Removes the handlers; an unfinished drag ends without moving anything.
     public void Detach()
     {

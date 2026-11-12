@@ -84,6 +84,14 @@
   <sys:Double x:Key="Opacity.Muted">0.5</sys:Double>
   <sys:Double x:Key="Opacity.HoverOverlay">0.12</sys:Double>
   <sys:Double x:Key="Opacity.Highlight">0.6</sys:Double>
+  <!-- Drag to reorder (D-12, D-13): the grip at rest, the source card while dragged, the copy that follows the pointer. -->
+  <sys:Double x:Key="Opacity.GripRest">0.4</sys:Double>
+  <sys:Double x:Key="Opacity.Dragged">0.4</sys:Double>
+  <sys:Double x:Key="Opacity.Ghost">0.6</sys:Double>
+  <!-- The accent line that shows the drop slot, and the edge band and top speed of the automatic scroll while dragging. -->
+  <sys:Double x:Key="Size.InsertionLine">2</sys:Double>
+  <sys:Double x:Key="Size.AutoScrollBand">40</sys:Double>
+  <sys:Double x:Key="Size.AutoScrollMaxStep">20</sys:Double>
   <Thickness x:Key="Border.None">0</Thickness>
   <Thickness x:Key="Border.Focus">2</Thickness>
 
