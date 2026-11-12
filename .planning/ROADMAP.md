@@ -61,9 +61,9 @@ Foundation laid here without owning a requirement (consumed by later phases): th
   3. The USER clicks the Archive/Delete control and gets a three-choice dialog (Archive, Delete, Cancel): Archive removes the ITEM from the BACKLOG with ArchivedDate set and without re-sorting the others; Delete permanently removes an ITEM that has no managed files with no further confirmation; Cancel changes nothing; nothing is ever deleted without that explicit choice.
   4. The USER presses "Default order" to reorder (SCHEDULED first, then expired Deadline, expired Reminder, higher Priority, ties keep their current order) and drags a card by its grip handle to a new position; both results survive an app restart.
   5. The USER undoes and redoes create, status toggle, archive, default ordering and each manual move with `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z` or the circular buttons (disabled when there is nothing to undo or redo); at least 20 steps are kept, a Delete empties the history, the history is gone after closing the app, and a failed persist during Undo or Redo shows an error and leaves data and history as before.
-**Plans**: 1/7 plans executed
+**Plans**: 2/7 plans executed
 - [x] 02-01-PLAN.md
-- [ ] 02-02-PLAN.md
+- [x] 02-02-PLAN.md
 - [ ] 02-03-PLAN.md
 - [ ] 02-04-PLAN.md
 - [ ] 02-05-PLAN.md
@@ -149,7 +149,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
-| 2. Backlog Core | 1/7 | In Progress | - |
+| 2. Backlog Core | 2/7 | In Progress | - |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
