@@ -720,6 +720,95 @@ public sealed class BacklogServiceTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrder_AlreadySorted_WritesNothing_AndAddsNoStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var abc = AbcWithScheduledC();
+        fixture.Seed(abc[2], abc[0], abc[1]);
+        var before = fixture.StoreSnapshot();
+
+        var changed = fixture.Service.ApplyDefaultOrder();
+
+        Assert.IsFalse(changed);
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "no write");
+        Assert.AreEqual(0, fixture.History.UndoCount, "no history step");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrder_Twice_SecondIsANoOp()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(AbcWithScheduledC());
+
+        Assert.IsTrue(fixture.Service.ApplyDefaultOrder());
+        var afterFirst = fixture.StoreSnapshot();
+        Assert.AreEqual(1, fixture.History.UndoCount);
+
+        Assert.IsFalse(fixture.Service.ApplyDefaultOrder());
+
+        Assert.AreEqual(afterFirst, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount, "the second press pushed nothing");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrder_EmptyBacklog_ReturnsFalse_AndCreatesNoOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+
+        Assert.IsFalse(fixture.Service.ApplyDefaultOrder());
+
+        Assert.AreEqual(0, fixture.Database.GetCollection(StoreCollections.BacklogOrder).Count());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrder_UsesTheDayOfTheClock()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var plain = Item.Create("plain", "", Today);
+        var dated = Item.Create("dated", "", Today);
+        dated.Deadline = Today.AddDays(2);
+        var seeded = fixture.Seed(plain, dated);
+
+        Assert.IsFalse(fixture.Service.ApplyDefaultOrder(), "the Deadline is still two days away");
+
+        fixture.Time.SetDate(Today.AddDays(2));
+        Assert.IsTrue(fixture.Service.ApplyDefaultOrder(), "on the Deadline day the ITEM is expired");
+
+        CollectionAssert.AreEqual(
+            new[] { seeded[1].Id, seeded[0].Id },
+            fixture.Backlog.GetCurrentOrdering().ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedDefaultOrder_LeavesStoreAndHistoryUnchanged()
+    {
+        using var folder = new TempFolder();
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
+        {
+            using var seed = BacklogFixture.Over(store.Database!, Today);
+            seed.Seed(AbcWithScheduledC());
+        }
+
+        var readOnly = new LiteDB.ConnectionString
+        {
+            Filename = System.IO.Path.Combine(folder.Path, StoreFile.FileName),
+            Connection = LiteDB.ConnectionType.Direct,
+            ReadOnly = true,
+        };
+        using var database = new LiteDB.LiteDatabase(readOnly, StoreMapper.Create());
+        using var fixture = BacklogFixture.Over(database, Today);
+        fixture.History.Push(new Todo2026.Core.History.HistoryStep("earlier step", () => { }, () => { }));
+        var before = fixture.StoreSnapshot();
+
+        Assert.Throws<Exception>(() => fixture.Service.ApplyDefaultOrder());
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount, "the history is as it was");
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void Create_BlankTitle_Throws_AndWritesNothing()
     {
         using var fixture = BacklogFixture.Create(Today);

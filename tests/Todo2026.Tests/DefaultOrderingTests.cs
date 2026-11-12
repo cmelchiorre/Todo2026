@@ -13,6 +13,9 @@ public sealed class DefaultOrderingTests
     private static readonly string[] BThenCThenA = ["B", "C", "A"];
     private static readonly string[] AllCriteriaExpected = ["S", "D", "R", "H", "M2", "M1"];
     private static readonly string[] BThenAThenC = ["B", "A", "C"];
+    private static readonly string[] TodayThenTomorrow = ["today", "tomorrow"];
+    private static readonly string[] RecurringThenPlain = ["recurring", "plain"];
+    private static readonly string[] AThenB = ["A", "B"];
     private static readonly string[] ByPriority = ["Highest", "High", "Medium", "Low"];
     private static readonly string[] RankedCriteria = ["scheduled-low", "deadline-low", "reminder-low", "highest"];
 
@@ -96,6 +99,39 @@ public sealed class DefaultOrderingTests
             Today);
 
         CollectionAssert.AreEqual(RankedCriteria, Titles(sorted));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TodayCountsAsExpired_TomorrowDoesNot()
+    {
+        var deadlines = DefaultOrdering.Apply(
+            [Make("tomorrow", deadline: Today.AddDays(1)), Make("today", deadline: Today)],
+            Today);
+        var reminders = DefaultOrdering.Apply(
+            [Make("tomorrow", reminder: Today.AddDays(1)), Make("today", reminder: Today)],
+            Today);
+
+        CollectionAssert.AreEqual(TodayThenTomorrow, Titles(deadlines), "a Deadline dated today is expired, tomorrow is not");
+        CollectionAssert.AreEqual(TodayThenTomorrow, Titles(reminders), "a Reminder dated today is expired, tomorrow is not");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RecurringReminderInThePast_CountsAsExpired()
+    {
+        var recurring = Make("recurring");
+        recurring.Reminder = new Reminder { Date = Today.AddDays(-3), IntervalDays = 7 };
+
+        var sorted = DefaultOrdering.Apply([Make("plain"), recurring], Today);
+
+        CollectionAssert.AreEqual(RecurringThenPlain, Titles(sorted));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NoDeadlineAndNoReminder_AreNotExpired()
+    {
+        var sorted = DefaultOrdering.Apply([Make("A"), Make("B")], Today);
+
+        CollectionAssert.AreEqual(AThenB, Titles(sorted), "nothing moves when nothing is dated");
     }
 
     private static string[] Titles(IReadOnlyList<Item> items) => [.. items.Select(item => item.Title)];

@@ -14,6 +14,7 @@ public sealed class BacklogPageViewModelTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] ExpectedTitles = ["C", "A", "B"];
+    private static readonly string[] ExpectedAbc = ["A", "B", "C"];
     private static readonly string[] ExpectedFailedTitles = ["one", "two"];
     private static readonly string[] ExistingOnly = ["existing"];
     private static readonly string[] PayRentThenExisting = ["Pay rent", "existing"];
@@ -487,6 +488,55 @@ public sealed class BacklogPageViewModelTests
         CollectionAssert.AreEquivalent(cards, viewModel.Items.ToArray(), "the same card view models, moved and not rebuilt");
         Assert.AreEqual(1, fixture.History.UndoCount);
         Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DefaultOrderCommand_StaysEnabled_WhenAlreadySorted()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two");
+        var viewModel = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        Assert.IsTrue(viewModel.ApplyDefaultOrderCommand.CanExecute(null));
+        viewModel.ApplyDefaultOrderCommand.Execute(null);
+
+        Assert.IsTrue(viewModel.ApplyDefaultOrderCommand.CanExecute(null), "the button stays enabled (D-21)");
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedDefaultOrder_ShowsACalmNotice()
+    {
+        using var folder = new TempFolder();
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
+        {
+            using var seed = BacklogFixture.Over(store.Database!, Today);
+            seed.Seed(AbcWithScheduledC());
+        }
+
+        var readOnly = new ConnectionString
+        {
+            Filename = Path.Combine(folder.Path, StoreFile.FileName),
+            Connection = ConnectionType.Direct,
+            ReadOnly = true,
+        };
+        using var database = new LiteDatabase(readOnly, StoreMapper.Create());
+        using var fixture = BacklogFixture.Over(database, Today);
+        var viewModel = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        viewModel.ApplyDefaultOrderCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The order could not be changed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        CollectionAssert.AreEqual(ExpectedAbc, viewModel.Items.Select(card => card.Title).ToArray(), "the ordering is unchanged");
     }
 
     [TestMethod, TestCategory("Unit")]
