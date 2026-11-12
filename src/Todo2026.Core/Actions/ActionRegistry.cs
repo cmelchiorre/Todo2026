@@ -75,6 +75,13 @@ public static class ActionRegistry
         [],
         "Circular icon button on the card (archive-box icon). Opens the three-choice dialog.");
 
+    public static readonly ActionDefinition BacklogApplyDefaultOrder = new(
+        "Backlog.ApplyDefaultOrder",
+        "Backlog",
+        "Default order",
+        [],
+        "Button \"Default order\" in the filtering area, with a sort icon. Disabled while filtered results are shown.");
+
     // The Archive/Delete dialog has its own Surface (D-26), like the capture dialog: both bind Esc and are never open together.
     public static readonly ActionDefinition BacklogArchiveOrDeleteArchive = new(
         "Backlog.ArchiveOrDelete:Archive",
@@ -148,6 +155,7 @@ public static class ActionRegistry
         BacklogArchiveOrDeleteArchive,
         BacklogArchiveOrDeleteDelete,
         BacklogArchiveOrDeleteCancel,
+        BacklogApplyDefaultOrder,
         Undo,
         Redo,
     ];

@@ -659,6 +659,66 @@ public sealed class BacklogServiceTests
         Assert.IsNotNull(fixture.Items.FindById(ids[0]));
     }
 
+    // A, B, C in this stored order with C SCHEDULED, so Default order must move C to the top.
+    private static Item[] AbcWithScheduledC()
+    {
+        var a = Item.Create("A", "", Today);
+        var b = Item.Create("B", "", Today);
+        var c = Item.Create("C", "", Today);
+        c.Status = ItemStatus.Scheduled;
+        return [a, b, c];
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrder_PersistsTheSortedOrdering_AndPushesOneStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed(AbcWithScheduledC());
+
+        var changed = fixture.Service.ApplyDefaultOrder();
+
+        Assert.IsTrue(changed);
+        CollectionAssert.AreEqual(
+            new[] { seeded[2].Id, seeded[0].Id, seeded[1].Id },
+            fixture.Backlog.GetCurrentOrdering().ToArray(),
+            "the sorted ordering is the persisted ordering");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual("Default order", fixture.History.NextUndo!.Description);
+        Assert.IsNull(fixture.History.NextUndo.AffectedItemId, "no single card to reveal");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoAndRedoDefaultOrder_RestoreAndReapplyTheOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed(AbcWithScheduledC());
+        var before = fixture.StoreSnapshot();
+        fixture.Service.ApplyDefaultOrder();
+        var after = fixture.StoreSnapshot();
+
+        Assert.IsTrue(fixture.History.Undo());
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "Undo restores the exact previous ordering");
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[1].Id, seeded[2].Id },
+            fixture.Backlog.GetCurrentOrdering().ToArray());
+
+        Assert.IsTrue(fixture.History.Redo());
+        Assert.AreEqual(after, fixture.StoreSnapshot(), "Redo re-applies the Default order");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrder_ChangesNoItemField()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(AbcWithScheduledC());
+        var itemsBefore = StoreHelpers.Snapshot(fixture.Database, StoreCollections.Items);
+        fixture.Time.SetDate(Today.AddDays(3));
+
+        fixture.Service.ApplyDefaultOrder();
+
+        Assert.AreEqual(itemsBefore, StoreHelpers.Snapshot(fixture.Database, StoreCollections.Items), "LastModifiedDate included");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Create_BlankTitle_Throws_AndWritesNothing()
     {

@@ -137,6 +137,19 @@
     <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
   </Style>
 
+  <!-- Toolbar action: a secondary action on the light page surface (§1.7), raised fill so it reads as a button. -->
+  <Style x:Key="Style.Button.Toolbar" TargetType="Button">
+    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
+  </Style>
+
   <!-- Neutral action (§2.3): non-saturated, never the accent. Used for the irreversible Delete choice (D-10, P2-13). -->
   <Style x:Key="Style.Button.Neutral" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.Separator}" />

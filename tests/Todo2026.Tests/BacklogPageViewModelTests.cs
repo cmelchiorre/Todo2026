@@ -464,6 +464,31 @@ public sealed class BacklogPageViewModelTests
         CollectionAssert.AreEqual(ExpectedFailedTitles, viewModel.Items.Select(card => card.Title).ToArray());
     }
 
+    private static Item[] AbcWithScheduledC()
+    {
+        var a = Item.Create("A", "", Today);
+        var b = Item.Create("B", "", Today);
+        var c = Item.Create("C", "", Today);
+        c.Status = ItemStatus.Scheduled;
+        return [a, b, c];
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyDefaultOrderCommand_MovesTheExistingCards()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(AbcWithScheduledC());
+        var viewModel = fixture.NewPage();
+        var cards = viewModel.Items.ToArray();
+
+        viewModel.ApplyDefaultOrderCommand.Execute(null);
+
+        CollectionAssert.AreEqual(ExpectedTitles, viewModel.Items.Select(card => card.Title).ToArray());
+        CollectionAssert.AreEquivalent(cards, viewModel.Items.ToArray(), "the same card view models, moved and not rebuilt");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void OpenItem_RequestsTheItemPage_AndChangesNothing()
     {

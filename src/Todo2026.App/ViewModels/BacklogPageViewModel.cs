@@ -147,6 +147,24 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
+    // Order BACKLOG, Default Ordering (BKLG-09). The reconcile in Refresh moves the existing card view models, so their
+    // containers and the scroll position survive. Always enabled in Phase 2 (D-19); Phase 4 disables it while filtered
+    // results are shown. A failure shows one calm notice and leaves the ordering and the history as they were.
+    [RelayCommand]
+    private void ApplyDefaultOrder()
+    {
+        try
+        {
+            _service.ApplyDefaultOrder();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The order could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+
+        Refresh();
+    }
+
     // Delete or Archive ITEM (BKLG-06): the dialog is awaited before any service call, so no transaction spans the await
     // and the store is untouched while the dialog is open. Cancel (also the default and every dismissal) changes nothing.
     // No toast on success (D-17): the card simply leaves the list.
