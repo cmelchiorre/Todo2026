@@ -122,18 +122,34 @@ public sealed class BacklogService(
 
     // Default order (BKLG-09): the BACKLOG is reordered by DefaultOrdering, judged against the local date of the clock at
     // this moment (D-24). Only the ordering changes, no ITEM field does. One undoable step "Default order"; no single
-    // affected card, so nothing is revealed afterwards.
+    // affected card, so nothing is revealed afterwards. When the BACKLOG is already in default order nothing is written
+    // and no step is recorded (D-21), so an Undo never appears to do nothing; returns whether the ordering changed.
     public bool ApplyDefaultOrder()
     {
-        var (before, after) = data.InTransaction(() =>
+        BacklogSnapshot? before = null;
+        BacklogSnapshot? after = null;
+        data.InTransaction(() =>
         {
             var current = backlog.GetOrderedBacklog();
             var sorted = DefaultOrdering.Apply(current, Today());
-            var beforeState = new BacklogSnapshot([], [.. current.Select(item => item.Id)]);
-            var afterState = new BacklogSnapshot([], [.. sorted.Select(item => item.Id)]);
+            Guid[] currentIds = [.. current.Select(item => item.Id)];
+            Guid[] sortedIds = [.. sorted.Select(item => item.Id)];
+            if (currentIds.SequenceEqual(sortedIds))
+            {
+                return;
+            }
+
+            var beforeState = new BacklogSnapshot([], currentIds);
+            var afterState = new BacklogSnapshot([], sortedIds);
             Restore(afterState, beforeState);
-            return (beforeState, afterState);
+            before = beforeState;
+            after = afterState;
         });
+
+        if (before is null || after is null)
+        {
+            return false;
+        }
 
         // Pushed only after the commit succeeded: a failed Default order leaves the history untouched.
         Record("Default order", before, after, null);
