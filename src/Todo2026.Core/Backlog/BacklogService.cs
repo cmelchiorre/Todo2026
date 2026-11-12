@@ -120,6 +120,42 @@ public sealed class BacklogService(
         history.Clear();
     }
 
+    // Default order (BKLG-09): the BACKLOG is reordered by DefaultOrdering, judged against the local date of the clock at
+    // this moment (D-24). Only the ordering changes, no ITEM field does. One undoable step "Default order"; no single
+    // affected card, so nothing is revealed afterwards. When the BACKLOG is already in default order nothing is written
+    // and no step is recorded (D-21), so an Undo never appears to do nothing; returns whether the ordering changed.
+    public bool ApplyDefaultOrder()
+    {
+        BacklogSnapshot? before = null;
+        BacklogSnapshot? after = null;
+        data.InTransaction(() =>
+        {
+            var current = backlog.GetOrderedBacklog();
+            var sorted = DefaultOrdering.Apply(current, Today());
+            Guid[] currentIds = [.. current.Select(item => item.Id)];
+            Guid[] sortedIds = [.. sorted.Select(item => item.Id)];
+            if (currentIds.SequenceEqual(sortedIds))
+            {
+                return;
+            }
+
+            var beforeState = new BacklogSnapshot([], currentIds);
+            var afterState = new BacklogSnapshot([], sortedIds);
+            Restore(afterState, beforeState);
+            before = beforeState;
+            after = afterState;
+        });
+
+        if (before is null || after is null)
+        {
+            return false;
+        }
+
+        // Pushed only after the commit succeeded: a failed Default order leaves the history untouched.
+        Record("Default order", before, after, null);
+        return true;
+    }
+
     // Writes the target state in ONE transaction: the ordering and every ITEM, or nothing. A step whose ITEM no longer
     // looks the way the step expects (deleted or inserted outside the history) throws and rolls back (research Pitfall 14).
     private void Restore(BacklogSnapshot target, BacklogSnapshot current)

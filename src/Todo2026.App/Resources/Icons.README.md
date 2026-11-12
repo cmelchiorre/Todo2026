@@ -20,6 +20,7 @@ Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml
 | Icon.StatusScheduled | clock |
 | Icon.Calendar | calendar |
 | Icon.Bell | bell |
+| Icon.Sort | bars-arrow-down |
 
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 

@@ -6,6 +6,7 @@
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
@@ -32,7 +33,30 @@
       </StackPanel>
     </Grid>
 
-    <Grid Grid.Row="1">
+    <!-- Toolbar row beneath the header (D-19): the left side stays free for Phase 4's filter field, the sort action is on the right. -->
+    <Grid Grid.Row="1" Margin="{StaticResource Margin.StackItem}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <Button Grid.Column="1"
+              AutomationProperties.AutomationId="Backlog.DefaultOrder"
+              AutomationProperties.Name="Default order"
+              ToolTip="Default order"
+              Style="{StaticResource Style.Button.Toolbar}"
+              Command="{Binding ApplyDefaultOrderCommand}">
+        <StackPanel Orientation="Horizontal">
+          <Path Style="{StaticResource Style.Icon.Small}"
+                Data="{StaticResource Icon.Sort}"
+                VerticalAlignment="Center" />
+          <TextBlock Text="Default order"
+                     Margin="{StaticResource Margin.IconGap}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <Grid Grid.Row="2">
       <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource Converter.BoolToVisibility}}">
         <Border TextElement.Foreground="{StaticResource Brush.TextSecondary}"
                 HorizontalAlignment="Left"
