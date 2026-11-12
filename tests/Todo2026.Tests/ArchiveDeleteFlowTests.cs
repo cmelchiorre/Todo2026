@@ -1,4 +1,7 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
 using Todo2026.App.ViewModels;
@@ -48,6 +51,78 @@ public sealed class ArchiveDeleteFlowTests
             Assert.IsNull(items.FindById(middleId)!.ArchivedDate);
         });
     }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ArchiveHasInitialFocus_DeleteIsNotTheAccent()
+    {
+        Run(OneTwoThree, (window, _) =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(BacklogCardViewTests.Cards(window)[0], "Card.ArchiveDelete"));
+            WpfTestHost.DoEvents();
+
+            var archive = WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive");
+            var delete = WpfTestHost.Find<Button>(window, "ArchiveDialog.Delete");
+            var cancel = WpfTestHost.Find<Button>(window, "ArchiveDialog.Cancel");
+            Assert.AreSame(archive, FocusManager.GetFocusedElement(window), "logical focus is on Archive, the reversible choice");
+            if (window.IsActive)
+            {
+                Assert.IsTrue(archive.IsKeyboardFocused, "keyboard focus is on Archive");
+            }
+
+            var accent = (Color)Application.Current.Resources["Color.Accent"];
+            Assert.AreEqual(accent, ((SolidColorBrush)archive.Background).Color, "Archive is the accent primary");
+            Assert.AreNotEqual(accent, ((SolidColorBrush)delete.Background).Color, "Delete is neutral, never the accent");
+            Assert.IsFalse(delete.IsDefault, "Delete is never the default button");
+            Assert.IsFalse(delete.IsCancel);
+            Assert.IsFalse(archive.IsDefault, "no IsDefault anywhere: the keys come from the registry");
+
+            var row = (StackPanel)archive.Parent;
+            CollectionAssert.AreEqual(new[] { cancel, delete, archive }, row.Children.Cast<Button>().ToArray(), "the row reads Cancel, Delete, Archive");
+            Assert.AreEqual("Archive keeps the ITEM on the ARCHIVE page. Delete removes it for good.", WpfTestHost.Find<TextBlock>(window, "ArchiveDialog.Message").Text);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void Esc_CancelsTheDialog_AndChangesNothing()
+    {
+        Run(OneTwoThree, (window, database) =>
+        {
+            var before = Snapshot(database);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(BacklogCardViewTests.Cards(window)[1], "Card.ArchiveDelete"));
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressKey((Button)FocusManager.GetFocusedElement(window), Key.Escape);
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ArchiveDialog.Archive"), "Esc closed the dialog");
+            Assert.AreEqual(before, Snapshot(database));
+            CollectionAssert.AreEqual(OneTwoThree, Titles(window));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void DeleteButton_DeletesWithoutFurtherConfirmation_AndUndoIsDisabled()
+    {
+        Run(OneTwoThree, (window, database) =>
+        {
+            var items = new ItemRepository(database);
+            var cards = BacklogCardViewTests.Cards(window);
+            var middleId = ((BacklogCardViewModel)cards[1].DataContext).Id;
+            Assert.IsTrue(WpfTestHost.Find<Button>(window, "History.Undo").IsEnabled, "the creations are undoable before the Delete");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(cards[1], "Card.ArchiveDelete"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Delete"));
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ArchiveDialog.Archive"), "no further confirmation dialog");
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            CollectionAssert.AreEqual(OneThree, Titles(window));
+            Assert.IsNull(items.FindById(middleId));
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "History.Undo").IsEnabled, "Undo is disabled after a Delete");
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "History.Redo").IsEnabled);
+        });
+    }
+
+    private static string Snapshot(LiteDB.LiteDatabase database) =>
+        StoreHelpers.Snapshot(database, StoreCollections.Items) + "\n--\n" + StoreHelpers.Snapshot(database, StoreCollections.BacklogOrder);
 
     private static string[] Titles(MainWindow window) =>
         [.. BacklogCardViewTests.Cards(window).Select(card => ((BacklogCardViewModel)card.DataContext).Title)];

@@ -520,6 +520,147 @@ public sealed class BacklogServiceTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void Delete_RemovesTheItemAndItsId_OthersKeepTheirOrder()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+
+        fixture.Service.DeletePermanently(seeded[1].Id);
+
+        Assert.IsNull(fixture.Items.FindById(seeded[1].Id), "the ITEM is gone from the store");
+        CollectionAssert.DoesNotContain(fixture.Items.GetAll().Select(item => item.Id).ToArray(), seeded[1].Id);
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[2].Id },
+            fixture.Backlog.GetCurrentOrdering().ToArray(),
+            "the id is gone from the ordering and the others keep their order");
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[2].Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_OneOfTwoSameTitles_DeletesOnlyThatId()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("Same", "Same");
+
+        fixture.Service.DeletePermanently(seeded[1].Id);
+
+        Assert.IsNotNull(fixture.Items.FindById(seeded[0].Id));
+        Assert.IsNull(fixture.Items.FindById(seeded[1].Id));
+        Assert.AreEqual(1, fixture.Items.GetAll().Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_LastItem_LeavesTheItemsCollectionEmpty()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("only");
+
+        fixture.Service.DeletePermanently(seeded[0].Id);
+
+        Assert.AreEqual(0, fixture.Items.GetAll().Count);
+        Assert.AreEqual(0, fixture.Backlog.GetOrderedBacklog().Count);
+        Assert.AreEqual(0, fixture.Backlog.GetCurrentOrdering().Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_EmptiesBothStacks_AlsoRightAfterAnUndo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.Service.ToggleStatus(seeded[1].Id);
+        Assert.IsTrue(fixture.History.Undo());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+
+        fixture.Service.DeletePermanently(seeded[0].Id);
+
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.IsFalse(fixture.History.Undo(), "an Undo after a Delete finds nothing to undo");
+        Assert.IsFalse(fixture.History.Redo());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_WithAnEmptyHistory_RaisesNoError()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        Assert.AreEqual(0, fixture.History.UndoCount);
+
+        fixture.Service.DeletePermanently(seeded[0].Id);
+
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.IsNull(fixture.Items.FindById(seeded[0].Id));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_CommitsBeforeTheHistoryIsEmptied()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[1].Id);
+        var goneWhenTheHistoryChanged = new List<bool>();
+        fixture.History.Changed += (_, _) => goneWhenTheHistoryChanged.Add(fixture.Items.FindById(seeded[0].Id) is null);
+
+        fixture.Service.DeletePermanently(seeded[0].Id);
+
+        Assert.AreEqual(1, goneWhenTheHistoryChanged.Count, "the history was emptied once");
+        Assert.IsTrue(goneWhenTheHistoryChanged[0], "the Delete had already committed when the history was emptied");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_MissingItem_Throws_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.Service.DeletePermanently(seeded[1].Id);
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        var steps = fixture.History.UndoCount;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.DeletePermanently(seeded[1].Id), "a second Delete of the same id");
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.DeletePermanently(Guid.NewGuid()));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(steps, fixture.History.UndoCount, "a rejected Delete does not empty the history");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedDelete_KeepsStoreAndHistory()
+    {
+        using var folder = new TempFolder();
+        Guid[] ids;
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
+        {
+            using var seed = BacklogFixture.Over(store.Database!, Today);
+            ids = [.. seed.Seed("one", "two").Select(item => item.Id)];
+        }
+
+        var readOnly = new LiteDB.ConnectionString
+        {
+            Filename = System.IO.Path.Combine(folder.Path, StoreFile.FileName),
+            Connection = LiteDB.ConnectionType.Direct,
+            ReadOnly = true,
+        };
+        using var database = new LiteDB.LiteDatabase(readOnly, StoreMapper.Create());
+        using var fixture = BacklogFixture.Over(database, Today);
+        fixture.History.Push(new Todo2026.Core.History.HistoryStep("earlier step", () => { }, () => { }));
+        fixture.History.Push(new Todo2026.Core.History.HistoryStep("another step", () => { }, () => { }));
+        var before = fixture.StoreSnapshot();
+
+        Assert.Throws<Exception>(() => fixture.Service.DeletePermanently(ids[0]));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(2, fixture.History.UndoCount, "every history step is kept");
+        Assert.IsNotNull(fixture.Items.FindById(ids[0]));
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void Create_BlankTitle_Throws_AndWritesNothing()
     {
         using var fixture = BacklogFixture.Create(Today);

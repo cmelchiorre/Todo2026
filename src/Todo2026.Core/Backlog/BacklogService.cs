@@ -99,6 +99,9 @@ public sealed class BacklogService(
         return archived;
     }
 
+    // RED stub: compiles only, deletes nothing yet.
+    public void DeletePermanently(Guid id) => _ = data.GetHashCode() + id.GetHashCode();
+
     // Writes the target state in ONE transaction: the ordering and every ITEM, or nothing. A step whose ITEM no longer
     // looks the way the step expects (deleted or inserted outside the history) throws and rolls back (research Pitfall 14).
     private void Restore(BacklogSnapshot target, BacklogSnapshot current)

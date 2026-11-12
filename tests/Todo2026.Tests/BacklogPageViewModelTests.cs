@@ -391,6 +391,80 @@ public sealed class BacklogPageViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void DeleteChoice_RemovesTheCard_AndEmptiesTheHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var viewModel = fixture.NewPage();
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        viewModel.Refresh();
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        var cards = viewModel.Items.ToArray();
+
+        viewModel.Items[1].ArchiveOrDeleteCommand.Execute(null);
+        ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).DeleteCommand.Execute(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no further confirmation");
+        CollectionAssert.AreEqual(new[] { cards[0], cards[2] }, viewModel.Items.ToArray());
+        Assert.IsNull(fixture.Items.FindById(seeded[1].Id));
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null), "Undo is disabled after a Delete");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DefaultChoice_DeletesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two");
+        var viewModel = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        // A dismissal is the default choice; the dialog completes with Cancel.
+        viewModel.Items[0].ArchiveOrDeleteCommand.Execute(null);
+        ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).CancelCommand.Execute(null);
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(2, viewModel.Items.Count);
+        Assert.AreEqual(2, fixture.Items.GetAll().Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedDelete_ShowsACalmNotice()
+    {
+        using var folder = new TempFolder();
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
+        {
+            using var seed = BacklogFixture.Over(store.Database!, Today);
+            seed.Seed("one", "two");
+        }
+
+        var readOnly = new ConnectionString
+        {
+            Filename = Path.Combine(folder.Path, StoreFile.FileName),
+            Connection = ConnectionType.Direct,
+            ReadOnly = true,
+        };
+        using var database = new LiteDatabase(readOnly, StoreMapper.Create());
+        using var fixture = BacklogFixture.Over(database, Today);
+        var viewModel = fixture.NewPage();
+        fixture.History.Push(new Todo2026.Core.History.HistoryStep("earlier step", () => { }, () => { }));
+        var before = fixture.StoreSnapshot();
+
+        viewModel.Items[0].ArchiveOrDeleteCommand.Execute(null);
+        ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).DeleteCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The ITEM could not be deleted", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount, "a failed Delete keeps every history step");
+        CollectionAssert.AreEqual(ExpectedFailedTitles, viewModel.Items.Select(card => card.Title).ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void OpenItem_RequestsTheItemPage_AndChangesNothing()
     {
         using var fixture = BacklogFixture.Create(Today);
