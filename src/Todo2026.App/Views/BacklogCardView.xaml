@@ -52,11 +52,20 @@
     <Border x:Name="CardRoot" Style="{StaticResource Style.Card.Backlog}">
       <Grid>
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0">
+        <!-- Backlog.MoveItem (BKLG-10): drag the card by this grip to reorder. A Thumb takes the mouse capture and handles
+             the left button itself, so a double-click on it never reaches the card's double-click binding. Always shown in
+             Phase 2 (D-12); Phase 4 hides it while a filter is active. -->
+        <Thumb Grid.Column="0"
+               AutomationProperties.AutomationId="Card.Grip" Style="{StaticResource Style.Card.Grip}"
+               AutomationProperties.Name="Grip handle"
+               ToolTip="Drag to reorder" />
+
+        <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}">
           <TextBlock AutomationProperties.AutomationId="Card.Title"
                      Text="{Binding Title}"
                      ToolTip="{Binding Title}"
@@ -120,7 +129,7 @@
         </StackPanel>
 
         <!-- The card's own controls (BKLG-16): the Status button, and from plan 02-05 the Archive/Delete button. -->
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="{StaticResource Margin.IconGap}">
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="{StaticResource Margin.IconGap}">
           <Button AutomationProperties.AutomationId="Card.Toggle"
                   AutomationProperties.Name="{Binding StatusToolTip}"
                   Style="{StaticResource Style.IconButton.Circular}"

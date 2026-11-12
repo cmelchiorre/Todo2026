@@ -21,6 +21,9 @@ Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml
 | Icon.Calendar | calendar |
 | Icon.Bell | bell |
 | Icon.Sort | bars-arrow-down |
+| Icon.Grip | original work (six dots), not from Heroicons |
+
+The grip icon is the one icon that is not a Heroicons glyph: six dots in two columns (x 9 and 15) and three rows (y 6, 12, 18), each a closed circle of radius 0.75 drawn with two arcs and stroked by `Style.Icon`.
 
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 

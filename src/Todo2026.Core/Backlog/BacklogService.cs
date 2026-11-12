@@ -156,6 +156,65 @@ public sealed class BacklogService(
         return true;
     }
 
+    // Order BACKLOG, Manual Ordering (BKLG-10): the ITEM moves to targetIndex, the zero-based index it occupies in the
+    // resulting list; the ITEMs between its old and new position shift by one. A target outside 0 to N-1 is rejected before
+    // any write (use case 1a). Dropping at the current index writes nothing and records no step (D-13); returns whether
+    // the ordering changed. Only the ordering changes, no ITEM field does. One undoable step "Move 'Title'".
+    public bool MoveItem(Guid id, int targetIndex)
+    {
+        BacklogSnapshot? before = null;
+        BacklogSnapshot? after = null;
+        var title = string.Empty;
+        data.InTransaction(() =>
+        {
+            var current = backlog.GetOrderedBacklog();
+            if (targetIndex < 0 || targetIndex >= current.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(targetIndex), targetIndex, "The target position is outside the BACKLOG.");
+            }
+
+            var fromIndex = -1;
+            for (var i = 0; i < current.Count; i++)
+            {
+                if (current[i].Id == id)
+                {
+                    fromIndex = i;
+                    break;
+                }
+            }
+
+            if (fromIndex < 0)
+            {
+                throw new InvalidOperationException("The ITEM is not on the BACKLOG.");
+            }
+
+            if (fromIndex == targetIndex)
+            {
+                return;
+            }
+
+            List<Guid> moved = [.. current.Select(item => item.Id)];
+            moved.RemoveAt(fromIndex);
+            moved.Insert(targetIndex, id);
+
+            var beforeState = new BacklogSnapshot([], [.. current.Select(item => item.Id)]);
+            var afterState = new BacklogSnapshot([], [.. moved]);
+            Restore(afterState, beforeState);
+            before = beforeState;
+            after = afterState;
+            title = current[fromIndex].Title;
+        });
+
+        if (before is null || after is null)
+        {
+            return false;
+        }
+
+        // Pushed only after the commit succeeded: a failed move leaves the history untouched.
+        Record("Move " + Quote(title), before, after, id);
+        return true;
+    }
+
     // Writes the target state in ONE transaction: the ordering and every ITEM, or nothing. A step whose ITEM no longer
     // looks the way the step expects (deleted or inserted outside the history) throws and rolls back (research Pitfall 14).
     private void Restore(BacklogSnapshot target, BacklogSnapshot current)

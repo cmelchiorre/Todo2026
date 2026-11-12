@@ -178,6 +178,18 @@ public sealed class ActionRegistryConformanceTests
         Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete:Archive").Shortcuts.Count);
     }
 
+    // D-14: manual ordering is a mouse drag on the grip only; no shortcut and no window-level binding.
+    [TestMethod, TestCategory("Unit")]
+    public void MoveItem_HasNoShortcut()
+    {
+        var move = ActionRegistry.All.Single(a => a.Id == "Backlog.MoveItem");
+
+        Assert.AreEqual("Backlog", move.Surface);
+        Assert.AreEqual("Grip handle (drag)", move.Label);
+        Assert.AreEqual(0, move.Shortcuts.Count);
+        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), move.Id);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void EveryRegisteredAction_HasALabel()
     {
