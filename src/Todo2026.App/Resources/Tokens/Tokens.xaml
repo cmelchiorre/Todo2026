@@ -75,6 +75,7 @@
   <sys:Double x:Key="Stroke.Focus">2</sys:Double>
   <sys:Double x:Key="Opacity.Muted">0.5</sys:Double>
   <sys:Double x:Key="Opacity.HoverOverlay">0.12</sys:Double>
+  <sys:Double x:Key="Opacity.Highlight">0.6</sys:Double>
   <Thickness x:Key="Border.None">0</Thickness>
   <Thickness x:Key="Border.Focus">2</Thickness>
 

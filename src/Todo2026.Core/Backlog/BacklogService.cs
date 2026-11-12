@@ -59,6 +59,8 @@ public sealed class BacklogService(
                 }
                 else if (!existsNow)
                 {
+                    // An ITEM that is already there (inserted outside the history) must not be overwritten or duplicated.
+                    RequireMatch(items.FindById(change.Id) is null);
                     items.Insert(change.State.Clone());
                 }
                 else

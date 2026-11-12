@@ -127,8 +127,15 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         _navigator.OpenItem(item.Id);
     }
 
-    // After every Undo or Redo the list is re-read from the committed data (D-17).
-    private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args) => Refresh();
+    // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).
+    private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args)
+    {
+        Refresh();
+        if (args.Step.AffectedItemId is { } affected)
+        {
+            Reveal(affected);
+        }
+    }
 
     private int IndexOfCard(Guid id, int startAt)
     {

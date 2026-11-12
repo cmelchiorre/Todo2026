@@ -3,15 +3,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Backlog.Card"
              AutomationProperties.Name="{Binding Title}">
-  <Border Style="{StaticResource Style.Card}">
-    <StackPanel>
-      <TextBlock AutomationProperties.AutomationId="Card.Title"
-                 Text="{Binding Title}"
-                 Style="{StaticResource Style.Text.Subtitle}" />
-      <TextBlock AutomationProperties.AutomationId="Card.Description"
-                 Text="{Binding Description}"
-                 Style="{StaticResource Style.Text.Secondary}"
-                 Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
-    </StackPanel>
-  </Border>
+  <Grid>
+    <Border Style="{StaticResource Style.Card}">
+      <StackPanel>
+        <TextBlock AutomationProperties.AutomationId="Card.Title"
+                   Text="{Binding Title}"
+                   Style="{StaticResource Style.Text.Subtitle}" />
+        <TextBlock AutomationProperties.AutomationId="Card.Description"
+                   Text="{Binding Description}"
+                   Style="{StaticResource Style.Text.Secondary}"
+                   Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+      </StackPanel>
+    </Border>
+    <!-- The soft highlight after an Undo or Redo (D-17): a pastel overlay whose Opacity PlayHighlight animates. -->
+    <Border x:Name="HighlightOverlay"
+            Background="{StaticResource Brush.Pastel.Blue}"
+            CornerRadius="{StaticResource Radius.Card}"
+            IsHitTestVisible="False"
+            Opacity="0" />
+  </Grid>
 </UserControl>

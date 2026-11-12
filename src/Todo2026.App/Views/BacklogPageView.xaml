@@ -50,7 +50,8 @@
       <ScrollViewer AutomationProperties.AutomationId="Backlog.Scroll"
                     VerticalScrollBarVisibility="Auto"
                     Visibility="{Binding HasItems, Converter={StaticResource Converter.BoolToVisibility}}">
-        <ItemsControl AutomationProperties.AutomationId="Backlog.Items"
+        <ItemsControl x:Name="CardList"
+                      AutomationProperties.AutomationId="Backlog.Items"
                       ItemsSource="{Binding Items}"
                       Margin="{StaticResource Inset.CardList}">
           <ItemsControl.ItemTemplate>
