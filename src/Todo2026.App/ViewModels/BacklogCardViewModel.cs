@@ -90,4 +90,7 @@ public sealed partial class BacklogCardViewModel : ObservableObject
 
     [RelayCommand]
     private void Open() => _owner.OpenItem(Id);
+
+    [RelayCommand]
+    private Task ArchiveOrDeleteAsync() => _owner.ArchiveOrDeleteAsync(Id);
 }

@@ -11,6 +11,8 @@ namespace Todo2026.Tests;
 public sealed class ArchitectureTests
 {
     private static readonly string[] ExpectedOffenders = ["StoreFile.cs"];
+    private static readonly string[] ExpectedRepositoryDeleters = ["BacklogService.cs", "ItemRepository.cs"];
+    private static readonly string[] ExpectedServiceDeleters = ["BacklogPageViewModel.cs", "BacklogService.cs"];
 
     [TestMethod, TestCategory("Unit")]
     public void OnlyStoreFile_ConstructsTheDatabase()
@@ -24,6 +26,36 @@ public sealed class ArchitectureTests
             .ToList();
 
         CollectionAssert.AreEqual(ExpectedOffenders, offenders);
+    }
+
+    // STORE-05: an ITEM is deleted only by the explicit Delete choice of the Archive/Delete dialog. The store's Delete is
+    // called by BacklogService alone, and the service's DeletePermanently only by the page's Delete branch, once.
+    [TestMethod, TestCategory("Unit")]
+    public void ItemDeletion_HasExactlyOneUserPath()
+    {
+        var sourceRoot = Path.Combine(RepoRoot.Find(), "src");
+        var files = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                        && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Select(path => (Name: Path.GetFileName(path), Text: File.ReadAllText(path)))
+            .ToList();
+
+        var repositoryDeleters = files
+            .Where(file => file.Text.Contains("ItemRepository", StringComparison.Ordinal) && file.Text.Contains(".Delete(", StringComparison.Ordinal))
+            .Select(file => file.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        CollectionAssert.AreEqual(ExpectedRepositoryDeleters, repositoryDeleters);
+
+        var serviceDeleters = files
+            .Where(file => file.Text.Contains("DeletePermanently(", StringComparison.Ordinal))
+            .Select(file => file.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        CollectionAssert.AreEqual(ExpectedServiceDeleters, serviceDeleters);
+
+        var page = files.Single(file => file.Name == "BacklogPageViewModel.cs").Text;
+        Assert.AreEqual(1, page.Split("DeletePermanently(").Length - 1, "exactly one call site in the page view model");
     }
 
     [TestMethod, TestCategory("Unit")]

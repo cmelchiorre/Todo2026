@@ -68,6 +68,35 @@ public static class ActionRegistry
         [],
         "Circular icon button on the card, next to the Archive/Delete control; shows the current Status, click switches OPEN and SCHEDULED");
 
+    public static readonly ActionDefinition BacklogArchiveOrDelete = new(
+        "Backlog.ArchiveOrDelete",
+        "Backlog",
+        "Archive or delete",
+        [],
+        "Circular icon button on the card (archive-box icon). Opens the three-choice dialog.");
+
+    // The Archive/Delete dialog has its own Surface (D-26), like the capture dialog: both bind Esc and are never open together.
+    public static readonly ActionDefinition BacklogArchiveOrDeleteArchive = new(
+        "Backlog.ArchiveOrDelete:Archive",
+        "Backlog.ArchiveDialog",
+        "Archive",
+        [],
+        "Button \"Archive\" in the dialog (primary).");
+
+    public static readonly ActionDefinition BacklogArchiveOrDeleteDelete = new(
+        "Backlog.ArchiveOrDelete:Delete",
+        "Backlog.ArchiveDialog",
+        "Delete",
+        [],
+        "Button \"Delete\" in the dialog, in a neutral (non-saturated) style, not the primary accent.");
+
+    public static readonly ActionDefinition BacklogArchiveOrDeleteCancel = new(
+        "Backlog.ArchiveOrDelete:Cancel",
+        "Backlog.ArchiveDialog",
+        "Cancel",
+        ["Esc"],
+        "Button \"Cancel\" in the dialog; also Esc, or dismissal.");
+
     // Undo and Redo have no surface prefix and are grouped under Application (ui-ux-specs §2.1).
     public static readonly ActionDefinition Undo = new(
         "Undo",
@@ -115,6 +144,10 @@ public static class ActionRegistry
         EditItemClose,
         BacklogOpenEditItem,
         BacklogToggleStatus,
+        BacklogArchiveOrDelete,
+        BacklogArchiveOrDeleteArchive,
+        BacklogArchiveOrDeleteDelete,
+        BacklogArchiveOrDeleteCancel,
         Undo,
         Redo,
     ];

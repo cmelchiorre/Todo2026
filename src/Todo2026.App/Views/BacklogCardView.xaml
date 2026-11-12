@@ -140,6 +140,15 @@
               </Path.Style>
             </Path>
           </Button>
+
+          <Button AutomationProperties.AutomationId="Card.ArchiveDelete"
+                  AutomationProperties.Name="Archive or delete"
+                  Style="{StaticResource Style.IconButton.Circular}"
+                  Margin="{StaticResource Margin.IconGap}"
+                  ToolTip="Archive or delete"
+                  Command="{Binding ArchiveOrDeleteCommand}">
+            <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Archive}" />
+          </Button>
         </StackPanel>
       </Grid>
     </Border>

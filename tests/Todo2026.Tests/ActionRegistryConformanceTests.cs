@@ -40,6 +40,8 @@ public sealed class ActionRegistryConformanceTests
 
     private static readonly string[] CardActionIds = ["Backlog.ToggleStatus", "Backlog.OpenEditItem"];
 
+    private static readonly string[] ArchiveDialogButtonIds = ["Backlog.ArchiveOrDelete:Archive", "Backlog.ArchiveOrDelete:Delete"];
+
     private static readonly string[] CtrlZOnly = ["Ctrl+Z"];
 
     private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
@@ -142,6 +144,38 @@ public sealed class ActionRegistryConformanceTests
 
         Assert.AreEqual("Edit", ActionRegistry.All.Single(a => a.Id == "Backlog.OpenEditItem").Label);
         Assert.AreEqual("Status icon (OPEN / SCHEDULED)", ActionRegistry.All.Single(a => a.Id == "Backlog.ToggleStatus").Label);
+    }
+
+    // D-26: Esc is bound by the capture dialog and by the Archive/Delete dialog; each is its own Surface, never "Backlog".
+    [TestMethod, TestCategory("Unit")]
+    public void DialogScopedEsc_UsesADistinctSurfacePerDialog()
+    {
+        var capture = ActionRegistry.All.Single(a => a.Id == "Backlog.CreateItem:Cancel");
+        var archive = ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete:Cancel");
+
+        CollectionAssert.AreEqual(EscOnly, capture.Shortcuts.ToArray());
+        CollectionAssert.AreEqual(EscOnly, archive.Shortcuts.ToArray());
+        Assert.AreEqual("Backlog.CaptureDialog", capture.Surface);
+        Assert.AreEqual("Backlog.ArchiveDialog", archive.Surface);
+        Assert.AreNotEqual(capture.Surface, archive.Surface);
+        Assert.AreNotEqual("Backlog", capture.Surface);
+        Assert.AreNotEqual("Backlog", archive.Surface);
+        foreach (var id in ArchiveDialogButtonIds)
+        {
+            Assert.AreEqual("Backlog.ArchiveDialog", ActionRegistry.All.Single(a => a.Id == id).Surface, id);
+        }
+    }
+
+    // STORE-05: no shortcut and no window-level binding can reach the irreversible choice.
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteChoice_HasNoShortcut_AndIsNotWindowLevel()
+    {
+        var delete = ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete:Delete");
+
+        Assert.AreEqual(0, delete.Shortcuts.Count);
+        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), delete.Id);
+        Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete").Shortcuts.Count);
+        Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete:Archive").Shortcuts.Count);
     }
 
     [TestMethod, TestCategory("Unit")]
