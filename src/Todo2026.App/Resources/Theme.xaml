@@ -12,5 +12,8 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Page.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Banner.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Buttons.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Dialog.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Card.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Inputs.xaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

@@ -1,5 +1,4 @@
 using LiteDB;
-using Todo2026.App.ViewModels;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
@@ -35,7 +34,7 @@ public sealed class StoreRoundTripTests
         try
         {
             var before = StoreHelpers.Snapshot(startup.Database!, StoreCollections.BacklogOrder);
-            var viewModel = new BacklogPageViewModel(new BacklogRepository(startup.Database!));
+            var viewModel = BacklogFixture.Over(startup.Database!, Today).NewPage();
 
             CollectionAssert.AreEqual(ExpectedStoredOrder, viewModel.Items.Select(i => i.Title).ToArray());
             Assert.AreEqual(before, StoreHelpers.Snapshot(startup.Database!, StoreCollections.BacklogOrder));
@@ -64,7 +63,7 @@ public sealed class StoreRoundTripTests
         try
         {
             var before = StoreHelpers.Snapshot(startup.Database!, StoreCollections.BacklogOrder);
-            var viewModel = new BacklogPageViewModel(new BacklogRepository(startup.Database!));
+            var viewModel = BacklogFixture.Over(startup.Database!, Today).NewPage();
 
             Assert.IsTrue(viewModel.IsEmpty);
             Assert.AreEqual(0, viewModel.Items.Count);

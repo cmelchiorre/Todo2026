@@ -55,4 +55,81 @@
       </Setter.Value>
     </Setter>
   </Style>
+
+  <!-- Shared template of the rounded text buttons: hover overlay over Duration.Fast, accent focus ring, muted when disabled. -->
+  <ControlTemplate x:Key="Template.Button.Rounded" TargetType="Button">
+    <Grid x:Name="Root">
+      <Border Background="{TemplateBinding Background}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Padding="{TemplateBinding Padding}">
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <!-- The overlay animates Opacity only, so the shared frozen brush is never touched. -->
+      <Border x:Name="Hover"
+              Background="{StaticResource Brush.SurfaceRaised}"
+              CornerRadius="{StaticResource Radius.Card}"
+              IsHitTestVisible="False"
+              Opacity="0" />
+      <Border x:Name="Ring"
+              BorderBrush="{StaticResource Brush.Accent}"
+              BorderThickness="{StaticResource Border.Focus}"
+              CornerRadius="{StaticResource Radius.Card}"
+              IsHitTestVisible="False"
+              Visibility="Hidden" />
+    </Grid>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
+      </Trigger>
+      <EventTrigger RoutedEvent="Mouse.MouseEnter">
+        <BeginStoryboard>
+          <Storyboard>
+            <DoubleAnimation Storyboard.TargetName="Hover"
+                             Storyboard.TargetProperty="Opacity"
+                             To="{StaticResource Opacity.HoverOverlay}"
+                             Duration="{StaticResource Duration.Fast}" />
+          </Storyboard>
+        </BeginStoryboard>
+      </EventTrigger>
+      <EventTrigger RoutedEvent="Mouse.MouseLeave">
+        <BeginStoryboard>
+          <Storyboard>
+            <DoubleAnimation Storyboard.TargetName="Hover"
+                             Storyboard.TargetProperty="Opacity"
+                             To="0"
+                             Duration="{StaticResource Duration.Fast}" />
+          </Storyboard>
+        </BeginStoryboard>
+      </EventTrigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate>
+
+  <!-- Primary action: accent fill (§1.7). -->
+  <Style x:Key="Style.Button.Primary" TargetType="Button">
+    <Setter Property="Background" Value="{StaticResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
+  </Style>
+
+  <!-- Secondary action: page background fill. -->
+  <Style x:Key="Style.Button.Secondary" TargetType="Button">
+    <Setter Property="Background" Value="{StaticResource Brush.PageBackground}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
+  </Style>
 </ResourceDictionary>
