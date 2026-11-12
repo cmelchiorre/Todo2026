@@ -73,9 +73,9 @@ public sealed class BacklogService(
     // Archive ITEM (BKLG-06): Status becomes ARCHIVED and ArchivedDate today, LastModifiedDate is left alone (entity-model §2.1).
     // The ITEM leaves the ordering; the others keep their relative order. One undoable step: Undo restores the whole
     // `before` snapshot, so the ITEM returns at its original index with its previous Status.
-    public Item Archive(Guid id)
+    public void Archive(Guid id)
     {
-        var (before, after, archived) = data.InTransaction(() =>
+        var (before, after, title) = data.InTransaction(() =>
         {
             var current = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
             if (current.Status == ItemStatus.Archived)
@@ -91,16 +91,34 @@ public sealed class BacklogService(
             var beforeState = new BacklogSnapshot([new ItemChange(id, current.Clone())], ordering);
             var afterState = new BacklogSnapshot([new ItemChange(id, target.Clone())], [.. ordering.Where(existing => existing != id)]);
             Restore(afterState, beforeState);
-            return (beforeState, afterState, target);
+            return (beforeState, afterState, target.Title);
         });
 
         // Pushed only after the commit succeeded: a failed Archive leaves the history untouched.
-        Record("Archive " + Quote(archived.Title), before, after, id);
-        return archived;
+        Record("Archive " + Quote(title), before, after, id);
     }
 
-    // RED stub: compiles only, deletes nothing yet.
-    public void DeletePermanently(Guid id) => _ = data.GetHashCode() + id.GetHashCode();
+    // Delete ITEM permanently (BKLG-07, use case 3a.1: an ITEM without managed files; the managed-files choice is Phase 5).
+    // Not an undoable step: the ITEM record and its id leave the store in ONE transaction, and only after the commit the
+    // session history is emptied so no Undo or Redo can overwrite later work (APP-07). A failed Delete changes nothing and
+    // keeps every history step. The only caller is the Delete choice of the Archive/Delete dialog (STORE-05).
+    public void DeletePermanently(Guid id)
+    {
+        data.InTransaction(() =>
+        {
+            _ = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
+
+            Guid[] remaining = [.. backlog.GetOrderedBacklog().Select(existing => existing.Id).Where(existing => existing != id)];
+            if (!items.Delete(id))
+            {
+                throw new InvalidOperationException("The ITEM no longer exists.");
+            }
+
+            backlog.SaveCurrentOrdering(remaining);
+        });
+
+        history.Clear();
+    }
 
     // Writes the target state in ONE transaction: the ordering and every ITEM, or nothing. A step whose ITEM no longer
     // looks the way the step expects (deleted or inserted outside the history) throws and rolls back (research Pitfall 14).

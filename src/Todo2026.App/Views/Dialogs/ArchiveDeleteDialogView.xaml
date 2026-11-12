@@ -22,6 +22,11 @@
               Content="Cancel"
               Style="{StaticResource Style.Button.Secondary}"
               Command="{Binding CancelCommand}" />
+      <Button AutomationProperties.AutomationId="ArchiveDialog.Delete"
+              Content="Delete"
+              Style="{StaticResource Style.Button.Neutral}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding DeleteCommand}" />
       <Button x:Name="ArchiveButton"
               AutomationProperties.AutomationId="ArchiveDialog.Archive"
               Content="Archive"

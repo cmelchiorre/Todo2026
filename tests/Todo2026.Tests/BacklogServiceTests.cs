@@ -402,9 +402,8 @@ public sealed class BacklogServiceTests
         older.CreatedDate = Today.AddDays(-30);
         fixture.Items.Update(older);
 
-        var archived = fixture.Service.Archive(seeded[0].Id);
+        fixture.Service.Archive(seeded[0].Id);
 
-        Assert.AreEqual(ItemStatus.Archived, archived.Status);
         var stored = fixture.Items.FindById(seeded[0].Id)!;
         Assert.AreEqual(ItemStatus.Archived, stored.Status);
         Assert.AreEqual(Today, stored.ArchivedDate, "ArchivedDate is today from the TimeProvider");
