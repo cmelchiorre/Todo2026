@@ -1,8 +1,10 @@
 using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
 using Todo2026.Tests.Support;
@@ -54,6 +56,47 @@ public sealed class CompositionRootTests
         {
             startup.Database?.Dispose();
         }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_ResolvesBacklogServiceAndDialogHost()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+
+            var service = provider.GetRequiredService<BacklogService>();
+            var host = provider.GetRequiredService<DialogHost>();
+
+            Assert.AreSame(service, provider.GetRequiredService<BacklogService>());
+            Assert.AreSame(host, provider.GetRequiredService<DialogHost>());
+            Assert.AreSame(host, provider.GetRequiredService<DashboardViewModel>().Dialogs);
+            Assert.AreSame(TimeProvider.System, provider.GetRequiredService<TimeProvider>());
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Unavailable_HasNoBacklogService_ButHasDialogHost()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        var missing = baseDirectory.Combine("gone");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, missing).Outcome);
+        var startup = new StartupCoordinator(locator, baseDirectory.Path).Run();
+
+        using var provider = CompositionRoot.Build(startup);
+
+        Assert.IsNull(provider.GetService<BacklogService>());
+        Assert.IsNotNull(provider.GetService<DialogHost>());
+        Assert.IsNotNull(provider.GetService<TimeProvider>());
     }
 
     [TestMethod, TestCategory("Unit")]

@@ -1,0 +1,85 @@
+using LiteDB;
+using Todo2026.App.Services;
+using Todo2026.App.ViewModels;
+using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
+
+namespace Todo2026.Tests.Support;
+
+// One wired BACKLOG for tests: store, repositories, service, dialog host and notices over a real LiteDB file.
+// Later plans extend this fixture when constructors change.
+internal sealed class BacklogFixture : IDisposable
+{
+    private readonly TempFolder? _folder;
+    private readonly StoreOpenResult? _store;
+
+    private BacklogFixture(LiteDatabase database, DateOnly today, TempFolder? folder, StoreOpenResult? store)
+    {
+        _folder = folder;
+        _store = store;
+        Database = database;
+        Items = new ItemRepository(database);
+        Backlog = new BacklogRepository(database);
+        Data = new DataStore(database);
+        Time = new FixedTimeProvider(today);
+        Service = new BacklogService(Data, Items, Backlog, Time);
+        Dialogs = new DialogHost();
+        Notifications = new NotificationCenter();
+    }
+
+    public LiteDatabase Database { get; }
+
+    public ItemRepository Items { get; }
+
+    public BacklogRepository Backlog { get; }
+
+    public DataStore Data { get; }
+
+    public FixedTimeProvider Time { get; }
+
+    public BacklogService Service { get; }
+
+    public DialogHost Dialogs { get; }
+
+    public NotificationCenter Notifications { get; }
+
+    // A fresh store in its own temp folder; the fixture owns and disposes both.
+    public static BacklogFixture Create(DateOnly today)
+    {
+        var folder = new TempFolder();
+        var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false);
+        return new BacklogFixture(store.Database!, today, folder, store);
+    }
+
+    // Over a database somebody else owns (it is not disposed here).
+    public static BacklogFixture Over(LiteDatabase database, DateOnly today) =>
+        new(database, today, null, null);
+
+    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Notifications);
+
+    // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
+    public IReadOnlyList<Item> Seed(params string[] titles)
+    {
+        var today = Service.Today();
+        var seeded = titles.Select(title => Item.Create(title, "", today)).ToList();
+        foreach (var item in seeded)
+        {
+            Items.Insert(item);
+        }
+
+        Backlog.SaveCurrentOrdering(seeded.Select(item => item.Id).ToList());
+        return seeded;
+    }
+
+    // Deterministic text of everything a BACKLOG mutation can touch.
+    public string StoreSnapshot() =>
+        StoreHelpers.Snapshot(Database, StoreCollections.Items) + "\n--\n"
+        + StoreHelpers.Snapshot(Database, StoreCollections.BacklogOrder);
+
+    public void Dispose()
+    {
+        _store?.Dispose();
+        _folder?.Dispose();
+    }
+}

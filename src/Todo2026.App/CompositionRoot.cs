@@ -5,6 +5,7 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.Services;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
 
@@ -23,12 +24,17 @@ public static class CompositionRoot
         {
             services.AddSingleton<LiteDatabase>(startup.Database!);
             services.AddSingleton<BacklogRepository>();
+            services.AddSingleton<ItemRepository>();
+            services.AddSingleton<DataStore>();
+            services.AddSingleton<BacklogService>();
             services.AddTransient<BacklogPageViewModel>();
         }
 
         services.AddTransient<ArchivePageViewModel>();
         services.AddTransient<SettingsPageViewModel>();
         services.AddSingleton<NotificationCenter>();
+        services.AddSingleton<DialogHost>();
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
 
         // Page factories live here only (no service locator in view models). Unavailable entries carry no factory.
         services.AddSingleton(provider =>
@@ -45,7 +51,11 @@ public static class CompositionRoot
             };
 
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
-            return new DashboardViewModel(entries, initial, provider.GetRequiredService<NotificationCenter>());
+            return new DashboardViewModel(
+                entries,
+                initial,
+                provider.GetRequiredService<NotificationCenter>(),
+                provider.GetRequiredService<DialogHost>());
         });
 
         services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));

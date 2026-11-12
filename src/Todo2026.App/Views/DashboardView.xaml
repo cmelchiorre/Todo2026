@@ -99,5 +99,8 @@
         <ContentControl Content="{Binding ActivePage}" />
       </Border>
     </Grid>
+
+    <!-- Modal dialogs (D-08): last child, so the scrim covers the menu and the page. -->
+    <views:DialogOverlay Grid.ColumnSpan="2" DataContext="{Binding Dialogs}" />
   </Grid>
 </UserControl>

@@ -20,9 +20,15 @@ public sealed partial class DashboardViewModel : ObservableObject
     }
 
     public DashboardViewModel(IReadOnlyList<NavigationEntry> entries, string initialActionId, NotificationCenter notifications)
+        : this(entries, initialActionId, notifications, new DialogHost())
+    {
+    }
+
+    public DashboardViewModel(IReadOnlyList<NavigationEntry> entries, string initialActionId, NotificationCenter notifications, DialogHost dialogs)
     {
         Entries = entries;
         _notifications = notifications;
+        Dialogs = dialogs;
 
         var commands = new Dictionary<string, ICommand>(StringComparer.Ordinal);
         foreach (var entry in entries)
@@ -44,6 +50,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     public IReadOnlyDictionary<string, ICommand> CommandsByActionId { get; }
 
     public ObservableCollection<Notification> Notifications => _notifications.Items;
+
+    // The in-window modal host; DialogOverlay at the end of the DASHBOARD view renders its Current dialog.
+    public DialogHost Dialogs { get; }
 
     [ObservableProperty]
     public partial ObservableObject? ActivePage { get; private set; }

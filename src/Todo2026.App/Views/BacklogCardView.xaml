@@ -1,0 +1,17 @@
+<UserControl x:Class="Todo2026.App.Views.BacklogCardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="Backlog.Card"
+             AutomationProperties.Name="{Binding Title}">
+  <Border Style="{StaticResource Style.Card}">
+    <StackPanel>
+      <TextBlock AutomationProperties.AutomationId="Card.Title"
+                 Text="{Binding Title}"
+                 Style="{StaticResource Style.Text.Subtitle}" />
+      <TextBlock AutomationProperties.AutomationId="Card.Description"
+                 Text="{Binding Description}"
+                 Style="{StaticResource Style.Text.Secondary}"
+                 Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+    </StackPanel>
+  </Border>
+</UserControl>
