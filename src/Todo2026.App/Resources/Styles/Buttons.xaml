@@ -13,7 +13,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid>
+          <Grid x:Name="Root">
             <!-- The fill is a template-local brush, so the hover animation never touches a shared frozen brush. -->
             <Ellipse x:Name="Disc">
               <Ellipse.Fill>
@@ -29,6 +29,10 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <!-- Disabled is visibly muted (§1.7, D-15): the whole button, icon included. -->
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
             </Trigger>
             <EventTrigger RoutedEvent="Mouse.MouseEnter">
               <BeginStoryboard>

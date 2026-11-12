@@ -15,6 +15,24 @@ namespace Todo2026.Tests;
 public sealed class UndoRedoFlowTests
 {
     [TestMethod, TestCategory("Wpf")]
+    public void UndoRedoControl_IsInTheHeaderOfTheBacklogArchiveAndSettingsPages()
+    {
+        MainWindowHost.Run(window =>
+        {
+            foreach (var (nav, page) in new[] { ("Nav.Backlog", "Page.Backlog"), ("Nav.Archive", "Page.Archive"), ("Nav.Settings", "Page.Settings") })
+            {
+                WpfTestHost.Find<RadioButton>(window, nav).IsChecked = true;
+                WpfTestHost.DoEvents();
+
+                Assert.IsTrue(WpfTestHost.Exists(window, page), page);
+                Assert.IsTrue(WpfTestHost.Exists(window, "History.Undo"), "Undo on " + page);
+                Assert.IsTrue(WpfTestHost.Exists(window, "History.Redo"), "Redo on " + page);
+                Assert.IsFalse(WpfTestHost.Find<Button>(window, "History.Undo").IsEnabled, "the history is empty at start");
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
     public void UndoAndRedoButtons_RemoveAndRestoreTheCreatedItem()
     {
         using var appData = new TempFolder();

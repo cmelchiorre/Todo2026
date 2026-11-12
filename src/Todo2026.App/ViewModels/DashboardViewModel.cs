@@ -85,6 +85,11 @@ public sealed partial class DashboardViewModel : ObservableObject
             CloseItemPage,
             () => IsItemPageOpen && !Dialogs.IsOpen);
 
+        // Undo and Redo: the very command objects of the header buttons, so button and shortcut can never disagree (D-20).
+        // They manage their own CanExecute (history, dialog, availability), so they are not in _windowCommands.
+        commands[ActionRegistry.Undo.Id] = sessionHistory.UndoCommand;
+        commands[ActionRegistry.Redo.Id] = sessionHistory.RedoCommand;
+
         CommandsByActionId = commands;
 
         Dialogs.PropertyChanged += (_, args) =>
@@ -182,6 +187,8 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     partial void OnActivePageChanged(ObservableObject? value)
     {
+        // The session history is not available while the ITEM PAGE is the active view (Undo Last Change, scope).
+        SessionHistory.IsAvailable = value is not ItemPageViewModel;
         OnPropertyChanged(nameof(IsItemPageOpen));
         RefreshCommands();
     }

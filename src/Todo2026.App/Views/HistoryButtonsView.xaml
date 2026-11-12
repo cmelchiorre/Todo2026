@@ -6,6 +6,8 @@
     <Button AutomationProperties.AutomationId="History.Undo"
             AutomationProperties.Name="Undo"
             Style="{StaticResource Style.IconButton.Circular}"
+            ToolTip="{Binding UndoToolTip}"
+            ToolTipService.ShowOnDisabled="True"
             Command="{Binding UndoCommand}">
       <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Undo}" />
     </Button>
@@ -13,6 +15,8 @@
             AutomationProperties.Name="Redo"
             Style="{StaticResource Style.IconButton.Circular}"
             Margin="{StaticResource Margin.IconGap}"
+            ToolTip="{Binding RedoToolTip}"
+            ToolTipService.ShowOnDisabled="True"
             Command="{Binding RedoCommand}">
       <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Redo}" />
     </Button>

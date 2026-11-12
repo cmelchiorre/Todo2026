@@ -20,7 +20,11 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         UndoCommand = new RelayCommand(ExecuteUndo, () => IsAvailable && !_dialogs.IsOpen && _history.CanUndo);
         RedoCommand = new RelayCommand(ExecuteRedo, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo);
 
-        _history.Changed += (_, _) => RefreshCommands();
+        _history.Changed += (_, _) =>
+        {
+            RefreshCommands();
+            RefreshToolTips();
+        };
         _history.Applied += (_, args) => Applied?.Invoke(this, args);
         _dialogs.PropertyChanged += (_, args) =>
         {
@@ -39,9 +43,10 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     [ObservableProperty]
     public partial bool IsAvailable { get; set; } = true;
 
-    public string UndoToolTip => _history.NextUndo?.Description ?? string.Empty;
+    // Name the next step (D-16): "Undo: Create 'Pay rent'", or "Nothing to undo" when the button is disabled.
+    public string UndoToolTip => _history.NextUndo is { } step ? "Undo: " + step.Description : "Nothing to undo";
 
-    public string RedoToolTip => _history.NextRedo?.Description ?? string.Empty;
+    public string RedoToolTip => _history.NextRedo is { } step ? "Redo: " + step.Description : "Nothing to redo";
 
     // Raised after an Undo or Redo succeeded; pages refresh and reveal the affected card.
     public event EventHandler<HistoryAppliedEventArgs>? Applied;
@@ -56,5 +61,11 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     {
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RefreshToolTips()
+    {
+        OnPropertyChanged(nameof(UndoToolTip));
+        OnPropertyChanged(nameof(RedoToolTip));
     }
 }

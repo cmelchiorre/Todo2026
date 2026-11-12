@@ -72,7 +72,8 @@ public static class CompositionRoot
                 provider.GetRequiredService<NotificationCenter>(),
                 provider.GetRequiredService<DialogHost>(),
                 provider.GetRequiredService<PageNavigator>(),
-                itemPage);
+                itemPage,
+                provider.GetRequiredService<SessionHistoryCommands>());
         });
 
         services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));
