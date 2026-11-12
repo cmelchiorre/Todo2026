@@ -16,6 +16,10 @@ Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml
 | Icon.EmptyBacklog | inbox |
 | Icon.Undo | arrow-uturn-left |
 | Icon.Redo | arrow-uturn-right |
+| Icon.StatusOpen | play-circle |
+| Icon.StatusScheduled | clock |
+| Icon.Calendar | calendar |
+| Icon.Bell | bell |
 
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 

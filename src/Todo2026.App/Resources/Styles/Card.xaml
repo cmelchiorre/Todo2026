@@ -11,4 +11,52 @@
     <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
     <Setter Property="Effect" Value="{StaticResource Effect.Elevation}" />
   </Style>
+
+  <!-- Title on one line, semibold, ellipsis on overflow (D-04). -->
+  <Style x:Key="Style.Card.Title" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Subtitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- Description: at most two lines, ellipsis on overflow (D-04). The full text is the tooltip. -->
+  <Style x:Key="Style.Card.Description" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Body}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="LineHeight" Value="{StaticResource Size.DescriptionLineHeight}" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    <Setter Property="MaxHeight" Value="{StaticResource Size.DescriptionMaxHeight}" />
+  </Style>
+
+  <!-- Expired Deadline or Reminder: a calm peach pill with an icon and the date, never an alarm (D-06). -->
+  <Style x:Key="Style.Card.Pill" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource Brush.Pastel.Peach}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.TextPrimary}" />
+  </Style>
+
+  <!-- TAG badge on a card: neutral pastel until Phase 4 brings TAG colours (P2-10). -->
+  <Style x:Key="Style.Card.TagBadge" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource Brush.Pastel.Lavender}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.TextPrimary}" />
+  </Style>
+
+  <!-- BACKLOG card: OPEN stays white, SCHEDULED is pastel yellow (D-01, D-02). The DataContext is a BacklogCardViewModel. -->
+  <Style x:Key="Style.Card.Backlog" TargetType="Border" BasedOn="{StaticResource Style.Card}">
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsScheduled}" Value="True">
+        <Setter Property="Background" Value="{StaticResource Brush.Pastel.Yellow}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
 </ResourceDictionary>

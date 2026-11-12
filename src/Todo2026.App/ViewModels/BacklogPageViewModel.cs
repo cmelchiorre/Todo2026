@@ -60,6 +60,9 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     // One card per OPEN or SCHEDULED ITEM in the persisted current ordering (BKLG-01). Empty means no such ITEM (BKLG-02).
     public ObservableCollection<BacklogCardViewModel> Items { get; } = [];
 
+    // The day the list was last built or refreshed; expiry is judged against it, with no timer (D-24).
+    public DateOnly Today { get; private set; }
+
     public bool IsEmpty => Items.Count == 0;
 
     public bool HasItems => Items.Count > 0;
@@ -68,6 +71,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     // so scroll position and containers survive. Reads only; nothing is written.
     public void Refresh()
     {
+        Today = _service.Today();
         var target = _backlog.GetOrderedBacklog();
 
         var ids = target.Select(item => item.Id).ToHashSet();
@@ -96,7 +100,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             }
             else
             {
-                Items.Insert(i, new BacklogCardViewModel(item));
+                Items.Insert(i, new BacklogCardViewModel(item, this));
             }
         }
     }
@@ -126,6 +130,25 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         Refresh();
         _navigator.OpenItem(item.Id);
     }
+
+    // Toggle ITEM Status from a card. The card view model is updated in place by Refresh, never re-created, so the card
+    // keeps its position and container. A failure shows one calm notice and leaves the data as it was.
+    public void ToggleStatus(Guid id)
+    {
+        try
+        {
+            _service.ToggleStatus(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The status could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+
+        Refresh();
+    }
+
+    // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE.
+    public void OpenItem(Guid id) => _navigator.OpenItem(id);
 
     // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).
     private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args)

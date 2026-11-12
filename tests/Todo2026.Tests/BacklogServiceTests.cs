@@ -226,6 +226,172 @@ public sealed class BacklogServiceTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void Toggle_OpenBecomesScheduled_AndBack()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+
+        var scheduled = fixture.Service.ToggleStatus(seeded[1].Id);
+        Assert.AreEqual(ItemStatus.Scheduled, scheduled.Status);
+        Assert.AreEqual(ItemStatus.Scheduled, fixture.Items.FindById(seeded[1].Id)!.Status);
+
+        var reopened = fixture.Service.ToggleStatus(seeded[1].Id);
+        Assert.AreEqual(ItemStatus.Open, reopened.Status);
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[1].Id)!.Status);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Toggle_ArchivedItem_Throws_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one");
+        var archived = Item.Create("archived", "", Today);
+        archived.Status = ItemStatus.Archived;
+        archived.ArchivedDate = Today;
+        fixture.Items.Insert(archived);
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.ToggleStatus(archived.Id));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(ItemStatus.Archived, fixture.Items.FindById(archived.Id)!.Status);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Toggle_ChangesOnlyTheStatus()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var rich = fixture.Items.FindById(seeded[0].Id)!;
+        rich.Description = "about it";
+        rich.Priority = Priority.High;
+        rich.CreatedDate = Today.AddDays(-30);
+        rich.LastModifiedDate = Today.AddDays(-3);
+        rich.Deadline = Today.AddDays(5);
+        rich.Reminder = new Reminder { Date = Today.AddDays(2), IntervalDays = 7 };
+        rich.Tags = ["home", "work"];
+        rich.Links = [new Link { Caption = "docs", Target = "https://example.org" }];
+        fixture.Items.Update(rich);
+        var original = fixture.Items.FindById(rich.Id)!;
+
+        fixture.Service.ToggleStatus(rich.Id);
+
+        var stored = fixture.Items.FindById(rich.Id)!;
+        Assert.AreEqual(ItemStatus.Scheduled, stored.Status);
+        Assert.AreEqual(original.Title, stored.Title);
+        Assert.AreEqual(original.Description, stored.Description);
+        Assert.AreEqual(original.Priority, stored.Priority);
+        Assert.AreEqual(original.CreatedDate, stored.CreatedDate);
+        Assert.AreEqual(original.LastModifiedDate, stored.LastModifiedDate, "a Status toggle leaves LastModifiedDate alone");
+        Assert.AreEqual(original.Deadline, stored.Deadline);
+        Assert.AreEqual(original.Reminder!.Date, stored.Reminder!.Date);
+        Assert.AreEqual(original.Reminder.IntervalDays, stored.Reminder.IntervalDays);
+        CollectionAssert.AreEqual(original.Tags, stored.Tags);
+        Assert.AreEqual(1, stored.Links.Count);
+        Assert.AreEqual("docs", stored.Links[0].Caption);
+        Assert.AreEqual("https://example.org", stored.Links[0].Target);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Toggle_KeepsTheOrderingDocument_IncludingAfterUndoAndRedo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var ordering = StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
+
+        fixture.Service.ToggleStatus(seeded[1].Id);
+        Assert.AreEqual(ordering, StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder));
+
+        Assert.IsTrue(fixture.History.Undo());
+        Assert.AreEqual(ordering, StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder));
+
+        Assert.IsTrue(fixture.History.Redo());
+        Assert.AreEqual(ordering, StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder));
+        Assert.AreEqual(ItemStatus.Scheduled, fixture.Items.FindById(seeded[1].Id)!.Status);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Toggle_OnlyItem_StaysAtIndexZero()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("only");
+        var ordering = StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+
+        Assert.AreEqual(seeded[0].Id, fixture.Backlog.GetOrderedBacklog()[0].Id);
+        Assert.AreEqual(1, fixture.Backlog.GetOrderedBacklog().Count);
+        Assert.AreEqual(ordering, StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Toggle_OneOfTwoAdjacent_LeavesTheOtherUnchanged()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("left", "right");
+        var rightBefore = fixture.Items.FindById(seeded[1].Id)!;
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+
+        var ordered = fixture.Backlog.GetOrderedBacklog();
+        CollectionAssert.AreEqual(new[] { seeded[0].Id, seeded[1].Id }, ordered.Select(item => item.Id).ToArray());
+        Assert.AreEqual(ItemStatus.Scheduled, ordered[0].Status);
+        Assert.AreEqual(ItemStatus.Open, ordered[1].Status);
+        Assert.AreEqual(rightBefore.Title, ordered[1].Title);
+        Assert.AreEqual(rightBefore.LastModifiedDate, ordered[1].LastModifiedDate);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TwoToggles_AddTwoSteps_UndoingBothRestoresTheStatus()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var original = fixture.StoreSnapshot();
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.Service.ToggleStatus(seeded[0].Id);
+
+        Assert.AreEqual(2, fixture.History.UndoCount);
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status);
+
+        Assert.IsTrue(fixture.History.Undo());
+        Assert.AreEqual(ItemStatus.Scheduled, fixture.Items.FindById(seeded[0].Id)!.Status);
+        Assert.IsTrue(fixture.History.Undo());
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status);
+        Assert.AreEqual(original, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Toggle_PushesScheduleOrUnscheduleStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("Pay rent");
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        Assert.AreEqual("Schedule 'Pay rent'", fixture.History.NextUndo!.Description);
+        Assert.AreEqual(seeded[0].Id, fixture.History.NextUndo.AffectedItemId);
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        Assert.AreEqual("Unschedule 'Pay rent'", fixture.History.NextUndo!.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedToggle_LeavesStoreAndHistoryUnchanged()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        Assert.IsTrue(fixture.Items.Delete(seeded[1].Id), "the ITEM is removed behind the service");
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.ToggleStatus(seeded[1].Id));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void Create_BlankTitle_Throws_AndWritesNothing()
     {
         using var fixture = BacklogFixture.Create(Today);

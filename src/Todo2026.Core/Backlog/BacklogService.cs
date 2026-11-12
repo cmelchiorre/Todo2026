@@ -43,6 +43,33 @@ public sealed class BacklogService(
         return item;
     }
 
+    // Toggle ITEM Status: OPEN becomes SCHEDULED and back. The card keeps its position (the ordering is rewritten as it
+    // is) and only the Status changes, LastModifiedDate included (entity-model §2.1). An ARCHIVED ITEM is refused.
+    public Item ToggleStatus(Guid id)
+    {
+        var (before, after, updated) = data.InTransaction(() =>
+        {
+            var current = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
+            if (current.Status == ItemStatus.Archived)
+            {
+                throw new InvalidOperationException("An archived ITEM cannot be scheduled.");
+            }
+
+            Guid[] ordering = [.. backlog.GetOrderedBacklog().Select(existing => existing.Id)];
+            var toggled = current.Clone();
+            toggled.Status = current.Status == ItemStatus.Open ? ItemStatus.Scheduled : ItemStatus.Open;
+
+            var beforeState = new BacklogSnapshot([new ItemChange(id, current.Clone())], ordering);
+            var afterState = new BacklogSnapshot([new ItemChange(id, toggled.Clone())], ordering);
+            Restore(afterState, beforeState);
+            return (beforeState, afterState, toggled);
+        });
+
+        // Pushed only after the commit succeeded: a failed toggle leaves the history untouched.
+        Record((updated.Status == ItemStatus.Scheduled ? "Schedule " : "Unschedule ") + Quote(updated.Title), before, after, id);
+        return updated;
+    }
+
     // Writes the target state in ONE transaction: the ordering and every ITEM, or nothing. A step whose ITEM no longer
     // looks the way the step expects (deleted or inserted outside the history) throws and rolls back (research Pitfall 14).
     private void Restore(BacklogSnapshot target, BacklogSnapshot current)
