@@ -71,6 +71,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     // so scroll position and containers survive. Reads only; nothing is written.
     public void Refresh()
     {
+        Today = _service.Today();
         var target = _backlog.GetOrderedBacklog();
 
         var ids = target.Select(item => item.Id).ToHashSet();

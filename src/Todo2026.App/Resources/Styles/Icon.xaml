@@ -15,4 +15,11 @@
     <Setter Property="StrokeLineJoin" Value="Round" />
     <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
   </Style>
+
+  <!-- The 16 DIP icon used inside pills; the 24 unit geometry is scaled down to fit. -->
+  <Style x:Key="Style.Icon.Small" TargetType="Path" BasedOn="{StaticResource Style.Icon}">
+    <Setter Property="Width" Value="{StaticResource Size.IconSmall}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconSmall}" />
+    <Setter Property="Stretch" Value="Uniform" />
+  </Style>
 </ResourceDictionary>

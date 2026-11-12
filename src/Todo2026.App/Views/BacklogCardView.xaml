@@ -3,7 +3,46 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Backlog.Card"
              AutomationProperties.Name="{Binding Title}">
+  <UserControl.Triggers>
+    <!-- Hover lift (D-07): a second, stronger shadow layer cross-fades in. Its frozen effect is never animated, only the layer's Opacity. -->
+    <EventTrigger RoutedEvent="Mouse.MouseEnter">
+      <BeginStoryboard>
+        <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="HoverShadow"
+                           Storyboard.TargetProperty="Opacity"
+                           To="1"
+                           Duration="{StaticResource Duration.Fast}">
+            <DoubleAnimation.EasingFunction>
+              <QuadraticEase EasingMode="EaseOut" />
+            </DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+        </Storyboard>
+      </BeginStoryboard>
+    </EventTrigger>
+    <EventTrigger RoutedEvent="Mouse.MouseLeave">
+      <BeginStoryboard>
+        <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="HoverShadow"
+                           Storyboard.TargetProperty="Opacity"
+                           To="0"
+                           Duration="{StaticResource Duration.Fast}">
+            <DoubleAnimation.EasingFunction>
+              <QuadraticEase EasingMode="EaseOut" />
+            </DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+        </Storyboard>
+      </BeginStoryboard>
+    </EventTrigger>
+  </UserControl.Triggers>
+
   <Grid>
+    <Border x:Name="HoverShadow"
+            Background="{StaticResource Brush.SurfaceRaised}"
+            CornerRadius="{StaticResource Radius.Card}"
+            Effect="{StaticResource Effect.ElevationHover}"
+            IsHitTestVisible="False"
+            Opacity="0" />
+
     <Border x:Name="CardRoot" Style="{StaticResource Style.Card.Backlog}">
       <Grid>
         <Grid.ColumnDefinitions>
@@ -14,11 +53,64 @@
         <StackPanel Grid.Column="0">
           <TextBlock AutomationProperties.AutomationId="Card.Title"
                      Text="{Binding Title}"
-                     Style="{StaticResource Style.Text.Subtitle}" />
+                     ToolTip="{Binding Title}"
+                     Style="{StaticResource Style.Card.Title}" />
+
           <TextBlock AutomationProperties.AutomationId="Card.Description"
                      Text="{Binding Description}"
-                     Style="{StaticResource Style.Text.Secondary}"
+                     ToolTip="{Binding DescriptionToolTip}"
+                     Margin="{StaticResource Margin.Section}"
+                     Style="{StaticResource Style.Card.Description}"
                      Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+
+          <!-- TAG area (D-05): no space while the ITEM has no TAGs. -->
+          <ItemsControl AutomationProperties.AutomationId="Card.Tags"
+                        ItemsSource="{Binding Tags}"
+                        Margin="{StaticResource Margin.Section}"
+                        Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Style.Card.TagBadge}">
+                  <TextBlock Text="{Binding}" Style="{StaticResource Style.Text.Secondary}" Foreground="{StaticResource Brush.TextPrimary}" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Deadline and Reminder area (D-05, D-06): only an expired date shows, as a calm peach pill. -->
+          <WrapPanel AutomationProperties.AutomationId="Card.Expiry"
+                     Margin="{StaticResource Margin.Section}"
+                     Visibility="{Binding HasExpiry, Converter={StaticResource Converter.BoolToVisibility}}">
+            <Border Style="{StaticResource Style.Card.Pill}"
+                    Visibility="{Binding HasExpiredDeadline, Converter={StaticResource Converter.BoolToVisibility}}">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Calendar}" VerticalAlignment="Center" />
+                <TextBlock AutomationProperties.AutomationId="Card.DeadlineExpired"
+                           Text="{Binding DeadlineText}"
+                           Margin="{StaticResource Margin.IconGap}"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource Style.Text.Secondary}"
+                           Foreground="{StaticResource Brush.TextPrimary}" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Style.Card.Pill}"
+                    Visibility="{Binding HasExpiredReminder, Converter={StaticResource Converter.BoolToVisibility}}">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Bell}" VerticalAlignment="Center" />
+                <TextBlock AutomationProperties.AutomationId="Card.ReminderExpired"
+                           Text="{Binding ReminderText}"
+                           Margin="{StaticResource Margin.IconGap}"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource Style.Text.Secondary}"
+                           Foreground="{StaticResource Brush.TextPrimary}" />
+              </StackPanel>
+            </Border>
+          </WrapPanel>
         </StackPanel>
 
         <!-- The card's own controls (BKLG-16): the Status button, and from plan 02-05 the Archive/Delete button. -->
@@ -45,6 +137,7 @@
         </StackPanel>
       </Grid>
     </Border>
+
     <!-- The soft highlight after an Undo or Redo (D-17): a pastel overlay whose Opacity PlayHighlight animates. -->
     <Border x:Name="HighlightOverlay"
             Background="{StaticResource Brush.Pastel.Blue}"

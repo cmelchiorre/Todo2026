@@ -12,6 +12,7 @@ namespace Todo2026.Tests;
 public sealed class BacklogCardViewTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
+    private static readonly string[] CollapsedAreaRoots = ["Card.Description", "Card.Tags", "Card.Expiry"];
     private static readonly string[] CollapsibleAreas =
         ["Card.Description", "Card.Tags", "Card.Expiry", "Card.DeadlineExpired", "Card.ReminderExpired"];
 
@@ -96,8 +97,14 @@ public sealed class BacklogCardViewTests
                 foreach (var id in CollapsibleAreas)
                 {
                     var element = WpfTestHost.Find<UIElement>(card, id);
-                    Assert.IsFalse(element.IsVisible, id + " takes no space while empty");
-                    Assert.AreEqual(0, ((FrameworkElement)element).ActualHeight, id);
+                    Assert.IsFalse(element.IsVisible, id + " is not shown while empty");
+                }
+
+                foreach (var id in CollapsedAreaRoots)
+                {
+                    var area = WpfTestHost.Find<FrameworkElement>(card, id);
+                    Assert.AreEqual(Visibility.Collapsed, area.Visibility, id);
+                    Assert.AreEqual(0, area.ActualHeight, id + " takes no space while empty");
                 }
 
                 Assert.IsTrue(WpfTestHost.Exists(card, "Card.Title"));
