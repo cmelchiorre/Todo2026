@@ -1,0 +1,37 @@
+<UserControl x:Class="Todo2026.App.Views.ItemPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="Page.Item">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Top bar (§1.11): the circular Close is its first control. -->
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="{StaticResource Margin.StackItem}">
+      <Button AutomationProperties.AutomationId="ItemPage.Close"
+              AutomationProperties.Name="Close"
+              ToolTip="Close (Esc)"
+              Style="{StaticResource Style.IconButton.Circular}"
+              Command="{Binding CloseCommand}">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
+      </Button>
+    </StackPanel>
+
+    <!-- Full-width single column, no max-width container (§1.11). -->
+    <StackPanel Grid.Row="1">
+      <TextBlock AutomationProperties.AutomationId="ItemPage.Title"
+                 Text="{Binding Title}"
+                 Style="{StaticResource Style.Text.Title}"
+                 TextWrapping="Wrap"
+                 Margin="{StaticResource Margin.StackItem}" />
+      <TextBlock AutomationProperties.AutomationId="ItemPage.Description"
+                 Text="{Binding Description}"
+                 Style="{StaticResource Style.Text.Body}"
+                 TextWrapping="Wrap"
+                 Margin="{StaticResource Margin.StackItem}"
+                 Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

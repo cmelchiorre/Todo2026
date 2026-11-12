@@ -59,6 +59,38 @@ public sealed class CompositionRootTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void Ready_DashboardCanShowAndCloseTheItemPage()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+            var item = provider.GetRequiredService<BacklogService>().Create("Pay rent", "Monthly");
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+
+            dashboard.ShowItemPage(item.Id);
+
+            var page = dashboard.ActivePage as ItemPageViewModel;
+            Assert.IsNotNull(page);
+            Assert.AreEqual("Pay rent", page.Title);
+            Assert.IsFalse(dashboard.IsMenuVisible);
+
+            dashboard.CloseItemPage();
+
+            var backlog = dashboard.ActivePage as BacklogPageViewModel;
+            Assert.IsNotNull(backlog);
+            Assert.AreEqual("Pay rent", backlog.Items[0].Title);
+            Assert.IsTrue(dashboard.IsMenuVisible);
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void Ready_ResolvesBacklogServiceAndDialogHost()
     {
         using var appData = new TempFolder();

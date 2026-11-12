@@ -14,6 +14,9 @@
     <DataTemplate DataType="{x:Type vm:SettingsPageViewModel}">
       <views:SettingsPageView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ItemPageViewModel}">
+      <views:ItemPageView />
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid>
@@ -26,7 +29,8 @@
                   ItemsSource="{Binding Entries}"
                   Width="{StaticResource Size.NavWidth}"
                   Margin="{StaticResource Inset.Page}"
-                  VerticalAlignment="Top">
+                  VerticalAlignment="Top"
+                  Visibility="{Binding IsMenuVisible, Converter={StaticResource Converter.BoolToVisibility}}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <RadioButton GroupName="Nav"

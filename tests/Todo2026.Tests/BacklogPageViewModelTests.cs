@@ -1,6 +1,8 @@
 using System.IO;
 using LiteDB;
+using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Actions;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
@@ -94,6 +96,65 @@ public sealed class BacklogPageViewModelTests
         Assert.AreEqual("Pay rent", viewModel.Items[0].Title);
         Assert.AreEqual("existing", viewModel.Items[1].Title);
         Assert.IsFalse(viewModel.IsEmpty);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ConfirmedCreate_RequestsTheItemPageForTheNewItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("existing");
+        var viewModel = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+
+        viewModel.NewItemCommand.Execute(null);
+        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
+        dialog.Title = "Pay rent";
+        dialog.CreateCommand.Execute(null);
+
+        Assert.AreEqual(viewModel.Items[0].Id, opened.Single());
+        Assert.AreEqual("Pay rent", viewModel.Items[0].Title);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedOrCancelledCreate_DoesNotRequestTheItemPage()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var viewModel = fixture.NewPage();
+        var requests = 0;
+        fixture.Navigator.ItemOpenRequested += (_, _) => requests++;
+
+        viewModel.NewItemCommand.Execute(null);
+        ((CaptureItemDialogViewModel)fixture.Dialogs.Current!).CancelCommand.Execute(null);
+
+        Assert.AreEqual(0, requests);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void OpeningAndClosingTheItemPage_ChangesNothingInTheStore()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two");
+        var before = fixture.StoreSnapshot();
+        var itemId = fixture.Items.GetAll()[0].Id;
+        var dashboardEntries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+        };
+        var dashboard = new DashboardViewModel(
+            dashboardEntries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator));
+
+        fixture.Navigator.OpenItem(itemId);
+        Assert.IsTrue(dashboard.IsItemPageOpen);
+        fixture.Navigator.CloseItem();
+
+        Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
     }
 
     [TestMethod, TestCategory("Unit")]
