@@ -11,6 +11,8 @@ public sealed class ItemRepository(LiteDatabase database)
 
     public bool Update(Item item) => Items.Update(item);
 
+    public bool Delete(Guid id) => Items.Delete(id);
+
     public Item? FindById(Guid id) => Items.FindById(id);
 
     public IReadOnlyList<Item> GetAll() => Items.FindAll().ToList();

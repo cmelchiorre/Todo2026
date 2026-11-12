@@ -8,6 +8,7 @@ namespace Todo2026.Tests;
 public sealed class BacklogServiceTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
+    private static readonly string[] OnlyTag = ["tag"];
 
     [TestMethod, TestCategory("Unit")]
     public void Create_InsertsFirst_OpenMedium_DatedToday()
@@ -71,6 +72,114 @@ public sealed class BacklogServiceTests
         Assert.AreEqual("  padded title  ", storedPadded.Title);
         Assert.AreEqual("  padded text ", storedPadded.Description);
         Assert.AreEqual("", fixture.Items.FindById(bare.Id)!.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Create_PushesOneStep_NamedCreateWithTheQuotedTitle()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+
+        var created = fixture.Service.Create("Pay rent", "");
+
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual("Create 'Pay rent'", fixture.History.NextUndo!.Description);
+        Assert.AreEqual(created.Id, fixture.History.NextUndo.AffectedItemId);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoCreate_RemovesTheItemAndItsId()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var before = fixture.StoreSnapshot();
+        var created = fixture.Service.Create("new", "");
+
+        Assert.IsTrue(fixture.History.Undo());
+
+        Assert.IsNull(fixture.Items.FindById(created.Id));
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[1].Id },
+            fixture.Backlog.GetCurrentOrdering().ToArray());
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RedoCreate_RestoresTheSameIdAtTheSamePosition()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var created = fixture.Service.Create("new", "about it");
+        var afterCreate = fixture.StoreSnapshot();
+
+        fixture.History.Undo();
+        Assert.IsTrue(fixture.History.Redo());
+
+        CollectionAssert.AreEqual(
+            new[] { created.Id, seeded[0].Id, seeded[1].Id, seeded[2].Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+        var stored = fixture.Items.FindById(created.Id)!;
+        Assert.AreEqual("new", stored.Title);
+        Assert.AreEqual("about it", stored.Description);
+        Assert.AreEqual(afterCreate, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void LongTitle_IsCutInTheStepDescription()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var exactly40 = new string('a', 40);
+        var longer = new string('b', 41);
+
+        fixture.Service.Create(exactly40, "");
+        Assert.AreEqual("Create '" + exactly40 + "'", fixture.History.NextUndo!.Description);
+
+        fixture.Service.Create(longer, "");
+        Assert.AreEqual("Create '" + new string('b', 39) + "…'", fixture.History.NextUndo.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Undo_KeepsItemsThatWereMissingFromTheStoredOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var stray = Item.Create("stray", "", Today);
+        fixture.Items.Insert(stray);
+
+        fixture.Service.Create("new", "");
+        fixture.History.Undo();
+
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[1].Id, stray.Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedCreate_PushesNoStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+
+        Assert.ThrowsExactly<ArgumentException>(() => fixture.Service.Create("  ", ""));
+
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ItemClone_IsADeepCopy()
+    {
+        var original = Item.Create("a", "b", Today);
+        original.Tags.Add("tag");
+        original.Links.Add(new Link { Caption = "c", Target = "t" });
+        original.Reminder = new Reminder { Date = Today, IntervalDays = 3 };
+
+        var clone = original.Clone();
+        original.Tags.Add("later");
+        original.Links[0].Caption = "changed";
+        original.Reminder.IntervalDays = 9;
+
+        CollectionAssert.AreEqual(OnlyTag, clone.Tags);
+        Assert.AreEqual("c", clone.Links.Single().Caption);
+        Assert.AreEqual(3, clone.Reminder!.IntervalDays);
+        Assert.AreEqual(original.Id, clone.Id);
     }
 
     [TestMethod, TestCategory("Unit")]

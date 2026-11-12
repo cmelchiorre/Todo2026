@@ -13,21 +13,25 @@ namespace Todo2026.Tests;
 [TestClass]
 public sealed class IconTests
 {
-    private static readonly string[] PhaseOneIcons =
-    [
-        "Icon.Backlog", "Icon.Archive", "Icon.Settings", "Icon.Error", "Icon.Close", "Icon.EmptyBacklog",
-    ];
-
     private static readonly XName XKey = XName.Get("Key", XamlScan.XamlNamespace);
 
+    // The documented icons are the rows of the README table that start with "| Icon.": a later plan adds a geometry
+    // and one README row, and no test needs editing (research Pitfall 5).
+    private static string[] DocumentedIcons() =>
+        File.ReadAllLines(Path.Combine(XamlScan.ResourcesRoot(), "Icons.README.md"))
+            .Where(line => line.StartsWith("| Icon.", StringComparison.Ordinal))
+            .Select(line => line.Split('|', StringSplitOptions.TrimEntries)[1])
+            .ToArray();
+
     [TestMethod, TestCategory("Unit")]
-    public void Icons_AreTheSixPhaseOneGeometries()
+    public void Icons_AreExactlyTheDocumentedGeometries()
     {
         var geometries = XamlScan.Load(IconsPath()).Root!.Elements()
             .Where(e => e.Name.LocalName == "StreamGeometry")
             .ToDictionary(e => (string)e.Attribute(XKey)!, e => e.Value.Trim(), StringComparer.Ordinal);
 
-        CollectionAssert.AreEquivalent(PhaseOneIcons, geometries.Keys.ToArray());
+        Assert.IsTrue(DocumentedIcons().Length > 0, "the README table lists no icon");
+        CollectionAssert.AreEquivalent(DocumentedIcons(), geometries.Keys.ToArray());
         foreach (var (key, data) in geometries)
         {
             Assert.IsFalse(string.IsNullOrWhiteSpace(data), $"{key} is empty");
@@ -39,7 +43,7 @@ public sealed class IconTests
     {
         var readme = File.ReadAllText(Path.Combine(XamlScan.ResourcesRoot(), "Icons.README.md"));
 
-        foreach (var key in PhaseOneIcons)
+        foreach (var key in DocumentedIcons())
         {
             StringAssert.Contains(readme, key);
         }
@@ -57,7 +61,7 @@ public sealed class IconTests
             .Where(e => e.Name.LocalName == "StreamGeometry")
             .ToDictionary(e => (string)e.Attribute(XKey)!, e => e.Value.Trim(), StringComparer.Ordinal);
 
-        foreach (var key in PhaseOneIcons)
+        foreach (var key in DocumentedIcons())
         {
             var geometry = Geometry.Parse(geometries[key]);
             var bounds = geometry.Bounds;
