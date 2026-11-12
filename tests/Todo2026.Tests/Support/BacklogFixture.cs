@@ -3,6 +3,7 @@ using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.History;
 using Todo2026.Core.Storage;
 
 namespace Todo2026.Tests.Support;
@@ -23,10 +24,12 @@ internal sealed class BacklogFixture : IDisposable
         Backlog = new BacklogRepository(database);
         Data = new DataStore(database);
         Time = new FixedTimeProvider(today);
-        Service = new BacklogService(Data, Items, Backlog, Time);
+        History = new ChangeHistory();
+        Service = new BacklogService(Data, Items, Backlog, History, Time);
         Dialogs = new DialogHost();
         Navigator = new PageNavigator();
         Notifications = new NotificationCenter();
+        SessionHistory = new SessionHistoryCommands(History, Dialogs, Notifications);
     }
 
     public LiteDatabase Database { get; }
@@ -38,6 +41,10 @@ internal sealed class BacklogFixture : IDisposable
     public DataStore Data { get; }
 
     public FixedTimeProvider Time { get; }
+
+    public ChangeHistory History { get; }
+
+    public SessionHistoryCommands SessionHistory { get; }
 
     public BacklogService Service { get; }
 
@@ -59,7 +66,7 @@ internal sealed class BacklogFixture : IDisposable
     public static BacklogFixture Over(LiteDatabase database, DateOnly today) =>
         new(database, today, null, null);
 
-    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, Notifications);
+    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)

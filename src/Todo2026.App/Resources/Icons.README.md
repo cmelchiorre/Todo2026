@@ -1,6 +1,6 @@
 # Icons
 
-Six outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml`.
+Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml`.
 
 - Source: https://github.com/tailwindlabs/heroicons, tag v2.2.0, `src/24/outline/`
 - Each geometry is the `d` attributes of the SVG's `<path>` elements in document order, joined by one space. No coordinate is changed.
@@ -14,6 +14,8 @@ Six outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.
 | Icon.Error | exclamation-triangle |
 | Icon.Close | x-mark |
 | Icon.EmptyBacklog | inbox |
+| Icon.Undo | arrow-uturn-left |
+| Icon.Redo | arrow-uturn-right |
 
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 

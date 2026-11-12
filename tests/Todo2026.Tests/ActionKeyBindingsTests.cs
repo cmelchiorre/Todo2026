@@ -94,6 +94,31 @@ public sealed class ActionKeyBindingsTests
             "Ctrl+Shift+N has no binding");
     }
 
+    [STATestMethod, TestCategory("Wpf")]
+    public void WindowLevel_BindsCtrlZ_CtrlY_AndCtrlShiftZ_ToTheSessionHistoryCommands()
+    {
+        var dashboard = Dashboard();
+        var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, dashboard.CommandsByActionId);
+
+        var undo = bindings
+            .Where(binding => ReferenceEquals(binding.Command, dashboard.SessionHistory.UndoCommand))
+            .Select(binding => (KeyGesture)binding.Gesture)
+            .ToList();
+        var redo = bindings
+            .Where(binding => ReferenceEquals(binding.Command, dashboard.SessionHistory.RedoCommand))
+            .Select(binding => (KeyGesture)binding.Gesture)
+            .ToList();
+
+        Assert.AreEqual(1, undo.Count);
+        Assert.AreEqual(Key.Z, undo[0].Key);
+        Assert.AreEqual(ModifierKeys.Control, undo[0].Modifiers);
+        Assert.AreEqual(2, redo.Count);
+        Assert.IsTrue(redo.Any(gesture => gesture.Key == Key.Y && gesture.Modifiers == ModifierKeys.Control), "Ctrl+Y");
+        Assert.IsTrue(
+            redo.Any(gesture => gesture.Key == Key.Z && gesture.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)),
+            "Ctrl+Shift+Z");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void NoXamlFile_DeclaresAKeyBinding()
     {

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.Core.Actions;
+using Todo2026.Core.History;
 
 namespace Todo2026.App.ViewModels;
 
@@ -41,7 +42,21 @@ public sealed partial class DashboardViewModel : ObservableObject
         DialogHost dialogs,
         PageNavigator navigator,
         Func<Guid, ObservableObject>? itemPageFactory)
+        : this(entries, initialActionId, notifications, dialogs, navigator, itemPageFactory,
+            new SessionHistoryCommands(new ChangeHistory(), dialogs, notifications))
     {
+    }
+
+    public DashboardViewModel(
+        IReadOnlyList<NavigationEntry> entries,
+        string initialActionId,
+        NotificationCenter notifications,
+        DialogHost dialogs,
+        PageNavigator navigator,
+        Func<Guid, ObservableObject>? itemPageFactory,
+        SessionHistoryCommands sessionHistory)
+    {
+        SessionHistory = sessionHistory;
         Entries = entries;
         _notifications = notifications;
         _itemPageFactory = itemPageFactory;
@@ -70,6 +85,11 @@ public sealed partial class DashboardViewModel : ObservableObject
             CloseItemPage,
             () => IsItemPageOpen && !Dialogs.IsOpen);
 
+        // Undo and Redo: the very command objects of the header buttons, so button and shortcut can never disagree (D-20).
+        // They manage their own CanExecute (history, dialog, availability), so they are not in _windowCommands.
+        commands[ActionRegistry.Undo.Id] = sessionHistory.UndoCommand;
+        commands[ActionRegistry.Redo.Id] = sessionHistory.RedoCommand;
+
         CommandsByActionId = commands;
 
         Dialogs.PropertyChanged += (_, args) =>
@@ -89,6 +109,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     }
 
     public IReadOnlyList<NavigationEntry> Entries { get; }
+
+    // The singleton session history shared with the page header buttons and the window shortcuts.
+    public SessionHistoryCommands SessionHistory { get; }
 
     public IReadOnlyDictionary<string, ICommand> CommandsByActionId { get; }
 
@@ -164,6 +187,8 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     partial void OnActivePageChanged(ObservableObject? value)
     {
+        // The session history is not available while the ITEM PAGE is the active view (Undo Last Change, scope).
+        SessionHistory.IsAvailable = value is not ItemPageViewModel;
         OnPropertyChanged(nameof(IsItemPageOpen));
         RefreshCommands();
     }

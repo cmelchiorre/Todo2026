@@ -6,6 +6,7 @@ using Todo2026.App.Services;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.History;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
 
@@ -37,10 +38,16 @@ public static class CompositionRoot
         services.AddSingleton<PageNavigator>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
 
+        // One session history for the whole run (D-18): it outlives the transient pages, starts empty and is lost at close.
+        services.AddSingleton(_ => new ChangeHistory());
+        services.AddSingleton<SessionHistoryCommands>();
+
         // Page factories live here only (no service locator in view models). Unavailable entries carry no factory.
         services.AddSingleton(provider =>
         {
-            Func<ObservableObject>? backlogPage = ready ? () => provider.GetRequiredService<BacklogPageViewModel>() : null;
+            // ActivatorUtilities, not a transient resolution: the root provider would keep every disposable page alive.
+            // The DASHBOARD disposes a replaced page itself.
+            Func<ObservableObject>? backlogPage = ready ? () => ActivatorUtilities.CreateInstance<BacklogPageViewModel>(provider) : null;
             Func<ObservableObject>? archivePage = ready ? () => provider.GetRequiredService<ArchivePageViewModel>() : null;
 
             var entries = new List<NavigationEntry>
@@ -65,7 +72,8 @@ public static class CompositionRoot
                 provider.GetRequiredService<NotificationCenter>(),
                 provider.GetRequiredService<DialogHost>(),
                 provider.GetRequiredService<PageNavigator>(),
-                itemPage);
+                itemPage,
+                provider.GetRequiredService<SessionHistoryCommands>());
         });
 
         services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));

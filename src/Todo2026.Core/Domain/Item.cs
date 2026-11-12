@@ -54,4 +54,22 @@ public sealed class Item
         CreatedDate = today,
         LastModifiedDate = today,
     };
+
+    // A deep copy for history snapshots: no list, Link or Reminder is shared with the original.
+    public Item Clone() => new()
+    {
+        Id = Id,
+        Title = Title,
+        Description = Description,
+        Contents = Contents,
+        Tags = [.. Tags],
+        Priority = Priority,
+        Status = Status,
+        CreatedDate = CreatedDate,
+        LastModifiedDate = LastModifiedDate,
+        ArchivedDate = ArchivedDate,
+        Deadline = Deadline,
+        Reminder = Reminder is null ? null : new Reminder { Date = Reminder.Date, IntervalDays = Reminder.IntervalDays },
+        Links = [.. Links.Select(link => new Link { Caption = link.Caption, Target = link.Target })],
+    };
 }

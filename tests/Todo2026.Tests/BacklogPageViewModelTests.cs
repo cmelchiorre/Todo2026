@@ -14,6 +14,8 @@ public sealed class BacklogPageViewModelTests
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] ExpectedTitles = ["C", "A", "B"];
     private static readonly string[] ExpectedFailedTitles = ["one", "two"];
+    private static readonly string[] ExistingOnly = ["existing"];
+    private static readonly string[] PayRentThenExisting = ["Pay rent", "existing"];
 
     [TestMethod, TestCategory("Unit")]
     public void EmptyStore_ShowsEmptyState_AndCreatesNoOrderingDocument()
@@ -155,6 +157,95 @@ public sealed class BacklogPageViewModelTests
 
         Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage);
         Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_RemovesTheCard_RedoBringsItBack()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("existing");
+        var viewModel = fixture.NewPage();
+        viewModel.NewItemCommand.Execute(null);
+        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
+        dialog.Title = "Pay rent";
+        dialog.CreateCommand.Execute(null);
+        var createdId = viewModel.Items[0].Id;
+
+        viewModel.History.UndoCommand.Execute(null);
+        CollectionAssert.AreEqual(ExistingOnly, viewModel.Items.Select(card => card.Title).ToArray());
+        Assert.IsNull(fixture.Items.FindById(createdId));
+
+        viewModel.History.RedoCommand.Execute(null);
+        CollectionAssert.AreEqual(PayRentThenExisting, viewModel.Items.Select(card => card.Title).ToArray());
+        Assert.AreEqual(createdId, viewModel.Items[0].Id);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "success shows no notice (D-17)");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RedoOfCreate_RequestsRevealOfThatCard()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("existing");
+        var viewModel = fixture.NewPage();
+        var created = fixture.Service.Create("Pay rent", "");
+        viewModel.Refresh();
+        fixture.History.Undo();
+        var revealed = new List<Guid>();
+        viewModel.RevealRequested += (_, id) => revealed.Add(id);
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        Assert.AreEqual(created.Id, revealed.Single(), "raised once, with the id of the restored card");
+        Assert.AreEqual(created.Id, viewModel.Items[0].Id);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_RequestsNoReveal()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var viewModel = fixture.NewPage();
+        fixture.Service.Create("Pay rent", "");
+        viewModel.Refresh();
+        var revealed = new List<Guid>();
+        viewModel.RevealRequested += (_, id) => revealed.Add(id);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(0, revealed.Count, "the removed card is not listed, so nothing is revealed");
+        Assert.AreEqual(0, viewModel.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Reveal_OfAnUnlistedItem_RaisesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one");
+        var viewModel = fixture.NewPage();
+        var revealed = 0;
+        viewModel.RevealRequested += (_, _) => revealed++;
+
+        viewModel.Reveal(Guid.NewGuid());
+        viewModel.Reveal(viewModel.Items[0].Id);
+
+        Assert.AreEqual(1, revealed);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DisposedPage_DoesNotReactToUndo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var viewModel = fixture.NewPage();
+        var other = fixture.NewPage();
+        fixture.Service.Create("created behind the pages", "");
+        viewModel.Refresh();
+        other.Refresh();
+        Assert.AreEqual(1, viewModel.Items.Count);
+
+        viewModel.Dispose();
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(1, viewModel.Items.Count, "a disposed page is not refreshed");
+        Assert.AreEqual(0, other.Items.Count, "a live page is refreshed");
     }
 
     [TestMethod, TestCategory("Unit")]

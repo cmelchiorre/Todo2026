@@ -20,10 +20,13 @@
                  Style="{StaticResource Style.Text.Title}"
                  VerticalAlignment="Center" />
       <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <!-- D-15: Undo and Redo sit to the left of "New item". -->
+        <views:HistoryButtonsView DataContext="{Binding History}" VerticalAlignment="Center" />
         <Button AutomationProperties.AutomationId="Backlog.NewItem"
                 AutomationProperties.Name="New item"
                 Content="New item"
                 ToolTip="New item (Ctrl+N)"
+                Margin="{StaticResource Margin.IconGap}"
                 Style="{StaticResource Style.Button.Primary}"
                 Command="{Binding NewItemCommand}" />
       </StackPanel>
@@ -47,7 +50,8 @@
       <ScrollViewer AutomationProperties.AutomationId="Backlog.Scroll"
                     VerticalScrollBarVisibility="Auto"
                     Visibility="{Binding HasItems, Converter={StaticResource Converter.BoolToVisibility}}">
-        <ItemsControl AutomationProperties.AutomationId="Backlog.Items"
+        <ItemsControl x:Name="CardList"
+                      AutomationProperties.AutomationId="Backlog.Items"
                       ItemsSource="{Binding Items}"
                       Margin="{StaticResource Inset.CardList}">
           <ItemsControl.ItemTemplate>

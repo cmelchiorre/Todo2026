@@ -54,6 +54,21 @@ public static class ActionRegistry
         ["Esc"],
         "Circular \"×\" as the first control of the ITEM PAGE top bar");
 
+    // Undo and Redo have no surface prefix and are grouped under Application (ui-ux-specs §2.1).
+    public static readonly ActionDefinition Undo = new(
+        "Undo",
+        "Application",
+        "Undo",
+        ["Ctrl+Z"],
+        "Circular icon button on the BACKLOG, ARCHIVE and SETTINGS page headers; disabled when the history is empty");
+
+    public static readonly ActionDefinition Redo = new(
+        "Redo",
+        "Application",
+        "Redo",
+        ["Ctrl+Y", "Ctrl+Shift+Z"],
+        "Circular icon button next to Undo, with the same rules");
+
     // The DASHBOARD main menu actions.
     public static IReadOnlyList<ActionDefinition> Dashboard { get; } =
     [
@@ -71,6 +86,8 @@ public static class ActionRegistry
         DashboardShowSetting,
         BacklogCreateItem,
         EditItemClose,
+        Undo,
+        Redo,
     ];
 
     public static IReadOnlyList<ActionDefinition> All { get; } =
@@ -82,5 +99,7 @@ public static class ActionRegistry
         BacklogCreateItemConfirm,
         BacklogCreateItemCancel,
         EditItemClose,
+        Undo,
+        Redo,
     ];
 }

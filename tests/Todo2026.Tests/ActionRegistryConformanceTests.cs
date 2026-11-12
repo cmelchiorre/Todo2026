@@ -34,7 +34,13 @@ public sealed class ActionRegistryConformanceTests
         "Dashboard.ShowSetting",
         "Backlog.CreateItem",
         "EditItem.Close",
+        "Undo",
+        "Redo",
     ];
+
+    private static readonly string[] CtrlZOnly = ["Ctrl+Z"];
+
+    private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
 
     private static Dictionary<string, HashSet<string>> SpecShortcuts()
     {
@@ -106,6 +112,18 @@ public sealed class ActionRegistryConformanceTests
         CollectionAssert.AreEqual(EscOnly, cancel.Shortcuts.ToArray());
         CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), confirm.Id);
         CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), cancel.Id);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoAndRedo_AreApplicationActionsWithTheSpecShortcuts()
+    {
+        var undo = ActionRegistry.All.Single(a => a.Id == "Undo");
+        var redo = ActionRegistry.All.Single(a => a.Id == "Redo");
+
+        Assert.AreEqual("Application", undo.Surface);
+        Assert.AreEqual("Application", redo.Surface);
+        CollectionAssert.AreEquivalent(CtrlZOnly, undo.Shortcuts.ToArray());
+        CollectionAssert.AreEquivalent(CtrlYAndCtrlShiftZ, redo.Shortcuts.ToArray());
     }
 
     [TestMethod, TestCategory("Unit")]

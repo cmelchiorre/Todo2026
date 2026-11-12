@@ -29,7 +29,15 @@ public sealed class ChangeHistory
 
     public bool CanRedo => _redo.Count > 0;
 
+    // The step Undo or Redo would run next, or null when there is none (tooltips name it).
+    public HistoryStep? NextUndo => _undo.Last?.Value;
+
+    public HistoryStep? NextRedo => _redo.Last?.Value;
+
     public event EventHandler? Changed;
+
+    // Raised after Changed, only when an Undo or Redo delegate returned: views refresh and reveal the affected ITEM.
+    public event EventHandler<HistoryAppliedEventArgs>? Applied;
 
     public void Push(HistoryStep step)
     {
@@ -56,6 +64,7 @@ public sealed class ChangeHistory
         _undo.RemoveLast();
         _redo.AddLast(step);
         Changed?.Invoke(this, EventArgs.Empty);
+        Applied?.Invoke(this, new HistoryAppliedEventArgs(step, isUndo: true));
         return true;
     }
 
@@ -71,6 +80,7 @@ public sealed class ChangeHistory
         _redo.RemoveLast();
         _undo.AddLast(step);
         Changed?.Invoke(this, EventArgs.Empty);
+        Applied?.Invoke(this, new HistoryAppliedEventArgs(step, isUndo: false));
         return true;
     }
 
@@ -80,4 +90,11 @@ public sealed class ChangeHistory
         _redo.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }
+}
+
+public sealed class HistoryAppliedEventArgs(HistoryStep step, bool isUndo) : EventArgs
+{
+    public HistoryStep Step { get; } = step;
+
+    public bool IsUndo { get; } = isUndo;
 }

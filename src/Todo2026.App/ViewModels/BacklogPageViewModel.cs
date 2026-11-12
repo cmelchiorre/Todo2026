@@ -6,11 +6,14 @@ using Todo2026.App.Services;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.History;
 using Todo2026.Core.Storage;
 
 namespace Todo2026.App.ViewModels;
 
-public sealed partial class BacklogPageViewModel : ObservableObject
+// Disposable because it subscribes to the singleton session history: the DASHBOARD disposes a replaced page, which
+// unsubscribes it so a page nobody sees no longer reacts to Undo or Redo.
+public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
 {
     private readonly BacklogService _service;
     private readonly BacklogRepository _backlog;
@@ -23,6 +26,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject
         BacklogRepository backlog,
         DialogHost dialogs,
         PageNavigator navigator,
+        SessionHistoryCommands history,
         NotificationCenter notifications)
     {
         _service = service;
@@ -30,9 +34,27 @@ public sealed partial class BacklogPageViewModel : ObservableObject
         _dialogs = dialogs;
         _navigator = navigator;
         _notifications = notifications;
+        History = history;
 
         Items.CollectionChanged += OnItemsChanged;
+        History.Applied += OnHistoryApplied;
         Refresh();
+    }
+
+    // The Undo/Redo pair shown in the page header (D-15).
+    public SessionHistoryCommands History { get; }
+
+    public void Dispose() => History.Applied -= OnHistoryApplied;
+
+    // Asks the view to scroll a card into view and highlight it softly (D-17). Raised only for a card that is listed.
+    public event EventHandler<Guid>? RevealRequested;
+
+    public void Reveal(Guid itemId)
+    {
+        if (Items.Any(card => card.Id == itemId))
+        {
+            RevealRequested?.Invoke(this, itemId);
+        }
     }
 
     // One card per OPEN or SCHEDULED ITEM in the persisted current ordering (BKLG-01). Empty means no such ITEM (BKLG-02).
@@ -103,6 +125,16 @@ public sealed partial class BacklogPageViewModel : ObservableObject
         // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE.
         Refresh();
         _navigator.OpenItem(item.Id);
+    }
+
+    // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).
+    private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args)
+    {
+        Refresh();
+        if (args.Step.AffectedItemId is { } affected)
+        {
+            Reveal(affected);
+        }
     }
 
     private int IndexOfCard(Guid id, int startAt)

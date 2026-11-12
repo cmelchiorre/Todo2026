@@ -101,6 +101,55 @@ public sealed class ChangeHistoryTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void NextUndoAndNextRedo_ExposeTheNextSteps()
+    {
+        var history = new ChangeHistory();
+        Assert.IsNull(history.NextUndo);
+        Assert.IsNull(history.NextRedo);
+
+        var first = new HistoryStep("first", () => { }, () => { });
+        var second = new HistoryStep("second", () => { }, () => { });
+        history.Push(first);
+        history.Push(second);
+        Assert.AreSame(second, history.NextUndo);
+        Assert.IsNull(history.NextRedo);
+
+        history.Undo();
+        Assert.AreSame(first, history.NextUndo);
+        Assert.AreSame(second, history.NextRedo);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Applied_IsRaisedAfterTheStepMoved_WithItsDirection()
+    {
+        var history = new ChangeHistory();
+        var step = new HistoryStep("move", () => { }, () => { }, Guid.NewGuid());
+        history.Push(step);
+        var seen = new List<(HistoryStep Step, bool IsUndo, int UndoCount, int RedoCount)>();
+        history.Applied += (_, args) => seen.Add((args.Step, args.IsUndo, history.UndoCount, history.RedoCount));
+
+        history.Undo();
+        history.Redo();
+
+        Assert.AreEqual(2, seen.Count);
+        Assert.AreEqual((step, true, 0, 1), seen[0]);
+        Assert.AreEqual((step, false, 1, 0), seen[1]);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Applied_IsNotRaised_WhenTheDelegateThrows()
+    {
+        var history = new ChangeHistory();
+        history.Push(new HistoryStep("bad", () => throw new InvalidOperationException(), () => { }));
+        var raised = 0;
+        history.Applied += (_, _) => raised++;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => history.Undo());
+
+        Assert.AreEqual(0, raised);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void Changed_IsRaisedAfterSuccessOnly()
     {
         var history = new ChangeHistory();
