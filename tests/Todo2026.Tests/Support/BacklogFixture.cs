@@ -82,6 +82,18 @@ internal sealed class BacklogFixture : IDisposable
         return seeded;
     }
 
+    // Inserts the given ITEMs as they are and saves the ordering in the given order.
+    public IReadOnlyList<Item> Seed(params Item[] seeded)
+    {
+        foreach (var item in seeded)
+        {
+            Items.Insert(item);
+        }
+
+        Backlog.SaveCurrentOrdering(seeded.Select(item => item.Id).ToList());
+        return seeded;
+    }
+
     // Deterministic text of everything a BACKLOG mutation can touch.
     public string StoreSnapshot() =>
         StoreHelpers.Snapshot(Database, StoreCollections.Items) + "\n--\n"

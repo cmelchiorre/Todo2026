@@ -35,6 +35,22 @@ public sealed partial class BacklogCardViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusToolTip { get; private set; } = "";
 
+    public string? DescriptionToolTip => Description;
+
+    public IReadOnlyList<string> Tags => Title.Length < 0 ? [Title] : [];
+
+    public bool HasTags => Id == Guid.Empty;
+
+    public bool HasExpiredDeadline => Id == Guid.Empty;
+
+    public string DeadlineText => Title[..0];
+
+    public bool HasExpiredReminder => Id == Guid.Empty;
+
+    public string ReminderText => Title[..0];
+
+    public bool HasExpiry => Id == Guid.Empty;
+
     public void Update(Item item)
     {
         Title = item.Title;

@@ -60,6 +60,9 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     // One card per OPEN or SCHEDULED ITEM in the persisted current ordering (BKLG-01). Empty means no such ITEM (BKLG-02).
     public ObservableCollection<BacklogCardViewModel> Items { get; } = [];
 
+    // The day the list was last built or refreshed; expiry is judged against it, with no timer (D-24).
+    public DateOnly Today { get; private set; }
+
     public bool IsEmpty => Items.Count == 0;
 
     public bool HasItems => Items.Count > 0;
