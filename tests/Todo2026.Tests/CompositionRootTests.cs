@@ -5,6 +5,7 @@ using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.History;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
 using Todo2026.Tests.Support;
@@ -112,6 +113,73 @@ public sealed class CompositionRootTests
         {
             startup.Database?.Dispose();
         }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_ArchiveAndSettingsPagesShareTheDashboardSessionHistory()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+            var shared = provider.GetRequiredService<SessionHistoryCommands>();
+
+            Assert.AreSame(shared, dashboard.SessionHistory);
+            Assert.AreSame(shared, ((BacklogPageViewModel)dashboard.ActivePage!).History);
+            Assert.AreSame(shared, provider.GetRequiredService<ArchivePageViewModel>().History);
+            Assert.AreSame(shared, provider.GetRequiredService<SettingsPageViewModel>().History);
+            Assert.AreSame(dashboard.SessionHistory.UndoCommand, dashboard.CommandsByActionId["Undo"]);
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void SessionHistory_IsEmptyAtStart()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+
+            var history = provider.GetRequiredService<ChangeHistory>();
+
+            Assert.AreEqual(0, history.UndoCount);
+            Assert.AreEqual(0, history.RedoCount);
+            Assert.AreEqual(ChangeHistory.DefaultCapacity, history.Capacity);
+            Assert.AreSame(history, provider.GetRequiredService<ChangeHistory>());
+            var commands = provider.GetRequiredService<SessionHistoryCommands>();
+            Assert.IsFalse(commands.UndoCommand.CanExecute(null));
+            Assert.IsFalse(commands.RedoCommand.CanExecute(null));
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Unavailable_SettingsPageStillGetsTheSessionHistory()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        var missing = baseDirectory.Combine("gone");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, missing).Outcome);
+        var startup = new StartupCoordinator(locator, baseDirectory.Path).Run();
+
+        using var provider = CompositionRoot.Build(startup);
+
+        var dashboard = provider.GetRequiredService<DashboardViewModel>();
+        var settings = (SettingsPageViewModel)dashboard.ActivePage!;
+        Assert.AreSame(dashboard.SessionHistory, settings.History);
     }
 
     [TestMethod, TestCategory("Unit")]

@@ -1,4 +1,9 @@
+using Todo2026.App.Services;
+using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Actions;
+using Todo2026.Core.Backlog;
+using Todo2026.Core.History;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -82,6 +87,83 @@ public sealed class SessionHistoryCommandsTests
 
         fixture.SessionHistory.IsAvailable = true;
         Assert.IsTrue(fixture.SessionHistory.RedoCommand.CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Tooltips_NameTheNextStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        Assert.AreEqual("Nothing to undo", fixture.SessionHistory.UndoToolTip);
+        Assert.AreEqual("Nothing to redo", fixture.SessionHistory.RedoToolTip);
+        var changed = new List<string>();
+        fixture.SessionHistory.PropertyChanged += (_, args) => changed.Add(args.PropertyName!);
+
+        fixture.Service.Create("Pay rent", "");
+        Assert.AreEqual("Undo: Create 'Pay rent'", fixture.SessionHistory.UndoToolTip);
+        Assert.AreEqual("Nothing to redo", fixture.SessionHistory.RedoToolTip);
+        CollectionAssert.Contains(changed, nameof(SessionHistoryCommands.UndoToolTip));
+
+        fixture.History.Undo();
+        Assert.AreEqual("Nothing to undo", fixture.SessionHistory.UndoToolTip);
+        Assert.AreEqual("Redo: Create 'Pay rent'", fixture.SessionHistory.RedoToolTip);
+        CollectionAssert.Contains(changed, nameof(SessionHistoryCommands.RedoToolTip));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void History_KeepsTwentyStepsWithCapacityTwenty_AndFiftyByDefault()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var small = new ChangeHistory(20);
+        var smallService = new BacklogService(fixture.Data, fixture.Items, fixture.Backlog, small, fixture.Time);
+
+        for (var i = 1; i <= 25; i++)
+        {
+            smallService.Create("item " + i, "");
+        }
+
+        Assert.AreEqual(20, small.UndoCount);
+        while (small.Undo())
+        {
+        }
+
+        Assert.AreEqual(5, fixture.Items.GetAll().Count, "the five oldest creations can no longer be undone");
+
+        for (var i = 1; i <= 60; i++)
+        {
+            fixture.Service.Create("more " + i, "");
+        }
+
+        Assert.AreEqual(50, fixture.History.UndoCount);
+        Assert.AreEqual(ChangeHistory.DefaultCapacity, fixture.History.Capacity);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Commands_AreUnavailable_WhileTheItemPageIsOpen()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Service.Create("Pay rent", "");
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+        };
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+            fixture.SessionHistory);
+        Assert.IsTrue(fixture.SessionHistory.UndoCommand.CanExecute(null));
+
+        dashboard.ShowItemPage(fixture.Items.GetAll()[0].Id);
+
+        Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null));
+        Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
+
+        dashboard.CloseItemPage();
+
+        Assert.IsTrue(fixture.SessionHistory.UndoCommand.CanExecute(null));
     }
 
     [TestMethod, TestCategory("Unit")]

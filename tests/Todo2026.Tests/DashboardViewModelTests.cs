@@ -353,6 +353,28 @@ public sealed class DashboardViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void UndoAndRedo_AreTheSessionHistoryCommandObjects()
+    {
+        var rig = new ItemPageRig();
+
+        Assert.AreSame(rig.Dashboard.SessionHistory.UndoCommand, rig.Dashboard.CommandsByActionId["Undo"]);
+        Assert.AreSame(rig.Dashboard.SessionHistory.RedoCommand, rig.Dashboard.CommandsByActionId["Redo"]);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ShowItemPage_MakesTheSessionHistoryUnavailable_CloseRestoresIt()
+    {
+        var rig = new ItemPageRig();
+        Assert.IsTrue(rig.Dashboard.SessionHistory.IsAvailable);
+
+        rig.Dashboard.ShowItemPage(Guid.NewGuid());
+        Assert.IsFalse(rig.Dashboard.SessionHistory.IsAvailable);
+
+        rig.Dashboard.CloseItemPage();
+        Assert.IsTrue(rig.Dashboard.SessionHistory.IsAvailable);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void ReplacedDisposablePage_IsDisposed()
     {
         var pages = new List<DisposablePage>();

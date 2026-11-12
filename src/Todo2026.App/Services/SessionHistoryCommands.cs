@@ -39,6 +39,10 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     [ObservableProperty]
     public partial bool IsAvailable { get; set; } = true;
 
+    public string UndoToolTip => _history.NextUndo?.Description ?? string.Empty;
+
+    public string RedoToolTip => _history.NextRedo?.Description ?? string.Empty;
+
     // Raised after an Undo or Redo succeeded; pages refresh and reveal the affected card.
     public event EventHandler<HistoryAppliedEventArgs>? Applied;
 

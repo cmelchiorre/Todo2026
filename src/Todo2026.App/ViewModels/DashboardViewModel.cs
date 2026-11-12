@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.Core.Actions;
+using Todo2026.Core.History;
 
 namespace Todo2026.App.ViewModels;
 
@@ -41,7 +42,21 @@ public sealed partial class DashboardViewModel : ObservableObject
         DialogHost dialogs,
         PageNavigator navigator,
         Func<Guid, ObservableObject>? itemPageFactory)
+        : this(entries, initialActionId, notifications, dialogs, navigator, itemPageFactory,
+            new SessionHistoryCommands(new ChangeHistory(), dialogs, notifications))
     {
+    }
+
+    public DashboardViewModel(
+        IReadOnlyList<NavigationEntry> entries,
+        string initialActionId,
+        NotificationCenter notifications,
+        DialogHost dialogs,
+        PageNavigator navigator,
+        Func<Guid, ObservableObject>? itemPageFactory,
+        SessionHistoryCommands sessionHistory)
+    {
+        SessionHistory = sessionHistory;
         Entries = entries;
         _notifications = notifications;
         _itemPageFactory = itemPageFactory;
@@ -89,6 +104,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     }
 
     public IReadOnlyList<NavigationEntry> Entries { get; }
+
+    // The singleton session history shared with the page header buttons and the window shortcuts.
+    public SessionHistoryCommands SessionHistory { get; }
 
     public IReadOnlyDictionary<string, ICommand> CommandsByActionId { get; }
 
