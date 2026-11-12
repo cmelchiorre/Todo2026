@@ -89,5 +89,5 @@ public sealed partial class BacklogCardViewModel : ObservableObject
     private void ToggleStatus() => _owner.ToggleStatus(Id);
 
     [RelayCommand]
-    private void Open() => _ = _owner;
+    private void Open() => _owner.OpenItem(Id);
 }

@@ -3,6 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Backlog.Card"
              AutomationProperties.Name="{Binding Title}">
+  <UserControl.InputBindings>
+    <!-- Backlog.OpenEditItem (BKLG-16): a double-click on the card body. The card's own buttons mark the left button down
+         handled, so a double-click on them never reaches this binding. -->
+    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenCommand}" />
+  </UserControl.InputBindings>
+
   <UserControl.Triggers>
     <!-- Hover lift (D-07): a second, stronger shadow layer cross-fades in. Its frozen effect is never animated, only the layer's Opacity. -->
     <EventTrigger RoutedEvent="Mouse.MouseEnter">

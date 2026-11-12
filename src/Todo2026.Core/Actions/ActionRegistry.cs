@@ -54,6 +54,13 @@ public static class ActionRegistry
         ["Esc"],
         "Circular \"×\" as the first control of the ITEM PAGE top bar");
 
+    public static readonly ActionDefinition BacklogOpenEditItem = new(
+        "Backlog.OpenEditItem",
+        "Backlog",
+        "Edit",
+        [],
+        "Double-click on the card body; clicks on the card's own controls do not open the ITEM PAGE");
+
     public static readonly ActionDefinition BacklogToggleStatus = new(
         "Backlog.ToggleStatus",
         "Backlog",
@@ -106,6 +113,7 @@ public static class ActionRegistry
         BacklogCreateItemConfirm,
         BacklogCreateItemCancel,
         EditItemClose,
+        BacklogOpenEditItem,
         BacklogToggleStatus,
         Undo,
         Redo,

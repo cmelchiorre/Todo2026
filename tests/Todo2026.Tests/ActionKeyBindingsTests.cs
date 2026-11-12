@@ -124,8 +124,12 @@ public sealed class ActionKeyBindingsTests
     {
         foreach (var path in XamlScan.AppXamlFiles())
         {
+            // Shortcuts come from the registry only. A MouseBinding is a pointer gesture (Backlog.OpenEditItem is a
+            // double-click on the card body), not a shortcut, so an InputBindings block may hold MouseBindings and nothing else.
             var offenders = XamlScan.Load(path).Descendants()
-                .Where(element => element.Name.LocalName == "KeyBinding" || element.Name.LocalName.EndsWith(".InputBindings", StringComparison.Ordinal))
+                .Where(element => element.Name.LocalName == "KeyBinding"
+                    || (element.Name.LocalName.EndsWith(".InputBindings", StringComparison.Ordinal)
+                        && element.Elements().Any(child => child.Name.LocalName != "MouseBinding")))
                 .ToList();
             Assert.AreEqual(0, offenders.Count, $"{Path.GetFileName(path)} declares key bindings by hand (DC-10)");
         }

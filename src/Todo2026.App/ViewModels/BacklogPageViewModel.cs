@@ -147,7 +147,8 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    public void OpenItem(Guid id) => _ = _navigator;
+    // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE.
+    public void OpenItem(Guid id) => _navigator.OpenItem(id);
 
     // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).
     private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args)
