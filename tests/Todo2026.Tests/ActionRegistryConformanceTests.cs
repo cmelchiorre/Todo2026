@@ -38,6 +38,8 @@ public sealed class ActionRegistryConformanceTests
         "Redo",
     ];
 
+    private static readonly string[] CardActionIds = ["Backlog.ToggleStatus", "Backlog.OpenEditItem"];
+
     private static readonly string[] CtrlZOnly = ["Ctrl+Z"];
 
     private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
@@ -124,6 +126,22 @@ public sealed class ActionRegistryConformanceTests
         Assert.AreEqual("Application", redo.Surface);
         CollectionAssert.AreEquivalent(CtrlZOnly, undo.Shortcuts.ToArray());
         CollectionAssert.AreEquivalent(CtrlYAndCtrlShiftZ, redo.Shortcuts.ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CardActions_AreRegisteredWithoutShortcuts_AndAreNotWindowLevel()
+    {
+        foreach (var id in CardActionIds)
+        {
+            var action = ActionRegistry.All.Single(a => a.Id == id);
+
+            Assert.AreEqual("Backlog", action.Surface, id);
+            Assert.AreEqual(0, action.Shortcuts.Count, id);
+            CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
+        }
+
+        Assert.AreEqual("Edit", ActionRegistry.All.Single(a => a.Id == "Backlog.OpenEditItem").Label);
+        Assert.AreEqual("Status icon (OPEN / SCHEDULED)", ActionRegistry.All.Single(a => a.Id == "Backlog.ToggleStatus").Label);
     }
 
     [TestMethod, TestCategory("Unit")]

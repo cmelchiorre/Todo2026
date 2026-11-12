@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Todo2026.App.Views;
 using Todo2026.Core.Domain;
@@ -307,6 +308,132 @@ public sealed class BacklogCardViewTests
                 window.Close();
             }
         });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void DoubleClickOnTheBody_OpensTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed(Item.Create("First", "with a description", Today), Item.Create("Second", "other", Today));
+        var page = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+        var before = fixture.StoreSnapshot();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var second = Cards(view)[1];
+
+                DoubleClick(WpfTestHost.Find<TextBlock>(second, "Card.Description"));
+
+                Assert.AreEqual(seeded[1].Id, opened.Single());
+
+                opened.Clear();
+                DoubleClick((Border)second.FindName("CardRoot"));
+                Assert.AreEqual(seeded[1].Id, opened.Single(), "the empty part of the body opens it too");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "opening changes nothing");
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void SingleClickOnTheBody_DoesNotOpenTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("First", "text", Today));
+        var page = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                DoubleClick(WpfTestHost.Find<TextBlock>(Cards(view)[0], "Card.Title"), clickCount: 1);
+
+                Assert.AreEqual(0, opened.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void DoubleClickOnTheStatusButton_DoesNotOpenTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("First", "text", Today));
+        var page = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                DoubleClick(WpfTestHost.Find<Button>(Cards(view)[0], "Card.Toggle"));
+
+                Assert.AreEqual(0, opened.Count, "a card control keeps its own action");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void DoubleClickOnTheTitleOfACardWithoutDescription_OpensTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed(Item.Create("Only a title", "", Today));
+        var page = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                DoubleClick(WpfTestHost.Find<TextBlock>(Cards(view)[0], "Card.Title"));
+
+                Assert.AreEqual(seeded[0].Id, opened.Single());
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Raises a left MouseDown the way the input system does for a double-click: the click count is set on the event.
+    private static void DoubleClick(IInputElement target, int clickCount = 2)
+    {
+        var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = Mouse.MouseDownEvent,
+            Source = target,
+        };
+        typeof(MouseButtonEventArgs).GetProperty(nameof(MouseButtonEventArgs.ClickCount))!.SetValue(args, clickCount);
+        target.RaiseEvent(args);
+        WpfTestHost.DoEvents();
     }
 
     private static T Ancestor<T>(DependencyObject start) where T : DependencyObject

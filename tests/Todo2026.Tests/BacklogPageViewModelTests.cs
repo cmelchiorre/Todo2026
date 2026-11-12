@@ -291,6 +291,26 @@ public sealed class BacklogPageViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void OpenItem_RequestsTheItemPage_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var viewModel = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+        var before = fixture.StoreSnapshot();
+        var cards = viewModel.Items.ToArray();
+
+        viewModel.Items[1].OpenCommand.Execute(null);
+        viewModel.OpenItem(seeded[2].Id);
+
+        CollectionAssert.AreEqual(new[] { seeded[1].Id, seeded[2].Id }, opened);
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "a navigation is not a modification");
+        CollectionAssert.AreEqual(cards, viewModel.Items.ToArray(), "the order is as it was");
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void CancelledDialog_LeavesTheStoreUnchanged()
     {
         using var fixture = BacklogFixture.Create(Today);
