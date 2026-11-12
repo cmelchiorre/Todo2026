@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
@@ -293,6 +294,32 @@ public sealed class DashboardViewModelTests
 
         dashboard.Activate(entries[0]);
         Assert.IsTrue(proxy.CanExecute(null), "back on the BACKLOG page");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NavigationCommands_AreDisabled_WhileADialogIsOpen()
+    {
+        var dialogs = new DialogHost();
+        var dashboard = new DashboardViewModel(ThreeEntries(), ActionRegistry.DashboardShowBacklog.Id, new NotificationCenter(), dialogs);
+        var commands = DashboardActions.Select(a => dashboard.CommandsByActionId[a.Id]).ToArray();
+        foreach (var command in commands)
+        {
+            Assert.IsTrue(command.CanExecute(null), "before");
+        }
+
+        var dialog = new CaptureItemDialogViewModel();
+        var pending = dialogs.ShowAsync(dialog);
+        foreach (var command in commands)
+        {
+            Assert.IsFalse(command.CanExecute(null), "dialog open");
+        }
+
+        dialog.CancelCommand.Execute(null);
+        Assert.IsTrue(pending.IsCompleted);
+        foreach (var command in commands)
+        {
+            Assert.IsTrue(command.CanExecute(null), "dialog closed");
+        }
     }
 
     [TestMethod, TestCategory("Unit")]

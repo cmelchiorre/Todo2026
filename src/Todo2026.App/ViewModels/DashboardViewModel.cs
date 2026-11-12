@@ -51,7 +51,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         foreach (var entry in entries)
         {
             var current = entry;
-            var command = new RelayCommand(() => Activate(current), () => current.IsEnabled && IsMenuVisible);
+            var command = new RelayCommand(() => Activate(current), () => current.IsEnabled && IsMenuVisible && !Dialogs.IsOpen);
             _windowCommands.Add(command);
             commands[current.ActionId] = command;
             current.PropertyChanged += (_, args) => OnEntryPropertyChanged(current, args);

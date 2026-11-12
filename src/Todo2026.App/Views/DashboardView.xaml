@@ -99,12 +99,14 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <Border Grid.Row="1" Style="{StaticResource Style.ContentPanel}">
+      <Border x:Name="PagePanel" Grid.Row="1" Style="{StaticResource Style.ContentPanel}">
         <ContentControl Content="{Binding ActivePage}" />
       </Border>
     </Grid>
 
-    <!-- Modal dialogs (D-08): last child, so the scrim covers the menu and the page. -->
-    <views:DialogOverlay Grid.ColumnSpan="2" DataContext="{Binding Dialogs}" />
+    <!-- Modal dialogs (D-08): last child, so the scrim covers the menu and the page; focus returns to the page when its invoker is gone. -->
+    <views:DialogOverlay Grid.ColumnSpan="2"
+                         DataContext="{Binding Dialogs}"
+                         FallbackFocusTarget="{Binding ElementName=PagePanel}" />
   </Grid>
 </UserControl>
