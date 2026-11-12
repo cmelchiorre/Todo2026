@@ -6,10 +6,10 @@ namespace Todo2026.App.Services;
 // KeyBindings are generated from the registry, never written by hand in XAML (DC-10).
 public static class ActionKeyBindings
 {
-    public static IReadOnlyList<KeyBinding> Create(IReadOnlyDictionary<string, ICommand> commandsByActionId)
+    public static IReadOnlyList<KeyBinding> Create(IEnumerable<ActionDefinition> actions, IReadOnlyDictionary<string, ICommand> commandsByActionId)
     {
         var bindings = new List<KeyBinding>();
-        foreach (var action in ActionRegistry.All)
+        foreach (var action in actions)
         {
             if (!commandsByActionId.TryGetValue(action.Id, out var command))
             {

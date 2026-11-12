@@ -24,10 +24,14 @@ public static class ActionRegistry
         ["Ctrl+3"],
         "Click on the Settings item in the DASHBOARD main menu");
 
-    public static IReadOnlyList<ActionDefinition> All { get; } =
+    public static IReadOnlyList<ActionDefinition> Dashboard { get; } =
     [
         DashboardShowBacklog,
         DashboardShowArchive,
         DashboardShowSetting,
     ];
+
+    public static IReadOnlyList<ActionDefinition> WindowLevel => Dashboard;
+
+    public static IReadOnlyList<ActionDefinition> All => Dashboard;
 }

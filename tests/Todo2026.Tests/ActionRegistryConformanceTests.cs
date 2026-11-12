@@ -23,6 +23,19 @@ public sealed class ActionRegistryConformanceTests
         "Dashboard.ShowSetting",
     ];
 
+    private static readonly string[] EnterOnly = ["Enter"];
+
+    private static readonly string[] EscOnly = ["Esc"];
+
+    private static readonly string[] ExpectedWindowLevelIds =
+    [
+        "Dashboard.ShowBacklog",
+        "Dashboard.ShowArchive",
+        "Dashboard.ShowSetting",
+        "Backlog.CreateItem",
+        "EditItem.Close",
+    ];
+
     private static Dictionary<string, HashSet<string>> SpecShortcuts()
     {
         var text = File.ReadAllText(Path.Combine(RepoRoot.Find(), ".specs", "ui-ux-specs.md"));
@@ -55,11 +68,44 @@ public sealed class ActionRegistryConformanceTests
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void DashboardActions_AreRegistered()
+    public void DashboardActions_AreTheDashboardSubset()
     {
-        var ids = ActionRegistry.All.Select(a => a.Id).ToArray();
+        var dashboardIds = ActionRegistry.Dashboard.Select(a => a.Id).ToArray();
+        var allIds = ActionRegistry.All.Select(a => a.Id).ToArray();
 
-        CollectionAssert.AreEquivalent(ExpectedDashboardIds, ids);
+        CollectionAssert.AreEquivalent(ExpectedDashboardIds, dashboardIds);
+        foreach (var id in ExpectedDashboardIds)
+        {
+            CollectionAssert.Contains(allIds, id);
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void WindowLevelActions_AreRegisteredAndHaveShortcuts()
+    {
+        var windowIds = ActionRegistry.WindowLevel.Select(a => a.Id).ToArray();
+        var allIds = ActionRegistry.All.Select(a => a.Id).ToArray();
+
+        CollectionAssert.AreEquivalent(ExpectedWindowLevelIds, windowIds);
+        foreach (var action in ActionRegistry.WindowLevel)
+        {
+            CollectionAssert.Contains(allIds, action.Id);
+            Assert.IsTrue(action.Shortcuts.Count > 0, action.Id);
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CaptureDialogActions_UseTheirOwnSurface()
+    {
+        var confirm = ActionRegistry.All.Single(a => a.Id == "Backlog.CreateItem:Confirm");
+        var cancel = ActionRegistry.All.Single(a => a.Id == "Backlog.CreateItem:Cancel");
+
+        Assert.AreEqual("Backlog.CaptureDialog", confirm.Surface);
+        Assert.AreEqual("Backlog.CaptureDialog", cancel.Surface);
+        CollectionAssert.AreEqual(EnterOnly, confirm.Shortcuts.ToArray());
+        CollectionAssert.AreEqual(EscOnly, cancel.Shortcuts.ToArray());
+        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), confirm.Id);
+        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), cancel.Id);
     }
 
     [TestMethod, TestCategory("Unit")]

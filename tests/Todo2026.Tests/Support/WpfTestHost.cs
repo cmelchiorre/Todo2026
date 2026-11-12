@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -79,6 +80,24 @@ internal static class WpfTestHost
         var peer = (ButtonAutomationPeer)UIElementAutomationPeer.CreatePeerForElement(button);
         var invoke = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke);
         invoke.Invoke();
+        DoEvents();
+    }
+
+    // Raises PreviewKeyDown then KeyDown for an unmodified key on the target, like the keyboard does, then settles.
+    // Modified gestures (Ctrl+N) cannot be simulated this way: KeyGesture.Matches reads the physical modifier state.
+    public static void PressKey(IInputElement target, Key key)
+    {
+        var source = PresentationSource.FromVisual((Visual)target)
+            ?? throw new InvalidOperationException("The target is not connected to a presentation source.");
+
+        var preview = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        target.RaiseEvent(preview);
+        if (!preview.Handled)
+        {
+            var down = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent };
+            target.RaiseEvent(down);
+        }
+
         DoEvents();
     }
 

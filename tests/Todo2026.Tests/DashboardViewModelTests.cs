@@ -3,6 +3,7 @@ using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Domain;
+using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
 
@@ -69,7 +70,7 @@ public sealed class DashboardViewModelTests
         var entries = ThreeEntries();
         var viewModel = new DashboardViewModel(entries, ActionRegistry.DashboardShowBacklog.Id);
         var random = new Random(20261110);
-        var commands = ActionRegistry.All.Select(a => viewModel.CommandsByActionId[a.Id]).ToArray();
+        var commands = ActionRegistry.Dashboard.Select(a => viewModel.CommandsByActionId[a.Id]).ToArray();
 
         for (var step = 0; step < 300; step++)
         {
@@ -254,6 +255,61 @@ public sealed class DashboardViewModelTests
         Assert.AreSame(pageBefore, rig.Dashboard.ActivePage);
         Assert.AreEqual(1, rig.BacklogCreated);
         Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CreateItemProxy_CanExecuteOnlyOnTheBacklogPage_WithNoDialogOpen()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+            Entry(ActionRegistry.DashboardShowArchive),
+        };
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            null);
+        var proxy = dashboard.CommandsByActionId.GetValueOrDefault("Backlog.CreateItem");
+        Assert.IsNotNull(proxy, "the DASHBOARD provides a Backlog.CreateItem command");
+        var changes = 0;
+        proxy.CanExecuteChanged += (_, _) => changes++;
+
+        Assert.IsTrue(proxy.CanExecute(null), "BACKLOG page, no dialog");
+
+        proxy.Execute(null);
+        Assert.IsTrue(fixture.Dialogs.IsOpen, "the proxy runs the New item command");
+        Assert.IsFalse(proxy.CanExecute(null), "a dialog is open");
+        Assert.IsTrue(changes >= 1, "CanExecuteChanged is raised when the dialog opens");
+
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+        Assert.IsTrue(proxy.CanExecute(null), "dialog closed again");
+
+        dashboard.Activate(entries[1]);
+        Assert.IsFalse(proxy.CanExecute(null), "ARCHIVE page");
+
+        dashboard.Activate(entries[0]);
+        Assert.IsTrue(proxy.CanExecute(null), "back on the BACKLOG page");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemCloseProxy_CanExecuteOnlyOnTheItemPage()
+    {
+        var rig = new ItemPageRig();
+        var proxy = rig.Dashboard.CommandsByActionId.GetValueOrDefault("EditItem.Close");
+        Assert.IsNotNull(proxy, "the DASHBOARD provides an EditItem.Close command");
+
+        Assert.IsFalse(proxy.CanExecute(null), "BACKLOG page");
+
+        rig.Dashboard.ShowItemPage(Guid.NewGuid());
+        Assert.IsTrue(proxy.CanExecute(null), "ITEM PAGE");
+
+        proxy.Execute(null);
+        Assert.IsFalse(rig.Dashboard.IsItemPageOpen);
+        Assert.IsFalse(proxy.CanExecute(null), "BACKLOG page again");
     }
 
     [TestMethod, TestCategory("Unit")]
