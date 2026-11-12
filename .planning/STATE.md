@@ -3,8 +3,8 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Backlog Core
 status: executing
-stopped_at: "Session resumed; Phase 2 context ready, next: /gsd-plan-phase 2 --skip-ui"
-last_updated: "2026-11-12T14:56:38.825Z"
+stopped_at: "Phase 2 executed (7/7 plans) and UAT done (11 pass, 1 issue). Next: confirm spec diff, then /gsd-plan-phase 2 --gaps"
+last_updated: "2026-11-12T20:40:00.000Z"
 last_activity: 2026-11-12
 last_activity_desc: Phase 02 execution started
 state_head: 30ccf4a23eafcfcb5b365a30dff1390ab9912d69
@@ -94,6 +94,14 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-11T11:13:11.880Z
-Stopped at: Session resumed; Phase 2 context ready, next: /gsd-plan-phase 2 --skip-ui
-Resume file: .planning/phases/02-backlog-core/02-CONTEXT.md
+Last session: 2026-11-12T20:40:00.000Z
+Stopped at: Phase 2 executed (7/7 plans merged, 381 tests) and manual UAT finished. Phase NOT complete.
+Resume file: .planning/phases/02-backlog-core/02-UAT.md (see its Gaps section)
+
+Next steps, in order:
+1. Draft ONE spec diff for the user to confirm (CLAUDE.md: no .specs/ edits before confirmation). It batches the approved Undo/Redo confirmation rule (system-use-cases.md alternate flow 1b for Undo and Redo, version bump, plus ui-ux-specs.md Action Registry rows and dialog text) and the "Decisions needing spec update" lists in 02-01..02-07-SUMMARY.md.
+2. Ask whether the 5 code-review warnings (02-REVIEW.md WR-01..WR-05, recommended: yes, esp. WR-03/WR-04 drag cleanup) join the gap plan; then /gsd-plan-phase 2 --gaps.
+3. Gap plan covers: dialog Tab stop from bare ContentControl; focus restore after Esc (real timing, add a test that reproduces it); menu highlight padding and focus outline; Undo/Redo confirmation (cross-page, or removes ITEM/TAG); Phase 3 Save must empty session history (add test).
+4. /gsd-execute-phase 2 --gaps-only, retest UAT test 2 (type a Title before checking Tab order: Create is only a tab stop once enabled), run /gsd-secure-phase 02, then complete the phase.
+
+Notes: the Debug app uses bin/Debug/net10.0-windows/Data (created by hand, settings.yaml in %APPDATA%\Todo2026 says dataPath: Data, relative to each exe folder). artifacts/publish/win-x64/Data was also created for UAT test 9. No Phase 2 smoke scenario exists (plans mention a never-created plan 02-08).
