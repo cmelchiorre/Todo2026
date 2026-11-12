@@ -9,12 +9,18 @@
     <TextBox x:Name="TitleBox"
              AutomationProperties.AutomationId="Capture.Title"
              AutomationProperties.Name="Title"
+             Tag="Title"
+             AcceptsReturn="False"
+             MaxLines="1"
              Style="{StaticResource Style.Input.Text}"
              Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
 
     <TextBox x:Name="DescriptionBox"
              AutomationProperties.AutomationId="Capture.Description"
              AutomationProperties.Name="Description"
+             Tag="Add a description…"
+             AcceptsReturn="False"
+             MaxLines="1"
              Style="{StaticResource Style.Input.Text}"
              Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
 

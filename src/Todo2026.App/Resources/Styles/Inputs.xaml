@@ -20,11 +20,24 @@
                   Background="{TemplateBinding Background}"
                   CornerRadius="{StaticResource Radius.Card}"
                   BorderThickness="{StaticResource Border.None}">
-            <ScrollViewer x:Name="PART_ContentHost"
-                          Padding="{TemplateBinding Padding}"
-                          VerticalAlignment="Center" />
+            <Grid>
+              <ScrollViewer x:Name="PART_ContentHost"
+                            Padding="{TemplateBinding Padding}"
+                            VerticalAlignment="Center" />
+              <!-- Placeholder (D-09): shown only while the field is empty; never takes the mouse. -->
+              <TextBlock x:Name="Placeholder"
+                         Text="{TemplateBinding Tag}"
+                         Foreground="{StaticResource Brush.TextSecondary}"
+                         Margin="{TemplateBinding Padding}"
+                         VerticalAlignment="Center"
+                         IsHitTestVisible="False"
+                         Visibility="Collapsed" />
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+              <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+            </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
               <Setter TargetName="Root" Property="BorderThickness" Value="{StaticResource Border.Focus}" />
