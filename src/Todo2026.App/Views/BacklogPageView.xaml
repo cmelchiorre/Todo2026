@@ -71,7 +71,8 @@
                    Style="{StaticResource Style.Text.Secondary}" />
       </StackPanel>
 
-      <ScrollViewer AutomationProperties.AutomationId="Backlog.Scroll"
+      <ScrollViewer x:Name="Scroller"
+                    AutomationProperties.AutomationId="Backlog.Scroll"
                     VerticalScrollBarVisibility="Auto"
                     Visibility="{Binding HasItems, Converter={StaticResource Converter.BoolToVisibility}}">
         <ItemsControl x:Name="CardList"

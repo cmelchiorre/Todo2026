@@ -14,6 +14,7 @@ public sealed class BacklogPageViewModelTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] ExpectedTitles = ["C", "A", "B"];
+    private static readonly string[] ExpectedMovedTitles = ["two", "three", "one"];
     private static readonly string[] ExpectedAbc = ["A", "B", "C"];
     private static readonly string[] ExpectedFailedTitles = ["one", "two"];
     private static readonly string[] ExistingOnly = ["existing"];
@@ -613,5 +614,38 @@ public sealed class BacklogPageViewModelTests
         Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
         Assert.AreEqual(before, fixture.StoreSnapshot());
         CollectionAssert.AreEqual(ExpectedFailedTitles, viewModel.Items.Select(card => card.Title).ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void MoveItemCommand_MovesTheExistingCard()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var viewModel = fixture.NewPage();
+        var cards = viewModel.Items.ToArray();
+
+        viewModel.MoveItemCommand.Execute(new MoveRequest(seeded[0].Id, 2));
+
+        CollectionAssert.AreEqual(ExpectedMovedTitles, viewModel.Items.Select(card => card.Title).ToArray());
+        CollectionAssert.AreEquivalent(cards, viewModel.Items.ToArray(), "the same card view models, moved and not rebuilt");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void MoveItemCommand_OutOfRange_ShowsACalmNotice_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var viewModel = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        viewModel.MoveItemCommand.Execute(new MoveRequest(seeded[0].Id, 5));
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The ITEM could not be moved", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
     }
 }

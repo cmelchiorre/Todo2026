@@ -82,6 +82,14 @@ public static class ActionRegistry
         [],
         "Button \"Default order\" in the filtering area, with a sort icon. Disabled while filtered results are shown.");
 
+    // Manual ordering is a mouse drag on the grip handle only; there is no keyboard alternative in Phase 2 (D-14).
+    public static readonly ActionDefinition BacklogMoveItem = new(
+        "Backlog.MoveItem",
+        "Backlog",
+        "Grip handle (drag)",
+        [],
+        "Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then.");
+
     // The Archive/Delete dialog has its own Surface (D-26), like the capture dialog: both bind Esc and are never open together.
     public static readonly ActionDefinition BacklogArchiveOrDeleteArchive = new(
         "Backlog.ArchiveOrDelete:Archive",
@@ -156,6 +164,7 @@ public static class ActionRegistry
         BacklogArchiveOrDeleteDelete,
         BacklogArchiveOrDeleteCancel,
         BacklogApplyDefaultOrder,
+        BacklogMoveItem,
         Undo,
         Redo,
     ];

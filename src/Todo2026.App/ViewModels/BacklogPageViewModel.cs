@@ -11,6 +11,9 @@ using Todo2026.Core.Storage;
 
 namespace Todo2026.App.ViewModels;
 
+// A completed grip drag: move the ITEM to the zero-based index it occupies in the resulting list.
+public sealed record MoveRequest(Guid ItemId, int TargetIndex);
+
 // Disposable because it subscribes to the singleton session history: the DASHBOARD disposes a replaced page, which
 // unsubscribes it so a page nobody sees no longer reacts to Undo or Redo.
 public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
@@ -160,6 +163,23 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _notifications.ShowError("The order could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+
+        Refresh();
+    }
+
+    // Order BACKLOG, Manual Ordering (BKLG-10): the grip drag reports the card and the zero-based index it should occupy.
+    // The reconcile in Refresh moves the existing card view model. A failure shows one calm notice and changes nothing.
+    [RelayCommand]
+    private void MoveItem(MoveRequest request)
+    {
+        try
+        {
+            _service.MoveItem(request.ItemId, request.TargetIndex);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be moved", StoreFailure.Describe(ex) + " Your data is unchanged.");
         }
 
         Refresh();

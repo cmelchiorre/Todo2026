@@ -2,6 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.MergedDictionaries>
     <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Tokens.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Icons.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Icon.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
   <!-- ITEM card: white, rounded, soft shadow (D-01). -->
@@ -49,6 +51,59 @@
     <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
     <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
     <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.TextPrimary}" />
+  </Style>
+
+  <!-- Grip handle on the card's left edge (D-12): drag it to reorder. A Thumb takes the mouse capture itself. It is never
+       focusable (D-14: no keyboard alternative in Phase 2), shows the move cursor, and its transparent hit area is the whole
+       strip so the six dots are easy to grab. -->
+  <Style x:Key="Style.Card.Grip" TargetType="Thumb">
+    <Setter Property="Width" Value="{StaticResource Size.Icon}" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+    <Setter Property="Cursor" Value="SizeAll" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Opacity" Value="{StaticResource Opacity.GripRest}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Thumb">
+          <Border Background="{x:Static Brushes.Transparent}">
+            <Path Style="{StaticResource Style.Icon}"
+                  Data="{StaticResource Icon.Grip}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <!-- Brightens under the mouse (D-12), over Duration.Fast like the card's hover lift. -->
+      <EventTrigger RoutedEvent="Mouse.MouseEnter">
+        <BeginStoryboard>
+          <Storyboard>
+            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                             To="1"
+                             Duration="{StaticResource Duration.Fast}">
+              <DoubleAnimation.EasingFunction>
+                <QuadraticEase EasingMode="EaseOut" />
+              </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+          </Storyboard>
+        </BeginStoryboard>
+      </EventTrigger>
+      <EventTrigger RoutedEvent="Mouse.MouseLeave">
+        <BeginStoryboard>
+          <Storyboard>
+            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                             To="{StaticResource Opacity.GripRest}"
+                             Duration="{StaticResource Duration.Fast}">
+              <DoubleAnimation.EasingFunction>
+                <QuadraticEase EasingMode="EaseOut" />
+              </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+          </Storyboard>
+        </BeginStoryboard>
+      </EventTrigger>
+    </Style.Triggers>
   </Style>
 
   <!-- BACKLOG card: OPEN stays white, SCHEDULED is pastel yellow (D-01, D-02). The DataContext is a BacklogCardViewModel. -->

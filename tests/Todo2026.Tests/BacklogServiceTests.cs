@@ -821,4 +821,153 @@ public sealed class BacklogServiceTests
 
         Assert.AreEqual(before, fixture.StoreSnapshot());
     }
+
+    // Order BACKLOG, Manual Ordering (BKLG-10): the target is the zero-based index the ITEM occupies in the resulting list.
+    [TestMethod, TestCategory("Unit")]
+    public void Move_Down_ShiftsTheItemsBetweenUp()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c", "d");
+
+        var changed = fixture.Service.MoveItem(s[0].Id, 2);
+
+        Assert.IsTrue(changed);
+        CollectionAssert.AreEqual(new[] { s[1].Id, s[2].Id, s[0].Id, s[3].Id }, fixture.Backlog.GetCurrentOrdering().ToArray());
+        CollectionAssert.AreEqual(new[] { s[1].Id, s[2].Id, s[0].Id, s[3].Id }, fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_Up_ShiftsTheItemsBetweenDown()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c", "d");
+
+        var changed = fixture.Service.MoveItem(s[3].Id, 1);
+
+        Assert.IsTrue(changed);
+        CollectionAssert.AreEqual(new[] { s[0].Id, s[3].Id, s[1].Id, s[2].Id }, fixture.Backlog.GetCurrentOrdering().ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_ToTheFirstAndLastIndex_Works()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c");
+
+        Assert.IsTrue(fixture.Service.MoveItem(s[2].Id, 0));
+        CollectionAssert.AreEqual(new[] { s[2].Id, s[0].Id, s[1].Id }, fixture.Backlog.GetCurrentOrdering().ToArray());
+
+        Assert.IsTrue(fixture.Service.MoveItem(s[2].Id, 2));
+        CollectionAssert.AreEqual(new[] { s[0].Id, s[1].Id, s[2].Id }, fixture.Backlog.GetCurrentOrdering().ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_ToTheSameIndex_WritesNothing_AndAddsNoStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c");
+        var before = fixture.StoreSnapshot();
+
+        var changed = fixture.Service.MoveItem(s[1].Id, 1);
+
+        Assert.IsFalse(changed);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_OutOfRange_Throws_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c");
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => fixture.Service.MoveItem(s[0].Id, -1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => fixture.Service.MoveItem(s[0].Id, 3));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_UnknownItem_Throws_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("a", "b");
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.MoveItem(Guid.NewGuid(), 1));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_ChangesNoItemField()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c");
+        var itemsBefore = StoreHelpers.Snapshot(fixture.Database, StoreCollections.Items);
+
+        fixture.Service.MoveItem(s[0].Id, 2);
+
+        Assert.AreEqual(itemsBefore, StoreHelpers.Snapshot(fixture.Database, StoreCollections.Items));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoMove_RestoresTheOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("a", "b", "c", "d");
+        var before = fixture.StoreSnapshot();
+        fixture.Service.MoveItem(s[0].Id, 3);
+
+        Assert.IsTrue(fixture.History.Undo());
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.IsTrue(fixture.History.Redo());
+        CollectionAssert.AreEqual(new[] { s[1].Id, s[2].Id, s[3].Id, s[0].Id }, fixture.Backlog.GetCurrentOrdering().ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_PushesAMoveStepNamedAfterTheTitle()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var s = fixture.Seed("Pay rent", "two");
+
+        fixture.Service.MoveItem(s[0].Id, 1);
+
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual("Move 'Pay rent'", fixture.History.NextUndo!.Description);
+        Assert.AreEqual(s[0].Id, fixture.History.NextUndo.AffectedItemId);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedMove_LeavesStoreAndHistoryUnchanged()
+    {
+        using var folder = new TempFolder();
+        Guid[] ids;
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
+        {
+            using var seed = BacklogFixture.Over(store.Database!, Today);
+            ids = [.. seed.Seed("one", "two", "three").Select(item => item.Id)];
+        }
+
+        var readOnly = new LiteDB.ConnectionString
+        {
+            Filename = System.IO.Path.Combine(folder.Path, StoreFile.FileName),
+            Connection = LiteDB.ConnectionType.Direct,
+            ReadOnly = true,
+        };
+        using var database = new LiteDB.LiteDatabase(readOnly, StoreMapper.Create());
+        using var fixture = BacklogFixture.Over(database, Today);
+        fixture.History.Push(new Todo2026.Core.History.HistoryStep("earlier step", () => { }, () => { }));
+        var before = fixture.StoreSnapshot();
+
+        Assert.Throws<Exception>(() => fixture.Service.MoveItem(ids[0], 2));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount, "the history is as it was");
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
 }

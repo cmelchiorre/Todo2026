@@ -423,6 +423,106 @@ public sealed class BacklogCardViewTests
         });
     }
 
+    [TestMethod, TestCategory("Wpf")]
+    public void DoubleClickOnTheGrip_DoesNotOpenTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("First", "text", Today));
+        var page = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                DoubleClick(WpfTestHost.Find<System.Windows.Controls.Primitives.Thumb>(Cards(view)[0], "Card.Grip"));
+
+                Assert.AreEqual(0, opened.Count, "the grip keeps its own gesture");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void Grip_IsNotFocusable_AndShowsTheMoveCursor()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("First", "text", Today));
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var grip = WpfTestHost.Find<System.Windows.Controls.Primitives.Thumb>(Cards(view)[0], "Card.Grip");
+
+                Assert.IsFalse(grip.Focusable, "manual ordering has no keyboard path (D-14)");
+                Assert.AreEqual(Cursors.SizeAll, grip.Cursor);
+                Assert.AreEqual("Grip handle", System.Windows.Automation.AutomationProperties.GetName(grip));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // D-12: the grip is always visible at low contrast and brightens under the mouse.
+    [TestMethod, TestCategory("Wpf")]
+    public void Grip_RestsAtLowContrast_AndBrightensOnHover()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("First", "text", Today));
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var grip = WpfTestHost.Find<System.Windows.Controls.Primitives.Thumb>(Cards(view)[0], "Card.Grip");
+                var rest = (double)view.FindResource("Opacity.GripRest");
+                Assert.IsTrue(grip.IsVisible, "always visible");
+                Assert.AreEqual(rest, grip.Opacity, "faint at rest");
+
+                grip.RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
+                var brightened = false;
+                for (var attempt = 0; attempt < 30 && !brightened; attempt++)
+                {
+                    WpfTestHost.DoEvents();
+                    brightened = grip.Opacity >= 1;
+                    Thread.Sleep(15);
+                }
+
+                Assert.IsTrue(brightened, "the grip brightens on hover");
+
+                grip.RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
+                var dimmed = false;
+                for (var attempt = 0; attempt < 30 && !dimmed; attempt++)
+                {
+                    WpfTestHost.DoEvents();
+                    dimmed = grip.Opacity <= rest;
+                    Thread.Sleep(15);
+                }
+
+                Assert.IsTrue(dimmed, "and fades back when the mouse leaves");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // Raises a left MouseDown the way the input system does for a double-click: the click count is set on the event.
     private static void DoubleClick(IInputElement target, int clickCount = 2)
     {

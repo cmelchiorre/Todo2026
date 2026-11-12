@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Todo2026.App.ViewModels;
+using Todo2026.App.Views.Reorder;
 
 namespace Todo2026.App.Views;
 
@@ -11,6 +12,25 @@ public partial class BacklogPageView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    // The drag controller of this page (BKLG-10); it exists while the view is loaded.
+    public CardReorderController? Reorder { get; private set; }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Reorder ??= new CardReorderController(
+            Scroller,
+            CardList,
+            (id, target) => (DataContext as BacklogPageViewModel)?.MoveItemCommand.Execute(new MoveRequest(id, target)));
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Reorder?.Detach();
+        Reorder = null;
     }
 
     // Follows the current view model only: the old one is unsubscribed, so a replaced page never drives this view.
