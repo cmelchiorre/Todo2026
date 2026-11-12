@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Todo2026.Core.Domain;
 
 namespace Todo2026.App.ViewModels;
@@ -6,11 +7,13 @@ namespace Todo2026.App.ViewModels;
 // One card of the BACKLOG. The id is the identity: the page reconciles cards by id and calls Update on survivors.
 public sealed partial class BacklogCardViewModel : ObservableObject
 {
-    public BacklogCardViewModel(Item item)
+    private readonly BacklogPageViewModel _owner;
+
+    public BacklogCardViewModel(Item item, BacklogPageViewModel owner)
     {
+        _owner = owner;
         Id = item.Id;
-        Title = item.Title;
-        Description = item.Description;
+        Update(item);
     }
 
     public Guid Id { get; }
@@ -24,9 +27,24 @@ public sealed partial class BacklogCardViewModel : ObservableObject
 
     public bool HasDescription => !string.IsNullOrEmpty(Description);
 
+    // SCHEDULED shows the yellow background and the clock icon (D-02, D-03, D-23).
+    [ObservableProperty]
+    public partial bool IsScheduled { get; private set; }
+
+    // States the Status in words as well, so colour is never the only signal (D-03).
+    [ObservableProperty]
+    public partial string StatusToolTip { get; private set; } = "";
+
     public void Update(Item item)
     {
         Title = item.Title;
         Description = item.Description;
+        IsScheduled = item.Status == ItemStatus.Scheduled;
+        StatusToolTip = IsScheduled
+            ? "Scheduled. Click to set it back to open."
+            : "Open. Click to schedule it.";
     }
+
+    [RelayCommand]
+    private void ToggleStatus() => _owner.ToggleStatus(Id);
 }

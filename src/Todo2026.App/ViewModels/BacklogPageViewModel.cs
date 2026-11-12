@@ -96,7 +96,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             }
             else
             {
-                Items.Insert(i, new BacklogCardViewModel(item));
+                Items.Insert(i, new BacklogCardViewModel(item, this));
             }
         }
     }
@@ -125,6 +125,22 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE.
         Refresh();
         _navigator.OpenItem(item.Id);
+    }
+
+    // Toggle ITEM Status from a card. The card view model is updated in place by Refresh, never re-created, so the card
+    // keeps its position and container. A failure shows one calm notice and leaves the data as it was.
+    public void ToggleStatus(Guid id)
+    {
+        try
+        {
+            _service.ToggleStatus(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The status could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+
+        Refresh();
     }
 
     // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).

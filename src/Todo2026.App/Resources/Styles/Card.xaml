@@ -11,4 +11,13 @@
     <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
     <Setter Property="Effect" Value="{StaticResource Effect.Elevation}" />
   </Style>
+
+  <!-- BACKLOG card: OPEN stays white, SCHEDULED is pastel yellow (D-01, D-02). The DataContext is a BacklogCardViewModel. -->
+  <Style x:Key="Style.Card.Backlog" TargetType="Border" BasedOn="{StaticResource Style.Card}">
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsScheduled}" Value="True">
+        <Setter Property="Background" Value="{StaticResource Brush.Pastel.Yellow}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
 </ResourceDictionary>

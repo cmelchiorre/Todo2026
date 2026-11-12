@@ -4,16 +4,46 @@
              AutomationProperties.AutomationId="Backlog.Card"
              AutomationProperties.Name="{Binding Title}">
   <Grid>
-    <Border Style="{StaticResource Style.Card}">
-      <StackPanel>
-        <TextBlock AutomationProperties.AutomationId="Card.Title"
-                   Text="{Binding Title}"
-                   Style="{StaticResource Style.Text.Subtitle}" />
-        <TextBlock AutomationProperties.AutomationId="Card.Description"
-                   Text="{Binding Description}"
-                   Style="{StaticResource Style.Text.Secondary}"
-                   Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
-      </StackPanel>
+    <Border x:Name="CardRoot" Style="{StaticResource Style.Card.Backlog}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0">
+          <TextBlock AutomationProperties.AutomationId="Card.Title"
+                     Text="{Binding Title}"
+                     Style="{StaticResource Style.Text.Subtitle}" />
+          <TextBlock AutomationProperties.AutomationId="Card.Description"
+                     Text="{Binding Description}"
+                     Style="{StaticResource Style.Text.Secondary}"
+                     Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+        </StackPanel>
+
+        <!-- The card's own controls (BKLG-16): the Status button, and from plan 02-05 the Archive/Delete button. -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="{StaticResource Margin.IconGap}">
+          <Button AutomationProperties.AutomationId="Card.Toggle"
+                  AutomationProperties.Name="{Binding StatusToolTip}"
+                  Style="{StaticResource Style.IconButton.Circular}"
+                  ToolTip="{Binding StatusToolTip}"
+                  Command="{Binding ToggleStatusCommand}">
+            <!-- The icon repeats the Status, so colour is never the only signal (D-03, D-23). -->
+            <Path>
+              <Path.Style>
+                <Style TargetType="Path" BasedOn="{StaticResource Style.Icon}">
+                  <Setter Property="Data" Value="{StaticResource Icon.StatusOpen}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsScheduled}" Value="True">
+                      <Setter Property="Data" Value="{StaticResource Icon.StatusScheduled}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Path.Style>
+            </Path>
+          </Button>
+        </StackPanel>
+      </Grid>
     </Border>
     <!-- The soft highlight after an Undo or Redo (D-17): a pastel overlay whose Opacity PlayHighlight animates. -->
     <Border x:Name="HighlightOverlay"

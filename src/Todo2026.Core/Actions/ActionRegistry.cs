@@ -54,6 +54,13 @@ public static class ActionRegistry
         ["Esc"],
         "Circular \"×\" as the first control of the ITEM PAGE top bar");
 
+    public static readonly ActionDefinition BacklogToggleStatus = new(
+        "Backlog.ToggleStatus",
+        "Backlog",
+        "Status icon (OPEN / SCHEDULED)",
+        [],
+        "Circular icon button on the card, next to the Archive/Delete control; shows the current Status, click switches OPEN and SCHEDULED");
+
     // Undo and Redo have no surface prefix and are grouped under Application (ui-ux-specs §2.1).
     public static readonly ActionDefinition Undo = new(
         "Undo",
@@ -99,6 +106,7 @@ public static class ActionRegistry
         BacklogCreateItemConfirm,
         BacklogCreateItemCancel,
         EditItemClose,
+        BacklogToggleStatus,
         Undo,
         Redo,
     ];

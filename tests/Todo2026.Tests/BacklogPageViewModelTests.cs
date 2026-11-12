@@ -249,6 +249,48 @@ public sealed class BacklogPageViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void ToggleStatus_UpdatesTheSameCardInPlace()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two", "three");
+        var viewModel = fixture.NewPage();
+        var cards = viewModel.Items.ToArray();
+        var openTip = cards[1].StatusToolTip;
+
+        cards[1].ToggleStatusCommand.Execute(null);
+
+        CollectionAssert.AreEqual(cards, viewModel.Items.ToArray(), "no card is re-created or moved");
+        Assert.IsTrue(cards[1].IsScheduled);
+        Assert.IsFalse(cards[0].IsScheduled);
+        Assert.IsFalse(cards[2].IsScheduled);
+        Assert.AreNotEqual(openTip, cards[1].StatusToolTip);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+
+        cards[1].ToggleStatusCommand.Execute(null);
+        Assert.IsFalse(cards[1].IsScheduled);
+        Assert.AreEqual(openTip, cards[1].StatusToolTip);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedToggle_ShowsACalmNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var viewModel = fixture.NewPage();
+        fixture.Items.Delete(seeded[1].Id);
+        var before = fixture.StoreSnapshot();
+
+        viewModel.Items[1].ToggleStatusCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The status could not be changed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void CancelledDialog_LeavesTheStoreUnchanged()
     {
         using var fixture = BacklogFixture.Create(Today);
