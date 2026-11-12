@@ -23,11 +23,18 @@ public static class InsertionSlot
     // band and never exceeds maxStep in size.
     public static double AutoScrollStep(double pointerY, double viewportHeight, double band, double maxStep)
     {
-        _ = pointerY;
-        _ = viewportHeight;
-        _ = band;
-        _ = maxStep;
-        return 0;
+        if (band <= 0)
+        {
+            return 0;
+        }
+
+        if (pointerY < band)
+        {
+            return -maxStep * Math.Min(1, (band - pointerY) / band);
+        }
+
+        var bottomEdge = viewportHeight - band;
+        return pointerY > bottomEdge ? maxStep * Math.Min(1, (pointerY - bottomEdge) / band) : 0;
     }
 
     // The Y of the insertion line for a slot: just above card `slot`, or just below the last card for slot N. `gap` is the
