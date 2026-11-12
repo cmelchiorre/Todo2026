@@ -154,6 +154,49 @@ public sealed class BacklogServiceTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void FailedUndo_LeavesStoreAndStacksUnchanged_AndTheStepCanBeRetried()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one");
+        var created = fixture.Service.Create("two", "");
+        var step = fixture.History.NextUndo;
+        Assert.IsTrue(fixture.Items.Delete(created.Id), "the ITEM is removed behind the service");
+        var storeBefore = fixture.StoreSnapshot();
+
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => fixture.History.Undo());
+
+        StringAssert.Contains(error.Message, "no longer matches the session history");
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "the ordering and every ITEM are as before");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.AreSame(step, fixture.History.NextUndo);
+
+        // The cause goes away: the same step is still on top and can be retried.
+        fixture.Items.Insert(created);
+        Assert.IsTrue(fixture.History.Undo());
+        Assert.IsNull(fixture.Items.FindById(created.Id));
+        Assert.AreEqual(1, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedRedo_LeavesStoreAndStacksUnchanged()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one");
+        var created = fixture.Service.Create("two", "");
+        fixture.History.Undo();
+        fixture.Items.Insert(created);
+        var storeBefore = fixture.StoreSnapshot();
+
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => fixture.History.Redo());
+
+        StringAssert.Contains(error.Message, "no longer matches the session history");
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void FailedCreate_PushesNoStep()
     {
         using var fixture = BacklogFixture.Create(Today);

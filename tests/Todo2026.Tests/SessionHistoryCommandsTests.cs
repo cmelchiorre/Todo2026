@@ -167,6 +167,66 @@ public sealed class SessionHistoryCommandsTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void FailedUndo_ShowsOneCalmNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+        fixture.Items.Delete(created.Id);
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("Undo failed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        AssertCalm(notice.Detail);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount, "the step is still on top, so the USER can retry it");
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedRedo_ShowsRedoFailed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+        fixture.History.Undo();
+        fixture.Items.Insert(created);
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("Redo failed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        AssertCalm(notice.Detail);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void SuccessfulUndoAndRedo_ShowNoNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Service.Create("Pay rent", "");
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "no toast on success (D-17)");
+    }
+
+    // No technical dump and no blaming wording (prohibition on the Undo failed and Redo failed notices).
+    private static void AssertCalm(string detail)
+    {
+        foreach (var forbidden in new[] { "Exception", "   at ", "LiteDB", "damaged", "your fault", "You " })
+        {
+            Assert.IsFalse(detail.Contains(forbidden, StringComparison.Ordinal), $"'{forbidden}' in: {detail}");
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void NewStep_DiscardsTheStepsThatCouldBeRedone()
     {
         using var fixture = BacklogFixture.Create(Today);

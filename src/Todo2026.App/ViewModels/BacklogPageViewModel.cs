@@ -46,6 +46,17 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
 
     public void Dispose() => History.Applied -= OnHistoryApplied;
 
+    // Asks the view to scroll a card into view and highlight it softly (D-17). Raised only for a card that is listed.
+    public event EventHandler<Guid>? RevealRequested;
+
+    public void Reveal(Guid itemId)
+    {
+        if (Items.Any(card => card.Id == itemId))
+        {
+            RevealRequested?.Invoke(this, itemId);
+        }
+    }
+
     // One card per OPEN or SCHEDULED ITEM in the persisted current ordering (BKLG-01). Empty means no such ITEM (BKLG-02).
     public ObservableCollection<BacklogCardViewModel> Items { get; } = [];
 

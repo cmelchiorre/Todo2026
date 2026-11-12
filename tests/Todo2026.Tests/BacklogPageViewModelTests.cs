@@ -182,6 +182,55 @@ public sealed class BacklogPageViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void RedoOfCreate_RequestsRevealOfThatCard()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("existing");
+        var viewModel = fixture.NewPage();
+        var created = fixture.Service.Create("Pay rent", "");
+        viewModel.Refresh();
+        fixture.History.Undo();
+        var revealed = new List<Guid>();
+        viewModel.RevealRequested += (_, id) => revealed.Add(id);
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        Assert.AreEqual(created.Id, revealed.Single(), "raised once, with the id of the restored card");
+        Assert.AreEqual(created.Id, viewModel.Items[0].Id);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_RequestsNoReveal()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var viewModel = fixture.NewPage();
+        fixture.Service.Create("Pay rent", "");
+        viewModel.Refresh();
+        var revealed = new List<Guid>();
+        viewModel.RevealRequested += (_, id) => revealed.Add(id);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(0, revealed.Count, "the removed card is not listed, so nothing is revealed");
+        Assert.AreEqual(0, viewModel.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Reveal_OfAnUnlistedItem_RaisesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one");
+        var viewModel = fixture.NewPage();
+        var revealed = 0;
+        viewModel.RevealRequested += (_, _) => revealed++;
+
+        viewModel.Reveal(Guid.NewGuid());
+        viewModel.Reveal(viewModel.Items[0].Id);
+
+        Assert.AreEqual(1, revealed);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void DisposedPage_DoesNotReactToUndo()
     {
         using var fixture = BacklogFixture.Create(Today);
