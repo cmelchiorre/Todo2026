@@ -147,6 +147,35 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
+    // Delete or Archive ITEM (BKLG-06): the dialog is awaited before any service call, so no transaction spans the await
+    // and the store is untouched while the dialog is open. Cancel (also the default and every dismissal) changes nothing.
+    // No toast on success (D-17): the card simply leaves the list.
+    public async Task ArchiveOrDeleteAsync(Guid id)
+    {
+        var card = Items.FirstOrDefault(candidate => candidate.Id == id);
+        if (card is null)
+        {
+            return;
+        }
+
+        var choice = await _dialogs.ShowAsync(new ArchiveDeleteDialogViewModel(card.Title));
+        if (choice != ArchiveDeleteChoice.Archive)
+        {
+            return;
+        }
+
+        try
+        {
+            _service.Archive(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be archived", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+
+        Refresh();
+    }
+
     // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE.
     public void OpenItem(Guid id) => _navigator.OpenItem(id);
 

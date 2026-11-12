@@ -10,6 +10,9 @@
     <DataTemplate DataType="{x:Type dialogs:CaptureItemDialogViewModel}">
       <dialogviews:CaptureItemDialogView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type dialogs:ArchiveDeleteDialogViewModel}">
+      <dialogviews:ArchiveDeleteDialogView />
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid>

@@ -70,6 +70,35 @@ public sealed class BacklogService(
         return updated;
     }
 
+    // Archive ITEM (BKLG-06): Status becomes ARCHIVED and ArchivedDate today, LastModifiedDate is left alone (entity-model §2.1).
+    // The ITEM leaves the ordering; the others keep their relative order. One undoable step: Undo restores the whole
+    // `before` snapshot, so the ITEM returns at its original index with its previous Status.
+    public Item Archive(Guid id)
+    {
+        var (before, after, archived) = data.InTransaction(() =>
+        {
+            var current = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
+            if (current.Status == ItemStatus.Archived)
+            {
+                throw new InvalidOperationException("The ITEM is already archived.");
+            }
+
+            Guid[] ordering = [.. backlog.GetOrderedBacklog().Select(existing => existing.Id)];
+            var target = current.Clone();
+            target.Status = ItemStatus.Archived;
+            target.ArchivedDate = Today();
+
+            var beforeState = new BacklogSnapshot([new ItemChange(id, current.Clone())], ordering);
+            var afterState = new BacklogSnapshot([new ItemChange(id, target.Clone())], [.. ordering.Where(existing => existing != id)]);
+            Restore(afterState, beforeState);
+            return (beforeState, afterState, target);
+        });
+
+        // Pushed only after the commit succeeded: a failed Archive leaves the history untouched.
+        Record("Archive " + Quote(archived.Title), before, after, id);
+        return archived;
+    }
+
     // Writes the target state in ONE transaction: the ordering and every ITEM, or nothing. A step whose ITEM no longer
     // looks the way the step expects (deleted or inserted outside the history) throws and rolls back (research Pitfall 14).
     private void Restore(BacklogSnapshot target, BacklogSnapshot current)

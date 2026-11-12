@@ -1,0 +1,33 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.ArchiveDeleteDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock Text="Archive or delete?"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <TextBlock AutomationProperties.AutomationId="ArchiveDialog.ItemTitle"
+               Text="{Binding ItemTitle}"
+               Style="{StaticResource Style.Text.Body}"
+               Margin="{StaticResource Margin.StackItemSmall}" />
+
+    <!-- D-10: one short line telling the two outcomes apart. -->
+    <TextBlock AutomationProperties.AutomationId="ArchiveDialog.Message"
+               Text="Archive keeps the ITEM on the ARCHIVE page. Delete removes it for good."
+               Style="{StaticResource Style.Text.Secondary}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button AutomationProperties.AutomationId="ArchiveDialog.Cancel"
+              Content="Cancel"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding CancelCommand}" />
+      <Button x:Name="ArchiveButton"
+              AutomationProperties.AutomationId="ArchiveDialog.Archive"
+              Content="Archive"
+              Style="{StaticResource Style.Button.Primary}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding ArchiveCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

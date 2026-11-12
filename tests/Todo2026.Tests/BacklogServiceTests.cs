@@ -9,6 +9,7 @@ public sealed class BacklogServiceTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] OnlyTag = ["tag"];
+    private static readonly bool[] BothStatuses = [false, true];
 
     [TestMethod, TestCategory("Unit")]
     public void Create_InsertsFirst_OpenMedium_DatedToday()
@@ -389,6 +390,133 @@ public sealed class BacklogServiceTests
         Assert.AreEqual(before, fixture.StoreSnapshot());
         Assert.AreEqual(0, fixture.History.UndoCount);
         Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Archive_SetsStatusAndArchivedDate_KeepsLastModifiedDate()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var older = fixture.Items.FindById(seeded[0].Id)!;
+        older.LastModifiedDate = Today.AddDays(-3);
+        older.CreatedDate = Today.AddDays(-30);
+        fixture.Items.Update(older);
+
+        var archived = fixture.Service.Archive(seeded[0].Id);
+
+        Assert.AreEqual(ItemStatus.Archived, archived.Status);
+        var stored = fixture.Items.FindById(seeded[0].Id)!;
+        Assert.AreEqual(ItemStatus.Archived, stored.Status);
+        Assert.AreEqual(Today, stored.ArchivedDate, "ArchivedDate is today from the TimeProvider");
+        Assert.AreEqual(Today.AddDays(-3), stored.LastModifiedDate, "Archive leaves LastModifiedDate alone");
+        Assert.AreEqual(Today.AddDays(-30), stored.CreatedDate);
+        Assert.AreEqual("one", stored.Title);
+        Assert.IsNull(fixture.Items.FindById(seeded[1].Id)!.ArchivedDate, "the other ITEM is untouched");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Archive_MiddleItem_LeavesTheOthersInTheirOrder()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+
+        fixture.Service.Archive(seeded[1].Id);
+
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[2].Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[2].Id },
+            fixture.Backlog.GetCurrentOrdering().ToArray());
+        Assert.IsNotNull(fixture.Items.FindById(seeded[1].Id), "the ITEM is kept in the store for the ARCHIVE PAGE");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Archive_LastItem_LeavesAnEmptyOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("only");
+
+        fixture.Service.Archive(seeded[0].Id);
+
+        Assert.AreEqual(0, fixture.Backlog.GetOrderedBacklog().Count);
+        Assert.AreEqual(0, fixture.Backlog.GetCurrentOrdering().Count, "the ordering document holds no ids");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoArchive_RestoresIndexStatusAndClearsArchivedDate()
+    {
+        foreach (var scheduled in BothStatuses)
+        {
+            using var fixture = BacklogFixture.Create(Today);
+            var seeded = fixture.Seed("one", "two", "three");
+            if (scheduled)
+            {
+                fixture.Service.ToggleStatus(seeded[1].Id);
+            }
+
+            var before = fixture.StoreSnapshot();
+            var expectedStatus = scheduled ? ItemStatus.Scheduled : ItemStatus.Open;
+
+            fixture.Service.Archive(seeded[1].Id);
+            Assert.IsTrue(fixture.History.Undo());
+
+            var restored = fixture.Items.FindById(seeded[1].Id)!;
+            Assert.AreEqual(expectedStatus, restored.Status);
+            Assert.IsNull(restored.ArchivedDate);
+            CollectionAssert.AreEqual(
+                new[] { seeded[0].Id, seeded[1].Id, seeded[2].Id },
+                fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+            Assert.AreEqual(before, fixture.StoreSnapshot());
+
+            Assert.IsTrue(fixture.History.Redo());
+            Assert.AreEqual(ItemStatus.Archived, fixture.Items.FindById(seeded[1].Id)!.Status);
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Archive_AlreadyArchived_Throws_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.Archive(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        var steps = fixture.History.UndoCount;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.Archive(seeded[0].Id));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(steps, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedArchive_LeavesStoreAndHistoryUnchanged()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        Assert.IsTrue(fixture.Items.Delete(seeded[1].Id), "the ITEM is removed behind the service");
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.Service.Archive(seeded[1].Id));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Archive_DoesNotEmptyTheHistory_AndPushesOneStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("Pay rent", "two");
+        fixture.Service.ToggleStatus(seeded[1].Id);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+
+        fixture.Service.Archive(seeded[0].Id);
+
+        Assert.AreEqual(2, fixture.History.UndoCount);
+        Assert.AreEqual("Archive 'Pay rent'", fixture.History.NextUndo!.Description);
+        Assert.AreEqual(seeded[0].Id, fixture.History.NextUndo.AffectedItemId);
     }
 
     [TestMethod, TestCategory("Unit")]
