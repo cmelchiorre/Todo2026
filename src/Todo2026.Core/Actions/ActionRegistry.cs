@@ -1,6 +1,6 @@
 namespace Todo2026.Core.Actions;
 
-// The declarative registry. Phase 1 registers only the DASHBOARD actions (P-10).
+// The declarative registry (ui-ux-specs §2). Phase 2 adds the BACKLOG capture and the ITEM PAGE Close rows (P-10).
 public static class ActionRegistry
 {
     public static readonly ActionDefinition DashboardShowBacklog = new(
@@ -24,10 +24,63 @@ public static class ActionRegistry
         ["Ctrl+3"],
         "Click on the Settings item in the DASHBOARD main menu");
 
+    public static readonly ActionDefinition BacklogCreateItem = new(
+        "Backlog.CreateItem",
+        "Backlog",
+        "New item",
+        ["Ctrl+N"],
+        "Primary button \"New item\" in the BACKLOG page header");
+
+    // The capture dialog rows use the dialog's own Surface (D-26): Esc is bound by several dialogs on the Backlog
+    // prefix, they are never open together, so each dialog is its own surface and Esc stays unique within it.
+    public static readonly ActionDefinition BacklogCreateItemConfirm = new(
+        "Backlog.CreateItem:Confirm",
+        "Backlog.CaptureDialog",
+        "Create",
+        ["Enter"],
+        "Primary button \"Create\" in the capture dialog; also Enter in the Title field");
+
+    public static readonly ActionDefinition BacklogCreateItemCancel = new(
+        "Backlog.CreateItem:Cancel",
+        "Backlog.CaptureDialog",
+        "Cancel",
+        ["Esc"],
+        "Secondary button \"Cancel\" in the capture dialog; also Esc, or dismissal");
+
+    public static readonly ActionDefinition EditItemClose = new(
+        "EditItem.Close",
+        "EditItem",
+        "Close",
+        ["Esc"],
+        "Circular \"×\" as the first control of the ITEM PAGE top bar");
+
+    // The DASHBOARD main menu actions.
+    public static IReadOnlyList<ActionDefinition> Dashboard { get; } =
+    [
+        DashboardShowBacklog,
+        DashboardShowArchive,
+        DashboardShowSetting,
+    ];
+
+    // Actions bound on the main window, so they work whatever has focus. Dialog-scoped rows are not here:
+    // their Enter and Esc are bound by the dialog view itself.
+    public static IReadOnlyList<ActionDefinition> WindowLevel { get; } =
+    [
+        DashboardShowBacklog,
+        DashboardShowArchive,
+        DashboardShowSetting,
+        BacklogCreateItem,
+        EditItemClose,
+    ];
+
     public static IReadOnlyList<ActionDefinition> All { get; } =
     [
         DashboardShowBacklog,
         DashboardShowArchive,
         DashboardShowSetting,
+        BacklogCreateItem,
+        BacklogCreateItemConfirm,
+        BacklogCreateItemCancel,
+        EditItemClose,
     ];
 }

@@ -25,6 +25,7 @@ internal sealed class BacklogFixture : IDisposable
         Time = new FixedTimeProvider(today);
         Service = new BacklogService(Data, Items, Backlog, Time);
         Dialogs = new DialogHost();
+        Navigator = new PageNavigator();
         Notifications = new NotificationCenter();
     }
 
@@ -42,6 +43,8 @@ internal sealed class BacklogFixture : IDisposable
 
     public DialogHost Dialogs { get; }
 
+    public PageNavigator Navigator { get; }
+
     public NotificationCenter Notifications { get; }
 
     // A fresh store in its own temp folder; the fixture owns and disposes both.
@@ -56,7 +59,7 @@ internal sealed class BacklogFixture : IDisposable
     public static BacklogFixture Over(LiteDatabase database, DateOnly today) =>
         new(database, today, null, null);
 
-    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Notifications);
+    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, Notifications);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)

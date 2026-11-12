@@ -1,7 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Domain;
+using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
 
@@ -68,7 +71,7 @@ public sealed class DashboardViewModelTests
         var entries = ThreeEntries();
         var viewModel = new DashboardViewModel(entries, ActionRegistry.DashboardShowBacklog.Id);
         var random = new Random(20261110);
-        var commands = ActionRegistry.All.Select(a => viewModel.CommandsByActionId[a.Id]).ToArray();
+        var commands = ActionRegistry.Dashboard.Select(a => viewModel.CommandsByActionId[a.Id]).ToArray();
 
         for (var step = 0; step < 300; step++)
         {
@@ -116,6 +119,264 @@ public sealed class DashboardViewModelTests
         viewModel.DismissNotificationCommand.Execute(notice);
 
         Assert.AreEqual(0, viewModel.Notifications.Count);
+    }
+
+    private static readonly DateOnly Today = new(2026, 11, 10);
+
+    private static readonly ActionDefinition[] DashboardActions =
+    [
+        ActionRegistry.DashboardShowBacklog,
+        ActionRegistry.DashboardShowArchive,
+        ActionRegistry.DashboardShowSetting,
+    ];
+
+    private sealed class DisposablePage : ObservableObject, IDisposable
+    {
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose() => IsDisposed = true;
+    }
+
+    // Three entries whose page factories count their invocations, plus a DASHBOARD that can open ITEM PAGEs.
+    private sealed class ItemPageRig
+    {
+        public ItemPageRig(bool backlogEnabled = true, bool archiveEnabled = true)
+        {
+            Navigator = new PageNavigator();
+            Entries =
+            [
+                new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", backlogEnabled, () =>
+                {
+                    BacklogCreated++;
+                    return new TestPage(ActionRegistry.DashboardShowBacklog.Id);
+                }),
+                Entry(ActionRegistry.DashboardShowArchive, archiveEnabled),
+                Entry(ActionRegistry.DashboardShowSetting),
+            ];
+            Dashboard = new DashboardViewModel(
+                Entries,
+                backlogEnabled ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id,
+                new NotificationCenter(),
+                new DialogHost(),
+                Navigator,
+                _ => new ItemPageViewModel(Item.Create("Pay rent", "Monthly", Today), Navigator));
+        }
+
+        public PageNavigator Navigator { get; }
+
+        public List<NavigationEntry> Entries { get; }
+
+        public DashboardViewModel Dashboard { get; }
+
+        public int BacklogCreated { get; private set; }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ShowItemPage_HidesTheMenu_AndDisablesCtrlDigitCommands()
+    {
+        var rig = new ItemPageRig();
+        Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+
+        rig.Dashboard.ShowItemPage(Guid.NewGuid());
+
+        Assert.IsFalse(rig.Dashboard.IsMenuVisible);
+        Assert.IsTrue(rig.Dashboard.IsItemPageOpen);
+        Assert.IsInstanceOfType<ItemPageViewModel>(rig.Dashboard.ActivePage);
+        foreach (var action in DashboardActions)
+        {
+            Assert.IsFalse(rig.Dashboard.CommandsByActionId[action.Id].CanExecute(null), action.Id);
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CloseItemPage_ReturnsToAFreshBacklogPage_WithTheMenuVisible_AndTheSameEntriesEnabled()
+    {
+        var rig = new ItemPageRig(archiveEnabled: false);
+        var enabledBefore = rig.Entries.Select(entry => entry.IsEnabled).ToArray();
+        var backlogBefore = rig.Dashboard.ActivePage;
+        Assert.AreEqual(1, rig.BacklogCreated);
+
+        rig.Dashboard.ShowItemPage(Guid.NewGuid());
+        rig.Dashboard.CloseItemPage();
+
+        Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+        Assert.IsFalse(rig.Dashboard.IsItemPageOpen);
+        Assert.AreEqual(2, rig.BacklogCreated, "a new page instance was built");
+        Assert.IsInstanceOfType<TestPage>(rig.Dashboard.ActivePage);
+        Assert.AreNotSame(backlogBefore, rig.Dashboard.ActivePage);
+        Assert.AreEqual(ActionRegistry.DashboardShowBacklog.Id, ((TestPage)rig.Dashboard.ActivePage!).ActionId);
+        Assert.IsTrue(rig.Entries[0].IsActive);
+        Assert.AreEqual(1, rig.Entries.Count(entry => entry.IsActive));
+        CollectionAssert.AreEqual(enabledBefore, rig.Entries.Select(entry => entry.IsEnabled).ToArray());
+        Assert.IsTrue(rig.Dashboard.CommandsByActionId[ActionRegistry.DashboardShowSetting.Id].CanExecute(null));
+        Assert.IsFalse(rig.Dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ShowItemPage_FactoryThrows_LeavesMenuAndPageUnchanged()
+    {
+        var entries = ThreeEntries();
+        var viewModel = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            new NotificationCenter(),
+            new DialogHost(),
+            new PageNavigator(),
+            _ => throw new InvalidOperationException("The ITEM no longer exists."));
+        var pageBefore = viewModel.ActivePage;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => viewModel.ShowItemPage(Guid.NewGuid()));
+
+        Assert.IsTrue(viewModel.IsMenuVisible);
+        Assert.IsFalse(viewModel.IsItemPageOpen);
+        Assert.AreSame(pageBefore, viewModel.ActivePage);
+        Assert.IsTrue(viewModel.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ShowItemPage_WithoutAFactory_Throws_AndChangesNothing()
+    {
+        var viewModel = new DashboardViewModel(ThreeEntries(), ActionRegistry.DashboardShowBacklog.Id);
+        var pageBefore = viewModel.ActivePage;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => viewModel.ShowItemPage(Guid.NewGuid()));
+
+        Assert.IsTrue(viewModel.IsMenuVisible);
+        Assert.AreSame(pageBefore, viewModel.ActivePage);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CloseItemPage_WhenNoItemPageIsOpen_DoesNothing()
+    {
+        var rig = new ItemPageRig();
+        var pageBefore = rig.Dashboard.ActivePage;
+
+        rig.Dashboard.CloseItemPage();
+
+        Assert.AreSame(pageBefore, rig.Dashboard.ActivePage);
+        Assert.AreEqual(1, rig.BacklogCreated);
+        Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CreateItemProxy_CanExecuteOnlyOnTheBacklogPage_WithNoDialogOpen()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+            Entry(ActionRegistry.DashboardShowArchive),
+        };
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            null);
+        var proxy = dashboard.CommandsByActionId.GetValueOrDefault("Backlog.CreateItem");
+        Assert.IsNotNull(proxy, "the DASHBOARD provides a Backlog.CreateItem command");
+        var changes = 0;
+        proxy.CanExecuteChanged += (_, _) => changes++;
+
+        Assert.IsTrue(proxy.CanExecute(null), "BACKLOG page, no dialog");
+
+        proxy.Execute(null);
+        Assert.IsTrue(fixture.Dialogs.IsOpen, "the proxy runs the New item command");
+        Assert.IsFalse(proxy.CanExecute(null), "a dialog is open");
+        Assert.IsTrue(changes >= 1, "CanExecuteChanged is raised when the dialog opens");
+
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+        Assert.IsTrue(proxy.CanExecute(null), "dialog closed again");
+
+        dashboard.Activate(entries[1]);
+        Assert.IsFalse(proxy.CanExecute(null), "ARCHIVE page");
+
+        dashboard.Activate(entries[0]);
+        Assert.IsTrue(proxy.CanExecute(null), "back on the BACKLOG page");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NavigationCommands_AreDisabled_WhileADialogIsOpen()
+    {
+        var dialogs = new DialogHost();
+        var dashboard = new DashboardViewModel(ThreeEntries(), ActionRegistry.DashboardShowBacklog.Id, new NotificationCenter(), dialogs);
+        var commands = DashboardActions.Select(a => dashboard.CommandsByActionId[a.Id]).ToArray();
+        foreach (var command in commands)
+        {
+            Assert.IsTrue(command.CanExecute(null), "before");
+        }
+
+        var dialog = new CaptureItemDialogViewModel();
+        var pending = dialogs.ShowAsync(dialog);
+        foreach (var command in commands)
+        {
+            Assert.IsFalse(command.CanExecute(null), "dialog open");
+        }
+
+        dialog.CancelCommand.Execute(null);
+        Assert.IsTrue(pending.IsCompleted);
+        foreach (var command in commands)
+        {
+            Assert.IsTrue(command.CanExecute(null), "dialog closed");
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemCloseProxy_CanExecuteOnlyOnTheItemPage()
+    {
+        var rig = new ItemPageRig();
+        var proxy = rig.Dashboard.CommandsByActionId.GetValueOrDefault("EditItem.Close");
+        Assert.IsNotNull(proxy, "the DASHBOARD provides an EditItem.Close command");
+
+        Assert.IsFalse(proxy.CanExecute(null), "BACKLOG page");
+
+        rig.Dashboard.ShowItemPage(Guid.NewGuid());
+        Assert.IsTrue(proxy.CanExecute(null), "ITEM PAGE");
+
+        proxy.Execute(null);
+        Assert.IsFalse(rig.Dashboard.IsItemPageOpen);
+        Assert.IsFalse(proxy.CanExecute(null), "BACKLOG page again");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NavigatorRequests_OpenAndCloseTheItemPage()
+    {
+        var rig = new ItemPageRig();
+
+        rig.Navigator.OpenItem(Guid.NewGuid());
+        Assert.IsTrue(rig.Dashboard.IsItemPageOpen);
+
+        rig.Navigator.CloseItem();
+        Assert.IsFalse(rig.Dashboard.IsItemPageOpen);
+        Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ReplacedDisposablePage_IsDisposed()
+    {
+        var pages = new List<DisposablePage>();
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () =>
+            {
+                var page = new DisposablePage();
+                pages.Add(page);
+                return page;
+            }),
+            Entry(ActionRegistry.DashboardShowArchive),
+        };
+        var viewModel = new DashboardViewModel(entries, ActionRegistry.DashboardShowBacklog.Id);
+        var first = pages.Single();
+        Assert.IsFalse(first.IsDisposed);
+
+        viewModel.Activate(entries[1]);
+
+        Assert.IsTrue(first.IsDisposed, "navigating away disposes the replaced page");
+
+        viewModel.Activate(entries[0]);
+        var second = pages[1];
+        Assert.IsFalse(second.IsDisposed);
     }
 
     [TestMethod, TestCategory("Unit")]

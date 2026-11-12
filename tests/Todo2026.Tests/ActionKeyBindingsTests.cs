@@ -1,7 +1,9 @@
+using System.IO;
 using System.Windows.Input;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
+using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
 
@@ -10,7 +12,7 @@ public sealed class ActionKeyBindingsTests
 {
     private static DashboardViewModel Dashboard() =>
         new(
-            ActionRegistry.All.Select(a => new NavigationEntry(a, "Icon.Backlog", "Nav." + a.Id, true, null))
+            ActionRegistry.Dashboard.Select(a => new NavigationEntry(a, "Icon.Backlog", "Nav." + a.Id, true, null))
                 .ToList(),
             ActionRegistry.DashboardShowBacklog.Id);
 
@@ -19,7 +21,7 @@ public sealed class ActionKeyBindingsTests
     {
         var viewModel = Dashboard();
 
-        var bindings = ActionKeyBindings.Create(viewModel.CommandsByActionId);
+        var bindings = ActionKeyBindings.Create(ActionRegistry.Dashboard, viewModel.CommandsByActionId);
 
         Assert.AreEqual(3, bindings.Count);
         var expected = new[] { Key.D1, Key.D2, Key.D3 };
@@ -28,20 +30,79 @@ public sealed class ActionKeyBindingsTests
             var gesture = (KeyGesture)bindings[i].Gesture;
             Assert.AreEqual(expected[i], gesture.Key);
             Assert.AreEqual(ModifierKeys.Control, gesture.Modifiers);
-            Assert.AreSame(viewModel.CommandsByActionId[ActionRegistry.All[i].Id], bindings[i].Command);
+            Assert.AreSame(viewModel.CommandsByActionId[ActionRegistry.Dashboard[i].Id], bindings[i].Command);
         }
     }
 
     [STATestMethod, TestCategory("Wpf")]
     public void MissingCommand_ThrowsNamingTheAction()
     {
-        var commands = new Dictionary<string, ICommand>(StringComparer.Ordinal)
+        var dashboard = Dashboard();
+        var commands = ActionRegistry.Dashboard.ToDictionary(a => a.Id, a => dashboard.CommandsByActionId[a.Id], StringComparer.Ordinal);
+
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => ActionKeyBindings.Create(ActionRegistry.WindowLevel, commands));
+
+        StringAssert.Contains(error.Message, "Backlog.CreateItem");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ParseGesture_MapsEscToEscape()
+    {
+        var gesture = ActionKeyBindings.ParseGesture("Esc");
+
+        Assert.AreEqual(Key.Escape, gesture.Key);
+        Assert.AreEqual(ModifierKeys.None, gesture.Modifiers);
+        Assert.AreEqual(Key.Enter, ActionKeyBindings.ParseGesture("Enter").Key);
+        var ctrlN = ActionKeyBindings.ParseGesture("Ctrl+N");
+        Assert.AreEqual(Key.N, ctrlN.Key);
+        Assert.AreEqual(ModifierKeys.Control, ctrlN.Modifiers);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EveryRegisteredShortcut_Parses()
+    {
+        foreach (var action in ActionRegistry.All)
         {
-            [ActionRegistry.DashboardShowBacklog.Id] = Dashboard().CommandsByActionId[ActionRegistry.DashboardShowBacklog.Id],
-        };
+            foreach (var shortcut in action.Shortcuts)
+            {
+                var gesture = ActionKeyBindings.ParseGesture(shortcut);
+                Assert.IsNotNull(gesture, $"{action.Id}: {shortcut}");
+            }
+        }
+    }
 
-        var error = Assert.ThrowsExactly<InvalidOperationException>(() => ActionKeyBindings.Create(commands));
+    [STATestMethod, TestCategory("Wpf")]
+    public void CreateItem_IsBoundToCtrlN_WithExactlyControl()
+    {
+        var dashboard = Dashboard();
+        var commands = new Dictionary<string, ICommand>(dashboard.CommandsByActionId, StringComparer.Ordinal);
 
-        StringAssert.Contains(error.Message, ActionRegistry.DashboardShowArchive.Id);
+        var proxy = commands.GetValueOrDefault("Backlog.CreateItem");
+        Assert.IsNotNull(proxy, "the DASHBOARD provides the Backlog.CreateItem command");
+
+        var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, commands);
+
+        var createItem = bindings
+            .Where(binding => ReferenceEquals(binding.Command, proxy))
+            .Select(binding => (KeyGesture)binding.Gesture)
+            .Single();
+        Assert.AreEqual(Key.N, createItem.Key);
+        Assert.AreEqual(ModifierKeys.Control, createItem.Modifiers);
+        Assert.IsFalse(
+            bindings.Select(binding => (KeyGesture)binding.Gesture)
+                .Any(gesture => gesture.Key == Key.N && gesture.Modifiers != ModifierKeys.Control),
+            "Ctrl+Shift+N has no binding");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NoXamlFile_DeclaresAKeyBinding()
+    {
+        foreach (var path in XamlScan.AppXamlFiles())
+        {
+            var offenders = XamlScan.Load(path).Descendants()
+                .Where(element => element.Name.LocalName == "KeyBinding" || element.Name.LocalName.EndsWith(".InputBindings", StringComparison.Ordinal))
+                .ToList();
+            Assert.AreEqual(0, offenders.Count, $"{Path.GetFileName(path)} declares key bindings by hand (DC-10)");
+        }
     }
 }

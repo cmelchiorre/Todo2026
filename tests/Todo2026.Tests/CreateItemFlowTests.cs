@@ -33,7 +33,21 @@ public sealed class CreateItemFlowTests
             WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
             WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
 
+            // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE with the menu hidden.
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBlock>(window, "ItemPage.Title").Text);
+            Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Backlog"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Archive"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Settings"));
+
+            // Close returns to a fresh BACKLOG with the menu back and the new ITEM first.
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Page.Item"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "Nav.Backlog"));
+            Assert.IsTrue(WpfTestHost.Find<RadioButton>(window, "Nav.Backlog").IsChecked);
             var firstCard = WpfTestHost.Find<UserControl>(window, "Backlog.Card");
             Assert.AreEqual("Pay rent", AutomationProperties.GetName(firstCard));
         });

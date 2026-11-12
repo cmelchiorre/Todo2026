@@ -14,7 +14,9 @@
 
   <Grid>
     <Border Style="{StaticResource Style.Dialog.Scrim}" />
-    <Border Style="{StaticResource Style.Dialog.Panel}">
+    <!-- Modal (D-08): Tab, Ctrl+Tab and the arrow keys cycle inside the panel. A click on the scrim does nothing (P2-04). -->
+    <Border Style="{StaticResource Style.Dialog.Panel}"
+            KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
       <ContentControl Content="{Binding Current}" />
     </Border>
   </Grid>

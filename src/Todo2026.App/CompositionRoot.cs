@@ -34,6 +34,7 @@ public static class CompositionRoot
         services.AddTransient<SettingsPageViewModel>();
         services.AddSingleton<NotificationCenter>();
         services.AddSingleton<DialogHost>();
+        services.AddSingleton<PageNavigator>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
 
         // Page factories live here only (no service locator in view models). Unavailable entries carry no factory.
@@ -50,12 +51,21 @@ public static class CompositionRoot
                     () => provider.GetRequiredService<SettingsPageViewModel>()),
             };
 
+            Func<Guid, ObservableObject>? itemPage = ready
+                ? id => new ItemPageViewModel(
+                    provider.GetRequiredService<ItemRepository>().FindById(id)
+                        ?? throw new InvalidOperationException("The ITEM no longer exists."),
+                    provider.GetRequiredService<PageNavigator>())
+                : null;
+
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
             return new DashboardViewModel(
                 entries,
                 initial,
                 provider.GetRequiredService<NotificationCenter>(),
-                provider.GetRequiredService<DialogHost>());
+                provider.GetRequiredService<DialogHost>(),
+                provider.GetRequiredService<PageNavigator>(),
+                itemPage);
         });
 
         services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));

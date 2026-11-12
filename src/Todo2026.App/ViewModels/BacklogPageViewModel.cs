@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
 using Todo2026.Core.Storage;
 
 namespace Todo2026.App.ViewModels;
@@ -14,13 +15,20 @@ public sealed partial class BacklogPageViewModel : ObservableObject
     private readonly BacklogService _service;
     private readonly BacklogRepository _backlog;
     private readonly DialogHost _dialogs;
+    private readonly PageNavigator _navigator;
     private readonly NotificationCenter _notifications;
 
-    public BacklogPageViewModel(BacklogService service, BacklogRepository backlog, DialogHost dialogs, NotificationCenter notifications)
+    public BacklogPageViewModel(
+        BacklogService service,
+        BacklogRepository backlog,
+        DialogHost dialogs,
+        PageNavigator navigator,
+        NotificationCenter notifications)
     {
         _service = service;
         _backlog = backlog;
         _dialogs = dialogs;
+        _navigator = navigator;
         _notifications = notifications;
 
         Items.CollectionChanged += OnItemsChanged;
@@ -80,16 +88,21 @@ public sealed partial class BacklogPageViewModel : ObservableObject
             return;
         }
 
+        Item item;
         try
         {
-            _service.Create(result.Title, result.Description);
+            item = _service.Create(result.Title, result.Description);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _notifications.ShowError("The ITEM could not be created", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            Refresh();
+            return;
         }
 
+        // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE.
         Refresh();
+        _navigator.OpenItem(item.Id);
     }
 
     private int IndexOfCard(Guid id, int startAt)
