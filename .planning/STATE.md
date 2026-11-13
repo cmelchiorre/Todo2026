@@ -94,14 +94,15 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-12T20:40:00.000Z
-Stopped at: Phase 2 executed (7/7 plans merged, 381 tests) and manual UAT finished. Phase NOT complete.
-Resume file: .planning/phases/02-backlog-core/02-UAT.md (see its Gaps section)
+Last session: 2026-11-13
+Stopped at: Spec diff confirmed and committed (2d1e5ce: system-use-cases 1.52, ui-ux-specs 1.15, entity-model 1.4, architectural-decisions 1.13). Gap plans 02-08..02-14 written; plan-checker pass 2 had 0 blockers, pass-2 revision (3 warnings) applied but NOT yet re-checked. Phase 2 NOT complete.
+Resume file: .planning/phases/02-backlog-core/02-08-PLAN.md .. 02-14-PLAN.md
 
 Next steps, in order:
-1. Draft ONE spec diff for the user to confirm (CLAUDE.md: no .specs/ edits before confirmation). It batches the approved Undo/Redo confirmation rule (system-use-cases.md alternate flow 1b for Undo and Redo, version bump, plus ui-ux-specs.md Action Registry rows and dialog text) and the "Decisions needing spec update" lists in 02-01..02-07-SUMMARY.md.
-2. Ask whether the 5 code-review warnings (02-REVIEW.md WR-01..WR-05, recommended: yes, esp. WR-03/WR-04 drag cleanup) join the gap plan; then /gsd-plan-phase 2 --gaps.
-3. Gap plan covers: dialog Tab stop from bare ContentControl; focus restore after Esc (real timing, add a test that reproduces it); menu highlight padding and focus outline; Undo/Redo confirmation (cross-page, or removes ITEM/TAG); Phase 3 Save must empty session history (add test).
-4. /gsd-execute-phase 2 --gaps-only, retest UAT test 2 (type a Title before checking Tab order: Create is only a tab stop once enabled), run /gsd-secure-phase 02, then complete the phase.
+1. Re-run the plan checker (pass 3) on 02-08..02-14 (workflow plan-phase step 10: probes `check verify-command-paths 2` and `check verify-failure-directions 2`, then gsd-plan-checker). If it passes: step 13 gates, `state.planned-phase`, `roadmap.annotate-dependencies 2`, commit "docs(02): create gap-closure plans". Max revision iterations left: 1.
+2. Decisions for the USER (from the plans' "Decisions needing spec update", no spec edits made): (a) toggle step name: spec says "Toggle status", code says "Schedule/Unschedule 'T'"; (b) Undo-confirmation Esc bound in the dialog vs Action Registry rows; (c) keyboard focus ring on the active menu entry; (d) accept synthetic-only TAG proof of the confirmation until Phase 4.
+3. REVIEW dispositions: set IN-02 and IN-05 to `deferred` by hand in 02-REVIEW-DISPOSITION.md (IN-05 needs a spec decision); WR-01..05, IN-01, IN-03 are planned.
+4. /gsd-execute-phase 2 --gaps-only (waves: 02-08/09/10, then 02-11/12, then 02-13, then 02-14). 02-14 (smoke scenarios) is droppable and needs the USER to run verify.ps1, publish.ps1 and smoke-phase1.ps1 -Scenario All with hands off keyboard and mouse for about 5 minutes. Then retest UAT test 2 (type a Title first), run /gsd-secure-phase 02, complete the phase.
+5. Carried forward: Phase 3 Save must empty both histories (ROADMAP convention); Phase 4 wires the TAG cases of the confirmation; 100/150/200 % scaling check of BACKLOG and ARCHIVE left to UAT.
 
 Notes: the Debug app uses bin/Debug/net10.0-windows/Data (created by hand, settings.yaml in %APPDATA%\Todo2026 says dataPath: Data, relative to each exe folder). artifacts/publish/win-x64/Data was also created for UAT test 9. No Phase 2 smoke scenario exists (plans mention a never-created plan 02-08).

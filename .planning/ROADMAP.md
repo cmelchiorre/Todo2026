@@ -61,7 +61,7 @@ Foundation laid here without owning a requirement (consumed by later phases): th
   3. The USER clicks the Archive/Delete control and gets a three-choice dialog (Archive, Delete, Cancel): Archive removes the ITEM from the BACKLOG with ArchivedDate set and without re-sorting the others; Delete permanently removes an ITEM that has no managed files with no further confirmation; Cancel changes nothing; nothing is ever deleted without that explicit choice.
   4. The USER presses "Default order" to reorder (SCHEDULED first, then expired Deadline, expired Reminder, higher Priority, ties keep their current order) and drags a card by its grip handle to a new position; both results survive an app restart.
   5. The USER undoes and redoes create, status toggle, archive, default ordering and each manual move with `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z` or the circular buttons (disabled when there is nothing to undo or redo); at least 20 steps are kept, a Delete empties the history, the history is gone after closing the app, and a failed persist during Undo or Redo shows an error and leaves data and history as before.
-**Plans**: 7/7 plans executed
+**Plans**: 14 plans (7 executed, 7 gap-closure plans from UAT and code review)
 - [x] 02-01-PLAN.md
 - [x] 02-02-PLAN.md
 - [x] 02-03-PLAN.md
@@ -69,6 +69,13 @@ Foundation laid here without owning a requirement (consumed by later phases): th
 - [x] 02-05-PLAN.md
 - [x] 02-06-PLAN.md
 - [x] 02-07-PLAN.md
+- [ ] 02-08-PLAN.md — Gap: dialog Tab cycle and focus return after Esc (UAT gaps 1-2) (wave 1)
+- [ ] 02-09-PLAN.md — Gap: menu highlight padding and keyboard-only focus ring; constant input focus border (UAT gap 3, IN-03) (wave 1)
+- [ ] 02-10-PLAN.md — Gap: honest refresh-failure notices, guarded post-write refresh and ITEM PAGE opening, subscription order (WR-01, WR-02, WR-05, IN-01) (wave 1)
+- [ ] 02-11-PLAN.md — Gap: drag ends safely on list change, dialog or failure; no write behind a dialog (WR-03, WR-04) (wave 2)
+- [ ] 02-12-PLAN.md — Gap: Undo/Redo confirmation before removing an ITEM or TAG, reusable confirmation dialog, buttons and shortcuts (approved change, flow 1b(b)) (wave 2)
+- [ ] 02-13-PLAN.md — Gap: Undo/Redo confirmation for steps made on another page; only the confirmed step runs; nothing on the ITEM PAGE or behind a dialog (approved change, flow 1b(a)) (wave 3)
+- [ ] 02-14-PLAN.md — Gap: Phase 2 smoke scenarios on the published exe with real input; USER-run `-Scenario All` (UAT test 9, IN-04) (wave 4)
 **UI hint**: yes
 
 ### Phase 3: ITEM Page Core
@@ -136,7 +143,7 @@ These apply to every phase and are not repeated in each one. Requirements are ma
 
 - **Action Registry (UI-06, UI-07):** every `<Action:...>` a phase introduces ships with the trigger, shortcut and label of `ui-ux-specs.md` §2 and is keyboard reachable where practical. Phase 1 supplies the mechanism; Phase 6 audits the whole registry.
 - **Design tokens (UI-01):** views never hardcode colors, radii, spacing or font sizes; they use the tokens established in Phase 1.
-- **Session history (APP-05 to APP-08):** owned by Phase 2. Each phase that adds a session-history step (Create/Edit/Delete TAG in Phase 4, Reopen in Phase 6) or a not-undoable change that must empty a history (Save in Phase 3, Create FILE in Phase 5, Change Data Path in Phase 6; Export changes nothing) implements that clause as part of its own acceptance.
+- **Session history (APP-05 to APP-08):** owned by Phase 2. Each phase that adds a session-history step (Create/Edit/Delete TAG in Phase 4, Reopen in Phase 6) or a not-undoable change that must empty a history (Save in Phase 3, Create FILE in Phase 5, Change Data Path in Phase 6; Export changes nothing) implements that clause as part of its own acceptance. Such steps also carry the Undo/Redo confirmation metadata of plans 02-12/02-13 (the page they are made on; the ITEM or TAG an Undo or Redo removes), so Undo of Create TAG and Redo of Delete TAG ask first (flows 1b; Phase 2 proves the TAG branch only with synthetic steps).
 - **Atomicity (STORE-02, STORE-05):** every phase that writes data does so transactionally; deleting an ITEM, TAG or file is always an explicit USER choice.
 - **Use cases as acceptance criteria:** every plan cites the use case(s) it realizes (`architectural-decisions.md` §1.7).
 - **Spec write-back:** decisions the specs leave open (DOCX generation library in Phase 6, Outlook email conversion in Phase 5, component-level design choices) are raised as one-point-at-a-time decision requests with a spec diff, and recorded in `.specs/` with a `version` bump after the USER confirms (root `CLAUDE.md`).
@@ -149,7 +156,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
-| 2. Backlog Core | 7/7 | In Progress | - |
+| 2. Backlog Core | 7/14 | In Progress | - |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
