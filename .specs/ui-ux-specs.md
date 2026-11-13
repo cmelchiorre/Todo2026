@@ -2,12 +2,12 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.14
+version: 1.15
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the visual and interaction style of the user interface
-last-updated: 2026-11-09
+last-updated: 2026-11-13
 ---
 
 # 0. Document Scope
@@ -50,6 +50,8 @@ All style values below are defined once as named design tokens (WPF `ResourceDic
 Rules:
 - Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used.
 - Pure black (`#000000`) MUST NOT be used for text, borders or shadows.
+- Derived brushes and opacities (scrim = `Color.Shadow` at 40 %, drag ghost, highlight) are style-level values, not additional palette colors.
+- Until TAG colors exist (TAG management), TAG badges on cards use `Color.Pastel.Lavender` with `Color.TextPrimary` text. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture.
 - The text of a TAG badge is `Color.TextPrimary` on light TAG colors and `Color.SurfaceRaised` on dark ones: whichever of the two has the higher contrast ratio (WCAG relative luminance) against the TAG color. This applies to every TAG badge, including the neutral badge of a TAG that no longer exists.
 
 ## 1.3 Layout and spacing
@@ -67,6 +69,7 @@ Rules:
 
 - Surfaces are separated by **subtle contrast, not visible borders**. Heavy or dark borders MUST NOT be used.
 - Elevation uses very soft shadows: large, diffuse, low-opacity. Reference: `DropShadowEffect` with `Color=#3C4B82`, `Opacity=0.07`, `BlurRadius=40`, `ShadowDepth=12`, `Direction=270` (equivalent to CSS `0 12px 40px rgba(60,75,130,0.07)`). Dark or sharp shadows MUST NOT be used.
+- On hover a card's shadow becomes slightly stronger (opacity 0.10, blur 48, depth 16), cross-faded in 150 ms.
 - Cards: rounded corners, very subtle elevation, optional pastel background for contextual cards, optional thin colored accent indicator. Strong gradients MUST NOT be used.
 
 ## 1.5 Typography
@@ -81,6 +84,7 @@ Rules:
 - Minimal **outline** icons, stroke 1.5–2 DIPs; preferred sets: Lucide, Phosphor, Heroicons (all MIT-licensed, vector).
 - Icons are embedded as vector geometry (`PathGeometry` resources), not as bitmaps, so they scale with DPI and take the text/accent color.
 - Filled, cartoonish, 3D or overly detailed icons MUST NOT be used.
+- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) is the one original glyph.
 
 ## 1.7 Controls
 
@@ -88,6 +92,7 @@ Rules:
 - Inputs: white surface (`Color.SurfaceRaised`) with subtle contrast, no hard borders.
 - Buttons: generous height (at least 40 DIPs). Primary actions use `Color.Accent`; secondary actions use white/light surfaces.
 - Compact navigation prefers **circular icon buttons**.
+- A neutral button (e.g. "Delete") uses `Color.Separator` as background and `Color.TextPrimary` text, with the metrics of the other buttons.
 
 ## 1.8 Data and content surfaces
 
@@ -104,6 +109,8 @@ Rules:
 - Calm, subtle micro-interactions; transitions 150–200 ms with ease.
 - Hover changes the surface/background or elevation slightly.
 - Exaggerated animations MUST NOT be used.
+- After an Undo or Redo the affected card is scrolled into view and glows briefly (`Color.Pastel.Blue` at 60 % opacity: 150 ms in, 400 ms hold, 200 ms out).
+- Manual drag of a card: the grip rests at 40 % opacity and brightens on hover; while dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
 
 ## 1.11 Form and page composition
 
@@ -111,6 +118,8 @@ Rules:
 - **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set.
 - **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
 - **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Save. The column below holds Title, Description, Tags, Contents and Links.
+- **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page.
+- **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged."
 
 
 # 2. Action Registry
@@ -119,6 +128,7 @@ The Action Registry binds every `<Action:…>` defined in `system-use-cases.md` 
 
 Rules:
 - Every `<Action:…>` in `system-use-cases.md` MUST have exactly one row here. An action without a row has no UI trigger and is a specification gap.
+- Actions of a dialog form their own surface per dialog, so `Esc` in two dialogs is not a clash. Pointer-gesture rows (double-click, drag) are bound in the XAML views; keyboard shortcuts are bound only from the registry.
 - Rows are grouped by the action ID prefix, which names the surface where the action lives. `Undo` and `Redo` have no prefix and are grouped under *Application*.
 - Variants (`:Confirm`, `:Cancel`, `:Clear`, …) share the row of their parent action unless their trigger differs.
 - **Trigger:** the control and the gesture (e.g. "circular icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
@@ -130,11 +140,14 @@ Rules:
 
 | Action | Trigger | Shortcut | Label |
 | --- | --- | --- | --- |
-| `<Action:Undo>` | Circular icon button, shown on every page where a history applies; it is disabled when the applicable history is empty. Placement on the page is not mandated, except on the ITEM PAGE, where §1.11 fixes it. | `Ctrl+Z` | |
-| `<Action:Redo>` | Circular icon button next to Undo, with the same rules. | `Ctrl+Y`, `Ctrl+Shift+Z` | |
+| `<Action:Undo>` | Circular icon button, shown on every page where a history applies; it is disabled when the applicable history is empty. Placement on the page is not mandated, except on the ITEM PAGE, where §1.11 fixes it. | `Ctrl+Z` | Tooltip `Undo: <step>`; `Nothing to undo` when disabled |
+| `<Action:Redo>` | Circular icon button next to Undo, with the same rules. | `Ctrl+Y`, `Ctrl+Shift+Z` | Tooltip `Redo: <step>`; `Nothing to redo` when disabled |
 
 Rules:
 - Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.
+- A step is named "<verb> '<Title>'" (Title cut to 39 characters plus an ellipsis beyond 40).
+- Confirmation (session history only, see *Undo Last Change* 1b and *Redo Last Undone Change* 1b): a dialog with the heading "Undo?" or "Redo?", the buttons Cancel and Undo/Redo (primary, initial focus), `Esc` cancels. The text adapts, e.g. `Undo "Create 'Task C'"? The ITEM 'Task C' will be removed. Redo can bring it back until your next change.`
+- A failed Undo or Redo shows the notice "Undo failed" / "Redo failed" with the cause and "Your data is unchanged."; success shows no notice.
 - On the ITEM PAGE, while a text field has focus, `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` perform the field's native text undo and redo. The page-history action applies when no text field has focus, and always when the button is clicked.
 
 ## 2.2 Dashboard
@@ -160,9 +173,9 @@ Rules:
 | `<Action:Backlog.OpenEditItem>` | Double-click on the card body. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. | | Edit |
 | `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the circular search button next to it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Backlog.Filter:Clear>` | Circular "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
-| `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in the filtering area, with a sort icon. Disabled while filtered results are shown. | | Default order |
-| `<Action:Backlog.MoveItem>` | Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then. | | Grip handle (drag) |
-| `<Action:Backlog.ToggleStatus>` | Circular icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. | | Status icon (OPEN / SCHEDULED) |
+| `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | | Default order |
+| `<Action:Backlog.MoveItem>` | Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then. Feedback as in §1.10. | | Grip handle (drag) |
+| `<Action:Backlog.ToggleStatus>` | Circular icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. | | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
 | `<Action:Backlog.ArchiveOrDelete>` | Circular icon button on the card (archive-box icon). Opens the three-choice dialog. | | Archive or delete |
 | `<Action:Backlog.ArchiveOrDelete:Archive>` | Button "Archive" in the dialog (primary). | | Archive |
 | `<Action:Backlog.ArchiveOrDelete:Delete>` | Button "Delete" in the dialog, in a neutral (non-saturated) style, not the primary accent. | | Delete |

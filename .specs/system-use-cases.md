@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.51
+version: 1.52
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-11-09
+last-updated: 2026-11-13
 ---
 
 # 0. Document Scope
@@ -75,6 +75,7 @@ This document describes one system:
 
 **Alternate Flows:**
 * 1a. The applicable history has no step to undo: <Action:Undo> is not available and nothing happens.
+* 1b. The step belongs to the *session history* and (a) was made on a page other than the active one, or (b) its reversal removes an ITEM or a TAG (undoing *Create New ITEM* or *Create new TAG*): before step 2 the SYSTEM asks for confirmation, naming the step and, for (b), the entity that will be removed. If the USER cancels, nothing happens and the history is unchanged.
 * 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Undo.
 
 **Postconditions:**
@@ -88,7 +89,10 @@ This document describes one system:
 * A not undoable change that modifies the data empties the history it would otherwise contradict, so that an Undo can never overwrite later work: *Save ITEM* empties both histories, *Delete or Archive ITEM* (Delete) and *Change Data Path* empty the session history, *Create FILE and add LINK* empties the page history. *Export ARCHIVE* changes no data and leaves the histories as they are.
 * Closing the ITEM PAGE ends the page history (see *Close ITEM PAGE*); opening it starts an empty one. The session history is not affected by opening or closing the ITEM PAGE, but is not available while the ITEM PAGE is the active view.
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
-* Each history is bounded; its depth is an implementation choice, but not less than 20 steps. When the limit is reached, the oldest step is dropped.
+* Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
+* The session history is shared by the BACKLOG, ARCHIVE and SETTINGS PAGES and is not reset when the USER changes page. Each step records the page on which it was made, which is what flow 1b(a) compares against.
+* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order and Toggle status. The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
+* Undoing or redoing a step scrolls the affected ITEM into view and highlights it briefly.
 * An active filter on the BACKLOG PAGE or the ARCHIVE PAGE remains in effect and is re-evaluated on the restored data.
 * How the page history and the standard undo of a focused text field work together on the ITEM PAGE, which UI element and which keyboard shortcut realize the action, is specified in `ui-ux-specs.md`.
 
@@ -108,6 +112,7 @@ This document describes one system:
 
 **Alternate Flows:**
 * 1a. There is no step to redo: <Action:Redo> is not available and nothing happens.
+* 1b. Same confirmation as *Undo Last Change* 1b: the step belongs to the *session history* and (a) was made on a page other than the active one, or (b) redoing it removes an ITEM or a TAG (redoing *Delete TAG*).
 * 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Redo.
 
 **Postconditions:**
@@ -173,8 +178,14 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
    - **5th** — ties keep their relative position in the current ordering.
 3. The SYSTEM persists the resulting sequence as the current ordering.
 
+**Alternate Flows:**
+* 2a. The BACKLOG is empty or already in the order the criteria produce: nothing is written and no step is recorded in the session history.
+
 **Postconditions:**
 * The current ordering is the sequence produced by the criteria above.
+
+**Additional Information:**
+* "Expired" is evaluated against the local calendar date at the moment the action runs.
 
 
 
@@ -193,6 +204,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 
 **Alternate Flows:**
 * 1a. The target position is outside the range `0 … N-1`, where N is the number of ITEMs in the BACKLOG: the SYSTEM rejects the command; the ordering is unchanged.
+* 1b. The USER cancels the drag with `Esc`, or drops the ITEM at the position it already occupies: nothing is written and no step is recorded in the session history.
 
 **Postconditions:**
 * The moved ITEM occupies the target position in the current ordering.
@@ -269,7 +281,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 
 **Main Flow:**
 1. The USER triggers <Action:Backlog.ArchiveOrDelete> on an ITEM of the BACKLOG.
-2. The SYSTEM presents a dialog offering exactly three choices — Archive, Delete, Cancel — of which Archive and Delete are the level-2 actions.
+2. The SYSTEM presents a dialog naming the ITEM, explaining the difference in one line ("Archive keeps the ITEM on the ARCHIVE page. Delete removes it for good.") and offering exactly three choices — Archive, Delete, Cancel — of which Archive and Delete are the level-2 actions.
 3. The USER selects <Action:Backlog.ArchiveOrDelete:Archive>.
 4. The SYSTEM sets the ITEM's Status to ARCHIVED and its ArchivedDate to the current date.
 5. The SYSTEM removes the ITEM from the BACKLOG PAGE list, without re-ordering or re-sorting the remaining ITEMs.
@@ -284,6 +296,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
   5. *Cancel* or dismissal: as 3b; nothing is changed.
 * 3a.3a. A listed file cannot be deleted from disk (or no longer exists): the ITEM is deleted anyway; the SYSTEM shows an error naming the files left on disk. A file that no longer exists is ignored.
 * 3b. The USER selects <Action:Backlog.ArchiveOrDelete:Cancel> or dismisses the dialog: the SYSTEM closes the dialog without changing anything; the ITEM keeps its Status and its position in the BACKLOG.
+* 3c. At the moment of the choice the ITEM is already ARCHIVED (Archive) or no longer exists (Delete): the SYSTEM rejects the action with a calm notice ("The ITEM could not be archived." / "The ITEM could not be deleted.", the cause, "Your data is unchanged."); nothing is changed.
 
 **Postconditions:**
 * *Archive*: the ITEM is absent from the BACKLOG and present on the ARCHIVE PAGE, with Status ARCHIVED and ArchivedDate equal to the date of the action.
@@ -341,7 +354,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 **Main Flow:**
 1. The USER triggers <Action:Backlog.CreateItem> on the BACKLOG PAGE.
 2. The SYSTEM presents a capture dialog with two empty fields: Title (single line, required) and Description (single line, optional).
-3. The USER enters a Title, optionally a Description, and confirms with <Action:Backlog.CreateItem:Confirm>.
+3. The USER enters a Title, optionally a Description, and confirms with <Action:Backlog.CreateItem:Confirm>. Line breaks in pasted text become single spaces at confirmation.
 4. The SYSTEM creates a new ITEM with the following values:
    - Title and Description as entered in step 3;
    - Status OPEN;
@@ -355,6 +368,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 **Alternate Flows:**
 * 3a. The Title is blank or whitespace-only: the SYSTEM keeps the dialog open and rejects the confirmation; no ITEM is created.
 * 3b. The USER selects <Action:Backlog.CreateItem:Cancel> or dismisses the dialog: the SYSTEM closes the dialog without creating anything; the BACKLOG is unchanged and remains the active view.
+* 6a. The ITEM cannot be persisted: the SYSTEM shows a calm notice ("The ITEM could not be created.", the cause, "Your data is unchanged."); no ITEM is created and the dialog is closed.
 
 **Postconditions:**
 * *Confirmed*: the ITEM exists in the BACKLOG at the first position, and the ITEM PAGE is the active view, in editable mode, on that ITEM.

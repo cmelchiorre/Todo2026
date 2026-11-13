@@ -2,12 +2,12 @@
 id: entity-model
 title: Todo26 Entity Model
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.3
+version: 1.4
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for terminology and business entities
-last-updated: 2026-11-09
+last-updated: 2026-11-13
 ---
 
 # 0. Document Scope
@@ -31,7 +31,7 @@ The entity model describes the domain **as the business understands it**, not ho
 | ARCHIVE | The ITEMs with Status ARCHIVED. |
 | Current ordering | The single persisted sequence of the BACKLOG. Not an ITEM field. |
 | Draft | The unsaved copy of an ITEM edited on the editable ITEM PAGE. |
-| Expired | Said of a Deadline or Reminder whose date is today or earlier. |
+| Expired | Said of a Deadline or Reminder whose date is today or earlier, "today" being the local calendar date at the moment the test is made. |
 | Data Path | The root folder holding all application data. |
 | Managed LINK file | A file created by the SYSTEM for a LINK (`.eml`, `.docx`), stored under the Data Path. |
 

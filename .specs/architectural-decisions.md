@@ -2,12 +2,12 @@
 id: architectural-decisions
 title: Todo26 Architectural Decisions Document
 status: consolidated     # draft | in-review | consolidated | frozen
-version: 1.12
+version: 1.13
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the technical choices of the project
-last-updated: 2026-11-11
+last-updated: 2026-11-13
 ---
 
 # 0. Document Scope
@@ -57,6 +57,8 @@ Libraries not listed here (DOCX generation, Outlook email conversion) are to be 
 - Avoid unnecessary abstraction layers and premature interfaces with a single implementation.
 - Non-obvious logic (especially Outlook OLE interop) is commented with *why*, not *what*.
 - Domain vocabulary of `entity-model.md` is used for names in code.
+- The current date ("today") comes from an injected `TimeProvider` (BCL), never from `DateTime.Now` in services, so date rules are testable.
+- Keyboard shortcuts are bound only from the Action Registry; XAML declares no key bindings. Pointer gestures (`MouseBinding`, e.g. double-click on a card) may be declared in XAML views. Window-level actions bind on the window, dialog-scoped actions in the dialog view.
 
 ## 1.4 Storage
 
