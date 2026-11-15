@@ -942,6 +942,36 @@ public sealed class BacklogServiceTests
         Assert.AreEqual(s[0].Id, fixture.History.NextUndo.AffectedItemId);
     }
 
+    // Every BACKLOG change is made on the BACKLOG page, so each step records it as its origin (Undo Last Change flow 1b(a)).
+    [TestMethod, TestCategory("Unit")]
+    public void EveryBacklogStep_RecordsTheBacklogPage()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed(AbcWithScheduledC());
+        var undoCount = 0;
+
+        void AssertPushed(string what)
+        {
+            Assert.AreEqual(++undoCount, fixture.History.UndoCount, what + " pushed one step");
+            Assert.AreEqual(Todo2026.Core.History.SessionPage.Backlog, fixture.History.NextUndo!.OriginPage, what);
+        }
+
+        fixture.Service.Create("new", "");
+        AssertPushed("Create");
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        AssertPushed("ToggleStatus");
+
+        fixture.Service.Archive(seeded[1].Id);
+        AssertPushed("Archive");
+
+        Assert.IsTrue(fixture.Service.ApplyDefaultOrder(), "the ordering differs from the default one");
+        AssertPushed("ApplyDefaultOrder");
+
+        Assert.IsTrue(fixture.Service.MoveItem(seeded[2].Id, fixture.Backlog.GetOrderedBacklog().Count - 1), "the ITEM moves");
+        AssertPushed("MoveItem");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void FailedMove_LeavesStoreAndHistoryUnchanged()
     {

@@ -4,6 +4,8 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Domain;
+using Todo2026.Core.History;
+using Todo2026.Core.Startup;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -372,6 +374,76 @@ public sealed class DashboardViewModelTests
 
         rig.Dashboard.CloseItemPage();
         Assert.IsTrue(rig.Dashboard.SessionHistory.IsAvailable);
+    }
+
+    // The pages of the real composition, as far as the DASHBOARD tells them apart.
+    private sealed class PageRig
+    {
+        public PageRig(BacklogFixture fixture)
+        {
+            Navigator = fixture.Navigator;
+            Entries =
+            [
+                new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+                new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", true, () => new ArchivePageViewModel(fixture.SessionHistory)),
+                new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true, () => new SettingsPageViewModel(
+                    new StartupResult
+                    {
+                        SettingsFilePath = "settings.json",
+                        StoredDataPath = "data",
+                        DataPath = "data",
+                        IsFirstRun = false,
+                        Status = StoreStatus.Ready,
+                        Notices = [],
+                    },
+                    fixture.SessionHistory)),
+            ];
+            Dashboard = new DashboardViewModel(
+                Entries,
+                ActionRegistry.DashboardShowBacklog.Id,
+                fixture.Notifications,
+                fixture.Dialogs,
+                fixture.Navigator,
+                id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+                fixture.SessionHistory);
+        }
+
+        public PageNavigator Navigator { get; }
+
+        public List<NavigationEntry> Entries { get; }
+
+        public DashboardViewModel Dashboard { get; }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void SessionHistoryActivePage_FollowsTheActiveView()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Service.Create("Pay rent", "");
+        var rig = new PageRig(fixture);
+        var history = fixture.SessionHistory;
+        Assert.AreEqual(SessionPage.Backlog, history.ActivePage, "the initial entry is the BACKLOG");
+
+        rig.Dashboard.Activate(rig.Entries[1]);
+        Assert.AreEqual(SessionPage.Archive, history.ActivePage);
+
+        rig.Dashboard.Activate(rig.Entries[2]);
+        Assert.AreEqual(SessionPage.Settings, history.ActivePage);
+        Assert.AreEqual(1, fixture.History.UndoCount, "changing page never empties the history");
+        Assert.AreEqual("Undo: Create 'Pay rent'", history.UndoToolTip);
+
+        rig.Dashboard.Activate(rig.Entries[0]);
+        Assert.AreEqual(SessionPage.Backlog, history.ActivePage);
+        Assert.AreEqual("Undo: Create 'Pay rent'", history.UndoToolTip, "the same next step on every page");
+
+        rig.Dashboard.ShowItemPage(fixture.Items.GetAll()[0].Id);
+        Assert.IsNull(history.ActivePage, "no page while the ITEM PAGE is active");
+        Assert.IsFalse(history.IsAvailable);
+
+        rig.Dashboard.CloseItemPage();
+        Assert.AreEqual(SessionPage.Backlog, history.ActivePage, "the ITEM PAGE returns to the page it came from");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual("Undo: Create 'Pay rent'", history.UndoToolTip);
     }
 
     [TestMethod, TestCategory("Unit")]

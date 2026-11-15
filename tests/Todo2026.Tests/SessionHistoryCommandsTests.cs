@@ -205,6 +205,98 @@ public sealed class SessionHistoryCommandsTests
         fixture.AnswerConfirmation(false);
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAStepMadeOnAnotherPage_AsksFirst_NamingThatPage()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("Pay rent");
+        fixture.Service.Archive(seeded[0].Id);
+        fixture.SessionHistory.ActivePage = SessionPage.Settings;
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "the Undo of a step made on another page asks first");
+        Assert.AreEqual("Undo?", dialog.Heading);
+        Assert.AreEqual("Undo", dialog.ConfirmLabel);
+        Assert.AreEqual("Undo \"Archive 'Pay rent'\"? This change was made on the BACKLOG page.", dialog.Message);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "nothing changed while the dialog is open");
+
+        fixture.AnswerConfirmation(false);
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        var restored = fixture.Items.FindById(seeded[0].Id)!;
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Open, restored.Status);
+        CollectionAssert.AreEqual(new[] { seeded[0].Id }, fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOnTheSamePage_DoesNotAsk()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("Pay rent");
+        fixture.Service.Archive(seeded[0].Id);
+        fixture.SessionHistory.ActivePage = SessionPage.Backlog;
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "a step made on the active page runs at once");
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RedoOfAStepMadeOnAnotherPage_AsksFirst()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("Pay rent");
+        fixture.Service.Archive(seeded[0].Id);
+        fixture.SessionHistory.ActivePage = SessionPage.Backlog;
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "the Undo on the same page does not ask");
+        fixture.SessionHistory.ActivePage = SessionPage.Archive;
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "the Redo of a step made on another page asks first");
+        Assert.AreEqual("Redo?", dialog.Heading);
+        Assert.AreEqual("Redo", dialog.ConfirmLabel);
+        Assert.AreEqual("Redo \"Archive 'Pay rent'\"? This change was made on the BACKLOG page.", dialog.Message);
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status, "nothing ran yet");
+
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Archived, fixture.Items.FindById(seeded[0].Id)!.Status);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfACreateMadeOnAnotherPage_NamesThePageAndTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Service.Create("Pay rent", "");
+        fixture.SessionHistory.ActivePage = SessionPage.Settings;
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(
+            "Undo \"Create 'Pay rent'\"? This change was made on the BACKLOG page. The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.",
+            fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(false);
+    }
+
     [STATestMethod, TestCategory("Wpf")]
     public void ShortcutBindings_OpenTheSameConfirmation()
     {
