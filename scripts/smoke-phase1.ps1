@@ -50,6 +50,13 @@ function New-Sandbox {
 
 function Start-Todo2026 {
     param($Sandbox)
+    # The app centres its first window on the monitor under the mouse pointer. With a 4K secondary monitor next to a
+    # smaller primary one the window opened there at DPI 96 on a 192-DPI monitor, oversized and partly off-screen, and
+    # a real click then landed outside every monitor (measured on the USER's machine). Putting the pointer on the
+    # primary monitor first makes the window always start there, at its normal size.
+    Initialize-NativeInput
+    $primary = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    [void][NativeInput]::SetCursorPos([int]($primary.Left + $primary.Width / 2), [int]($primary.Top + $primary.Height / 2))
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = Join-Path $Sandbox.App 'Todo2026.exe'
     $psi.UseShellExecute = $false
@@ -641,6 +648,16 @@ function Set-Foreground {
     while ((Get-Date) -lt $deadline) {
         $front = [NativeInput]::GetForegroundWindow()
         if ($front -eq $handle) {
+            # Real input only goes to a window that sits on the primary monitor (the monitor the pointer was moved to
+            # before launch): a window created elsewhere can have a wrong size and DPI, and clicks would miss it.
+            $windowRect = New-Object NativeInput+RECT
+            [void][NativeInput]::GetWindowRect($handle, [ref]$windowRect)
+            $primary = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $centreX = ($windowRect.Left + $windowRect.Right) / 2
+            $centreY = ($windowRect.Top + $windowRect.Bottom) / 2
+            if ($centreX -lt $primary.Left -or $centreX -ge $primary.Right -or $centreY -lt $primary.Top -or $centreY -ge $primary.Bottom) {
+                throw "the Todo2026 window opened outside the primary monitor (window $($windowRect.Left),$($windowRect.Top),$($windowRect.Right),$($windowRect.Bottom); primary $($primary.Left),$($primary.Top),$($primary.Right),$($primary.Bottom)): real input refused"
+            }
             # Always-on-top for the life of the scenario (the process is closed at its end): a terminal or overlay that is
             # itself topmost, or that overlaps the window on another monitor, can no longer cover a real mouse click.
             # HWND_TOPMOST = -1; SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE = 0x0001 | 0x0002 | 0x0010.
