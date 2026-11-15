@@ -66,3 +66,7 @@ Proposed versions if all are accepted: `system-use-cases.md` 1.53 -> 1.54, `ui-u
 ## How to confirm
 
 Reply "apply spec updates" (all items) or list the item numbers to apply or change. Applying means: edit the two specs exactly as above, bump the versions and `last-updated`, commit as `docs(specs): record Phase 2 gap-run decisions`.
+
+## Addendum: plan 02-15 (applied 2026-11-15, USER: "apply")
+
+`ui-ux-specs.md` 1.17 -> 1.18, §1.10 keyboard focus bullet: added "It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, cards, lists and hosts never are."

@@ -119,3 +119,7 @@ Source: the 3 `human_verification` items of `02-VERIFICATION.md` (status `human_
 | 3. Dragging a card (feedback, drop, Ctrl+Z, Esc) | pass |
 
 Gap: the default WPF dotted focus rectangle and container Tab stops (pages, cards). Closed by plan 02-15 (see `02-15-PLAN.md`); after it, the USER repeats Check 1 step 3 only.
+
+### Re-check after plan 02-15 (2026-11-15, USER)
+
+Check 1 step 3 (Tab through the BACKLOG on the rebuilt Debug app): **pass** ("looks fine"). All three visual checks now pass; the cosmetic gap is closed.
