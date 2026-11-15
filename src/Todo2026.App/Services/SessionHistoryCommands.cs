@@ -22,7 +22,7 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         _notifications = notifications;
 
         UndoCommand = new AsyncRelayCommand(ExecuteUndoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanUndo);
-        RedoCommand = new RelayCommand(ExecuteRedo, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo);
+        RedoCommand = new AsyncRelayCommand(ExecuteRedoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo);
 
         _history.Changed += (_, _) =>
         {
@@ -117,8 +117,19 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         return $"{verb} \"{step.Description}\"? The {kind} '{removed.Name}' will be removed. {otherVerb} can bring it back until your next change.";
     }
 
-    private void ExecuteRedo()
+    private async Task ExecuteRedoAsync()
     {
+        if (_history.NextRedo is not { } step)
+        {
+            return;
+        }
+
+        if (HistoryConfirmation.IsRequired(step, isUndo: false, activePage: null)
+            && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Redo?", ConfirmationMessage(step, isUndo: false), "Redo")))
+        {
+            return;
+        }
+
         try
         {
             _history.Redo();
