@@ -15,16 +15,18 @@ An ITEM is only useful if it connects to the rest of the USER's work: files, fol
 - ✓ Launch to a styled DASHBOARD with navigation to BACKLOG, ARCHIVE and SETTINGS through the Action Registry (APP-01, DASH-01, DASH-02, DASH-04, UI-01..UI-04) — Phase 1
 - ✓ Persistent store: `settings.yaml` Data Path, LiteDB single file, first-run creation, and the unavailable-Data-Path failure paths that never repair, upgrade or relocate data (APP-02..APP-04, STORE-01..STORE-03, BKLG-02, INTEG-03) — Phase 1
 
+- ✓ BACKLOG core: capture ITEMs from a dialog, cards in the persisted order, OPEN/SCHEDULED toggle, archive or delete from one dialog, Default order and manual drag ordering, double-click to open the ITEM PAGE host, and session-level undo/redo with confirmation before a step that removes an ITEM or TAG or was made on another page (BKLG-01, BKLG-03..BKLG-07, BKLG-09, BKLG-10, BKLG-16, BKLG-17, DASH-03, APP-05..APP-08, STORE-05) — Phase 2
+
 ### Active
 
 Requirements are specified normatively in `.specs/`; the catalog of REQ-IDs lives in `REQUIREMENTS.md`. In summary:
 
 - [ ] Manage a personal list of ITEMs (task or note) with rich-text Contents, colored TAGs, Priority, optional Deadline and Reminder (one-time or recurring), and LINKs to web pages, files, folders and emails
-- [ ] BACKLOG PAGE: fuzzy text + #tag filter, default and manual ordering, OPEN/SCHEDULED status toggle, create, archive or delete
+- [ ] BACKLOG PAGE: fuzzy text + #tag filter (create, status toggle, archive/delete and ordering shipped in Phase 2)
 - [ ] ITEM PAGE: draft-based editing, saved explicitly, with page-level undo/redo
 - [ ] ARCHIVE PAGE: searchable read-only history, reopen, export (optionally deleting exported ITEMs)
 - [ ] SETTINGS PAGE: Data Path (movable as a whole) and global TAG set management
-- [ ] Session-level undo/redo of data changes
+- [ ] Session-level undo/redo for TAG steps (the BACKLOG steps and the confirmation shipped in Phase 2; real TAG steps arrive in Phase 4 and must set UndoRemoves/RedoRemoves and OriginPage)
 - [ ] Windows integration: Explorer and Outlook drag and drop, managed `.eml`/`.docx` files, open targets with the default application
 
 ### Out of Scope
@@ -66,6 +68,10 @@ Requirements are specified normatively in `.specs/`; the catalog of REQ-IDs live
 | Startup never repairs, upgrades or relocates data; an unreadable store degrades to the Data Path unavailable flow (SETTINGS active, BACKLOG and ARCHIVE disabled) | Data-integrity constraint; use case Start Application 3b (Phase 1, commit a05a43c) | ✓ Good — reproduced on a running build, data file byte-identical |
 | Smart App Control turned off on the development machine (USER decision, plan 01-01) | It blocked locally built, unsigned test binaries non-deterministically; no exclusion list exists | ⚠️ Revisit — signing is out of scope; the unsigned-executable constraint is recorded in `architectural-decisions.md` v1.12, §1.6 |
 | `NU1900` excluded from warnings-as-errors, `NU1901`–`NU1904` stay errors | The vulnerability feed is unreachable offline | ✓ Good — build policy in `Directory.Build.props` |
+| One reusable modal dialog host and one reusable confirmation dialog for all dialogs | Tab cycling, focus return and Esc live in one place instead of per dialog | ✓ Good — Phase 2: fixed once for every dialog (plans 02-08, 02-12) |
+| Undo/Redo asks first when a step removes an ITEM/TAG or was made on another page, and runs only the step it named | An Undo must never silently remove work or act on a different step than the USER saw | ✓ Good — Phase 2 (plans 02-12, 02-13), spec written back (system-use-cases 1.54) |
+| No per-phase UI-SPEC.md: `.specs/ui-ux-specs.md` is the single UI contract; the UI safety gate is acknowledged per run | A second UI document would duplicate and could drift from the normative spec | — Pending (revisit if a phase adds UI the specs do not describe) |
+| Real-input smoke scenarios on the published exe, in throw-away sandboxes; the authoritative run is the USER's, hands off | Real keyboard and mouse behaviour (Tab, Esc, drag, click) cannot be proven by unit tests | ✓ Good — Phase 2: 13 scenarios; it also found the oversized first window on a secondary 4K monitor (open, Phase 6) |
 
 ## Evolution
 
@@ -85,4 +91,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-11 after Phase 1*
+*Last updated: 2026-11-15 after Phase 2*
