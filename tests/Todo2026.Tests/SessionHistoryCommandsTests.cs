@@ -217,6 +217,46 @@ public sealed class SessionHistoryCommandsTests
         Assert.AreEqual(0, fixture.Notifications.Items.Count, "no toast on success (D-17)");
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void ThrowingAppliedSubscriber_DoesNotReportAFailedUndo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var laterSubscriberRan = false;
+        fixture.SessionHistory.Applied += (_, _) => throw new InvalidOperationException("the view failed");
+        fixture.SessionHistory.Applied += (_, _) => laterSubscriberRan = true;
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The list could not be refreshed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Your data is unchanged", StringComparison.Ordinal), notice.Detail);
+        Assert.IsTrue(laterSubscriberRan, "the other subscribers still run");
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount, "the committed step moved to the other stack");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ThrowingAppliedSubscriber_DoesNotReportAFailedRedo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.SessionHistory.Applied += (_, _) => throw new InvalidOperationException("the view failed");
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The list could not be refreshed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Your data is unchanged", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
     // No technical dump and no blaming wording (prohibition on the Undo failed and Redo failed notices).
     private static void AssertCalm(string detail)
     {

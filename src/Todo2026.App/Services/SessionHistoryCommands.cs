@@ -28,7 +28,7 @@ public sealed partial class SessionHistoryCommands : ObservableObject
             RefreshCommands();
             RefreshToolTips();
         };
-        _history.Applied += (_, args) => Applied?.Invoke(this, args);
+        _history.Applied += (_, args) => ForwardApplied(args);
         _dialogs.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(DialogHost.IsOpen))
@@ -55,6 +55,29 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     public event EventHandler<HistoryAppliedEventArgs>? Applied;
 
     partial void OnIsAvailableChanged(bool value) => RefreshCommands();
+
+    // The restore has committed and both stacks have moved, so a failing view must never reach the "Undo failed / Redo
+    // failed ... Your data is unchanged." catch in ExecuteUndo and ExecuteRedo (review WR-02). Each subscriber runs in
+    // its own try: a failure is reported as a refresh failure and the next subscriber still runs.
+    private void ForwardApplied(HistoryAppliedEventArgs args)
+    {
+        if (Applied is null)
+        {
+            return;
+        }
+
+        foreach (var handler in Applied.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<HistoryAppliedEventArgs>)handler)(this, args);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _notifications.ShowRefreshFailed(ex);
+            }
+        }
+    }
 
     // A failed restore rolled back in one transaction and ChangeHistory has not moved the step, so data and history are
     // as before: one calm notice says so, and the USER can retry the same step. Success shows nothing (D-17, APP-08).

@@ -616,6 +616,149 @@ public sealed class BacklogPageViewModelTests
         CollectionAssert.AreEqual(ExpectedFailedTitles, viewModel.Items.Select(card => card.Title).ToArray());
     }
 
+    // A page over `fixture`'s service and history but reading through `other`'s repository: once `other`'s database is
+    // disposed the page can still write (through the fixture) but its list refresh throws.
+    private static BacklogPageViewModel PageWithFailingReads(BacklogFixture fixture, BacklogFixture other) =>
+        new(fixture.Service, other.Backlog, fixture.Dialogs, fixture.Navigator, fixture.SessionHistory, fixture.Notifications);
+
+    private static void AssertPlainNotice(Todo2026.App.Services.Notification notice)
+    {
+        foreach (var forbidden in new[] { "Exception", "   at " })
+        {
+            Assert.IsFalse(notice.Detail.Contains(forbidden, StringComparison.Ordinal), $"'{forbidden}' in: {notice.Detail}");
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailingRefreshAfterACommittedUndo_ShowsTheRefreshNotice_NotUndoFailed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var other = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        _ = PageWithFailingReads(fixture, other);
+        other.Database.Dispose();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The list could not be refreshed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Your data is unchanged", StringComparison.Ordinal), notice.Detail);
+        AssertPlainNotice(notice);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount, "the committed step moved to the other stack");
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("toggle", "The status could not be changed")]
+    [DataRow("defaultOrder", "The order could not be changed")]
+    [DataRow("move", "The ITEM could not be moved")]
+    [DataRow("archive", "The ITEM could not be archived")]
+    [DataRow("delete", "The ITEM could not be deleted")]
+    [DataRow("create", "The ITEM could not be created")]
+    public async Task FailedWriteWithAFailingRefresh_ShowsOnlyTheWriteNotice(string command, string expectedTitle)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed(AbcWithScheduledC());
+        var page = fixture.NewPage();
+        fixture.Database.Dispose();
+
+        Task running = Task.CompletedTask;
+        switch (command)
+        {
+            case "toggle":
+                page.ToggleStatus(seeded[0].Id);
+                break;
+            case "defaultOrder":
+                page.ApplyDefaultOrderCommand.Execute(null);
+                break;
+            case "move":
+                page.MoveItemCommand.Execute(new MoveRequest(seeded[0].Id, 2));
+                break;
+            case "archive":
+                running = page.ArchiveOrDeleteAsync(seeded[0].Id);
+                ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).ArchiveCommand.Execute(null);
+                break;
+            case "delete":
+                running = page.ArchiveOrDeleteAsync(seeded[0].Id);
+                ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).DeleteCommand.Execute(null);
+                break;
+            case "create":
+                running = page.NewItemCommand.ExecuteAsync(null);
+                var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
+                dialog.Title = "Will fail";
+                dialog.CreateCommand.Execute(null);
+                break;
+            default:
+                Assert.Fail("unknown command " + command);
+                break;
+        }
+
+        await running;
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual(expectedTitle, notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        AssertPlainNotice(notice);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void SuccessfulWriteWithAFailingRefresh_ShowsTheRefreshNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var other = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var page = PageWithFailingReads(fixture, other);
+        other.Database.Dispose();
+
+        page.ToggleStatus(seeded[0].Id);
+
+        Assert.AreEqual(ItemStatus.Scheduled, fixture.Items.FindById(seeded[0].Id)!.Status);
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The list could not be refreshed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
+        AssertPlainNotice(notice);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public async Task FailingItemPageAfterCreate_KeepsTheItemFirst_AndShowsOneNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("existing");
+        var page = fixture.NewPage();
+        fixture.Navigator.ItemOpenRequested += (_, _) => throw new InvalidOperationException("the page could not open");
+
+        var running = page.NewItemCommand.ExecuteAsync(null);
+        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
+        dialog.Title = "Pay rent";
+        dialog.CreateCommand.Execute(null);
+        await running;
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The ITEM could not be opened", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("The new ITEM is first on the BACKLOG.", StringComparison.Ordinal), notice.Detail);
+        AssertPlainNotice(notice);
+        Assert.AreEqual("Pay rent", fixture.Backlog.GetOrderedBacklog()[0].Title);
+        Assert.AreEqual("Pay rent", page.Items[0].Title);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ConstructorFailure_LeavesNoSubscriberOnTheSessionHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var other = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        other.Database.Dispose();
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() => PageWithFailingReads(fixture, other));
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "no ghost page reacted to the Undo");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void MoveItemCommand_MovesTheExistingCard()
     {

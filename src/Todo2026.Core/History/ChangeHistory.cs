@@ -52,6 +52,9 @@ public sealed class ChangeHistory
     }
 
     // The step leaves the stack only after its delegate returns, so a throwing delegate leaves both stacks unchanged.
+    // Changed and Applied are raised after the step moved, so an exception thrown by a subscriber escapes Undo and Redo
+    // although the restore committed; callers must not report it as a failed restore (SessionHistoryCommands forwards
+    // Applied per subscriber for that reason).
     public bool Undo()
     {
         if (_undo.Last is null)
