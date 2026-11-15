@@ -36,6 +36,7 @@ public sealed class SessionHistoryCommandsTests
         Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
         Assert.IsNull(fixture.Items.FindById(created.Id));
         Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null));
         Assert.IsTrue(fixture.SessionHistory.RedoCommand.CanExecute(null));
@@ -43,6 +44,47 @@ public sealed class SessionHistoryCommandsTests
         fixture.SessionHistory.RedoCommand.Execute(null);
         Assert.IsNotNull(fixture.Items.FindById(created.Id));
         CollectionAssert.AreEqual(UndoThenRedoDirections, applied);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_AsksFirst_AndCancelChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "the Undo of a Create asks first");
+        Assert.AreEqual("Undo?", dialog.Heading);
+        Assert.AreEqual("Undo", dialog.ConfirmLabel);
+        Assert.AreEqual(
+            "Undo \"Create 'Pay rent'\"? The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.",
+            dialog.Message);
+        Assert.IsNotNull(fixture.Items.FindById(created.Id), "nothing changed while the dialog is open");
+
+        fixture.AnswerConfirmation(false);
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.IsNotNull(fixture.Items.FindById(created.Id));
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_Confirmed_RemovesTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        Assert.IsNull(fixture.Items.FindById(created.Id));
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -175,6 +217,7 @@ public sealed class SessionHistoryCommandsTests
         var storeBefore = fixture.StoreSnapshot();
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
 
         var notice = fixture.Notifications.Items.Single();
         Assert.AreEqual("Undo failed", notice.Title);
@@ -212,6 +255,7 @@ public sealed class SessionHistoryCommandsTests
         fixture.Service.Create("Pay rent", "");
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
         fixture.SessionHistory.RedoCommand.Execute(null);
 
         Assert.AreEqual(0, fixture.Notifications.Items.Count, "no toast on success (D-17)");
