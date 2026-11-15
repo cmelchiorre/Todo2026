@@ -297,6 +297,143 @@ public sealed class SessionHistoryCommandsTests
         fixture.AnswerConfirmation(false);
     }
 
+    // Only the step the confirmation named may run (APP-07 edge, T-2-33).
+    [TestMethod, TestCategory("Unit")]
+    public void HistoryChangedWhileTheDialogWasOpen_ConfirmChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("two");
+        var created = fixture.Service.Create("one", "");
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.IsNotNull(fixture.ConfirmationDialog, "the Undo of a Create asks first");
+
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var storeBefore = fixture.StoreSnapshot();
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "neither the toggle nor the Create was undone");
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Scheduled, fixture.Items.FindById(seeded[0].Id)!.Status);
+        Assert.IsNotNull(fixture.Items.FindById(created.Id), "'one' still exists");
+        Assert.AreEqual(2, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "no notice either");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void HistoryEmptiedWhileTheDialogWasOpen_ConfirmChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("one", "");
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.IsNotNull(fixture.ConfirmationDialog, "the Undo of a Create asks first");
+
+        fixture.History.Clear();
+        var storeBefore = fixture.StoreSnapshot();
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.IsNotNull(fixture.Items.FindById(created.Id), "'one' still exists");
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RedoChangedWhileTheDialogWasOpen_ConfirmChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var redoneB = 0;
+        var redoneA = 0;
+        fixture.History.Push(new HistoryStep("Step B", () => { }, () => redoneB++));
+        fixture.History.Push(new HistoryStep("Delete TAG 'work'", () => { }, () => redoneA++)
+        {
+            OriginPage = SessionPage.Settings,
+            RedoRemoves = new RemovedEntity(RemovedEntityKind.Tag, "work"),
+        });
+        fixture.History.Undo();
+        fixture.SessionHistory.RedoCommand.Execute(null);
+        Assert.IsNotNull(fixture.ConfirmationDialog, "the Redo of a Delete TAG asks first");
+
+        fixture.History.Undo();
+        Assert.AreEqual(2, fixture.History.RedoCount, "step B is now the next Redo");
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(0, redoneA, "the step the dialog named did not run");
+        Assert.AreEqual(0, redoneB, "the step the dialog did not name did not run either");
+        Assert.AreEqual(2, fixture.History.RedoCount);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void OnTheItemPage_UndoAndRedoCannotExecute_AndOpenNoDialog()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("one", "");
+        var redone = 0;
+        fixture.History.Push(new HistoryStep("Delete TAG 'work'", () => { }, () => redone++)
+        {
+            OriginPage = SessionPage.Settings,
+            RedoRemoves = new RemovedEntity(RemovedEntityKind.Tag, "work"),
+        });
+        fixture.History.Undo();
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+        };
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+            fixture.SessionHistory);
+        dashboard.ShowItemPage(created.Id);
+        var storeBefore = fixture.StoreSnapshot();
+
+        Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null));
+        Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no Undo dialog opens on the ITEM PAGE");
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no Redo dialog opens on the ITEM PAGE");
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+        Assert.AreEqual(0, redone);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoBehindAnOpenDialog_DoesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.Service.ToggleStatus(seeded[1].Id);
+        fixture.History.Undo();
+        var capture = new CaptureItemDialogViewModel();
+        _ = fixture.Dialogs.ShowAsync(capture);
+
+        // Checked one after the other: an Undo that ran would otherwise be redone by the Redo and hide itself.
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Scheduled, fixture.Items.FindById(seeded[0].Id)!.Status, "the Undo did not run behind the dialog");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Open, fixture.Items.FindById(seeded[1].Id)!.Status, "the Redo did not run behind the dialog");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+        Assert.AreSame(capture, fixture.Dialogs.Current, "the open dialog is still the capture dialog");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+
+        capture.CancelCommand.Execute(null);
+    }
+
     [STATestMethod, TestCategory("Wpf")]
     public void ShortcutBindings_OpenTheSameConfirmation()
     {

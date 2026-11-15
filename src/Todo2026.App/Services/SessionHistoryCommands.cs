@@ -88,7 +88,9 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     // as before: one calm notice says so, and the USER can retry the same step. Success shows nothing (D-17, APP-08).
     private async Task ExecuteUndoAsync()
     {
-        if (_history.NextUndo is not { } step)
+        // The same conditions as CanExecute, re-checked because Execute can be called directly (a shortcut or code): nothing
+        // happens on the ITEM PAGE or behind another dialog.
+        if (!IsAvailable || _dialogs.IsOpen || _history.NextUndo is not { } step)
         {
             return;
         }
@@ -96,6 +98,13 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         // The confirmation is awaited before the history runs, so no store transaction ever spans an await.
         if (HistoryConfirmation.IsRequired(step, isUndo: true, ActivePage)
             && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Undo?", ConfirmationMessage(step, isUndo: true), "Undo")))
+        {
+            return;
+        }
+
+        // Only the step the USER confirmed may run: if the history changed or was emptied while the dialog was open,
+        // confirming changes nothing.
+        if (!ReferenceEquals(_history.NextUndo, step))
         {
             return;
         }
@@ -143,13 +152,20 @@ public sealed partial class SessionHistoryCommands : ObservableObject
 
     private async Task ExecuteRedoAsync()
     {
-        if (_history.NextRedo is not { } step)
+        // The same conditions as CanExecute, re-checked because Execute can be called directly.
+        if (!IsAvailable || _dialogs.IsOpen || _history.NextRedo is not { } step)
         {
             return;
         }
 
         if (HistoryConfirmation.IsRequired(step, isUndo: false, ActivePage)
             && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Redo?", ConfirmationMessage(step, isUndo: false), "Redo")))
+        {
+            return;
+        }
+
+        // Only the step the USER confirmed may run.
+        if (!ReferenceEquals(_history.NextRedo, step))
         {
             return;
         }
