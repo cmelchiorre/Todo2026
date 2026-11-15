@@ -4,21 +4,38 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Tokens.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
-  <!-- DASHBOARD menu entry (§2.2): accent when active, muted when disabled, 150 ms hover, focus ring. -->
+  <!-- Keyboard focus ring of a menu entry (§2.2): a rounded accent ring exactly on the entry bounds, the same rectangle
+       as the highlight. WPF draws a focus visual only when focus arrives by keyboard, and it changes no layout.
+       No TargetType: the style is applied to an adorner Control. -->
+  <Style x:Key="Style.FocusVisual.NavItem">
+    <Setter Property="Control.Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Border CornerRadius="{StaticResource Radius.Card}"
+                  BorderThickness="{StaticResource Border.Focus}"
+                  BorderBrush="{StaticResource Brush.Accent}"
+                  SnapsToDevicePixels="True" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- DASHBOARD menu entry (§2.2): the accent highlight fills the whole entry, icon and label sit inside it with
+       Inset.Control padding; muted when disabled, 150 ms hover, keyboard-only focus ring. -->
   <Style x:Key="Style.NavItem" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Body}" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Style.FocusVisual.NavItem}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <!-- The hover brush is a local, unfrozen brush: animating a shared frozen brush would fail. -->
           <Border x:Name="Root"
                   CornerRadius="{StaticResource Radius.Card}"
-                  BorderThickness="{StaticResource Border.None}"
-                  Padding="{StaticResource Inset.Control}"
                   MinHeight="{StaticResource Size.ButtonHeight}"
                   SnapsToDevicePixels="True">
             <Border.Background>
@@ -29,16 +46,12 @@
                       CornerRadius="{StaticResource Radius.Card}"
                       Background="{StaticResource Brush.Accent}"
                       Visibility="Hidden" />
-              <ContentPresenter VerticalAlignment="Center" />
+              <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-              <Setter TargetName="Root" Property="BorderThickness" Value="{StaticResource Border.Focus}" />
             </Trigger>
             <EventTrigger RoutedEvent="Mouse.MouseEnter">
               <BeginStoryboard>
