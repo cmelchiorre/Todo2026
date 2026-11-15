@@ -238,12 +238,33 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     public void OpenItem(Guid id) => _navigator.OpenItem(id);
 
     // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).
+    // A card is revealed only from a list that was actually re-read.
     private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args)
     {
-        Refresh();
-        if (args.Step.AffectedItemId is { } affected)
+        if (TryRefresh(dataChanged: true) && args.Step.AffectedItemId is { } affected)
         {
             Reveal(affected);
+        }
+    }
+
+    // The refresh that follows a write or a restore. A read failure never leaves the page command: it would reach the
+    // global handler and show a raw message (review WR-05). The notice is shown only when the data did change; after an
+    // unchanged store the list on screen still matches the data, so a second notice would only add noise.
+    private bool TryRefresh(bool dataChanged)
+    {
+        try
+        {
+            Refresh();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (dataChanged)
+            {
+                _notifications.ShowRefreshFailed(ex);
+            }
+
+            return false;
         }
     }
 
