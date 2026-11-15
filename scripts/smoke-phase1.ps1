@@ -714,6 +714,100 @@ function Invoke-MouseClick {
     Start-Sleep -Milliseconds 300
 }
 
+function Invoke-MouseDrag {
+    # A real left-button drag from the centre of an element to a screen point. Several intermediate moves (each
+    # SetCursorPos plus a zero-delta MOVE so WPF sees a mouse move) and short sleeps let the Thumb capture the mouse.
+    # WhileHeld runs with the button still down (used to press keys in the middle of a drag).
+    param($Process, $From, [int]$ToX, [int]$ToY, [scriptblock]$WhileHeld = $null, [int]$Steps = 12)
+    Assert-Foreground -Process $Process
+    $start = Get-ScreenCenter -Element $From
+    Assert-PointInWindow -Process $Process -X $start.X -Y $start.Y
+    Assert-PointInWindow -Process $Process -X $ToX -Y $ToY
+    [void][NativeInput]::SetCursorPos($start.X, $start.Y)
+    Start-Sleep -Milliseconds 150
+    Assert-Foreground -Process $Process
+    [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
+    $held = $true
+    try {
+        for ($step = 1; $step -le $Steps; $step++) {
+            Assert-Foreground -Process $Process
+            $x = [int]($start.X + ($ToX - $start.X) * $step / $Steps)
+            $y = [int]($start.Y + ($ToY - $start.Y) * $step / $Steps)
+            [void][NativeInput]::SetCursorPos($x, $y)
+            [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_MOVE, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 20
+        }
+        Start-Sleep -Milliseconds 150
+        if ($null -ne $WhileHeld) {
+            & $WhileHeld
+            Assert-Foreground -Process $Process
+            [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_MOVE, 0, 0, 0, [UIntPtr]::Zero)
+        }
+    }
+    finally {
+        # Releasing the button we pressed is the one input that is sent without the foreground check: leaving the
+        # button down would be worse than a release in another window.
+        if ($held) { [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTUP, 0, 0, 0, [UIntPtr]::Zero) }
+    }
+    Start-Sleep -Milliseconds 400
+}
+
+function Wait-CardsStable {
+    # Polls until the card rectangles are the same on three reads in a row: right after a page change the cards are
+    # still sliding into place, and a drag aimed at a moving card misses it.
+    param($Process, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $previous = $null
+    $same = 0
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $now = (Find-AllByAutomationId -Process $Process -AutomationId 'Backlog.Card' |
+                ForEach-Object { [string]$_.Current.BoundingRectangle }) -join ';'
+            if ($now -ceq $previous) { $same++ } else { $same = 0 }
+            $previous = $now
+            if ($same -ge 3) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $same = 0 }
+        Start-Sleep -Milliseconds 150
+    }
+    throw "the card rectangles kept changing for $TimeoutSeconds seconds"
+}
+
+function Assert-CardInViewport {
+    # A card the mouse is aimed at must lie fully inside the visible list: a card cut off by the viewport has a grip
+    # (or a lower half) that is not under the pointer, and the drag would silently miss.
+    param($Process, $Card, [int]$Index)
+    $viewport = (Find-ByAutomationId -Process $Process -AutomationId 'Backlog.Scroll').Current.BoundingRectangle
+    $rect = $Card.Current.BoundingRectangle
+    if ($rect.Top -lt $viewport.Top -or ($rect.Top + $rect.Height) -gt ($viewport.Top + $viewport.Height)) {
+        throw "card $Index (y $($rect.Top) to $($rect.Top + $rect.Height)) is cut off by the visible list (y $($viewport.Top) to $($viewport.Top + $viewport.Height)): the window is too small for this scenario"
+    }
+}
+
+function Get-CardPoint {
+    # A screen point inside the card at the index (top to bottom): X in the middle, Y a fraction of the way down it.
+    param($Process, [int]$Index, [double]$Fraction)
+    Wait-CardsStable -Process $Process
+    $cards = Find-AllByAutomationId -Process $Process -AutomationId 'Backlog.Card'
+    if ($Index -ge $cards.Count) { throw "card $Index requested, only $($cards.Count) listed" }
+    Assert-CardInViewport -Process $Process -Card $cards[$Index] -Index $Index
+    $rect = $cards[$Index].Current.BoundingRectangle
+    return [pscustomobject]@{
+        X = [int]($rect.Left + $rect.Width / 2)
+        Y = [int]($rect.Top + $rect.Height * $Fraction)
+    }
+}
+
+function Get-CardGrip {
+    # The Card.Grip thumb of the card at the index (top to bottom).
+    param($Process, [int]$Index)
+    Wait-CardsStable -Process $Process
+    $cards = Find-AllByAutomationId -Process $Process -AutomationId 'Backlog.Card'
+    if ($Index -ge $cards.Count) { throw "card $Index requested, only $($cards.Count) listed" }
+    Assert-CardInViewport -Process $Process -Card $cards[$Index] -Index $Index
+    return (Find-InElement -Element $cards[$Index] -AutomationId 'Card.Grip')
+}
+
 # --- Scenarios of Phase 2 -----------------------------------------------------------
 
 $Scenarios['CreateItem'] = {
@@ -766,6 +860,210 @@ $Scenarios['CreateItem'] = {
         [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
         [void](Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')
         Wait-CardTitles -Process $process -Expected @('Pay rent')
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['ArchiveDelete'] = {
+    param($Sandbox)
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        foreach ($title in @('one', 'two', 'three')) { New-ItemViaUi -Process $process -Title $title }
+        Wait-CardTitles -Process $process -Expected @('three', 'two', 'one')
+
+        # Archive the middle card: it goes, the others keep their order.
+        $two = Get-CardElement -Process $process -Title 'two'
+        Invoke-Element (Find-InElement -Element $two -AutomationId 'Card.ArchiveDelete')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ArchiveDialog.Archive')
+        Wait-CardTitles -Process $process -Expected @('three', 'one')
+
+        # Undo of an Archive made on the active page asks nothing and puts the card back in the middle.
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'History.Undo')
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-CardTitles -Process $process -Expected @('three', 'two', 'one')
+
+        # Delete removes at once, with no second question, and empties the session history.
+        $one = Get-CardElement -Process $process -Title 'one'
+        Invoke-Element (Find-InElement -Element $one -AutomationId 'Card.ArchiveDelete')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ArchiveDialog.Delete')
+        Wait-CardTitles -Process $process -Expected @('three', 'two')
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-Enabled -Process $process -AutomationId 'History.Undo' -Enabled $false
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['Ordering'] = {
+    param($Sandbox)
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        foreach ($title in @('one', 'two', 'three')) { New-ItemViaUi -Process $process -Title $title }
+        Wait-CardTitles -Process $process -Expected @('three', 'two', 'one')
+
+        # The last card becomes SCHEDULED; Default order puts it first, the rest keep their relative order.
+        $one = Get-CardElement -Process $process -Title 'one'
+        Invoke-Element (Find-InElement -Element $one -AutomationId 'Card.Toggle')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Backlog.DefaultOrder')
+        Wait-CardTitles -Process $process -Expected @('one', 'three', 'two')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected 'Undo: Default order'
+
+        # The stored order survives a relaunch.
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Wait-CardTitles -Process $process -Expected @('one', 'three', 'two')
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['Reorder'] = {
+    param($Sandbox)
+    # DPI awareness first: the rectangles read from UI Automation and the cursor positions must share one pixel scale.
+    Enable-DpiAwareness
+    Initialize-WinCapture
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        # Maximized, with FOUR cards: at 200 % display scaling the visible list holds four cards (a fifth is cut off by the viewport).
+        [void][WinCapture]::Maximize($process.MainWindowHandle)
+        Start-Sleep -Milliseconds 800
+        Set-Foreground -Process $process
+        foreach ($title in @('one', 'two', 'three', 'four')) { New-ItemViaUi -Process $process -Title $title }
+        $original = @('four', 'three', 'two', 'one')
+        Wait-CardTitles -Process $process -Expected $original
+
+        # Drag the first card by its grip into the lower half of the third: it lands after it, as one step.
+        $target = Get-CardPoint -Process $process -Index 2 -Fraction 0.75
+        Invoke-MouseDrag -Process $process -From (Get-CardGrip -Process $process -Index 0) -ToX $target.X -ToY $target.Y
+        Wait-CardTitles -Process $process -Expected @('three', 'two', 'four', 'one')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Move 'four'"
+
+        # Ctrl+Z (the step was made on this page: no confirmation) puts the order back.
+        Send-Keys -Process $process -Keys '^z'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-CardTitles -Process $process -Expected $original
+        $undoText = (Find-ByAutomationId -Process $process -AutomationId 'History.Undo').Current.HelpText
+        if ($undoText -ceq "Undo: Move 'four'") { throw "the Undo tooltip still names the undone move: '$undoText'" }
+
+        # A real Esc during a captured drag cancels the drag first: nothing moves and no step is added (review IN-04).
+        $target = Get-CardPoint -Process $process -Index 3 -Fraction 0.75
+        Invoke-MouseDrag -Process $process -From (Get-CardGrip -Process $process -Index 0) -ToX $target.X -ToY $target.Y -WhileHeld {
+            Send-Keys -Process $process -Keys '{ESC}'
+        }
+        Wait-CardTitles -Process $process -Expected $original
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected $undoText
+
+        # Ctrl+N during a captured drag opens the dialog and ends the drag with no move.
+        $target = Get-CardPoint -Process $process -Index 3 -Fraction 0.75
+        Invoke-MouseDrag -Process $process -From (Get-CardGrip -Process $process -Index 0) -ToX $target.X -ToY $target.Y -WhileHeld {
+            Send-Keys -Process $process -Keys '^n'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Dialog.Overlay')
+        }
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Dialog.Overlay')
+        Wait-CardTitles -Process $process -Expected $original
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected $undoText
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-CardTitles -Process $process -Expected $original
+
+        # Drag the last card above the midpoint of the first: it becomes first, and the order survives a relaunch.
+        $target = Get-CardPoint -Process $process -Index 0 -Fraction 0.25
+        Invoke-MouseDrag -Process $process -From (Get-CardGrip -Process $process -Index 3) -ToX $target.X -ToY $target.Y
+        $dragged = @('one', 'four', 'three', 'two')
+        Wait-CardTitles -Process $process -Expected $dragged
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Wait-CardTitles -Process $process -Expected $dragged
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['UndoRedo'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        New-ItemViaUi -Process $process -Title 'Pay rent'
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+
+        # Undo of a Create asks first, with the exact spec text; Cancel keeps the card.
+        $expectedMessage = "Undo `"Create 'Pay rent'`"? The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change."
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'History.Undo')
+        $heading = (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Heading').Current.Name
+        if ($heading -cne 'Undo?') { throw "the confirmation heading is '$heading', expected 'Undo?'" }
+        $message = (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Message').Current.Name
+        if ($message -cne $expectedMessage) { throw "the confirmation says '$message', expected '$expectedMessage'" }
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Cancel')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+
+        # Confirm removes the card; Redo brings it back without asking.
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'History.Undo')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Confirm')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'History.Redo')
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+
+        # The real keyboard: Ctrl+Z asks with the focus on its Undo button; Esc keeps the card.
+        Set-Foreground -Process $process
+        Send-Keys -Process $process -Keys '^z'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Message')
+        Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+
+        # Ctrl+Z then Enter removes the card; Ctrl+Y restores it without asking.
+        Send-Keys -Process $process -Keys '^z'
+        Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+        Send-Keys -Process $process -Keys '^y'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+
+        # Cross page: an Archive made on the BACKLOG, undone from SETTINGS, asks first and names the BACKLOG page.
+        $card = Get-CardElement -Process $process -Title 'Pay rent'
+        Invoke-Element (Find-InElement -Element $card -AutomationId 'Card.ArchiveDelete')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ArchiveDialog.Archive')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+        Select-Element (Find-ByAutomationId -Process $process -AutomationId 'Nav.Settings')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Settings')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'History.Undo')
+        $crossMessage = (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Message').Current.Name
+        if (-not $crossMessage.Contains('This change was made on the BACKLOG page.')) {
+            throw "the cross-page confirmation says '$crossMessage', expected it to name the BACKLOG page"
+        }
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Confirm')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Select-Element (Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
+}
+
+$Scenarios['Persistence'] = {
+    param($Sandbox)
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        foreach ($title in @('alpha', 'beta', 'gamma')) { New-ItemViaUi -Process $process -Title $title }
+        Wait-CardTitles -Process $process -Expected @('gamma', 'beta', 'alpha')
+        # Closed with exit code 0 and started again on the same store: same titles, same order.
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Wait-CardTitles -Process $process -Expected @('gamma', 'beta', 'alpha')
     }
     finally {
         Stop-Todo2026 -Process $process
