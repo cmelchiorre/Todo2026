@@ -1,0 +1,300 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.App.Views;
+using Todo2026.Core.Actions;
+using Todo2026.Tests.Support;
+
+namespace Todo2026.Tests;
+
+// Keyboard focus of the main window (ui-ux-specs §1.7, §1.10, UI-07, BKLG-17): Tab visits only interactive controls, and no
+// focusable element draws the Windows default dotted focus rectangle. The tests walk the real Tab order (MoveFocus(Next) runs
+// the same KeyboardNavigation logic as the Tab key) and audit every element of the live visual tree, so a container that
+// becomes a Tab stop, or a control that keeps the framework default focus visual, is found by what it is, not by XAML text.
+[TestClass]
+public sealed class TabStopTests
+{
+    private const int MaxTabSteps = 80;
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TabCycle_OnTheBacklogWithCards_VisitsOnlyInteractiveControls()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateCards(window, "First", "Second", "Third");
+            var start = WpfTestHost.Find<RadioButton>(window, "Nav.Backlog");
+
+            var visited = WalkOneTabCycle(window, start);
+
+            AssertOnlyInteractive(visited, "BACKLOG with three cards");
+
+            // A cycle that never reached the page or the cards would prove nothing: the walk really covers them.
+            var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
+            Assert.AreEqual(3, ids.Count(id => id == "Card.Toggle"), $"every card's Status button is a Tab stop: {string.Join(", ", ids)}");
+            Assert.AreEqual(3, ids.Count(id => id == "Card.ArchiveDelete"), $"every card's Archive/Delete button is a Tab stop: {string.Join(", ", ids)}");
+            CollectionAssert.Contains(ids, "Backlog.NewItem");
+            CollectionAssert.Contains(ids, "Backlog.DefaultOrder");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TabCycle_OnTheArchiveAndSettingsPages_VisitsOnlyInteractiveControls()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            foreach (var (action, pageId, entryId) in new[]
+            {
+                (ActionRegistry.DashboardShowArchive, "Page.Archive", "Nav.Archive"),
+                (ActionRegistry.DashboardShowSetting, "Page.Settings", "Nav.Settings"),
+            })
+            {
+                dashboard.CommandsByActionId[action.Id].Execute(null);
+                WpfTestHost.DoEvents();
+                Assert.IsTrue(WpfTestHost.Exists(window, pageId), $"{pageId} is shown");
+
+                var visited = WalkOneTabCycle(window, WpfTestHost.Find<RadioButton>(window, entryId));
+
+                AssertOnlyInteractive(visited, pageId);
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void NoFocusableElement_KeepsTheDefaultFocusVisual()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var offenders = new List<string>();
+            foreach (var (state, stops) in AuditEveryState(window))
+            {
+                foreach (var stop in stops.Where(HasTheDefaultFocusVisual))
+                {
+                    offenders.Add($"{state}: {Describe(stop)}");
+                }
+            }
+
+            Assert.AreEqual(
+                0,
+                offenders.Count,
+                "Tab stops that keep the framework default (dotted) focus visual:\n" + string.Join("\n", offenders.Distinct()));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void EveryTabStop_StillShowsAnIndicator()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var problems = new List<string>();
+            foreach (var (state, stops) in AuditEveryState(window))
+            {
+                foreach (var stop in stops)
+                {
+                    // Exactly one indicator: the project focus-visual style OR the template's own focus trigger. None leaves the
+                    // keyboard user blind; both draws two marks on one control.
+                    var indicators = (stop.FocusVisualStyle is not null ? 1 : 0) + (TemplateShowsFocus(stop) ? 1 : 0);
+                    if (indicators != 1)
+                    {
+                        problems.Add($"{state}: {Describe(stop)} has {indicators} focus indicators (focus-visual style {(stop.FocusVisualStyle is null ? "null" : "set")}, template trigger {TemplateShowsFocus(stop)})");
+                    }
+                }
+            }
+
+            Assert.AreEqual(
+                0,
+                problems.Count,
+                "Tab stops without exactly one focus indicator:\n" + string.Join("\n", problems.Distinct()));
+        });
+    }
+
+    // Creates ITEMs through the real Create flow (Ctrl+N command, Title, Enter) and returns to the BACKLOG with Esc.
+    private static void CreateCards(MainWindow window, params string[] titles)
+    {
+        foreach (var title in titles)
+        {
+            CreateItem(window, title);
+            WpfTestHost.PressKey(window, Key.Escape);
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"), $"back on the BACKLOG after creating '{title}'");
+        }
+    }
+
+    // Leaves the window on the ITEM PAGE of the new ITEM.
+    private static void CreateItem(MainWindow window, string title)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
+        WpfTestHost.DoEvents();
+
+        var box = WpfTestHost.Find<TextBox>(window, "Capture.Title");
+        box.Text = title;
+        WpfTestHost.PressKey(box, Key.Enter);
+        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), $"the ITEM PAGE of '{title}' is open");
+    }
+
+    // Focuses the start element and presses Tab (MoveFocus Next) until focus is back on it; returns every element visited on the way.
+    private static List<DependencyObject?> WalkOneTabCycle(MainWindow window, UIElement start)
+    {
+        start.Focus();
+        WpfTestHost.DoEvents();
+        Assert.AreSame(start, FocusManager.GetFocusedElement(window), "the cycle starts on the given element");
+
+        var visited = new List<DependencyObject?>();
+        for (var step = 0; step < MaxTabSteps; step++)
+        {
+            var focused = (UIElement)FocusManager.GetFocusedElement(window);
+            focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            var now = FocusManager.GetFocusedElement(window) as DependencyObject;
+            if (ReferenceEquals(now, start))
+            {
+                return visited;
+            }
+
+            visited.Add(now);
+        }
+
+        Assert.Fail($"Tab never came back to the start element within {MaxTabSteps} steps: {string.Join(" > ", visited.Select(Describe))}");
+        return visited;
+    }
+
+    private static void AssertOnlyInteractive(IReadOnlyList<DependencyObject?> visited, string where)
+    {
+        var offenders = visited.Where(element => !IsInteractiveControl(element)).Select(Describe).ToList();
+        Assert.AreEqual(
+            0,
+            offenders.Count,
+            $"{where}: Tab stops that are not interactive controls: {string.Join(", ", offenders)}. Full order: {string.Join(" > ", visited.Select(Describe))}");
+    }
+
+    // Real interactive controls only; never a page, card, host, ScrollViewer, ItemsControl, panel or border.
+    private static bool IsInteractiveControl(DependencyObject? element) =>
+        element is Button or RadioButton or ToggleButton or CheckBox or TextBox;
+
+    // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the three dialogs,
+    // ARCHIVE and SETTINGS.
+    private static List<(string State, List<FrameworkElement> Stops)> AuditEveryState(MainWindow window)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        var states = new List<(string, List<FrameworkElement>)>();
+
+        CreateCards(window, "First", "Second");
+        states.Add(("BACKLOG with cards", TabStopsIn(window)));
+
+        CreateItem(window, "Third");
+        states.Add(("ITEM PAGE", TabStopsIn(window)));
+        WpfTestHost.PressKey(window, Key.Escape);
+
+        _ = dashboard.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        WpfTestHost.DoEvents();
+        states.Add(("CAPTURE dialog", TabStopsIn(window)));
+        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+        WpfTestHost.DoIdle();
+
+        _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("First"));
+        WpfTestHost.DoEvents();
+        states.Add(("ARCHIVE-DELETE dialog", TabStopsIn(window)));
+        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+        WpfTestHost.DoIdle();
+
+        _ = dashboard.Dialogs.ShowAsync(new ConfirmationDialogViewModel("Undo?", "Undo it?", "Undo"));
+        WpfTestHost.DoEvents();
+        states.Add(("CONFIRMATION dialog", TabStopsIn(window)));
+        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+        WpfTestHost.DoIdle();
+
+        dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].Execute(null);
+        WpfTestHost.DoEvents();
+        states.Add(("ARCHIVE", TabStopsIn(window)));
+
+        dashboard.CommandsByActionId[ActionRegistry.DashboardShowSetting.Id].Execute(null);
+        WpfTestHost.DoEvents();
+        states.Add(("SETTINGS", TabStopsIn(window)));
+
+        Assert.IsTrue(states.All(state => state.Item2.Count > 0), "every audited state has Tab stops");
+        return states;
+    }
+
+    // Every visible element that can take keyboard focus by Tab.
+    private static List<FrameworkElement> TabStopsIn(DependencyObject root)
+    {
+        var stops = new List<FrameworkElement>();
+        Collect(root, stops);
+        return stops;
+    }
+
+    private static void Collect(DependencyObject node, List<FrameworkElement> stops)
+    {
+        if (node is FrameworkElement { IsVisible: true, Focusable: true } element && KeyboardNavigation.GetIsTabStop(element))
+        {
+            stops.Add(element);
+        }
+
+        if (node is not Visual and not System.Windows.Media.Media3D.Visual3D)
+        {
+            return;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            Collect(VisualTreeHelper.GetChild(node, i), stops);
+        }
+    }
+
+    // True when the element would draw the framework's own (dotted) focus rectangle on keyboard focus: its FocusVisualStyle
+    // is set, and it is not one of the project's focus-visual styles. The framework default is not a single object: the
+    // property default and the Windows theme styles of Button, RadioButton and the like each carry their own dotted style.
+    private static bool HasTheDefaultFocusVisual(FrameworkElement element) =>
+        element.FocusVisualStyle is { } style && !ProjectFocusVisualStyles.Value.Contains(style);
+
+    // The styles the project names as its own focus visuals: keyed "Style.FocusVisual.*" anywhere in the application resources.
+    private static readonly Lazy<HashSet<Style>> ProjectFocusVisualStyles = new(() =>
+    {
+        var found = new HashSet<Style>();
+        CollectFocusVisualStyles(Application.Current.Resources, found);
+        return found;
+    });
+
+    private static void CollectFocusVisualStyles(ResourceDictionary dictionary, HashSet<Style> found)
+    {
+        foreach (var merged in dictionary.MergedDictionaries)
+        {
+            CollectFocusVisualStyles(merged, found);
+        }
+
+        foreach (System.Collections.DictionaryEntry entry in dictionary)
+        {
+            if (entry is { Key: string key, Value: Style style } && key.StartsWith("Style.FocusVisual.", StringComparison.Ordinal))
+            {
+                found.Add(style);
+            }
+        }
+    }
+
+    // The control's own template reacts to keyboard focus (the Ring of the buttons, the accent border of the inputs).
+    private static bool TemplateShowsFocus(FrameworkElement element) =>
+        element is Control { Template: { } template }
+        && template.Triggers.OfType<Trigger>().Any(trigger =>
+            trigger.Property == UIElement.IsKeyboardFocusedProperty
+            || trigger.Property == UIElement.IsFocusedProperty
+            || trigger.Property == UIElement.IsKeyboardFocusWithinProperty);
+
+    private static string Describe(DependencyObject? element)
+    {
+        if (element is null)
+        {
+            return "<nothing>";
+        }
+
+        var id = AutomationProperties.GetAutomationId(element);
+        var focusVisual = element is FrameworkElement frameworkElement
+            ? (frameworkElement.FocusVisualStyle is null ? "null" : HasTheDefaultFocusVisual(frameworkElement) ? "DEFAULT" : "project")
+            : "n/a";
+        return $"{element.GetType().Name}[id='{id}', focusVisual={focusVisual}]";
+    }
+}
