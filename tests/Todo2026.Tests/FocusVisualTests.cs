@@ -96,6 +96,67 @@ public sealed class FocusVisualTests
         });
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void TextInputs_KeepAConstantBorder_AndOnlyRecolorItOnFocus()
+    {
+        AssertConstantBorder("Styles/Inputs.xaml", "Style.Input.Text");
+        AssertConstantBorder("Styles/Page.xaml", "Style.Input.ReadOnly");
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TextInput_FocusDoesNotMoveItsText()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var box = new TextBox
+            {
+                Style = (Style)Application.Current.FindResource("Style.Input.Text"),
+                Text = "Pay rent",
+                Width = 400,
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            var window = WpfTestHost.Show(box);
+            try
+            {
+                var host = (FrameworkElement)box.Template.FindName("PART_ContentHost", box);
+                var before = host.TransformToAncestor(box).Transform(new Point(0, 0));
+                var heightBefore = box.ActualHeight;
+
+                box.Focus();
+                WpfTestHost.DoEvents();
+
+                // Real keyboard focus needs an interactive desktop; assert the position only when the box got it.
+                if (box.IsKeyboardFocused)
+                {
+                    var after = host.TransformToAncestor(box).Transform(new Point(0, 0));
+                    Assert.AreEqual(before.X, after.X, 0.01, "text x");
+                    Assert.AreEqual(before.Y, after.Y, 0.01, "text y");
+                    Assert.AreEqual(heightBefore, box.ActualHeight, 0.01, "box height");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static void AssertConstantBorder(string relativePath, string styleKey)
+    {
+        var document = XamlScan.Load(Path.Combine(XamlScan.ResourcesRoot(), relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        var style = StyleByKey(document, styleKey);
+
+        var root = style.Descendants(P + "Border").Single(border => (string?)border.Attribute(XName.Get("Name", XamlScan.XamlNamespace)) == "Root");
+        Assert.AreEqual("{StaticResource Border.Focus}", (string?)root.Attribute("BorderThickness"), $"{styleKey}: constant border thickness");
+        Assert.AreEqual("{x:Static Brushes.Transparent}", (string?)root.Attribute("BorderBrush"), $"{styleKey}: transparent while unfocused");
+
+        var trigger = style.Descendants(P + "Trigger").Single(t => (string?)t.Attribute("Property") == "IsKeyboardFocused");
+        var setter = trigger.Elements(P + "Setter").Single();
+        Assert.AreEqual("BorderBrush", (string?)setter.Attribute("Property"), $"{styleKey}: focus only recolours the border");
+        Assert.AreEqual("{StaticResource Brush.Accent}", (string?)setter.Attribute("Value"), styleKey);
+    }
+
     private static RadioButton NewMenuEntry(bool isChecked)
     {
         var icon = new Border { Width = 24, Height = 24, Background = Brushes.Gray };
