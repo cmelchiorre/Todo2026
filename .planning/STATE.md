@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Backlog Core
 status: executing
-stopped_at: "Gap-closure wave 1 (02-08, 02-09, 02-10) merged and verified (406 tests pass). Wave-post UI safety gate (no UI-SPEC.md for Phase 02) awaiting USER decision before wave 2."
+stopped_at: "Gap-closure wave 1 (02-08, 02-09, 02-10) merged and verified (406 tests pass). Wave-post UI safety gate acknowledged for this run (see Decisions). Next: wave 2 (02-11, 02-12)."
 last_updated: "2026-11-15T11:51:20.220Z"
 last_activity: 2026-11-15
 last_activity_desc: Phase 02 execution started
@@ -67,6 +67,7 @@ Recent decisions affecting current work:
 - [Phase 1]: A store that fails to read at startup (damaged, foreign, newer, malformed record, locked) degrades to the Data Path unavailable flow: SETTINGS active, BACKLOG and ARCHIVE disabled, nothing written, lock released (commit a05a43c)
 - [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
 - [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
+- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe.
 
 ### Pending Todos
 
