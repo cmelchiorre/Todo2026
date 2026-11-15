@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Todo2026.App.Views;
@@ -42,6 +43,14 @@ public partial class DialogOverlay : UserControl
             _remembered = focused is Control control and not Window && control.Focusable && KeyboardNavigation.GetIsTabStop(control)
                 ? control
                 : null;
+
+            // A modal dialog ends any mouse gesture still running behind it. A grip Thumb whose capture is taken cancels
+            // its own drag, which the reorder controller handles as a cancel with no move.
+            if (Mouse.Captured is DependencyObject captured && !IsInsideThis(captured))
+            {
+                Mouse.Capture(null);
+            }
+
             return;
         }
 
@@ -53,6 +62,24 @@ public partial class DialogOverlay : UserControl
         // that re-enables its button have already run. No retry loop.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () => RestoreFocus(target));
     }
+
+    private bool IsInsideThis(DependencyObject element)
+    {
+        for (var current = element; current is not null; current = ParentOf(current))
+        {
+            if (ReferenceEquals(current, this))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Visual parent for visuals, logical parent for the rest (a content element has no visual parent).
+    private static DependencyObject? ParentOf(DependencyObject node) =>
+        (node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null)
+        ?? LogicalTreeHelper.GetParent(node);
 
     private void RestoreFocus(UIElement? target)
     {

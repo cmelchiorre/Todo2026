@@ -187,6 +187,13 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void MoveItem(MoveRequest request)
     {
+        // Safety net: a drop that completes behind a modal dialog writes nothing (the dialog's capture release normally
+        // cancels the drag first). No notice and no refresh: nothing happened.
+        if (_dialogs.IsOpen)
+        {
+            return;
+        }
+
         var dataChanged = false;
         try
         {
