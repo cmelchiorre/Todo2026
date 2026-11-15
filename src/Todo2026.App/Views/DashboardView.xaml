@@ -25,7 +25,9 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
+    <!-- An ItemsControl is a container: only its items are Tab stops, never the list itself. -->
     <ItemsControl Grid.Column="0"
+                  Focusable="False"
                   ItemsSource="{Binding Entries}"
                   Width="{StaticResource Size.NavWidth}"
                   Margin="{StaticResource Inset.Page}"
@@ -60,6 +62,7 @@
 
       <!-- Error notices: non-modal, stay until dismissed (DC-09). -->
       <ItemsControl Grid.Row="0"
+                    Focusable="False"
                     ItemsSource="{Binding Notifications}"
                     Margin="{StaticResource Inset.Page}"
                     VerticalAlignment="Top">

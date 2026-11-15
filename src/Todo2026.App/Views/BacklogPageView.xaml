@@ -76,6 +76,7 @@
                     VerticalScrollBarVisibility="Auto"
                     Visibility="{Binding HasItems, Converter={StaticResource Converter.BoolToVisibility}}">
         <ItemsControl x:Name="CardList"
+                      Focusable="False"
                       AutomationProperties.AutomationId="Backlog.Items"
                       ItemsSource="{Binding Items}"
                       Margin="{StaticResource Inset.CardList}">

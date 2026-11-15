@@ -10,6 +10,8 @@
     <Setter Property="Height" Value="{StaticResource Size.IconButton}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- The template's own Ring is the only focus indicator: without this the theme draws its dotted rectangle on top of it. -->
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
