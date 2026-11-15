@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Backlog Core
 status: executing
-stopped_at: "Gap-closure waves 1-3 (02-08..02-13) merged and verified (443 tests pass). Next: wave 4 (02-14 smoke scenarios, needs the USER hands-off run)."
+stopped_at: "Gap plans 02-08..02-13 done and verified; 02-14 Tasks 1-2 done (main at a57b738, all six new smoke scenarios PASS when run by the executor on the published exe). Waiting for the USER hands-off run: scripts/smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario All (plan 02-14 Task 3)."
 last_updated: "2026-11-15T11:51:20.220Z"
 last_activity: 2026-11-15
 last_activity_desc: Phase 02 execution started
