@@ -61,7 +61,7 @@ Foundation laid here without owning a requirement (consumed by later phases): th
   3. The USER clicks the Archive/Delete control and gets a three-choice dialog (Archive, Delete, Cancel): Archive removes the ITEM from the BACKLOG with ArchivedDate set and without re-sorting the others; Delete permanently removes an ITEM that has no managed files with no further confirmation; Cancel changes nothing; nothing is ever deleted without that explicit choice.
   4. The USER presses "Default order" to reorder (SCHEDULED first, then expired Deadline, expired Reminder, higher Priority, ties keep their current order) and drags a card by its grip handle to a new position; both results survive an app restart.
   5. The USER undoes and redoes create, status toggle, archive, default ordering and each manual move with `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z` or the circular buttons (disabled when there is nothing to undo or redo); at least 20 steps are kept, a Delete empties the history, the history is gone after closing the app, and a failed persist during Undo or Redo shows an error and leaves data and history as before.
-**Plans**: 13/14 plans executed (02-01..02-07 original, 02-08..02-14 gap-closure plans from UAT and code review; 02-08..02-13 done)
+**Plans**: 14/14 plans executed (02-01..02-07 original, 02-08..02-14 gap-closure plans from UAT and code review; all done)
 - [x] 02-01-PLAN.md
 - [x] 02-02-PLAN.md
 - [x] 02-03-PLAN.md
@@ -75,7 +75,7 @@ Foundation laid here without owning a requirement (consumed by later phases): th
 - [x] 02-11-PLAN.md — Gap: drag ends safely on list change, dialog or failure; no write behind a dialog (WR-03, WR-04) (wave 2)
 - [x] 02-12-PLAN.md — Gap: Undo/Redo confirmation before removing an ITEM or TAG, reusable confirmation dialog, buttons and shortcuts (approved change, flow 1b(b)) (wave 2)
 - [x] 02-13-PLAN.md — Gap: Undo/Redo confirmation for steps made on another page; only the confirmed step runs; nothing on the ITEM PAGE or behind a dialog (approved change, flow 1b(a)) (wave 3)
-- [ ] 02-14-PLAN.md — Gap: Phase 2 smoke scenarios on the published exe with real input; USER-run `-Scenario All` (UAT test 9, IN-04) (wave 4)
+- [x] 02-14-PLAN.md — Gap: Phase 2 smoke scenarios on the published exe with real input; USER-run `-Scenario All` (UAT test 9, IN-04) (wave 4)
 **UI hint**: yes
 
 ### Phase 3: ITEM Page Core
@@ -156,7 +156,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
-| 2. Backlog Core | 13/14 | In Progress | - |
+| 2. Backlog Core | 14/14 | In Progress | - |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
