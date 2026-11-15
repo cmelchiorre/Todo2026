@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.16
+version: 1.17
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -89,7 +89,7 @@ Rules:
 ## 1.7 Controls
 
 - Inputs, buttons and navigation controls are rounded (`Radius.Card`).
-- Inputs: white surface (`Color.SurfaceRaised`) with subtle contrast, no hard borders.
+- Inputs: white surface (`Color.SurfaceRaised`) with subtle contrast, no hard borders. Focus on an input is a 2 DIP `Color.Accent` border that is always reserved (transparent while unfocused), so focusing never moves the content.
 - Buttons: generous height (at least 40 DIPs). Primary actions use `Color.Accent`; secondary actions use white/light surfaces.
 - Compact navigation prefers **circular icon buttons**.
 - A neutral button (e.g. "Delete") uses `Color.Separator` as background and `Color.TextPrimary` text, with the metrics of the other buttons.
@@ -112,6 +112,7 @@ Rules:
 - Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus; showing or hiding it never changes layout or moves content.
 - After an Undo or Redo the affected card is scrolled into view and glows briefly (`Color.Pastel.Blue` at 60 % opacity: 150 ms in, 400 ms hold, 200 ms out).
 - Manual drag of a card: the grip rests at 40 % opacity and brightens on hover; while dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
+- A dialog that opens ends any drag in progress.
 
 ## 1.11 Form and page composition
 
@@ -119,8 +120,8 @@ Rules:
 - **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set.
 - **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
 - **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Save. The column below holds Title, Description, Tags, Contents and Links.
-- **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page.
-- **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged."
+- **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page. The element that invoked a dialog is the control that had keyboard focus when it opened; a dialog opened by a keyboard shortcut with no focused control has none. The return of focus happens once the dialog's action has finished; an invoking control that is then disabled or gone is skipped and focus goes to the first focusable element of the active page.
+- **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged." When a change was saved but the list cannot be re-read, the notice is "The list could not be refreshed", the plain cause and "Reopen the page to reload it." (the data did change, so "Your data is unchanged." would be false). When the ITEM PAGE cannot be opened after Create, the notice is "The ITEM could not be opened", the plain cause and "The new ITEM is first on the BACKLOG." After a failed change, a failing list refresh adds no second notice.
 
 
 # 2. Action Registry
@@ -147,7 +148,7 @@ Rules:
 Rules:
 - Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.
 - A step is named "<verb> '<Title>'" (Title cut to 39 characters plus an ellipsis beyond 40).
-- Confirmation (session history only, see *Undo Last Change* 1b and *Redo Last Undone Change* 1b): a dialog with the heading "Undo?" or "Redo?", the buttons Cancel and Undo/Redo (primary, initial focus), `Esc` cancels. The text adapts, e.g. `Undo "Create 'Task C'"? The ITEM 'Task C' will be removed. Redo can bring it back until your next change.`
+- Confirmation (session history only, see *Undo Last Change* 1b and *Redo Last Undone Change* 1b): a dialog with the heading "Undo?" or "Redo?", the buttons Cancel and Undo/Redo (primary, initial focus), `Esc` cancels. The text adapts, e.g. `Undo "Create 'Task C'"? The ITEM 'Task C' will be removed. Redo can bring it back until your next change.` The message is `{Verb} "{step description}"?`, then ` This change was made on the {PAGE} page.` when the step's origin page and the active page are both known and differ (PAGE is BACKLOG, ARCHIVE or SETTINGS), then, when the step removes an entity, `The {ITEM|TAG} '{name}' will be removed. {Other verb} can bring it back until your next change.` Examples: `Undo "Archive 'Pay rent'"? This change was made on the BACKLOG page.`; `Undo "Create 'Pay rent'"? This change was made on the BACKLOG page. The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.`; `Redo "Delete TAG 'work'"? The TAG 'work' will be removed. Undo can bring it back until your next change.` The same confirmation dialog is reused by the other dialogs that ask the USER to confirm (e.g. Reopen ITEM, Delete TAG).
 - Keys that a rule of this section assigns to a dialog (e.g. `Esc` in the Undo/Redo confirmation) are bound in that dialog's view and need no Action Registry row.
 - A failed Undo or Redo shows the notice "Undo failed" / "Redo failed" with the cause and "Your data is unchanged."; success shows no notice.
 - On the ITEM PAGE, while a text field has focus, `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` perform the field's native text undo and redo. The page-history action applies when no text field has focus, and always when the button is clicked.
@@ -162,6 +163,7 @@ Rules:
 
 Rules:
 - The DASHBOARD main menu is a vertical navigation menu on the left side of the DASHBOARD, with one entry per page. Each entry has an outline icon and a text label, and the entry of the active page is highlighted with `Color.Accent`.
+- The highlight of the active entry fills the whole entry (inset 16/8 around icon and label). On the active entry the keyboard focus ring coincides with the highlight edge.
 - The menu and its shortcuts are hidden while the ITEM PAGE is open.
 - While the Data Path is unavailable, the Backlog and Archive entries are disabled and shown muted. The Settings entry stays enabled and is the active page.
 

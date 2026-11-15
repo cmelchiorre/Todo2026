@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Backlog Core
 status: executing
-stopped_at: "Phase 2: all 14 plans executed; verification status human_needed (12/12 must-haves, 0 gaps; security SECURED 52/52; Nyquist compliant). Open: 3 human visual checks via /gsd-verify-work 02, and the USER confirmation of the spec write-back in 02-SPEC-UPDATES.md. Phase NOT yet marked complete."
+stopped_at: "Phase 2: all 14 plans executed; verification status human_needed (12/12 must-haves, 0 gaps; security SECURED 52/52; Nyquist compliant). Open: 3 human visual checks via /gsd-verify-work 02, Spec write-back applied (ui-ux-specs 1.17, system-use-cases 1.54). Phase NOT yet marked complete."
 last_updated: "2026-11-15T11:51:20.220Z"
 last_activity: 2026-11-15
 last_activity_desc: Phase 02 execution started
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 02 (Backlog Core) — EXECUTING
-Plan: 14 of 14 (all executed; verification human_needed: 3 visual checks + spec write-back confirmation)
+Plan: 14 of 14 (all executed; verification human_needed: 3 visual checks; spec write-back applied)
 Status: Executing Phase 02
 Last activity: 2026-11-15 — Phase 02 execution started
 

@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.53
+version: 1.54
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -93,6 +93,7 @@ This document describes one system:
 * The session history is shared by the BACKLOG, ARCHIVE and SETTINGS PAGES and is not reset when the USER changes page. Each step records the page on which it was made, which is what flow 1b(a) compares against.
 * A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule and Unschedule. The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
 * Undoing or redoing a step scrolls the affected ITEM into view and highlights it briefly.
+* A confirmed Undo (Redo) runs only if the step named in the confirmation is still the next one; if the history changed or was emptied while the confirmation was open, confirming changes nothing and shows no message. Undo and Redo do nothing, and open no confirmation, while the ITEM PAGE is the active view or another dialog is open, however they are triggered.
 * An active filter on the BACKLOG PAGE or the ARCHIVE PAGE remains in effect and is re-evaluated on the restored data.
 * How the page history and the standard undo of a focused text field work together on the ITEM PAGE, which UI element and which keyboard shortcut realize the action, is specified in `ui-ux-specs.md`.
 
@@ -205,6 +206,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 **Alternate Flows:**
 * 1a. The target position is outside the range `0 … N-1`, where N is the number of ITEMs in the BACKLOG: the SYSTEM rejects the command; the ordering is unchanged.
 * 1b. The USER cancels the drag with `Esc`, or drops the ITEM at the position it already occupies: nothing is written and no step is recorded in the session history.
+* 1c. The BACKLOG changes during the drag (Undo, Redo) or a dialog opens: the drag ends without moving the ITEM and no step is added.
 
 **Postconditions:**
 * The moved ITEM occupies the target position in the current ordering.

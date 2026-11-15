@@ -1,6 +1,6 @@
 # Phase 2 gap run: pending spec write-back (decision request)
 
-Status: **PROPOSED, nothing applied.** CLAUDE.md: decisions made during implementation are recorded in `.specs/` only after the USER's confirmation, with a `version` bump; a `frozen` document is never changed. Source: the "Decisions needing spec update" sections of the SUMMARYs of plans 02-08..02-13 (02-14 has none). Already applied earlier and not repeated here: system-use-cases 1.53 (step verbs), ui-ux-specs 1.16 (keyboard focus ring rule in §1.10, dialog-bound keys in §2.1 Rules).
+Status: **APPLIED 2026-11-15 on the USER's confirmation ("apply spec updates", all 8 items): ui-ux-specs 1.17, system-use-cases 1.54.** Original proposal text follows. CLAUDE.md: decisions made during implementation are recorded in `.specs/` only after the USER's confirmation, with a `version` bump; a `frozen` document is never changed. Source: the "Decisions needing spec update" sections of the SUMMARYs of plans 02-08..02-13 (02-14 has none). Already applied earlier and not repeated here: system-use-cases 1.53 (step verbs), ui-ux-specs 1.16 (keyboard focus ring rule in §1.10, dialog-bound keys in §2.1 Rules).
 
 Proposed versions if all are accepted: `system-use-cases.md` 1.53 -> 1.54, `ui-ux-specs.md` 1.16 -> 1.17. Each item names the plan that implements it, so the code is already conformant; the specs would catch up.
 
