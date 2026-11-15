@@ -162,6 +162,39 @@ public sealed class DialogOverlayTests
         });
     }
 
+    // Review WR-03: a modal dialog ends any mouse gesture still running behind it. A grip Thumb whose capture is taken
+    // cancels its own drag; the precondition (the capture can be taken in this host) is itself asserted, never skipped.
+    [TestMethod, TestCategory("Wpf")]
+    public void OpeningADialog_ReleasesAMouseCaptureHeldBehindIt()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var host = new DialogHost();
+            var holder = new Button { Content = "Holder" };
+            var page = new Grid { Children = { holder } };
+            var overlay = new DialogOverlay { DataContext = host, FallbackFocusTarget = page };
+            var window = WpfTestHost.Show(new Grid { Children = { page, overlay } });
+            try
+            {
+                Assert.IsTrue(holder.CaptureMouse(), "precondition: the capture can be taken in this host");
+                Assert.AreSame(holder, Mouse.Captured, "precondition: the holder has the capture");
+
+                _ = host.ShowAsync(new CaptureItemDialogViewModel());
+                WpfTestHost.DoEvents();
+
+                Assert.IsTrue(host.IsOpen);
+                Assert.IsNull(Mouse.Captured, "the dialog released the capture held behind it");
+
+                host.Current!.CancelCommand.Execute(null);
+                WpfTestHost.DoIdle();
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // BKLG-17: a shortcut pressed with nothing focused has no invoking element; Esc then lands on the first control
     // of the page (New item while the history is empty), never on the page host.
     [TestMethod, TestCategory("Wpf")]

@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.App.Views.Reorder;
 using Todo2026.Tests.Support;
@@ -500,6 +501,44 @@ public sealed class CardReorderControllerTests
                     new[] { seeded[1].Id, seeded[2].Id, seeded[0].Id },
                     fixture.Backlog.GetCurrentOrdering().ToArray());
                 Assert.AreEqual(1, fixture.History.UndoCount, "one step");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    // Review WR-03: a drop that completes while a dialog is open writes nothing and adds no history step.
+    [TestMethod, TestCategory("Wpf")]
+    public void DropWhileADialogIsOpen_MovesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+
+                _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+                rig.Complete();
+
+                Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing was written behind the dialog");
+                Assert.AreEqual(0, fixture.History.UndoCount, "no history step");
+                Assert.AreEqual(0, fixture.Notifications.Items.Count, "no notice");
+
+                fixture.Dialogs.Current!.CancelCommand.Execute(null);
             }
             finally
             {
