@@ -61,7 +61,7 @@ Foundation laid here without owning a requirement (consumed by later phases): th
   3. The USER clicks the Archive/Delete control and gets a three-choice dialog (Archive, Delete, Cancel): Archive removes the ITEM from the BACKLOG with ArchivedDate set and without re-sorting the others; Delete permanently removes an ITEM that has no managed files with no further confirmation; Cancel changes nothing; nothing is ever deleted without that explicit choice.
   4. The USER presses "Default order" to reorder (SCHEDULED first, then expired Deadline, expired Reminder, higher Priority, ties keep their current order) and drags a card by its grip handle to a new position; both results survive an app restart.
   5. The USER undoes and redoes create, status toggle, archive, default ordering and each manual move with `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z` or the circular buttons (disabled when there is nothing to undo or redo); at least 20 steps are kept, a Delete empties the history, the history is gone after closing the app, and a failed persist during Undo or Redo shows an error and leaves data and history as before.
-**Plans**: 14 plans (7 executed, 7 gap-closure plans from UAT and code review)
+**Plans**: 10/14 plans executed (02-01..02-07 original, 02-08..02-14 gap-closure plans from UAT and code review; 02-08..02-10 done)
 - [x] 02-01-PLAN.md
 - [x] 02-02-PLAN.md
 - [x] 02-03-PLAN.md
@@ -69,9 +69,9 @@ Foundation laid here without owning a requirement (consumed by later phases): th
 - [x] 02-05-PLAN.md
 - [x] 02-06-PLAN.md
 - [x] 02-07-PLAN.md
-- [ ] 02-08-PLAN.md — Gap: dialog Tab cycle and focus return after Esc (UAT gaps 1-2) (wave 1)
-- [ ] 02-09-PLAN.md — Gap: menu highlight padding and keyboard-only focus ring; constant input focus border (UAT gap 3, IN-03) (wave 1)
-- [ ] 02-10-PLAN.md — Gap: honest refresh-failure notices, guarded post-write refresh and ITEM PAGE opening, subscription order (WR-01, WR-02, WR-05, IN-01) (wave 1)
+- [x] 02-08-PLAN.md — Gap: dialog Tab cycle and focus return after Esc (UAT gaps 1-2) (wave 1)
+- [x] 02-09-PLAN.md — Gap: menu highlight padding and keyboard-only focus ring; constant input focus border (UAT gap 3, IN-03) (wave 1)
+- [x] 02-10-PLAN.md — Gap: honest refresh-failure notices, guarded post-write refresh and ITEM PAGE opening, subscription order (WR-01, WR-02, WR-05, IN-01) (wave 1)
 - [ ] 02-11-PLAN.md — Gap: drag ends safely on list change, dialog or failure; no write behind a dialog (WR-03, WR-04) (wave 2)
 - [ ] 02-12-PLAN.md — Gap: Undo/Redo confirmation before removing an ITEM or TAG, reusable confirmation dialog, buttons and shortcuts (approved change, flow 1b(b)) (wave 2)
 - [ ] 02-13-PLAN.md — Gap: Undo/Redo confirmation for steps made on another page; only the confirmed step runs; nothing on the ITEM PAGE or behind a dialog (approved change, flow 1b(a)) (wave 3)
@@ -156,7 +156,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
-| 2. Backlog Core | 7/14 | In Progress | - |
+| 2. Backlog Core | 10/14 | In Progress | - |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
