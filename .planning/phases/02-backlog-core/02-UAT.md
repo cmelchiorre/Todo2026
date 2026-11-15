@@ -106,3 +106,16 @@ blocked: 0
   severity: minor
   test: 3
   implementation_notes: "Each HistoryStep needs an origin-page stamp and a removes-entity flag; reuse DialogHost and the Archive/Delete dialog pattern. Spec impact: system-use-cases.md Undo Last Change and Redo Last Undone Change (new alternate flow 1b, version bump), ui-ux-specs.md Action Registry rows and dialog text. Phase 3 Save ITEM must empty the session history (spec rule, add a test)."
+
+## Visual checks at the end of the gap run (2026-11-15, USER, Debug build)
+
+Source: the 3 `human_verification` items of `02-VERIFICATION.md` (status `human_needed`).
+
+| Check | Result |
+| --- | --- |
+| 1. Menu highlight and keyboard focus ring (steps 1, 2, 4: click, Ctrl+1/2/3, dialog field focus) | pass |
+| 1. Step 3 (Tab to a menu entry and onward) | **issue (cosmetic):** a slight dotted square border appears, and while tabbing, before reaching the item, the dotted square lands on the whole main area ("not nice to see") |
+| 2. BACKLOG and ARCHIVE at 100 / 150 / 200 % scaling | pass |
+| 3. Dragging a card (feedback, drop, Ctrl+Z, Esc) | pass |
+
+Gap: the default WPF dotted focus rectangle and container Tab stops (pages, cards). Closed by plan 02-15 (see `02-15-PLAN.md`); after it, the USER repeats Check 1 step 3 only.
