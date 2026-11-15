@@ -80,6 +80,7 @@
 
           <!-- TAG area (D-05): no space while the ITEM has no TAGs. -->
           <ItemsControl AutomationProperties.AutomationId="Card.Tags"
+                        Focusable="False"
                         ItemsSource="{Binding Tags}"
                         Margin="{StaticResource Margin.Section}"
                         Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}">

@@ -21,6 +21,8 @@
     <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
     <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
     <Setter Property="Margin" Value="{StaticResource Margin.StackItem}" />
+    <!-- The accent border of the template is the only focus indicator. -->
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TextBox">
