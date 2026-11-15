@@ -13,37 +13,37 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **APP-02**: On first run the app creates `settings.yaml` and an empty data store at the default Data Path (resolved from the executable folder) (UC *Start APPLICATION* 2a, 3a)
 - [x] **APP-03**: If `settings.yaml` is unreadable or invalid, user sees an error and the app runs on the default Data Path without overwriting the file (UC *Start APPLICATION* 2b)
 - [x] **APP-04**: If the Data Path is unavailable, user sees an error naming the path and cause, lands on the SETTINGS PAGE, and no data is touched (UC *Start APPLICATION* 3b)
-- [ ] **APP-05**: User can undo the last change on the BACKLOG, ARCHIVE and SETTINGS pages (session history, depth at least 20, lost at app close) (UC *Undo Last Change*)
-- [ ] **APP-06**: User can redo the last undone change in the same history (UC *Redo Last Undone Change*)
-- [ ] **APP-07**: Not-undoable changes (Save ITEM, Delete, Change Data Path, Export, Create FILE) empty the history they would contradict (UC *Undo Last Change*, Additional Information)
-- [ ] **APP-08**: A failed Undo or Redo persist leaves data and history as before and shows an error (UC *Undo Last Change* 3a, *Redo* 3a)
+- [x] **APP-05**: User can undo the last change on the BACKLOG, ARCHIVE and SETTINGS pages (session history, depth at least 20, lost at app close) (UC *Undo Last Change*)
+- [x] **APP-06**: User can redo the last undone change in the same history (UC *Redo Last Undone Change*)
+- [x] **APP-07**: Not-undoable changes (Save ITEM, Delete, Change Data Path, Export, Create FILE) empty the history they would contradict (UC *Undo Last Change*, Additional Information)
+- [x] **APP-08**: A failed Undo or Redo persist leaves data and history as before and shows an error (UC *Undo Last Change* 3a, *Redo* 3a)
 
 ### Dashboard (DASH)
 
 - [x] **DASH-01**: User navigates between BACKLOG, ARCHIVE and SETTINGS pages from a vertical menu with outline icons and an accent-highlighted active entry (`ui-ux-specs.md` §2.2)
 - [x] **DASH-02**: User switches pages with `Ctrl+1`, `Ctrl+2`, `Ctrl+3` (`ui-ux-specs.md` §2.2)
-- [ ] **DASH-03**: The menu and its shortcuts are hidden while the ITEM PAGE is open (`entity-model.md` §4)
+- [x] **DASH-03**: The menu and its shortcuts are hidden while the ITEM PAGE is open (`entity-model.md` §4)
 - [x] **DASH-04**: While the Data Path is unavailable the Backlog and Archive entries are disabled and muted; Settings stays active (`ui-ux-specs.md` §2.2)
 
 ### Backlog (BKLG)
 
-- [ ] **BKLG-01**: User sees every OPEN or SCHEDULED ITEM as a card (Title, Description, Tags, Deadline/Reminder expiration, Status as background, Archive/Delete control) in the persisted current ordering (UC *Show BACKLOG PAGE*)
+- [x] **BKLG-01**: User sees every OPEN or SCHEDULED ITEM as a card (Title, Description, Tags, Deadline/Reminder expiration, Status as background, Archive/Delete control) in the persisted current ordering (UC *Show BACKLOG PAGE*)
 - [x] **BKLG-02**: User sees an empty-state message when the BACKLOG has no ITEMs (UC *Show BACKLOG PAGE* 3a)
-- [ ] **BKLG-03**: User can create an ITEM from a capture dialog (Title required, Description optional); it is inserted first with defaults (OPEN, Medium) and opens on the ITEM PAGE (UC *Create New ITEM*)
-- [ ] **BKLG-04**: User can cancel creation, and a blank Title is rejected (UC *Create New ITEM* 3a, 3b)
-- [ ] **BKLG-05**: User can toggle an ITEM between OPEN and SCHEDULED without changing its position (UC *Toggle ITEM Status*)
-- [ ] **BKLG-06**: User can archive an ITEM from a three-choice dialog (Archive, Delete, Cancel); it leaves the BACKLOG and appears on the ARCHIVE PAGE (UC *Delete or Archive ITEM*)
-- [ ] **BKLG-07**: User can permanently delete an ITEM with no further confirmation when it has no managed files (UC *Delete or Archive ITEM* 3a.1)
+- [x] **BKLG-03**: User can create an ITEM from a capture dialog (Title required, Description optional); it is inserted first with defaults (OPEN, Medium) and opens on the ITEM PAGE (UC *Create New ITEM*)
+- [x] **BKLG-04**: User can cancel creation, and a blank Title is rejected (UC *Create New ITEM* 3a, 3b)
+- [x] **BKLG-05**: User can toggle an ITEM between OPEN and SCHEDULED without changing its position (UC *Toggle ITEM Status*)
+- [x] **BKLG-06**: User can archive an ITEM from a three-choice dialog (Archive, Delete, Cancel); it leaves the BACKLOG and appears on the ARCHIVE PAGE (UC *Delete or Archive ITEM*)
+- [x] **BKLG-07**: User can permanently delete an ITEM with no further confirmation when it has no managed files (UC *Delete or Archive ITEM* 3a.1)
 - [ ] **BKLG-08**: When deleting an ITEM with managed files, user chooses between deleting ITEM and files, ITEM only, or cancel; undeletable files are reported (UC *Delete or Archive ITEM* 3a.2-3a.5, 3a.3a)
-- [ ] **BKLG-09**: User can reset the order with *Default order* (SCHEDULED, expired Deadline, expired Reminder, Priority, then current order) (UC *Order BACKLOG, Default Ordering*)
-- [ ] **BKLG-10**: User can drag a card by its grip handle to a new position, persisted as the current ordering (UC *Order BACKLOG, Manual Ordering*)
+- [x] **BKLG-09**: User can reset the order with *Default order* (SCHEDULED, expired Deadline, expired Reminder, Priority, then current order) (UC *Order BACKLOG, Default Ordering*)
+- [x] **BKLG-10**: User can drag a card by its grip handle to a new position, persisted as the current ordering (UC *Order BACKLOG, Manual Ordering*)
 - [ ] **BKLG-11**: User can filter the BACKLOG with free text (fuzzy: typos, partial words, any word order) and `#tag` tokens (all must match), ranked by relevance with Title above Description/Contents (UC *Filter BACKLOG*; `architectural-decisions.md` §1.4a)
 - [ ] **BKLG-12**: User gets TAG suggestions while typing `#` in the filter field (UC *Filter BACKLOG* 1a)
 - [ ] **BKLG-13**: User can clear the filter; move and default-order actions are disabled while filtered results are shown (UC *Filter BACKLOG* 5, 5a)
 - [ ] **BKLG-14**: User sees a "no matching items" message distinct from the empty-BACKLOG message (UC *Filter BACKLOG* 4a)
 - [ ] **BKLG-15**: Leaving the BACKLOG PAGE (including to the ITEM PAGE) resets the filter to empty with the full BACKLOG shown on return (UC BACKLOG PAGE shared behavior)
-- [ ] **BKLG-16**: User opens an ITEM for editing by double-clicking the card body; clicks on the card's own controls do not open it (UC *Open ITEM for Editing*)
-- [ ] **BKLG-17**: User triggers New item with `Ctrl+N`, Create with `Enter`, and Cancel with `Esc` in the capture dialog (`ui-ux-specs.md` §2.3)
+- [x] **BKLG-16**: User opens an ITEM for editing by double-clicking the card body; clicks on the card's own controls do not open it (UC *Open ITEM for Editing*)
+- [x] **BKLG-17**: User triggers New item with `Ctrl+N`, Create with `Enter`, and Cancel with `Esc` in the capture dialog (`ui-ux-specs.md` §2.3)
 
 ### ITEM page (ITEM)
 
@@ -98,7 +98,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **STORE-02**: A failed operation leaves data exactly as before; multi-record changes are transactional (`architectural-decisions.md` §1.1, §1.4)
 - [x] **STORE-03**: The Data Path can be moved as a whole: managed LINK files use paths relative to it and the default path is relative to the executable folder (`architectural-decisions.md` §1.4)
 - [ ] **STORE-04**: ITEM Contents are stored as XAML of the FlowDocument, with plain text derived for the filter by skipping `Hyperlink` inlines (`architectural-decisions.md` §1.4)
-- [ ] **STORE-05**: Deleting an ITEM, TAG or file is always an explicit choice; the app never silently loses or corrupts data (`requirements.md` §1.4)
+- [x] **STORE-05**: Deleting an ITEM, TAG or file is always an explicit choice; the app never silently loses or corrupts data (`requirements.md` §1.4)
 
 ### User interface (UI)
 
@@ -143,31 +143,31 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | APP-02 | Phase 1 | Complete |
 | APP-03 | Phase 1 | Complete |
 | APP-04 | Phase 1 | Complete |
-| APP-05 | Phase 2 | Pending |
-| APP-06 | Phase 2 | Pending |
-| APP-07 | Phase 2 | Pending |
-| APP-08 | Phase 2 | Pending |
+| APP-05 | Phase 2 | Complete |
+| APP-06 | Phase 2 | Complete |
+| APP-07 | Phase 2 | Complete |
+| APP-08 | Phase 2 | Complete |
 | DASH-01 | Phase 1 | Complete |
 | DASH-02 | Phase 1 | Complete |
-| DASH-03 | Phase 2 | Pending |
+| DASH-03 | Phase 2 | Complete |
 | DASH-04 | Phase 1 | Complete |
-| BKLG-01 | Phase 2 | Pending |
+| BKLG-01 | Phase 2 | Complete |
 | BKLG-02 | Phase 1 | Complete |
-| BKLG-03 | Phase 2 | Pending |
-| BKLG-04 | Phase 2 | Pending |
-| BKLG-05 | Phase 2 | Pending |
-| BKLG-06 | Phase 2 | Pending |
-| BKLG-07 | Phase 2 | Pending |
+| BKLG-03 | Phase 2 | Complete |
+| BKLG-04 | Phase 2 | Complete |
+| BKLG-05 | Phase 2 | Complete |
+| BKLG-06 | Phase 2 | Complete |
+| BKLG-07 | Phase 2 | Complete |
 | BKLG-08 | Phase 5 | Pending |
-| BKLG-09 | Phase 2 | Pending |
-| BKLG-10 | Phase 2 | Pending |
+| BKLG-09 | Phase 2 | Complete |
+| BKLG-10 | Phase 2 | Complete |
 | BKLG-11 | Phase 4 | Pending |
 | BKLG-12 | Phase 4 | Pending |
 | BKLG-13 | Phase 4 | Pending |
 | BKLG-14 | Phase 4 | Pending |
 | BKLG-15 | Phase 4 | Pending |
-| BKLG-16 | Phase 2 | Pending |
-| BKLG-17 | Phase 2 | Pending |
+| BKLG-16 | Phase 2 | Complete |
+| BKLG-17 | Phase 2 | Complete |
 | ITEM-01 | Phase 3 | Pending |
 | ITEM-02 | Phase 3 | Pending |
 | ITEM-03 | Phase 4 | Pending |
@@ -210,7 +210,7 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | STORE-02 | Phase 1 | Complete |
 | STORE-03 | Phase 1 | Complete |
 | STORE-04 | Phase 4 | Pending |
-| STORE-05 | Phase 2 | Pending |
+| STORE-05 | Phase 2 | Complete |
 | UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 1 | Complete |
 | UI-03 | Phase 1 | Complete |

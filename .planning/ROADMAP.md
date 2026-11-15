@@ -15,7 +15,7 @@ The specs in `.specs/` are normative; the use cases are the acceptance criteria.
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Walking Skeleton** - Self-contained app that starts, resolves its Data Path, opens LiteDB and shows the styled DASHBOARD with navigation, including first-run and failure paths (completed 2026-11-11)
-- [ ] **Phase 2: Backlog Core** - Create, show, toggle, archive/delete and order ITEMs on the BACKLOG, with session-level undo/redo
+- [x] **Phase 2: Backlog Core** - Create, show, toggle, archive/delete and order ITEMs on the BACKLOG, with session-level undo/redo (completed 2026-11-15)
 - [ ] **Phase 3: ITEM Page Core** - Edit Title, Description, Priority, Deadline and Reminder in an unsaved draft with Save, Close and page-level undo/redo
 - [ ] **Phase 4: Rich Contents, TAGs & Filter** - Rich-text Contents with embedded links, colored TAGs (ITEM PAGE and SETTINGS PAGE) and the fuzzy text/#tag BACKLOG filter
 - [ ] **Phase 5: LINKs & Windows Integration** - Manual and drag-and-drop LINKs (Explorer, Outlook), managed `.eml`/`.docx` files and one-click opening of every target
@@ -61,7 +61,7 @@ Foundation laid here without owning a requirement (consumed by later phases): th
   3. The USER clicks the Archive/Delete control and gets a three-choice dialog (Archive, Delete, Cancel): Archive removes the ITEM from the BACKLOG with ArchivedDate set and without re-sorting the others; Delete permanently removes an ITEM that has no managed files with no further confirmation; Cancel changes nothing; nothing is ever deleted without that explicit choice.
   4. The USER presses "Default order" to reorder (SCHEDULED first, then expired Deadline, expired Reminder, higher Priority, ties keep their current order) and drags a card by its grip handle to a new position; both results survive an app restart.
   5. The USER undoes and redoes create, status toggle, archive, default ordering and each manual move with `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z` or the circular buttons (disabled when there is nothing to undo or redo); at least 20 steps are kept, a Delete empties the history, the history is gone after closing the app, and a failed persist during Undo or Redo shows an error and leaves data and history as before.
-**Plans**: 15/15 plans executed (02-01..02-07 original, 02-08..02-15 gap-closure plans from UAT, code review and the end-of-phase visual check; all done)
+**Plans**: 15/15 plans complete (02-01..02-07 original, 02-08..02-15 gap-closure plans from UAT, code review and the end-of-phase visual check; all done)
 - [x] 02-01-PLAN.md
 - [x] 02-02-PLAN.md
 - [x] 02-03-PLAN.md
@@ -157,7 +157,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
-| 2. Backlog Core | 15/15 | In Progress | - |
+| 2. Backlog Core | 15/15 | Complete    | 2026-11-15 |
 | 3. ITEM Page Core | 0/TBD | Not started | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
