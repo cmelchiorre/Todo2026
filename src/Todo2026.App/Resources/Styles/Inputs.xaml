@@ -19,7 +19,8 @@
           <Border x:Name="Root"
                   Background="{TemplateBinding Background}"
                   CornerRadius="{StaticResource Radius.Card}"
-                  BorderThickness="{StaticResource Border.None}">
+                  BorderThickness="{StaticResource Border.Focus}"
+                  BorderBrush="{x:Static Brushes.Transparent}">
             <Grid>
               <ScrollViewer x:Name="PART_ContentHost"
                             Padding="{TemplateBinding Padding}"
@@ -40,7 +41,6 @@
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-              <Setter TargetName="Root" Property="BorderThickness" Value="{StaticResource Border.Focus}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
