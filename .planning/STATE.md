@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 
 Phase: 02 (Backlog Core) — EXECUTING
 Plan: 1 of 7
-Status: Executing Phase 02
+Status: Gap plans 02-08..02-14 checked (pass 3 PASSED), ready to execute --gaps-only
 Last activity: 2026-11-12 — Phase 02 execution started
 
 Progress: [██░░░░░░░░] 17%
@@ -95,13 +95,13 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-15
-Stopped at: Spec diff confirmed and committed (2d1e5ce: system-use-cases 1.52, ui-ux-specs 1.15, entity-model 1.4, architectural-decisions 1.13). Gap plans 02-08..02-14 written; plan-checker pass 2 had 0 blockers, pass-2 revision (3 warnings) applied but NOT yet re-checked. Phase 2 NOT complete.
+Stopped at: Plan checker pass 3 PASSED; decisions (a)-(d) recorded. Earlier: spec diff confirmed and committed (2d1e5ce: system-use-cases 1.52, ui-ux-specs 1.15, entity-model 1.4, architectural-decisions 1.13). Gap plans 02-08..02-14 written; plan-checker pass 2 had 0 blockers, pass-2 revision (3 warnings) applied but NOT yet re-checked. Phase 2 NOT complete.
 Resume file: .planning/phases/02-backlog-core/02-08-PLAN.md .. 02-14-PLAN.md
 
 Session 2026-11-15: decisions (a)-(d) confirmed and recorded (c7b7aff: system-use-cases 1.53, ui-ux-specs 1.16); IN-02 and IN-05 set to deferred; plans 02-12 and 02-13 marked the two resolved items.
 
 Next steps, in order:
-1. Re-run the plan checker (pass 3) on 02-08..02-14 (workflow plan-phase step 10: probes `check verify-command-paths 2` and `check verify-failure-directions 2`, then gsd-plan-checker). If it passes: step 13 gates, `state.planned-phase`, `roadmap.annotate-dependencies 2`, commit "docs(02): create gap-closure plans". Max revision iterations left: 1.
+1. DONE 2026-11-15: plan checker pass 3 PASSED (0 blockers). NOTE: do not run `state.planned-phase` / `roadmap.annotate-dependencies` for Phase 2: they miscount (21 plans, 14 done) and annotate ROADMAP with 7 waves over the executed plans; reverted.
 2. /gsd-execute-phase 2 --gaps-only (waves: 02-08/09/10, then 02-11/12, then 02-13, then 02-14). 02-14 (smoke scenarios) is droppable and needs the USER to run verify.ps1, publish.ps1 and smoke-phase1.ps1 -Scenario All with hands off keyboard and mouse for about 5 minutes. After execution, propose spec diffs for the confirmation texts (ui-ux-specs §2.1) and the "runs only if the named step is still next" sentence. Then retest UAT test 2 (type a Title first), run /gsd-secure-phase 02, complete the phase.
 3. Carried forward: Phase 3 Save must empty both histories (ROADMAP convention); Phase 4 wires the TAG cases of the confirmation; 100/150/200 % scaling check of BACKLOG and ARCHIVE left to UAT.
 
