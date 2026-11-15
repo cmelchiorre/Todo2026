@@ -595,6 +595,13 @@ using System;
 using System.Runtime.InteropServices;
 public static class NativeInput {
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -633,7 +640,13 @@ function Set-Foreground {
     $deadline = (Get-Date).AddSeconds(5)
     while ((Get-Date) -lt $deadline) {
         $front = [NativeInput]::GetForegroundWindow()
-        if ($front -eq $handle) { return }
+        if ($front -eq $handle) {
+            # Always-on-top for the life of the scenario (the process is closed at its end): a terminal or overlay that is
+            # itself topmost, or that overlaps the window on another monitor, can no longer cover a real mouse click.
+            # HWND_TOPMOST = -1; SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE = 0x0001 | 0x0002 | 0x0010.
+            [void][NativeInput]::SetWindowPos($handle, [IntPtr]::new(-1), 0, 0, 0, 0, 0x0013)
+            return
+        }
         # The foreground lock refuses SetForegroundWindow from a background process; sharing the input queue of the
         # window that holds the foreground lifts it without sending any key.
         $frontProcessId = [uint32]0
@@ -699,13 +712,50 @@ function Assert-PointInWindow {
     }
 }
 
+function Get-WindowDescription {
+    # 'title' [class] of a top-level window, for failure messages.
+    param([IntPtr]$Handle)
+    if ($Handle -eq [IntPtr]::Zero) { return '<no window>' }
+    $title = New-Object System.Text.StringBuilder 256
+    $class = New-Object System.Text.StringBuilder 256
+    [void][NativeInput]::GetWindowText($Handle, $title, 256)
+    [void][NativeInput]::GetClassName($Handle, $class, 256)
+    return "'$($title.ToString())' [$($class.ToString())]"
+}
+
+function Assert-PointReachable {
+    # The Todo2026 window must be the topmost window at the point: a real click would otherwise land on whatever covers it.
+    param($Process, [int]$X, [int]$Y)
+    $point = New-Object NativeInput+POINT
+    $point.X = $X
+    $point.Y = $Y
+    $hit = [NativeInput]::WindowFromPoint($point)
+    $root = if ($hit -eq [IntPtr]::Zero) { [IntPtr]::Zero } else { [NativeInput]::GetAncestor($hit, 2) }
+    if ($root -ne $Process.MainWindowHandle) {
+        throw "real input refused: another window covers the point ($X, $Y): $(Get-WindowDescription -Handle $root)"
+    }
+}
+
+function Move-Cursor {
+    # Places the cursor and reads it back: a point that is outside every monitor (or in the gap between two of them)
+    # is clamped by Windows, and the click would land somewhere else.
+    param([int]$X, [int]$Y)
+    [void][NativeInput]::SetCursorPos($X, $Y)
+    $actual = New-Object NativeInput+POINT
+    [void][NativeInput]::GetCursorPos([ref]$actual)
+    if ([math]::Abs($actual.X - $X) -gt 2 -or [math]::Abs($actual.Y - $Y) -gt 2) {
+        throw "real input refused: the cursor could not be placed at ($X, $Y), it is at ($($actual.X), $($actual.Y)) (point outside every monitor?)"
+    }
+}
+
 function Invoke-MouseClick {
     # One real left click on the centre of an element.
     param($Process, $Element)
     Assert-Foreground -Process $Process
     $point = Get-ScreenCenter -Element $Element
     Assert-PointInWindow -Process $Process -X $point.X -Y $point.Y
-    [void][NativeInput]::SetCursorPos($point.X, $point.Y)
+    Assert-PointReachable -Process $Process -X $point.X -Y $point.Y
+    Move-Cursor -X $point.X -Y $point.Y
     Start-Sleep -Milliseconds 100
     Assert-Foreground -Process $Process
     [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
@@ -723,7 +773,8 @@ function Invoke-MouseDrag {
     $start = Get-ScreenCenter -Element $From
     Assert-PointInWindow -Process $Process -X $start.X -Y $start.Y
     Assert-PointInWindow -Process $Process -X $ToX -Y $ToY
-    [void][NativeInput]::SetCursorPos($start.X, $start.Y)
+    Assert-PointReachable -Process $Process -X $start.X -Y $start.Y
+    Move-Cursor -X $start.X -Y $start.Y
     Start-Sleep -Milliseconds 150
     Assert-Foreground -Process $Process
     [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
