@@ -616,6 +616,41 @@ public sealed class BacklogPageViewModelTests
         CollectionAssert.AreEqual(ExpectedFailedTitles, viewModel.Items.Select(card => card.Title).ToArray());
     }
 
+    // A page over `fixture`'s service and history but reading through `other`'s repository: once `other`'s database is
+    // disposed the page can still write (through the fixture) but its list refresh throws.
+    private static BacklogPageViewModel PageWithFailingReads(BacklogFixture fixture, BacklogFixture other) =>
+        new(fixture.Service, other.Backlog, fixture.Dialogs, fixture.Navigator, fixture.SessionHistory, fixture.Notifications);
+
+    private static void AssertPlainNotice(Todo2026.App.Services.Notification notice)
+    {
+        foreach (var forbidden in new[] { "Exception", "   at " })
+        {
+            Assert.IsFalse(notice.Detail.Contains(forbidden, StringComparison.Ordinal), $"'{forbidden}' in: {notice.Detail}");
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailingRefreshAfterACommittedUndo_ShowsTheRefreshNotice_NotUndoFailed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var other = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        _ = PageWithFailingReads(fixture, other);
+        other.Database.Dispose();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The list could not be refreshed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Your data is unchanged", StringComparison.Ordinal), notice.Detail);
+        AssertPlainNotice(notice);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount, "the committed step moved to the other stack");
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void MoveItemCommand_MovesTheExistingCard()
     {
