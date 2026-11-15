@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -16,8 +17,12 @@ namespace Todo2026.App.Views.Reorder;
 //
 // While the drag lasts (D-13) it dims the source card, draws a translucent copy and an accent insertion line on the
 // scroller's adorner layer, shows the move cursor and scrolls the list near its top and bottom edges. A drag ends in one
-// place, EndDrag, whatever ends it: a drop, a cancel, Esc, a lost mouse capture or the page unloading. EndDrag removes
-// every piece of that feedback, so nothing is ever left dimmed, overridden or ticking.
+// place, EndDrag, whatever ends it: a drop, a cancel, Esc, a lost mouse capture, the page unloading or a change of the
+// card list (an Undo, a Redo, a refresh that adds, removes or moves a card). A list change ends the drag without moving
+// anything, and the drop reads the dragged card's position from its id at that moment, never from the start of the drag.
+// EndDrag removes every piece of that feedback, so nothing is ever left dimmed, overridden or ticking. That holds also
+// when building or moving the feedback throws: the drag exists before any state is applied, each piece is recorded on it
+// as it is applied, and a failure at the start, on a pointer move or in a timer tick ends the drag through EndDrag.
 public sealed class CardReorderController
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(16);
@@ -33,6 +38,7 @@ public sealed class CardReorderController
     private readonly RoutedEventHandler _unloaded;
     private readonly KeyEventHandler _keyDown;
     private readonly EventHandler _tick;
+    private readonly NotifyCollectionChangedEventHandler _listChanged;
 
     private Drag? _drag;
 
@@ -50,6 +56,7 @@ public sealed class CardReorderController
         _unloaded = OnUnloaded;
         _keyDown = OnPreviewKeyDown;
         _tick = OnTick;
+        _listChanged = OnListChanged;
         _list.AddHandler(Thumb.DragStartedEvent, _started);
         _list.AddHandler(Thumb.DragDeltaEvent, _delta);
         _list.AddHandler(Thumb.DragCompletedEvent, _completed);
@@ -83,13 +90,43 @@ public sealed class CardReorderController
         }
 
         EndDrag();
-        _drag = BeginDrag(card.Id, sourceIndex, thumb);
-        UpdateFeedback();
+
+        // The drag is assigned before any state is applied, so EndDrag can undo exactly what was applied when a later step throws.
+        var drag = new Drag(card.Id, thumb, Mouse.OverrideCursor);
+        _drag = drag;
+        try
+        {
+            ApplyDragState(drag, sourceIndex);
+            UpdateFeedback();
+        }
+        catch
+        {
+            CancelActiveDrag();
+            throw;
+        }
     }
 
-    private void OnDragDelta(object sender, DragDeltaEventArgs e) => UpdateFeedback();
+    // The card list changed while a card is dragged (an Undo or Redo, a refresh): the drag ends without moving anything.
+    private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e) => CancelActiveDrag();
 
-    private void OnTick(object? sender, EventArgs e) => UpdateFeedback();
+    private void OnDragDelta(object sender, DragDeltaEventArgs e) => UpdateFeedbackOrCancel();
+
+    private void OnTick(object? sender, EventArgs e) => UpdateFeedbackOrCancel();
+
+    // A failure while moving the feedback ends the drag through the single cleanup and then surfaces. EndDrag stops the
+    // timer, so a failing tick is raised once and never again.
+    private void UpdateFeedbackOrCancel()
+    {
+        try
+        {
+            UpdateFeedback();
+        }
+        catch
+        {
+            CancelActiveDrag();
+            throw;
+        }
+    }
 
     private void OnDragCompleted(object sender, DragCompletedEventArgs e)
     {
@@ -100,9 +137,11 @@ public sealed class CardReorderController
             return;
         }
 
-        var target = e.Canceled ? null : TargetIndex(drag.SourceIndex);
+        // Where the card is now, read from its id: no move when it is no longer listed, and a no-op drop compares with it.
+        var source = e.Canceled ? -1 : IndexOfCard(drag.CardId);
+        var target = source < 0 ? null : TargetIndex(source);
         EndDrag();
-        if (target is { } index && index != drag.SourceIndex)
+        if (target is { } index && index != source)
         {
             _onMove(drag.CardId, index);
         }
@@ -110,17 +149,29 @@ public sealed class CardReorderController
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => EndDrag();
 
-    // Esc cancels the drag with no change and no history step: the feedback goes at once, the key is consumed, and the
-    // Thumb is told to drop its capture. The DragCompleted(cancelled) it then raises finds no drag and is ignored.
+    // Esc cancels the drag with no change and no history step; the key is consumed.
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _drag is not { } drag)
+        if (e.Key != Key.Escape || _drag is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        CancelActiveDrag();
+    }
+
+    // Ends the running drag without moving anything: the feedback goes at once, then the Thumb is told to drop its capture.
+    // The DragCompleted(cancelled) it then raises finds no drag and is ignored.
+    private void CancelActiveDrag()
+    {
+        var drag = _drag;
+        if (drag is null)
         {
             return;
         }
 
         EndDrag();
-        e.Handled = true;
         drag.Thumb.CancelDrag();
         if (drag.Thumb.IsMouseCaptured)
         {
@@ -128,10 +179,19 @@ public sealed class CardReorderController
         }
     }
 
-    private Drag BeginDrag(Guid cardId, int sourceIndex, Thumb thumb)
+    // Applies the drag's global state one piece at a time and records each piece on the drag as it is applied, so EndDrag
+    // takes away exactly what is in place, however far this got before something threw.
+    private void ApplyDragState(Drag drag, int sourceIndex)
     {
-        var drag = new Drag(cardId, sourceIndex, thumb, Mouse.OverrideCursor);
         Mouse.OverrideCursor = Cursors.SizeAll;
+        drag.CursorOverridden = true;
+
+        // The list is watched for the whole drag: any change of it ends the drag (OnListChanged).
+        if (_list.Items is INotifyCollectionChanged items)
+        {
+            drag.Items = items;
+            items.CollectionChanged += _listChanged;
+        }
 
         var container = _list.ItemContainerGenerator.ContainerFromIndex(sourceIndex) as FrameworkElement;
         var card = container is null ? null : CardOf(container);
@@ -161,10 +221,10 @@ public sealed class CardReorderController
         }
 
         // The timer covers a still mouse: DragDelta is not raised while the pointer rests in a scroll band.
-        drag.Timer = new DispatcherTimer(DispatcherPriority.Input, _list.Dispatcher) { Interval = TickInterval };
-        drag.Timer.Tick += _tick;
-        drag.Timer.Start();
-        return drag;
+        var timer = new DispatcherTimer(DispatcherPriority.Input, _list.Dispatcher) { Interval = TickInterval };
+        drag.Timer = timer;
+        timer.Tick += _tick;
+        timer.Start();
     }
 
     // The single exit of every drag.
@@ -175,6 +235,12 @@ public sealed class CardReorderController
         if (drag is null)
         {
             return;
+        }
+
+        // The list subscription goes first: EndDrag runs before _onMove, so the controller's own move never cancels anything.
+        if (drag.Items is not null)
+        {
+            drag.Items.CollectionChanged -= _listChanged;
         }
 
         if (drag.Timer is { } timer)
@@ -193,7 +259,11 @@ public sealed class CardReorderController
             drag.Container.Opacity = drag.ContainerOpacity;
         }
 
-        Mouse.OverrideCursor = drag.PreviousCursor;
+        if (drag.CursorOverridden)
+        {
+            Mouse.OverrideCursor = drag.PreviousCursor;
+        }
+
         if (drag.Window is not null)
         {
             drag.Window.PreviewKeyDown -= _keyDown;
@@ -210,9 +280,10 @@ public sealed class CardReorderController
 
         var pointerY = _pointer().Y;
         var cards = CardRectangles();
-        if (cards.Count > 0 && drag.Adorner is not null)
+        var sourceIndex = IndexOfCard(drag.CardId);
+        if (cards.Count > 0 && sourceIndex >= 0 && drag.Adorner is not null)
         {
-            var (slot, _) = InsertionSlot.Compute(cards, pointerY, drag.SourceIndex);
+            var (slot, _) = InsertionSlot.Compute(cards, pointerY, sourceIndex);
             drag.Adorner.Update(pointerY - drag.GrabOffset, InsertionSlot.LineY(cards, slot, GapBetween(cards)));
         }
 
@@ -237,6 +308,20 @@ public sealed class CardReorderController
         }
 
         return InsertionSlot.Compute(cards, _pointer().Y, sourceIndex).TargetIndex;
+    }
+
+    // The current position of a card in the list, found from its id; -1 when it is not listed.
+    private int IndexOfCard(Guid id)
+    {
+        for (var i = 0; i < _list.Items.Count; i++)
+        {
+            if (_list.Items[i] is BacklogCardViewModel card && card.Id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     // Top and height of every card in the scroller's coordinates (the scroll offset is included by TranslatePoint).
@@ -268,15 +353,17 @@ public sealed class CardReorderController
         cards.Count > 1 ? Math.Max(0, cards[1].Top - (cards[0].Top + cards[0].Height)) : 0;
 
     // Everything one drag has put in place and must take away again.
-    private sealed class Drag(Guid cardId, int sourceIndex, Thumb thumb, Cursor? previousCursor)
+    private sealed class Drag(Guid cardId, Thumb thumb, Cursor? previousCursor)
     {
         public Guid CardId { get; } = cardId;
 
-        public int SourceIndex { get; } = sourceIndex;
+        public INotifyCollectionChanged? Items { get; set; }
 
         public Thumb Thumb { get; } = thumb;
 
         public Cursor? PreviousCursor { get; } = previousCursor;
+
+        public bool CursorOverridden { get; set; }
 
         public FrameworkElement? Container { get; set; }
 

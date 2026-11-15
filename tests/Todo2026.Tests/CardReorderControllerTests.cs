@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.App.Views.Reorder;
 using Todo2026.Tests.Support;
@@ -389,6 +390,300 @@ public sealed class CardReorderControllerTests
         });
     }
 
+    // Review WR-03: an Undo during a drag changes the list under it; the drag ends at once and nothing is moved, so a drop
+    // can never be placed according to an earlier state of the list.
+    [TestMethod, TestCategory("Wpf")]
+    public void UndoDuringADrag_EndsTheDragWithoutMoving()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        fixture.Service.MoveItem(seeded[2].Id, 0);
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+                Assert.IsTrue(rig.Controller.IsDragging);
+
+                Assert.IsTrue(fixture.History.Undo());
+
+                AssertDragEnded(rig);
+                rig.Complete();
+
+                Assert.AreEqual(0, rig.Moves.Count, "no move is reported");
+                CollectionAssert.AreEqual(
+                    new[] { seeded[0].Id, seeded[1].Id, seeded[2].Id },
+                    fixture.Backlog.GetCurrentOrdering().ToArray());
+                Assert.AreEqual(1, fixture.History.RedoCount);
+                Assert.AreEqual(0, fixture.History.UndoCount);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ListChangeDuringADrag_EndsTheDragWithoutMoving()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+
+                var added = fixture.Service.Create("four", "");
+                page.Refresh();
+
+                AssertDragEnded(rig);
+                rig.Complete();
+
+                Assert.AreEqual(0, rig.Moves.Count, "no move is reported");
+                CollectionAssert.AreEqual(
+                    new[] { added.Id, seeded[0].Id, seeded[1].Id, seeded[2].Id },
+                    fixture.Backlog.GetCurrentOrdering().ToArray());
+                Assert.AreEqual(1, fixture.History.UndoCount, "only the creation is a step");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void AnUnchangedRefreshDuringADrag_KeepsTheDrag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+
+                page.Refresh();
+
+                Assert.IsTrue(rig.Controller.IsDragging, "a refresh that changes no card does not end the drag");
+
+                rig.Complete();
+
+                CollectionAssert.AreEqual(
+                    new[] { seeded[1].Id, seeded[2].Id, seeded[0].Id },
+                    fixture.Backlog.GetCurrentOrdering().ToArray());
+                Assert.AreEqual(1, fixture.History.UndoCount, "one step");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    // Review WR-03: a drop that completes while a dialog is open writes nothing and adds no history step.
+    [TestMethod, TestCategory("Wpf")]
+    public void DropWhileADialogIsOpen_MovesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+
+                _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+                rig.Complete();
+
+                Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing was written behind the dialog");
+                Assert.AreEqual(0, fixture.History.UndoCount, "no history step");
+                Assert.AreEqual(0, fixture.Notifications.Items.Count, "no notice");
+
+                fixture.Dialogs.Current!.CancelCommand.Execute(null);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    // Review WR-04: whatever fails while a drag starts, builds its feedback or ticks, the single cleanup runs.
+    [TestMethod, TestCategory("Wpf")]
+    public void FailureWhileStartingADrag_LeavesNothingBehind()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+                rig.FailFromRead = 1;
+
+                Assert.ThrowsExactly<InvalidOperationException>(() => rig.Start(0));
+
+                AssertDragEnded(rig);
+                AssertNoTimerRuns(rig);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void FailureInTheFirstFeedback_EndsTheDrag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+                rig.FailFromRead = 2;
+
+                Assert.ThrowsExactly<InvalidOperationException>(() => rig.Start(0));
+
+                AssertDragEnded(rig);
+                AssertNoTimerRuns(rig);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void FailureInATimerTick_EndsTheDragOnce()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+                rig.Start(0);
+                Assert.IsTrue(rig.Controller.IsDragging);
+
+                rig.FailFromRead = rig.Reads + 1;
+
+                // The tick's exception comes out of the dispatcher loop: the first one is expected.
+                var first = PumpUntilFailure(2000);
+                Assert.IsNotNull(first, "the failing tick surfaced");
+                Assert.IsInstanceOfType<InvalidOperationException>(first);
+
+                Assert.IsNull(PumpUntilFailure(200), "the failure surfaces only once");
+                AssertDragEnded(rig);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    // The auto-scroll timer is stopped: nothing runs, so the (still failing) scripted pointer is never read again and nothing is raised.
+    private static void AssertNoTimerRuns(Rig rig)
+    {
+        var reads = rig.Reads;
+        Assert.IsNull(PumpUntilFailure(100), "no timer raises anything");
+        Assert.AreEqual(reads, rig.Reads, "no timer reads the pointer");
+    }
+
+    // Pumps the dispatcher for at most the given time; returns the first exception that comes out of it, or null.
+    private static Exception? PumpUntilFailure(int milliseconds)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(milliseconds);
+        while (DateTime.UtcNow < until)
+        {
+            try
+            {
+                WpfTestHost.DoEvents();
+            }
+            catch (Exception ex)
+            {
+                return ex;
+            }
+
+            Thread.Sleep(15);
+        }
+
+        return null;
+    }
+
+    // The drag is over and has left nothing behind: no dimming, no copy, no move cursor.
+    private static void AssertDragEnded(Rig rig)
+    {
+        Assert.IsFalse(rig.Controller.IsDragging, "the drag has ended");
+        for (var i = 0; i < rig.List.Items.Count; i++)
+        {
+            Assert.AreEqual(1.0, rig.Container(i).Opacity, $"container {i} is not dimmed");
+        }
+
+        Assert.AreEqual(0, rig.Adorners().OfType<DragAdorner>().Count(), "no copy on the adorner layer");
+        Assert.IsNull(Mouse.OverrideCursor, "no move cursor");
+    }
+
     // Lets the dispatcher run timers for about the given time.
     private static void Pump(int milliseconds)
     {
@@ -420,6 +715,12 @@ public sealed class CardReorderControllerTests
 
         public Point Pointer { get; set; }
 
+        // The number of times the controller has read the pointer, and the read (counted from 1) from which the scripted
+        // pointer throws; null, the default, never throws.
+        public int Reads { get; private set; }
+
+        public int? FailFromRead { get; set; }
+
         public List<(Guid Id, int Target)> Moves { get; } = [];
 
         public CardReorderController Controller { get; private set; } = null!;
@@ -436,8 +737,19 @@ public sealed class CardReorderControllerTests
                     rig.Moves.Add((id, target));
                     page.MoveItemCommand.Execute(new MoveRequest(id, target));
                 },
-                () => rig.Pointer);
+                rig.ReadPointer);
             return rig;
+        }
+
+        private Point ReadPointer()
+        {
+            Reads++;
+            if (FailFromRead is { } from && Reads >= from)
+            {
+                throw new InvalidOperationException("scripted pointer failure");
+            }
+
+            return Pointer;
         }
 
         public FrameworkElement Container(int index) =>
