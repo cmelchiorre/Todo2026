@@ -100,7 +100,7 @@
       </ItemsControl>
 
       <Border x:Name="PagePanel" Grid.Row="1" Style="{StaticResource Style.ContentPanel}">
-        <ContentControl Content="{Binding ActivePage}" />
+        <ContentControl Content="{Binding ActivePage}" Focusable="False" />
       </Border>
     </Grid>
 

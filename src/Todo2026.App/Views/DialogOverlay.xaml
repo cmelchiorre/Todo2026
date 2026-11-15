@@ -20,7 +20,7 @@
     <!-- Modal (D-08): Tab, Ctrl+Tab and the arrow keys cycle inside the panel. A click on the scrim does nothing (P2-04). -->
     <Border Style="{StaticResource Style.Dialog.Panel}"
             KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
-      <ContentControl Content="{Binding Current}" />
+      <ContentControl Content="{Binding Current}" Focusable="False" />
     </Border>
   </Grid>
 </UserControl>

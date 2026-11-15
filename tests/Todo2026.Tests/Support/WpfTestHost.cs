@@ -66,6 +66,15 @@ internal static class WpfTestHost
         Dispatcher.PushFrame(frame);
     }
 
+    // Like DoEvents, but ends at ApplicationIdle: also runs what is queued at ContextIdle. Needed by tests that wait for
+    // the dialog focus restore, which is deliberately scheduled after every Normal and Background operation. Call from inside Run.
+    public static void DoIdle()
+    {
+        var frame = new DispatcherFrame();
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+        Dispatcher.PushFrame(frame);
+    }
+
     public static T Find<T>(DependencyObject root, string automationId) where T : DependencyObject =>
         TryFind(root, automationId, visibleOnly: false) as T
         ?? throw new InvalidOperationException($"No {typeof(T).Name} with automation id '{automationId}' in the visual tree.");
