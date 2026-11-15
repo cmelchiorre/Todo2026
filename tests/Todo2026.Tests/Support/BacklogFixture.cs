@@ -1,6 +1,7 @@
 using LiteDB;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
@@ -53,6 +54,23 @@ internal sealed class BacklogFixture : IDisposable
     public PageNavigator Navigator { get; }
 
     public NotificationCenter Notifications { get; }
+
+    // The open Undo/Redo confirmation, or null when no confirmation is open.
+    public ConfirmationDialogViewModel? ConfirmationDialog => Dialogs.Current as ConfirmationDialogViewModel;
+
+    // Answers the open confirmation: Confirm when true, Cancel otherwise. Fails when none is open.
+    public void AnswerConfirmation(bool confirm)
+    {
+        var dialog = ConfirmationDialog ?? throw new AssertFailedException("No confirmation dialog is open.");
+        if (confirm)
+        {
+            dialog.ConfirmCommand.Execute(null);
+        }
+        else
+        {
+            dialog.CancelCommand.Execute(null);
+        }
+    }
 
     // A fresh store in its own temp folder; the fixture owns and disposes both.
     public static BacklogFixture Create(DateOnly today)

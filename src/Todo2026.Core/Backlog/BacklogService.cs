@@ -39,7 +39,8 @@ public sealed class BacklogService(
         });
 
         // Pushed only after the commit succeeded: a failed write leaves the history untouched.
-        Record("Create " + Quote(title), before, after, item.Id);
+        // Its Undo removes the ITEM, so Undo asks the USER first (Undo Last Change flow 1b(b)).
+        Record("Create " + Quote(title), before, after, item.Id, new RemovedEntity(RemovedEntityKind.Item, Shorten(title)));
         return item;
     }
 
@@ -251,13 +252,12 @@ public sealed class BacklogService(
         }
     }
 
-    private void Record(string description, BacklogSnapshot before, BacklogSnapshot after, Guid? itemId) =>
-        history.Push(new HistoryStep(description, () => Restore(before, after), () => Restore(after, before), itemId));
+    private void Record(string description, BacklogSnapshot before, BacklogSnapshot after, Guid? itemId, RemovedEntity? undoRemoves = null) =>
+        history.Push(new HistoryStep(description, () => Restore(before, after), () => Restore(after, before), itemId) { UndoRemoves = undoRemoves });
 
-    // 'Title' for step descriptions; a Title longer than 40 characters is cut to 39 plus an ellipsis (P2-07).
-    private static string Quote(string title)
-    {
-        var shown = title.Length > TitleLimit ? title[..(TitleLimit - 1)] + "…" : title;
-        return "'" + shown + "'";
-    }
+    // 'Title' for step descriptions.
+    private static string Quote(string title) => "'" + Shorten(title) + "'";
+
+    // A Title longer than 40 characters is cut to 39 plus an ellipsis (P2-07).
+    private static string Shorten(string title) => title.Length > TitleLimit ? title[..(TitleLimit - 1)] + "…" : title;
 }

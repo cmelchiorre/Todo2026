@@ -175,6 +175,7 @@ public sealed class BacklogPageViewModelTests
         var createdId = viewModel.Items[0].Id;
 
         viewModel.History.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
         CollectionAssert.AreEqual(ExistingOnly, viewModel.Items.Select(card => card.Title).ToArray());
         Assert.IsNull(fixture.Items.FindById(createdId));
 
@@ -213,6 +214,7 @@ public sealed class BacklogPageViewModelTests
         viewModel.RevealRequested += (_, id) => revealed.Add(id);
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
 
         Assert.AreEqual(0, revealed.Count, "the removed card is not listed, so nothing is revealed");
         Assert.AreEqual(0, viewModel.Items.Count);
@@ -246,6 +248,7 @@ public sealed class BacklogPageViewModelTests
 
         viewModel.Dispose();
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
 
         Assert.AreEqual(1, viewModel.Items.Count, "a disposed page is not refreshed");
         Assert.AreEqual(0, other.Items.Count, "a live page is refreshed");

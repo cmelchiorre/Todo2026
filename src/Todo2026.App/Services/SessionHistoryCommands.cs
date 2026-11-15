@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.History;
 using Todo2026.Core.Storage;
 
@@ -20,8 +21,8 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         _dialogs = dialogs;
         _notifications = notifications;
 
-        UndoCommand = new RelayCommand(ExecuteUndo, () => IsAvailable && !_dialogs.IsOpen && _history.CanUndo);
-        RedoCommand = new RelayCommand(ExecuteRedo, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo);
+        UndoCommand = new AsyncRelayCommand(ExecuteUndoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanUndo);
+        RedoCommand = new AsyncRelayCommand(ExecuteRedoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo);
 
         _history.Changed += (_, _) =>
         {
@@ -81,8 +82,21 @@ public sealed partial class SessionHistoryCommands : ObservableObject
 
     // A failed restore rolled back in one transaction and ChangeHistory has not moved the step, so data and history are
     // as before: one calm notice says so, and the USER can retry the same step. Success shows nothing (D-17, APP-08).
-    private void ExecuteUndo()
+    private async Task ExecuteUndoAsync()
     {
+        if (_history.NextUndo is not { } step)
+        {
+            return;
+        }
+
+        // The confirmation is awaited before the history runs, so no store transaction ever spans an await. The active
+        // page arrives with plan 02-13: until then only the removal clause of the rule can fire.
+        if (HistoryConfirmation.IsRequired(step, isUndo: true, activePage: null)
+            && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Undo?", ConfirmationMessage(step, isUndo: true), "Undo")))
+        {
+            return;
+        }
+
         try
         {
             _history.Undo();
@@ -93,8 +107,29 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         }
     }
 
-    private void ExecuteRedo()
+    // Undo "Create 'Pay rent'"? The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.
+    private static string ConfirmationMessage(HistoryStep step, bool isUndo)
     {
+        var verb = isUndo ? "Undo" : "Redo";
+        var otherVerb = isUndo ? "Redo" : "Undo";
+        var removed = (isUndo ? step.UndoRemoves : step.RedoRemoves)!;
+        var kind = removed.Kind == RemovedEntityKind.Tag ? "TAG" : "ITEM";
+        return $"{verb} \"{step.Description}\"? The {kind} '{removed.Name}' will be removed. {otherVerb} can bring it back until your next change.";
+    }
+
+    private async Task ExecuteRedoAsync()
+    {
+        if (_history.NextRedo is not { } step)
+        {
+            return;
+        }
+
+        if (HistoryConfirmation.IsRequired(step, isUndo: false, activePage: null)
+            && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Redo?", ConfirmationMessage(step, isUndo: false), "Redo")))
+        {
+            return;
+        }
+
         try
         {
             _history.Redo();

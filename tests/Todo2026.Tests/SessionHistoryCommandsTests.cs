@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
@@ -36,6 +37,7 @@ public sealed class SessionHistoryCommandsTests
         Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
         Assert.IsNull(fixture.Items.FindById(created.Id));
         Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null));
         Assert.IsTrue(fixture.SessionHistory.RedoCommand.CanExecute(null));
@@ -43,6 +45,216 @@ public sealed class SessionHistoryCommandsTests
         fixture.SessionHistory.RedoCommand.Execute(null);
         Assert.IsNotNull(fixture.Items.FindById(created.Id));
         CollectionAssert.AreEqual(UndoThenRedoDirections, applied);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_AsksFirst_AndCancelChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "the Undo of a Create asks first");
+        Assert.AreEqual("Undo?", dialog.Heading);
+        Assert.AreEqual("Undo", dialog.ConfirmLabel);
+        Assert.AreEqual(
+            "Undo \"Create 'Pay rent'\"? The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.",
+            dialog.Message);
+        Assert.IsNotNull(fixture.Items.FindById(created.Id), "nothing changed while the dialog is open");
+
+        fixture.AnswerConfirmation(false);
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.IsNotNull(fixture.Items.FindById(created.Id));
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfCreate_Confirmed_RemovesTheItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        Assert.IsNull(fixture.Items.FindById(created.Id));
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfACreateTag_AsksAndNamesTheTag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var undone = 0;
+        fixture.History.Push(new HistoryStep("Create TAG 'work'", () => undone++, () => { })
+        {
+            OriginPage = SessionPage.Settings,
+            UndoRemoves = new RemovedEntity(RemovedEntityKind.Tag, "work"),
+        });
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(
+            "Undo \"Create TAG 'work'\"? The TAG 'work' will be removed. Redo can bring it back until your next change.",
+            fixture.ConfirmationDialog!.Message);
+        Assert.AreEqual(0, undone, "nothing ran before the confirmation");
+
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(1, undone);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RedoOfADeleteTag_AsksAndNamesTheTag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var redone = 0;
+        PushUndoneDeleteTag(fixture, () => redone++);
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "the Redo of a Delete TAG asks first");
+        Assert.AreEqual("Redo?", dialog.Heading);
+        Assert.AreEqual("Redo", dialog.ConfirmLabel);
+        Assert.AreEqual(
+            "Redo \"Delete TAG 'work'\"? The TAG 'work' will be removed. Undo can bring it back until your next change.",
+            dialog.Message);
+        Assert.AreEqual(0, redone, "nothing ran before the confirmation");
+
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(1, redone);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CancelOfARedo_LeavesStoreAndStacksUnchanged()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var redone = 0;
+        PushUndoneDeleteTag(fixture, () => redone++);
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+        fixture.AnswerConfirmation(false);
+
+        Assert.AreEqual(0, redone);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAnEditTag_DoesNotAsk()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var undone = 0;
+        fixture.History.Push(new HistoryStep("Edit TAG 'work'", () => undone++, () => { }) { OriginPage = SessionPage.Settings });
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "an Undo that removes nothing runs at once");
+        Assert.AreEqual(1, undone);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RedoOfACreate_DoesNotAsk()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "the Redo of a Create removes nothing");
+        Assert.IsNotNull(fixture.Items.FindById(created.Id));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedConfirmedUndo_ShowsUndoFailed_AndARetryAsksAgain()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var created = fixture.Service.Create("Pay rent", "");
+        fixture.Items.Delete(created.Id);
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("Undo failed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.IsNotNull(fixture.ConfirmationDialog, "a retry asks again (APP-08)");
+        fixture.AnswerConfirmation(false);
+    }
+
+    [STATestMethod, TestCategory("Wpf")]
+    public void ShortcutBindings_OpenTheSameConfirmation()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Service.Create("Pay rent", "");
+        // every Dashboard action needs an entry: the window-level bindings cover all of them
+        var entries = ActionRegistry.Dashboard
+            .Select(action => new NavigationEntry(action, "Icon.Backlog", "Nav." + action.Id, true, () => fixture.NewPage()))
+            .ToList();
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+            fixture.SessionHistory);
+        var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, dashboard.CommandsByActionId);
+        var ctrlZ = BindingFor(bindings, dashboard.SessionHistory.UndoCommand, Key.Z, ModifierKeys.Control);
+        var ctrlY = BindingFor(bindings, dashboard.SessionHistory.RedoCommand, Key.Y, ModifierKeys.Control);
+        var ctrlShiftZ = BindingFor(bindings, dashboard.SessionHistory.RedoCommand, Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
+
+        ctrlZ.Command.Execute(null);
+        Assert.AreEqual("Undo?", fixture.ConfirmationDialog?.Heading, "Ctrl+Z asks");
+        fixture.AnswerConfirmation(false);
+
+        PushUndoneDeleteTag(fixture, () => { });
+        ctrlY.Command.Execute(null);
+        Assert.AreEqual("Redo?", fixture.ConfirmationDialog?.Heading, "Ctrl+Y asks");
+        fixture.AnswerConfirmation(false);
+
+        ctrlShiftZ.Command.Execute(null);
+        Assert.AreEqual("Redo?", fixture.ConfirmationDialog?.Heading, "Ctrl+Shift+Z asks");
+        fixture.AnswerConfirmation(false);
+    }
+
+    private static KeyBinding BindingFor(IReadOnlyList<KeyBinding> bindings, ICommand command, Key key, ModifierKeys modifiers) =>
+        bindings.Single(binding => ReferenceEquals(binding.Command, command)
+            && ((KeyGesture)binding.Gesture).Key == key
+            && ((KeyGesture)binding.Gesture).Modifiers == modifiers);
+
+    // A synthetic "Delete TAG 'work'" step (real TAG steps arrive in Phase 4) that was undone, so Redo is next.
+    private static void PushUndoneDeleteTag(BacklogFixture fixture, Action redo)
+    {
+        fixture.History.Push(new HistoryStep("Delete TAG 'work'", () => { }, redo)
+        {
+            OriginPage = SessionPage.Settings,
+            RedoRemoves = new RemovedEntity(RemovedEntityKind.Tag, "work"),
+        });
+        fixture.History.Undo();
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -175,6 +387,7 @@ public sealed class SessionHistoryCommandsTests
         var storeBefore = fixture.StoreSnapshot();
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
 
         var notice = fixture.Notifications.Items.Single();
         Assert.AreEqual("Undo failed", notice.Title);
@@ -212,6 +425,7 @@ public sealed class SessionHistoryCommandsTests
         fixture.Service.Create("Pay rent", "");
 
         fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
         fixture.SessionHistory.RedoCommand.Execute(null);
 
         Assert.AreEqual(0, fixture.Notifications.Items.Count, "no toast on success (D-17)");
