@@ -34,36 +34,40 @@ public partial class DialogOverlay : UserControl
         if ((bool)e.NewValue)
         {
             // Keyboard focus when the window is active, logical focus otherwise (an inactive window has no keyboard focus).
-            _remembered = Keyboard.FocusedElement as UIElement
+            var focused = Keyboard.FocusedElement as UIElement
                 ?? (Window.GetWindow(this) is { } window ? FocusManager.GetFocusedElement(window) as UIElement : null);
+
+            // Only a real control that the USER can reach by Tab invoked the dialog; a shortcut pressed with nothing
+            // focused (or with the window itself focused) has no invoking element (ui-ux-specs §1.11).
+            _remembered = focused is Control control and not Window && control.Focusable && KeyboardNavigation.GetIsTabStop(control)
+                ? control
+                : null;
             return;
         }
 
         var target = _remembered;
         _remembered = null;
 
-        // Deferred: the page behind may still be replaced by the dialog's own continuation (Create opens the ITEM PAGE),
-        // and a command bound to the invoker is re-enabled only after that continuation ran.
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => RestoreFocus(target, hopsLeft: 3));
+        // One restore, deferred to ContextIdle: it runs after every Normal and Background operation, so the invoking
+        // command's continuation (the page behind may be replaced, Create opens the ITEM PAGE) and the CanExecute update
+        // that re-enables its button have already run. No retry loop.
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () => RestoreFocus(target));
     }
 
-    private void RestoreFocus(UIElement? target, int hopsLeft)
+    private void RestoreFocus(UIElement? target)
     {
-        if (target is FrameworkElement { IsLoaded: true, IsVisible: true, Focusable: true } element)
+        // Another dialog opened meanwhile: it sets its own initial focus, and nothing may take focus behind it.
+        if (IsVisible)
         {
-            if (element.IsEnabled)
-            {
-                element.Focus();
-                return;
-            }
+            return;
+        }
 
-            // An invoker bound to an async command stays disabled until that command's completion has been dispatched,
-            // which happens after the dialog closed: give it a few dispatcher turns before giving up on it.
-            if (hopsLeft > 0)
-            {
-                Dispatcher.BeginInvoke(DispatcherPriority.Input, () => RestoreFocus(target, hopsLeft - 1));
-                return;
-            }
+        // An invoker that is still disabled now (an Undo button after the last step was undone, say) is skipped,
+        // not waited for: focus must never be left nowhere.
+        if (target is FrameworkElement { IsLoaded: true, IsVisible: true, Focusable: true, IsEnabled: true } element)
+        {
+            element.Focus();
+            return;
         }
 
         FallbackFocusTarget?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
