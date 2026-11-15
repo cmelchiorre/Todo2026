@@ -389,6 +389,139 @@ public sealed class CardReorderControllerTests
         });
     }
 
+    // Review WR-03: an Undo during a drag changes the list under it; the drag ends at once and nothing is moved, so a drop
+    // can never be placed according to an earlier state of the list.
+    [TestMethod, TestCategory("Wpf")]
+    public void UndoDuringADrag_EndsTheDragWithoutMoving()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        fixture.Service.MoveItem(seeded[2].Id, 0);
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+                Assert.IsTrue(rig.Controller.IsDragging);
+
+                Assert.IsTrue(fixture.History.Undo());
+
+                AssertDragEnded(rig);
+                rig.Complete();
+
+                Assert.AreEqual(0, rig.Moves.Count, "no move is reported");
+                CollectionAssert.AreEqual(
+                    new[] { seeded[0].Id, seeded[1].Id, seeded[2].Id },
+                    fixture.Backlog.GetCurrentOrdering().ToArray());
+                Assert.AreEqual(1, fixture.History.RedoCount);
+                Assert.AreEqual(0, fixture.History.UndoCount);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ListChangeDuringADrag_EndsTheDragWithoutMoving()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+
+                var added = fixture.Service.Create("four", "");
+                page.Refresh();
+
+                AssertDragEnded(rig);
+                rig.Complete();
+
+                Assert.AreEqual(0, rig.Moves.Count, "no move is reported");
+                CollectionAssert.AreEqual(
+                    new[] { added.Id, seeded[0].Id, seeded[1].Id, seeded[2].Id },
+                    fixture.Backlog.GetCurrentOrdering().ToArray());
+                Assert.AreEqual(1, fixture.History.UndoCount, "only the creation is a step");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void AnUnchangedRefreshDuringADrag_KeepsTheDrag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var rig = Rig.Create(view, page);
+
+                rig.Start(0);
+                rig.PointerBelowTheMidpointOf(2);
+                rig.Delta();
+
+                page.Refresh();
+
+                Assert.IsTrue(rig.Controller.IsDragging, "a refresh that changes no card does not end the drag");
+
+                rig.Complete();
+
+                CollectionAssert.AreEqual(
+                    new[] { seeded[1].Id, seeded[2].Id, seeded[0].Id },
+                    fixture.Backlog.GetCurrentOrdering().ToArray());
+                Assert.AreEqual(1, fixture.History.UndoCount, "one step");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                window.Close();
+            }
+        });
+    }
+
+    // The drag is over and has left nothing behind: no dimming, no copy, no move cursor.
+    private static void AssertDragEnded(Rig rig)
+    {
+        Assert.IsFalse(rig.Controller.IsDragging, "the drag has ended");
+        for (var i = 0; i < rig.List.Items.Count; i++)
+        {
+            Assert.AreEqual(1.0, rig.Container(i).Opacity, $"container {i} is not dimmed");
+        }
+
+        Assert.AreEqual(0, rig.Adorners().OfType<DragAdorner>().Count(), "no copy on the adorner layer");
+        Assert.IsNull(Mouse.OverrideCursor, "no move cursor");
+    }
+
     // Lets the dispatcher run timers for about the given time.
     private static void Pump(int milliseconds)
     {
