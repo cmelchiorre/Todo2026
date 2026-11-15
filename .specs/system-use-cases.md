@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.52
+version: 1.53
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-11-13
+last-updated: 2026-11-15
 ---
 
 # 0. Document Scope
@@ -91,7 +91,7 @@ This document describes one system:
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
 * Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
 * The session history is shared by the BACKLOG, ARCHIVE and SETTINGS PAGES and is not reset when the USER changes page. Each step records the page on which it was made, which is what flow 1b(a) compares against.
-* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order and Toggle status. The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
+* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule and Unschedule. The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
 * Undoing or redoing a step scrolls the affected ITEM into view and highlights it briefly.
 * An active filter on the BACKLOG PAGE or the ARCHIVE PAGE remains in effect and is re-evaluated on the restored data.
 * How the page history and the standard undo of a focused text field work together on the ITEM PAGE, which UI element and which keyboard shortcut realize the action, is specified in `ui-ux-specs.md`.

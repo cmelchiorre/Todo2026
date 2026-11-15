@@ -29,7 +29,7 @@ findings:
     title: "Misleading comment on ToggleStatus contradicts the spec wording (the code is right)"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Production class carries test-only constructor overloads and an unused registration"
   - id: IN-03
     severity: info
@@ -41,9 +41,9 @@ findings:
     title: "The Esc-cancel path of the drag controller is only partly exercised"
   - id: IN-05
     severity: info
-    disposition: open
+    disposition: deferred
     title: "A step whose restore can never succeed would block the whole Undo stack"
-open: 10
+open: 8
 total: 10
 recorded: 2026-11-12T16:41:55.425Z
 ---
@@ -58,10 +58,10 @@ recorded: 2026-11-12T16:41:55.425Z
 | WR-04 | warning | open | - |
 | WR-05 | warning | open | - |
 | IN-01 | info | open | - |
-| IN-02 | info | open | - |
+| IN-02 | info | deferred | USER 2026-11-15: test-only constructor overloads, cleanup deferred, not a defect |
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
-| IN-05 | info | open | - |
+| IN-05 | info | deferred | USER 2026-11-15: needs a spec decision (a step whose restore can never succeed) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
