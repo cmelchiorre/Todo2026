@@ -40,8 +40,10 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         History = history;
 
         Items.CollectionChanged += OnItemsChanged;
-        History.Applied += OnHistoryApplied;
         Refresh();
+
+        // Subscribe only after the first read succeeded, so a constructor that throws leaves no handler on the singleton history.
+        History.Applied += OnHistoryApplied;
     }
 
     // The Undo/Redo pair shown in the page header (D-15).
@@ -125,19 +127,29 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _notifications.ShowError("The ITEM could not be created", StoreFailure.Describe(ex) + " Your data is unchanged.");
-            Refresh();
+            TryRefresh(dataChanged: false);
             return;
         }
 
-        // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE.
-        Refresh();
-        _navigator.OpenItem(item.Id);
+        TryRefresh(dataChanged: true);
+
+        // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE. If that fails the ITEM stays created and first on
+        // the BACKLOG (and undoable); nothing is rolled back.
+        try
+        {
+            _navigator.OpenItem(item.Id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be opened", StoreFailure.Describe(ex) + " The new ITEM is first on the BACKLOG.");
+        }
     }
 
     // Toggle ITEM Status from a card. The card view model is updated in place by Refresh, never re-created, so the card
     // keeps its position and container. A failure shows one calm notice and leaves the data as it was.
     public void ToggleStatus(Guid id)
     {
+        var dataChanged = true;
         try
         {
             _service.ToggleStatus(id);
@@ -145,9 +157,10 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _notifications.ShowError("The status could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            dataChanged = false;
         }
 
-        Refresh();
+        TryRefresh(dataChanged);
     }
 
     // Order BACKLOG, Default Ordering (BKLG-09). The reconcile in Refresh moves the existing card view models, so their
@@ -156,16 +169,17 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ApplyDefaultOrder()
     {
+        var dataChanged = false;
         try
         {
-            _service.ApplyDefaultOrder();
+            dataChanged = _service.ApplyDefaultOrder();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _notifications.ShowError("The order could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
         }
 
-        Refresh();
+        TryRefresh(dataChanged);
     }
 
     // Order BACKLOG, Manual Ordering (BKLG-10): the grip drag reports the card and the zero-based index it should occupy.
@@ -173,16 +187,17 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void MoveItem(MoveRequest request)
     {
+        var dataChanged = false;
         try
         {
-            _service.MoveItem(request.ItemId, request.TargetIndex);
+            dataChanged = _service.MoveItem(request.ItemId, request.TargetIndex);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _notifications.ShowError("The ITEM could not be moved", StoreFailure.Describe(ex) + " Your data is unchanged.");
         }
 
-        Refresh();
+        TryRefresh(dataChanged);
     }
 
     // Delete or Archive ITEM (BKLG-06): the dialog is awaited before any service call, so no transaction spans the await
@@ -200,6 +215,8 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         switch (choice)
         {
             case ArchiveDeleteChoice.Archive:
+            {
+                var archived = true;
                 try
                 {
                     _service.Archive(id);
@@ -207,14 +224,18 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     _notifications.ShowError("The ITEM could not be archived", StoreFailure.Describe(ex) + " Your data is unchanged.");
+                    archived = false;
                 }
 
-                Refresh();
+                TryRefresh(archived);
                 break;
+            }
 
             case ArchiveDeleteChoice.Delete:
                 // The single call site of the permanent deletion (STORE-05). The choice in the dialog is the deliberate
                 // act, so there is no second question (use case 3a.1). The service empties the session history.
+            {
+                var deleted = true;
                 try
                 {
                     _service.DeletePermanently(id);
@@ -222,10 +243,12 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     _notifications.ShowError("The ITEM could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
+                    deleted = false;
                 }
 
-                Refresh();
+                TryRefresh(deleted);
                 break;
+            }
 
             case ArchiveDeleteChoice.Cancel:
             default:

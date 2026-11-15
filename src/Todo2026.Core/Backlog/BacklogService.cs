@@ -44,7 +44,7 @@ public sealed class BacklogService(
     }
 
     // Toggle ITEM Status: OPEN becomes SCHEDULED and back. The card keeps its position (the ordering is rewritten as it
-    // is) and only the Status changes, LastModifiedDate included (entity-model §2.1). An ARCHIVED ITEM is refused.
+    // is); only Status changes and LastModifiedDate stays as it is (entity-model §2.1). An ARCHIVED ITEM is refused.
     public Item ToggleStatus(Guid id)
     {
         var (before, after, updated) = data.InTransaction(() =>
