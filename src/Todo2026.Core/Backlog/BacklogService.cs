@@ -252,8 +252,14 @@ public sealed class BacklogService(
         }
     }
 
+    // Every BACKLOG change is made on the BACKLOG page, so each step records it as its origin (Undo Last Change, Additional
+    // Information: each step records the page on which it was made); flow 1b(a) compares it with the active page.
     private void Record(string description, BacklogSnapshot before, BacklogSnapshot after, Guid? itemId, RemovedEntity? undoRemoves = null) =>
-        history.Push(new HistoryStep(description, () => Restore(before, after), () => Restore(after, before), itemId) { UndoRemoves = undoRemoves });
+        history.Push(new HistoryStep(description, () => Restore(before, after), () => Restore(after, before), itemId)
+        {
+            OriginPage = SessionPage.Backlog,
+            UndoRemoves = undoRemoves,
+        });
 
     // 'Title' for step descriptions.
     private static string Quote(string title) => "'" + Shorten(title) + "'";

@@ -189,6 +189,16 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         // The session history is not available while the ITEM PAGE is the active view (Undo Last Change, scope).
         SessionHistory.IsAvailable = value is not ItemPageViewModel;
+
+        // Flow 1b(a) compares a step's origin with the page of the active view; the ITEM PAGE has none. The history
+        // itself is shared and never cleared or replaced on navigation.
+        SessionHistory.ActivePage = value switch
+        {
+            BacklogPageViewModel => SessionPage.Backlog,
+            ArchivePageViewModel => SessionPage.Archive,
+            SettingsPageViewModel => SessionPage.Settings,
+            _ => null,
+        };
         OnPropertyChanged(nameof(IsItemPageOpen));
         RefreshCommands();
     }

@@ -47,6 +47,10 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     [ObservableProperty]
     public partial bool IsAvailable { get; set; } = true;
 
+    // The page of the active view; none while the ITEM PAGE is active. Flow 1b(a) compares a step's origin with it.
+    [ObservableProperty]
+    public partial SessionPage? ActivePage { get; set; }
+
     // Name the next step (D-16): "Undo: Create 'Pay rent'", or "Nothing to undo" when the button is disabled.
     public string UndoToolTip => _history.NextUndo is { } step ? "Undo: " + step.Description : "Nothing to undo";
 
@@ -84,15 +88,23 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     // as before: one calm notice says so, and the USER can retry the same step. Success shows nothing (D-17, APP-08).
     private async Task ExecuteUndoAsync()
     {
-        if (_history.NextUndo is not { } step)
+        // The same conditions as CanExecute, re-checked because Execute can be called directly (a shortcut or code): nothing
+        // happens on the ITEM PAGE or behind another dialog.
+        if (!IsAvailable || _dialogs.IsOpen || _history.NextUndo is not { } step)
         {
             return;
         }
 
-        // The confirmation is awaited before the history runs, so no store transaction ever spans an await. The active
-        // page arrives with plan 02-13: until then only the removal clause of the rule can fire.
-        if (HistoryConfirmation.IsRequired(step, isUndo: true, activePage: null)
+        // The confirmation is awaited before the history runs, so no store transaction ever spans an await.
+        if (HistoryConfirmation.IsRequired(step, isUndo: true, ActivePage)
             && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Undo?", ConfirmationMessage(step, isUndo: true), "Undo")))
+        {
+            return;
+        }
+
+        // Only the step the USER confirmed may run: if the history changed or was emptied while the dialog was open,
+        // confirming changes nothing.
+        if (!ReferenceEquals(_history.NextUndo, step))
         {
             return;
         }
@@ -107,25 +119,53 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         }
     }
 
-    // Undo "Create 'Pay rent'"? The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.
-    private static string ConfirmationMessage(HistoryStep step, bool isUndo)
+    // Example: Undo "Create 'Pay rent'"? [page sentence] The ITEM 'Pay rent' will be removed. Redo can bring it back until
+    // your next change. The page sentence appears when the step's origin and the active page are both known and differ
+    // (flow 1b(a)); the removal sentence appears when the step removes an entity (flow 1b(b)).
+    private string ConfirmationMessage(HistoryStep step, bool isUndo)
     {
         var verb = isUndo ? "Undo" : "Redo";
         var otherVerb = isUndo ? "Redo" : "Undo";
-        var removed = (isUndo ? step.UndoRemoves : step.RedoRemoves)!;
-        var kind = removed.Kind == RemovedEntityKind.Tag ? "TAG" : "ITEM";
-        return $"{verb} \"{step.Description}\"? The {kind} '{removed.Name}' will be removed. {otherVerb} can bring it back until your next change.";
+        var message = $"{verb} \"{step.Description}\"?";
+
+        if (step.OriginPage is { } origin && ActivePage is { } active && origin != active)
+        {
+            message += $" This change was made on the {PageName(origin)} page.";
+        }
+
+        if ((isUndo ? step.UndoRemoves : step.RedoRemoves) is { } removed)
+        {
+            var kind = removed.Kind == RemovedEntityKind.Tag ? "TAG" : "ITEM";
+            message += $" The {kind} '{removed.Name}' will be removed. {otherVerb} can bring it back until your next change.";
+        }
+
+        return message;
     }
+
+    private static string PageName(SessionPage page) => page switch
+    {
+        SessionPage.Backlog => "BACKLOG",
+        SessionPage.Archive => "ARCHIVE",
+        SessionPage.Settings => "SETTINGS",
+        _ => throw new ArgumentOutOfRangeException(nameof(page), page, "Unknown session page."),
+    };
 
     private async Task ExecuteRedoAsync()
     {
-        if (_history.NextRedo is not { } step)
+        // The same conditions as CanExecute, re-checked because Execute can be called directly.
+        if (!IsAvailable || _dialogs.IsOpen || _history.NextRedo is not { } step)
         {
             return;
         }
 
-        if (HistoryConfirmation.IsRequired(step, isUndo: false, activePage: null)
+        if (HistoryConfirmation.IsRequired(step, isUndo: false, ActivePage)
             && !await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Redo?", ConfirmationMessage(step, isUndo: false), "Redo")))
+        {
+            return;
+        }
+
+        // Only the step the USER confirmed may run.
+        if (!ReferenceEquals(_history.NextRedo, step))
         {
             return;
         }

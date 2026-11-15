@@ -163,6 +163,43 @@ public sealed class UndoRedoFlowTests
         });
     }
 
+    [TestMethod, TestCategory("Wpf")]
+    public void UndoOnSettingsOfABacklogArchive_AsksAndNamesTheBacklogPage()
+    {
+        RunReal((window, _, database) =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Card.ArchiveDelete"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "Backlog.Card"), "the ITEM left the BACKLOG");
+
+            WpfTestHost.Find<RadioButton>(window, "Nav.Settings").IsChecked = true;
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Settings"));
+            Assert.IsTrue(WpfTestHost.Find<Button>(window, "History.Undo").IsEnabled, "the history is shared with SETTINGS");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "History.Undo"));
+
+            Assert.AreEqual("Undo?", WpfTestHost.Find<TextBlock>(window, "ConfirmDialog.Heading").Text);
+            StringAssert.Contains(
+                WpfTestHost.Find<TextBlock>(window, "ConfirmDialog.Message").Text,
+                "This change was made on the BACKLOG page.");
+            Assert.IsTrue(
+                new ItemRepository(database).GetAll().All(item => item.Status == Todo2026.Core.Domain.ItemStatus.Archived),
+                "nothing changed while the dialog is open");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "ConfirmDialog.Confirm"), "the dialog closed");
+
+            WpfTestHost.Find<RadioButton>(window, "Nav.Backlog").IsChecked = true;
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(WpfTestHost.Exists(window, "Backlog.Card"), "the USER finds the ITEM on its own page");
+        });
+    }
+
     // The real composition over a temp store, the window shown, the body run on the WPF thread.
     private static void RunReal(Action<MainWindow, IServiceProvider, LiteDatabase> body)
     {
