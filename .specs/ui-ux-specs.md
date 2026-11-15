@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.18
+version: 1.19
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -119,7 +119,7 @@ Rules:
 - **No field labels.** A field's purpose is made clear by its position and formatting. An empty field shows placeholder text that names it (e.g. "Title", "Add a description…"); a filled field shows only its value.
 - **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set.
 - **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
-- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Save. The column below holds Title, Description, Tags, Contents and Links.
+- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. The column below holds Title, Description, Tags, Contents and Links.
 - **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page. The element that invoked a dialog is the control that had keyboard focus when it opened; a dialog opened by a keyboard shortcut with no focused control has none. The return of focus happens once the dialog's action has finished; an invoking control that is then disabled or gone is skipped and focus goes to the first focusable element of the active page.
 - **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged." When a change was saved but the list cannot be re-read, the notice is "The list could not be refreshed", the plain cause and "Reopen the page to reload it." (the data did change, so "Your data is unchanged." would be false). When the ITEM PAGE cannot be opened after Create, the notice is "The ITEM could not be opened", the plain cause and "The new ITEM is first on the BACKLOG." After a failed change, a failing list refresh adds no second notice.
 

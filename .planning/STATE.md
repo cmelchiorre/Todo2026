@@ -104,7 +104,7 @@ Stopped at: Phase 02 complete (15/15 plans, verification passed 13/13, security 
 Resume file: none
 
 Next steps, in order:
-1. Before Phase 3 planning, raise the open spec question recorded under Blockers/Concerns: `ui-ux-specs.md` §1.11 lists the editable ITEM PAGE top bar without Redo while §2.1 and ITEM-22 include it (the ROADMAP follows ITEM-22). Present it as a decision request with a diff.
+1. DONE 2026-11-15: the Redo conflict was resolved by the USER ("apply"): ui-ux-specs 1.19 §1.11 now lists Undo, Redo, Save on the editable ITEM PAGE top bar, as ITEM-22 and §2.1 say.
 2. `/gsd-plan-phase 3` (ITEM Page Core). Carried into Phase 3: Save ITEM must empty both histories, with a test (ROADMAP Cross-Cutting Conventions).
 3. Carried forward: Phase 4 real Create TAG / Delete TAG steps must set `UndoRemoves` / `RedoRemoves` (Kind Tag) and `OriginPage` = Settings so the confirmation applies; Phase 6 hardening list: oversized first window when the pointer is on the secondary 4K monitor at launch, WPF test flakiness on an in-use desktop, review items WR-06 / IN-06 / IN-07, the window default size equal to a 2560x1600 screen at 200 % (see Concerns).
 
