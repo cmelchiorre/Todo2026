@@ -1,6 +1,8 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
-# Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|All
+# Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
+# The Phase 2 scenarios (CreateItem, Reorder, UndoRedo) send real keyboard and mouse input to the Todo2026 window under
+# test, and only while that window is the foreground window; leave the keyboard and mouse alone while they run.
 param(
     [string]$ExeDir = 'artifacts/publish/win-x64',
     [string]$Scenario = 'All'
@@ -31,6 +33,12 @@ function New-Sandbox {
     New-Item -ItemType Directory -Path $root | Out-Null
     New-Item -ItemType Directory -Path $appData | Out-Null
     Copy-Item -LiteralPath $ExeDir -Destination $app -Recurse
+    # The exe folder of a Debug build can contain the USER's own Data folder. A scenario must start on an empty
+    # store and must never read or write that data, so the copy is removed before the first launch.
+    $copiedData = Join-Path $app 'Data'
+    if (Test-Path -LiteralPath $copiedData) {
+        Remove-Item -LiteralPath $copiedData -Recurse -Force
+    }
     return [pscustomobject]@{
         Root         = $root
         App          = $app
@@ -375,6 +383,393 @@ $Scenarios['Unavailable'] = {
     if (Test-Path -LiteralPath $Sandbox.DataPath) { throw 'the default Data Path was created' }
     $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
     if ($settingsBefore -ne $settingsAfter) { throw 'settings.yaml changed' }
+}
+
+# --- Phase 2 helpers: UI Automation ----------------------------------------------
+
+function Find-AllByAutomationId {
+    # All elements with the id under the main window, in visual order (top to bottom; research A6).
+    param($Process, [string]$AutomationId)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Process.MainWindowHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $AutomationId)
+    $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($element in $found) { $list.Add($element) }
+    return , @($list | Sort-Object { $_.Current.BoundingRectangle.Top })
+}
+
+function Find-InElement {
+    # First descendant of an element with the id, waiting for it to appear.
+    param($Element, [string]$AutomationId, [int]$TimeoutSeconds = 10)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $AutomationId)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $found = $Element.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($null -ne $found) {
+            return $found
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "automation element '$AutomationId' not found inside the element within $TimeoutSeconds seconds"
+}
+
+function Test-Shown {
+    # True when an element with the id exists and is on screen.
+    param($Process, [string]$AutomationId)
+    foreach ($element in (Find-AllByAutomationId -Process $Process -AutomationId $AutomationId)) {
+        try {
+            if (-not $element.Current.IsOffscreen) { return $true }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+    }
+    return $false
+}
+
+function Wait-Gone {
+    # Polls until no visible element has the id.
+    param($Process, [string]$AutomationId, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if (-not (Test-Shown -Process $Process -AutomationId $AutomationId)) { return }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "'$AutomationId' was still shown $TimeoutSeconds seconds later, expected it to be gone"
+}
+
+function Assert-StaysAbsent {
+    # Fails when an element with the id shows up within the window of time (a dialog that must NOT open).
+    param($Process, [string]$AutomationId, [int]$Seconds = 1)
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-Shown -Process $Process -AutomationId $AutomationId) {
+            throw "'$AutomationId' appeared, expected it to stay absent"
+        }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
+function Invoke-Element {
+    # InvokePattern on an element, once it is enabled (a command button is disabled until its state is requeried).
+    param($Element, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (-not $Element.Current.IsEnabled) {
+        if ((Get-Date) -ge $deadline) {
+            throw "'$($Element.Current.AutomationId)' stayed disabled for $TimeoutSeconds seconds, expected it to be enabled"
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    $Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
+function Set-ElementText {
+    # ValuePattern.SetValue, then reads the value back.
+    param($Element, [string]$Text)
+    $pattern = $Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    $pattern.SetValue($Text)
+    $shown = $pattern.Current.Value
+    if ($shown -ne $Text) {
+        throw "'$($Element.Current.AutomationId)' shows '$shown' after typing '$Text'"
+    }
+}
+
+function Get-CardTitles {
+    # Names (Titles) of the Backlog.Card elements, top to bottom.
+    param($Process)
+    $titles = New-Object System.Collections.Generic.List[string]
+    foreach ($card in (Find-AllByAutomationId -Process $Process -AutomationId 'Backlog.Card')) {
+        $titles.Add([string]$card.Current.Name)
+    }
+    return , @($titles)
+}
+
+function Wait-CardTitles {
+    # Polls until the cards read exactly as expected, top to bottom; the failure names expected and seen.
+    param($Process, [string[]]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $titles = Get-CardTitles -Process $Process
+            $seen = '[' + ($titles -join ', ') + ']'
+            if (($titles -join "`n") -ceq ($Expected -join "`n")) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the cards read $seen, expected [$($Expected -join ', ')]"
+}
+
+function Get-CardElement {
+    # The Backlog.Card element whose Name is the Title.
+    param($Process, [string]$Title)
+    foreach ($card in (Find-AllByAutomationId -Process $Process -AutomationId 'Backlog.Card')) {
+        if ($card.Current.Name -ceq $Title) { return $card }
+    }
+    throw "no card named '$Title'"
+}
+
+function Wait-HelpText {
+    # Polls the HelpText (the tooltip) of an element until it equals the expected text.
+    param($Process, [string]$AutomationId, [string]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $seen = (Find-ByAutomationId -Process $Process -AutomationId $AutomationId -TimeoutSeconds 2).Current.HelpText
+            if ($seen -ceq $Expected) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the help text of '$AutomationId' is '$seen', expected '$Expected'"
+}
+
+function Wait-Enabled {
+    # Polls until an element is (or is not) enabled.
+    param($Process, [string]$AutomationId, [bool]$Enabled, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ($true) {
+        $element = Find-ByAutomationId -Process $Process -AutomationId $AutomationId -TimeoutSeconds 2
+        if ($element.Current.IsEnabled -eq $Enabled) { return }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "'$AutomationId' IsEnabled stayed $(-not $Enabled) for $TimeoutSeconds seconds, expected $Enabled"
+}
+
+function Wait-Focus {
+    # Polls the keyboard-focused element until it has the id; the failure names the element that has the focus.
+    param([string]$AutomationId, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $current = $focused.Current
+            $seen = "'$($current.AutomationId)' ($($current.ControlType.ProgrammaticName), name '$($current.Name)')"
+            if ($current.AutomationId -ceq $AutomationId) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "keyboard focus is on $seen, expected '$AutomationId'"
+}
+
+function New-ItemViaUi {
+    # Creates an ITEM through the capture dialog and returns to the BACKLOG (there is no seeding hook).
+    param($Process, [string]$Title)
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'Backlog.NewItem')
+    Set-ElementText (Find-ByAutomationId -Process $Process -AutomationId 'Capture.Title') $Title
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'Capture.Create')
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'ItemPage.Close')
+    [void](Find-ByAutomationId -Process $Process -AutomationId 'Page.Backlog')
+    Wait-Gone -Process $Process -AutomationId 'Page.Item'
+}
+
+function Restart-Todo2026 {
+    # Closes the app (exit code 0 asserted) and starts it again on the same sandbox; returns the new process.
+    param($Process, $Sandbox)
+    Stop-Todo2026 -Process $Process
+    $next = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $next
+    }
+    catch {
+        if (-not $next.HasExited) { $next.Kill() }
+        throw
+    }
+    return $next
+}
+
+# --- Phase 2 helpers: real keyboard and mouse input -------------------------------
+
+function Initialize-NativeInput {
+    if (-not ('NativeInput' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NativeInput {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+    public const uint MOUSEEVENTF_MOVE = 0x0001;
+    public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    public const uint MOUSEEVENTF_LEFTUP = 0x0004;
+}
+'@
+    }
+    Add-Type -AssemblyName System.Windows.Forms
+}
+
+function Enable-DpiAwareness {
+    # Makes this PowerShell process DPI-aware, so UI Automation rectangles and SetCursorPos use the same physical pixels
+    # (research assumption A3). Only the scenarios that move the mouse call it; Theme must not (it reads window pixels).
+    Initialize-NativeInput
+    [void][NativeInput]::SetProcessDPIAware()
+}
+
+function Set-Foreground {
+    # Restores the app window if minimized and brings it to the foreground (no input is sent), then verifies it.
+    param($Process)
+    Initialize-NativeInput
+    $Process.Refresh()
+    $handle = $Process.MainWindowHandle
+    if ([NativeInput]::IsIconic($handle)) { [void][NativeInput]::ShowWindow($handle, 9) }
+    $deadline = (Get-Date).AddSeconds(5)
+    while ((Get-Date) -lt $deadline) {
+        $front = [NativeInput]::GetForegroundWindow()
+        if ($front -eq $handle) { return }
+        # The foreground lock refuses SetForegroundWindow from a background process; sharing the input queue of the
+        # window that holds the foreground lifts it without sending any key.
+        $frontProcessId = [uint32]0
+        $frontThread = [NativeInput]::GetWindowThreadProcessId($front, [ref]$frontProcessId)
+        $ownThread = [NativeInput]::GetCurrentThreadId()
+        $attached = $false
+        if ($frontThread -ne 0 -and $frontThread -ne $ownThread) {
+            $attached = [NativeInput]::AttachThreadInput($ownThread, $frontThread, $true)
+        }
+        try {
+            [void][NativeInput]::BringWindowToTop($handle)
+            [void][NativeInput]::SetForegroundWindow($handle)
+        }
+        finally {
+            if ($attached) { [void][NativeInput]::AttachThreadInput($ownThread, $frontThread, $false) }
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    throw 'could not bring the Todo2026 window to the foreground within 5 seconds (is the desktop in use?)'
+}
+
+function Assert-Foreground {
+    # Real input only goes to the Todo2026 window under test: anything else in front means nothing is sent.
+    param($Process)
+    Initialize-NativeInput
+    $Process.Refresh()
+    if ([NativeInput]::GetForegroundWindow() -ne $Process.MainWindowHandle) {
+        throw 'real input refused: the Todo2026 window is not in the foreground'
+    }
+}
+
+function Send-Keys {
+    # SendKeys.SendWait syntax (^n, {TAB}, {ESC}, {ENTER}) to the foreground Todo2026 window, then a short settle.
+    param($Process, [string]$Keys)
+    Assert-Foreground -Process $Process
+    [System.Windows.Forms.SendKeys]::SendWait($Keys)
+    Start-Sleep -Milliseconds 250
+}
+
+function Send-Text {
+    # Types plain text (the SendKeys metacharacters are escaped).
+    param($Process, [string]$Text)
+    Send-Keys -Process $Process -Keys ([regex]::Replace($Text, '[+^%~(){}\[\]]', '{$0}'))
+}
+
+function Get-ScreenCenter {
+    # Centre of an element's BoundingRectangle in physical pixels (the process must be DPI-aware).
+    param($Element)
+    $rect = $Element.Current.BoundingRectangle
+    return [pscustomobject]@{
+        X = [int]($rect.Left + $rect.Width / 2)
+        Y = [int]($rect.Top + $rect.Height / 2)
+    }
+}
+
+function Assert-PointInWindow {
+    # A mouse point must lie inside the Todo2026 window under test.
+    param($Process, [int]$X, [int]$Y)
+    $rect = New-Object NativeInput+RECT
+    [void][NativeInput]::GetWindowRect($Process.MainWindowHandle, [ref]$rect)
+    if ($X -lt $rect.Left -or $X -ge $rect.Right -or $Y -lt $rect.Top -or $Y -ge $rect.Bottom) {
+        throw "real input refused: the point ($X, $Y) is outside the Todo2026 window ($($rect.Left),$($rect.Top),$($rect.Right),$($rect.Bottom))"
+    }
+}
+
+function Invoke-MouseClick {
+    # One real left click on the centre of an element.
+    param($Process, $Element)
+    Assert-Foreground -Process $Process
+    $point = Get-ScreenCenter -Element $Element
+    Assert-PointInWindow -Process $Process -X $point.X -Y $point.Y
+    [void][NativeInput]::SetCursorPos($point.X, $point.Y)
+    Start-Sleep -Milliseconds 100
+    Assert-Foreground -Process $Process
+    [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 50
+    [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
+}
+
+# --- Scenarios of Phase 2 -----------------------------------------------------------
+
+$Scenarios['CreateItem'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # Ctrl+N: the capture dialog opens with the caret in Title.
+        Send-Keys -Process $process -Keys '^n'
+        Wait-Focus -AutomationId 'Capture.Title'
+        Send-Text -Process $process -Text 'Pay rent'
+        $typed = (Find-ByAutomationId -Process $process -AutomationId 'Capture.Title').GetCurrentPattern(
+            [System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        if ($typed -ne 'Pay rent') { throw "Capture.Title holds '$typed' after typing, expected 'Pay rent'" }
+
+        # UAT gap 1: Tab visits only the dialog's own controls and wraps (Create is enabled once a Title is typed).
+        foreach ($expected in @('Capture.Description', 'Capture.Cancel', 'Capture.Create', 'Capture.Title')) {
+            Send-Keys -Process $process -Keys '{TAB}'
+            Wait-Focus -AutomationId $expected
+        }
+
+        # UAT gap 2: Esc closes the dialog and the focus returns to New item.
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-Focus -AutomationId 'Backlog.NewItem'
+        # (No @() around the call: the helper returns the array as ONE object so that an empty list survives the pipeline.)
+        $none = Get-CardTitles -Process $process
+        if ($none.Count -ne 0) { throw "Cancel created a card ([$($none -join ', ')])" }
+
+        # The same with a real mouse click on New item.
+        Invoke-MouseClick -Process $process -Element (Find-ByAutomationId -Process $process -AutomationId 'Backlog.NewItem')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Capture.Title')
+        Wait-Focus -AutomationId 'Capture.Title'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-Focus -AutomationId 'Backlog.NewItem'
+
+        # Ctrl+N, Title, Enter: the ITEM PAGE opens without the menu (DASHBOARD rule), Esc returns with the new card first.
+        Send-Keys -Process $process -Keys '^n'
+        Wait-Focus -AutomationId 'Capture.Title'
+        Send-Text -Process $process -Text 'Pay rent'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Wait-Gone -Process $process -AutomationId 'Nav.Backlog'
+        Send-Keys -Process $process -Keys '{ESC}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Nav.Backlog')
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+    }
+    finally {
+        Stop-Todo2026 -Process $process
+    }
 }
 
 # --- Runner -----------------------------------------------------------------
