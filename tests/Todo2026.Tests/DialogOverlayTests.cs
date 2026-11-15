@@ -1,8 +1,10 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Tests.Support;
 
@@ -39,6 +41,53 @@ public sealed class DialogOverlayTests
                 focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Down));
                 Assert.IsTrue(IsInside((DependencyObject)FocusManager.GetFocusedElement(window), overlay), $"arrow step {step}");
             }
+        });
+    }
+
+    // UAT gap 1: Tab visits only the dialog's controls, never the panel or the element that hosts the dialog view.
+    [TestMethod, TestCategory("Wpf")]
+    public void TabWithATitle_CyclesTitleDescriptionCancelCreate()
+    {
+        MainWindowHost.Run(window =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
+            title.Text = "Pay rent";
+            title.Focus();
+            WpfTestHost.DoEvents();
+
+            AssertTabOrder(window, "Capture.Description", "Capture.Cancel", "Capture.Create", "Capture.Title");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TabWithABlankTitle_SkipsTheDisabledCreate()
+    {
+        MainWindowHost.Run(window =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
+            title.Text = "";
+            title.Focus();
+            WpfTestHost.DoEvents();
+
+            AssertTabOrder(window, "Capture.Description", "Capture.Cancel", "Capture.Title");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ArchiveDialog_TabCyclesCancelDeleteArchive()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Pay rent"));
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive").Focus();
+            WpfTestHost.DoEvents();
+
+            AssertTabOrder(window, "ArchiveDialog.Cancel", "ArchiveDialog.Delete", "ArchiveDialog.Archive");
         });
     }
 
@@ -136,6 +185,21 @@ public sealed class DialogOverlayTests
                 Assert.IsTrue(dashboard.CommandsByActionId[id].CanExecute(null), $"{id} after Cancel");
             }
         });
+    }
+
+    // MoveFocus(Next) runs the same KeyboardNavigation logic as the Tab key. Every step must land on an element with
+    // the expected automation id; a ContentControl with an empty id is the container stop of UAT gap 1.
+    private static void AssertTabOrder(Window window, params string[] expectedIds)
+    {
+        for (var step = 0; step < expectedIds.Length; step++)
+        {
+            var focused = (UIElement)FocusManager.GetFocusedElement(window);
+            focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            var now = FocusManager.GetFocusedElement(window) as DependencyObject;
+            Assert.IsNotNull(now, $"step {step}: nothing has focus");
+            var id = AutomationProperties.GetAutomationId(now);
+            Assert.AreEqual(expectedIds[step], id, $"step {step}: focus is on {now.GetType().Name} with id '{id}'");
+        }
     }
 
     private static DependencyObject? HitAtCentre(Window window, FrameworkElement target)
