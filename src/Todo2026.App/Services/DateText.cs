@@ -1,4 +1,5 @@
 using System.Globalization;
+using Todo2026.Core.Backlog;
 
 namespace Todo2026.App.Services;
 
@@ -8,4 +9,14 @@ namespace Todo2026.App.Services;
 public static class DateText
 {
     public static string Format(DateOnly date) => date.ToString("d", CultureInfo.CurrentCulture);
+
+    // The Reminder control's text (D-06): the date, followed by ", every day" for an interval of 1 or ", every N days" for a
+    // larger one; a one-time Reminder is its date alone.
+    public static string FormatReminder(ReminderDraft reminder) =>
+        reminder.IntervalDays switch
+        {
+            null => Format(reminder.Date),
+            1 => Format(reminder.Date) + ", every day",
+            { } days => Format(reminder.Date) + ", every " + days.ToString(CultureInfo.CurrentCulture) + " days",
+        };
 }

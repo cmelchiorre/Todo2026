@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 
@@ -84,6 +85,67 @@ public sealed partial class ItemPageViewModel
     [RelayCommand]
     private void SetPriority(Priority value) => Edit($"Set priority '{value}'", draft => draft with { Priority = value });
 
+    // True while the draft has a Reminder: the control then shows its text (icon only otherwise, ui-ux-specs §1.11).
+    public bool HasReminder => Draft.Reminder is not null;
+
+    // D-06: the date, then the recurrence ("15/11/2026, every 7 days"); nothing when there is no Reminder.
+    public string ReminderText => Draft.Reminder is { } reminder ? DateText.FormatReminder(reminder) : "";
+
+    // *Set ITEM Reminder*: the editor opens on the DRAFT Reminder (D-02) and its answer is awaited BEFORE anything changes, so no
+    // edit spans an await. Cancel (null) changes nothing (3d); Clear (a null Reminder) clears it (2a); a Reminder equal to the
+    // draft one is no change and no step (3c, decided by Edit). The Deadline is never touched.
+    [RelayCommand]
+    private async Task EditReminderAsync()
+    {
+        if (_dialogs.IsOpen)
+        {
+            return;
+        }
+
+        FlushTextEdit();
+        var result = await _dialogs.ShowAsync(new ReminderEditorDialogViewModel(Draft.Reminder, _editService.Today()));
+        if (result is null)
+        {
+            return;
+        }
+
+        if (result.Reminder is null)
+        {
+            Edit("Clear reminder", draft => draft with { Reminder = null });
+        }
+        else
+        {
+            Edit("Set reminder", draft => draft with { Reminder = result.Reminder });
+        }
+    }
+
+    // ITEM-10: Refresh is offered only for an expired, recurring DRAFT Reminder whose next occurrence exists. Evaluated each time
+    // it is read, with today from the service: no timer (D-12), so a day that changes while the page is open is seen the next
+    // time the draft changes or a command runs.
+    public bool IsRefreshAvailable => ReminderRules.IsRefreshable(Draft.Reminder, _editService.Today());
+
+    // *Set ITEM Reminder* 2c: the date becomes the next occurrence after today, the interval stays; the draft only, nothing is
+    // written before Save. The availability is checked again here, because the day may have changed since the icon was shown.
+    [RelayCommand(CanExecute = nameof(IsRefreshAvailable))]
+    private void RefreshReminder()
+    {
+        var today = _editService.Today();
+        if (!ReminderRules.IsRefreshable(Draft.Reminder, today))
+        {
+            return;
+        }
+
+        Edit("Refresh reminder", draft =>
+            draft.Reminder is { IntervalDays: { } interval } reminder
+            && ReminderRules.NextOccurrenceAfter(reminder.Date, interval, today) is { } next
+                ? draft with { Reminder = reminder with { Date = next } }
+                : draft);
+    }
+
+    // *Set ITEM Reminder* 1a: the small "x" clears date and interval of the draft, only while there is a Reminder; never the Deadline.
+    [RelayCommand(CanExecute = nameof(HasReminder))]
+    private void ClearReminder() => Edit("Clear reminder", draft => draft with { Reminder = null });
+
     private void RaisePropertiesChanged()
     {
         OnPropertyChanged(nameof(PriorityText));
@@ -96,5 +158,10 @@ public sealed partial class ItemPageViewModel
         OnPropertyChanged(nameof(DeadlineText));
         OnPropertyChanged(nameof(DeadlineSelection));
         ClearDeadlineCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasReminder));
+        OnPropertyChanged(nameof(ReminderText));
+        OnPropertyChanged(nameof(IsRefreshAvailable));
+        RefreshReminderCommand.NotifyCanExecuteChanged();
+        ClearReminderCommand.NotifyCanExecuteChanged();
     }
 }

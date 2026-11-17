@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
@@ -165,6 +166,44 @@ public sealed class ItemPageFlowTests
             WpfTestHost.DoIdle();
 
             Assert.IsFalse(IsOpen(window), "the BACKLOG closes at once too");
+        });
+    }
+
+    // ITEM-09 tracer: Reminder control -> editor dialog -> draft -> Save -> a fresh BACKLOG card that carries it.
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderSetInTheEditor_IsSaved_AndTheCardCarriesIt()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            CreateAndOpen(window);
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            var today = DateOnly.FromDateTime(page.TodayDisplayDate);
+            var reminderButton = WpfTestHost.Find<Button>(window, "ItemPage.Reminder");
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(reminderButton), "no Reminder yet: icon only");
+
+            WpfTestHost.Click(reminderButton);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("Reminder", WpfTestHost.Find<TextBlock>(window, "ReminderDialog.Heading").Text);
+            Assert.IsFalse(WpfTestHost.Exists(window, "ReminderDialog.Clear"), "no Reminder, nothing to clear");
+            WpfTestHost.Find<Calendar>(window, "ReminderDialog.Calendar").SelectedDate = today.ToDateTime(TimeOnly.MinValue);
+            WpfTestHost.Find<TextBox>(window, "ReminderDialog.Interval").Text = "7";
+            WpfTestHost.DoEvents();
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ReminderDialog.Confirm"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "the editor closed");
+            Assert.AreEqual(DateText.Format(today) + ", every 7 days", AutomationProperties.GetItemStatus(reminderButton));
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Save"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+            WpfTestHost.DoIdle();
+
+            var stored = provider.GetRequiredService<ItemRepository>().GetAll().Single();
+            Assert.AreEqual(today, stored.Reminder!.Date);
+            Assert.AreEqual(7, stored.Reminder.IntervalDays);
+            var card = ((BacklogPageViewModel)dashboard.ActivePage!).Items[0];
+            Assert.IsTrue(card.HasExpiredReminder, "a Reminder of today is expired");
         });
     }
 

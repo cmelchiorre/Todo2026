@@ -208,6 +208,15 @@ public sealed class TabStopTests
         WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
         WpfTestHost.DoIdle();
 
+        // D-11: an expired recurring Reminder, set through the editor: the refresh icon and the Reminder "x" both appear.
+        page.EditReminderCommand.Execute(null);
+        var editor = (ReminderEditorDialogViewModel)dashboard.Dialogs.Current!;
+        editor.SelectedDate = page.TodayDisplayDate.AddDays(-10);
+        editor.IntervalText = "7";
+        editor.ConfirmCommand.Execute(null);
+        WpfTestHost.DoIdle();
+        states.Add(("ITEM PAGE, Reminder expired and recurring", TabStopsIn(window)));
+
         // The page now has unsaved changes: Esc asks first, and Discard leaves for the BACKLOG.
         WpfTestHost.PressKey(window, Key.Escape);
         WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Discard"));
@@ -281,6 +290,13 @@ public sealed class TabStopTests
         Assert.IsTrue(
             states.Single(entry => entry.Item1 == "ITEM PAGE, Deadline set").Item2.Any(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Deadline.Clear"),
             "ITEM PAGE, Deadline set: the small x is among the audited Tab stops");
+        var expiredReminderStops = states.Single(entry => entry.Item1 == "ITEM PAGE, Reminder expired and recurring").Item2
+            .Select(stop => AutomationProperties.GetAutomationId(stop))
+            .ToList();
+        foreach (var id in new[] { "ItemPage.Reminder", "ItemPage.Reminder.Refresh", "ItemPage.Reminder.Clear" })
+        {
+            CollectionAssert.Contains(expiredReminderStops, id, $"ITEM PAGE, Reminder expired and recurring: {id} is among the audited Tab stops");
+        }
 
         return states;
     }

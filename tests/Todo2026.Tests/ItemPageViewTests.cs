@@ -6,7 +6,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
@@ -434,6 +436,240 @@ public sealed class ItemPageViewTests
             var left = new[] { close, priority, deadline }.Select(button => button.TranslatePoint(new Point(0, 0), window).X).ToList();
 
             Assert.IsTrue(left[0] < left[1] && left[1] < left[2], $"Close, Priority, Deadline from left to right: {string.Join(", ", left)}");
+        });
+    }
+
+    // Sets the draft Reminder the way the USER does: through the editor dialog, answered by its view model.
+    private static void SetReminderThroughTheEditor(MainWindow window, DateOnly date, string interval)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        page.EditReminderCommand.Execute(null);
+        var editor = (ReminderEditorDialogViewModel)dashboard.Dialogs.Current!;
+        editor.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
+        editor.IntervalText = interval;
+        editor.ConfirmCommand.Execute(null);
+        WpfTestHost.DoIdle();
+    }
+
+    // ITEM-09, ITEM-10: the refresh icon and the small "x" sit right after the Reminder control and exist only when they apply;
+    // clicking them edits the draft Reminder and the focus stays on the Reminder control.
+    [TestMethod, TestCategory("Wpf")]
+    public void RefreshAndClear_AreShownOnlyWhenTheyApply()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var today = DateOnly.FromDateTime(page.TodayDisplayDate);
+            var reminder = WpfTestHost.Find<Button>(window, "ItemPage.Reminder");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "no Reminder, no refresh");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"), "no Reminder, no x");
+
+            SetReminderThroughTheEditor(window, today.AddDays(3), "7");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "a Reminder that is not expired has no refresh");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"), "the x shows with a Reminder");
+            var clear = WpfTestHost.Find<Button>(window, "ItemPage.Reminder.Clear");
+            Assert.AreEqual("Clear reminder", clear.ToolTip);
+            Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), clear.Style);
+
+            SetReminderThroughTheEditor(window, today.AddDays(-10), "7");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "an expired recurring Reminder has a refresh");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"));
+            var refresh = WpfTestHost.Find<Button>(window, "ItemPage.Reminder.Refresh");
+            Assert.AreEqual("Refresh reminder", refresh.ToolTip);
+            Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), refresh.Style);
+            Assert.AreSame(Application.Current.FindResource("Icon.Refresh"), FindDescendant<System.Windows.Shapes.Path>(refresh)!.Data, "the arrow-path icon");
+
+            WpfTestHost.Click(refresh);
+            WpfTestHost.DoIdle();
+
+            var next = new ReminderDraft(today.AddDays(4), 7);
+            Assert.AreEqual(next, page.Draft.Reminder, "the next occurrence after today, the interval kept");
+            Assert.AreEqual(DateText.FormatReminder(next), AutomationProperties.GetItemStatus(reminder), "the control shows the new date");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "no longer expired: the refresh is gone");
+            Assert.AreSame(reminder, FocusManager.GetFocusedElement(window), "focus stays on the Reminder control");
+            Assert.AreEqual("Undo: Refresh reminder", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Reminder.Clear"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(page.Draft.Reminder);
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(reminder), "only the bell is left");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"));
+            Assert.AreSame(reminder, FocusManager.GetFocusedElement(window), "focus stays on the Reminder control");
+        });
+    }
+
+    private static readonly string[] OnlyTheTitleRequiredMessage = ["ItemPage.TitleRequired"];
+
+    private static readonly string[] TopBarOrder =
+    [
+        "ItemPage.Close",
+        "ItemPage.Priority",
+        "ItemPage.Deadline",
+        "ItemPage.Deadline.Clear",
+        "ItemPage.Reminder",
+        "ItemPage.Reminder.Refresh",
+        "ItemPage.Reminder.Clear",
+        "History.Undo",
+        "History.Redo",
+        "ItemPage.Save",
+    ];
+
+    // Opens a fresh ITEM PAGE with a Deadline and an expired recurring Reminder (the widest top bar the page can have).
+    private static ItemPageViewModel OpenWithEveryPropertySet(MainWindow window)
+    {
+        CreateAndOpen(window, "Pay rent");
+        var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+        var today = DateOnly.FromDateTime(page.TodayDisplayDate);
+        page.SetDeadlineCommand.Execute(today.AddDays(2));
+        SetReminderThroughTheEditor(window, today.AddDays(-10), "7");
+        WpfTestHost.DoIdle();
+        return page;
+    }
+
+    private static void CollectVisible<T>(DependencyObject node, List<T> found)
+        where T : FrameworkElement
+    {
+        if (node is T { IsVisible: true } match)
+        {
+            found.Add(match);
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            CollectVisible(VisualTreeHelper.GetChild(node, i), found);
+        }
+    }
+
+    // ITEM-22, ui-ux-specs §1.11 (D-10): close and the properties on the left in the spec order, each "x" and the refresh icon
+    // right after their control, free space, then Undo, Redo and Save at the right edge of the page.
+    [TestMethod, TestCategory("Wpf")]
+    public void TopBar_HasTheSpecOrder_PropertiesLeft_ActionsRight()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenWithEveryPropertySet(window);
+            var pageView = WpfTestHost.Find<UserControl>(window, "Page.Item");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+            var closeTop = close.TranslatePoint(new Point(0, 0), window).Y;
+
+            // Every visible button on the row of Close, from left to right, is exactly the planned top bar.
+            var buttons = new List<Button>();
+            CollectVisible(pageView, buttons);
+            var topBar = buttons
+                .Where(button =>
+                {
+                    var centre = button.TranslatePoint(new Point(0, button.ActualHeight / 2), window).Y;
+                    return centre >= closeTop && centre <= closeTop + close.ActualHeight;
+                })
+                .OrderBy(button => button.TranslatePoint(new Point(0, 0), window).X)
+                .Select(button => AutomationProperties.GetAutomationId(button))
+                .ToList();
+            CollectionAssert.AreEqual(TopBarOrder, topBar, $"the top bar from left to right: {string.Join(", ", topBar)}");
+
+            // Close is at the left edge of the page, Save at its right edge: the properties left, the actions right.
+            var pageLeft = pageView.TranslatePoint(new Point(0, 0), window).X;
+            var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
+            var pageRight = pageLeft + pageView.ActualWidth;
+            var saveRight = save.TranslatePoint(new Point(save.ActualWidth, 0), window).X;
+            Assert.AreEqual(pageLeft, close.TranslatePoint(new Point(0, 0), window).X, 1, "Close is at the left edge of the page");
+            Assert.AreEqual(pageRight, saveRight, 1, "Save is at the right edge of the page");
+
+            // The page inset: the content panel sits Inset.Page and Inset.Panel inside the window, so Save is that far from its edge.
+            var inset = ((Thickness)Application.Current.FindResource("Inset.Page")).Right + ((Thickness)Application.Current.FindResource("Inset.Panel")).Right;
+            Assert.AreEqual(((FrameworkElement)window.Content).ActualWidth - inset, saveRight, 1, "Save is within the page inset of the window's right edge");
+
+            // The free space sits between the Reminder group and Undo: the largest gap of the bar.
+            var edges = TopBarOrder
+                .Select(id => WpfTestHost.Find<Button>(window, id))
+                .Select(button => (Left: button.TranslatePoint(new Point(0, 0), window).X, Right: button.TranslatePoint(new Point(button.ActualWidth, 0), window).X))
+                .ToList();
+            var gaps = Enumerable.Range(1, edges.Count - 1).Select(i => edges[i].Left - edges[i - 1].Right).ToList();
+            var undoIndex = TopBarOrder.ToList().IndexOf("History.Undo");
+            Assert.AreEqual(gaps.Max(), gaps[undoIndex - 1], "the free space is between the Reminder group and Undo");
+        });
+    }
+
+    // ITEM-22, ui-ux-specs §1.11: no labels, a full-width single column, placeholders instead of captions.
+    [TestMethod, TestCategory("Wpf")]
+    public void Column_IsFullWidth_WithPlaceholdersAndNoLabels()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+            var column = (FrameworkElement)VisualTreeHelper.GetParent(title);
+            Assert.AreSame(column, VisualTreeHelper.GetParent(description), "both fields are in the one column");
+
+            Assert.IsTrue(column.ActualWidth > 0);
+            Assert.AreEqual(column.ActualWidth, title.ActualWidth, 0.5, "the Title spans the column");
+            Assert.AreEqual(column.ActualWidth, description.ActualWidth, 0.5, "the Description spans the column");
+            Assert.AreEqual(WpfTestHost.Find<UserControl>(window, "Page.Item").ActualWidth, column.ActualWidth, 0.5, "the column spans the page");
+            Assert.AreEqual("Title", title.Tag);
+            Assert.AreEqual("Add a description…", description.Tag);
+
+            // Outside the fields themselves the column holds no Label and no text but the Title-required message.
+            var labels = new List<Label>();
+            CollectVisible(column, labels);
+            Assert.AreEqual(0, labels.Count, "no Label");
+            var texts = new List<TextBlock>();
+            CollectOutsideTextBoxes(column, texts);
+            CollectionAssert.AreEqual(
+                OnlyTheTitleRequiredMessage,
+                texts.Select(text => AutomationProperties.GetAutomationId(text)).ToList(),
+                "the only text besides the fields is the Title-required message");
+        });
+    }
+
+    // All the TextBlocks of the subtree, whatever their visibility, without looking inside the text boxes (their templates hold the placeholders).
+    private static void CollectOutsideTextBoxes(DependencyObject node, List<TextBlock> found)
+    {
+        if (node is TextBox)
+        {
+            return;
+        }
+
+        if (node is TextBlock text)
+        {
+            found.Add(text);
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            CollectOutsideTextBoxes(VisualTreeHelper.GetChild(node, i), found);
+        }
+    }
+
+    // ITEM-22, D-11: Tab follows the visual order of the top bar, then the Title, then the Description.
+    [TestMethod, TestCategory("Wpf")]
+    public void TabOrder_FollowsTheTopBarThenTheColumn()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenWithEveryPropertySet(window);
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+            close.Focus();
+            WpfTestHost.DoEvents();
+            Assert.AreSame(close, FocusManager.GetFocusedElement(window));
+
+            // The top bar controls that can take focus: a disabled one (Redo, nothing undone yet) is skipped.
+            var expected = TopBarOrder
+                .Where(id => WpfTestHost.Find<Button>(window, id).IsEnabled)
+                .Concat(["ItemPage.Title", "ItemPage.Description"])
+                .ToList();
+            var visited = new List<string> { "ItemPage.Close" };
+            for (var step = 0; step < expected.Count - 1; step++)
+            {
+                ((UIElement)FocusManager.GetFocusedElement(window)).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                visited.Add(AutomationProperties.GetAutomationId((DependencyObject)FocusManager.GetFocusedElement(window)));
+            }
+
+            CollectionAssert.AreEqual(expected, visited, $"Tab order: {string.Join(" > ", visited)}");
+            Assert.IsFalse(expected.Contains("History.Redo"), "the check is meaningful: Redo is disabled and skipped");
         });
     }
 

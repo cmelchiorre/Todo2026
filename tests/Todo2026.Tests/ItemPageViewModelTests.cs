@@ -468,4 +468,275 @@ public sealed class ItemPageViewModelTests
             fixture.Backlog.GetOrderedBacklog().Select(item => item.Title).ToArray(),
             "an expired Deadline comes first once Default order runs");
     }
+
+    // The open Reminder editor of the page; fails when none is open.
+    private static ReminderEditorDialogViewModel OpenEditor(BacklogFixture fixture) =>
+        fixture.Dialogs.Current as ReminderEditorDialogViewModel ?? throw new AssertFailedException("The Reminder editor is not open.");
+
+    // Answers the open editor with a date and an interval text, as the USER would, and confirms.
+    private static void Confirm(BacklogFixture fixture, DateOnly date, string interval)
+    {
+        var editor = OpenEditor(fixture);
+        editor.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
+        editor.IntervalText = interval;
+        editor.ConfirmCommand.Execute(null);
+    }
+
+    // D-02: the editor shows what the USER would save, so after an unsaved Set it opens on that draft Reminder.
+    [TestMethod, TestCategory("Unit")]
+    public void EditReminder_OpensTheEditorOnTheDraftReminder()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.EditReminderCommand.Execute(null);
+        var first = OpenEditor(fixture);
+        Assert.IsNull(first.SelectedDate, "no Reminder: no date");
+        Assert.AreEqual("", first.IntervalText);
+        Confirm(fixture, new DateOnly(2026, 11, 20), "7");
+
+        page.EditReminderCommand.Execute(null);
+
+        var editor = OpenEditor(fixture);
+        Assert.AreEqual(new DateTime(2026, 11, 20), editor.SelectedDate, "the draft date, not the persisted one");
+        Assert.AreEqual("7", editor.IntervalText);
+        editor.CancelCommand.Execute(null);
+    }
+
+    // *Set ITEM Reminder* main flow: only the draft Reminder changes, as one named step; the store is untouched until Save.
+    [TestMethod, TestCategory("Unit")]
+    public void SettingAReminder_ChangesOnlyTheDraftReminder_AndAddsOneStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Deadline = new DateOnly(2026, 11, 30);
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsFalse(page.HasReminder);
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, new DateOnly(2026, 11, 20), "7");
+
+        Assert.AreEqual(new ReminderDraft(new DateOnly(2026, 11, 20), 7), page.Draft.Reminder);
+        Assert.IsTrue(page.HasReminder);
+        Assert.AreEqual(new DateOnly(2026, 11, 30), page.Draft.Deadline, "the Deadline never changes");
+        Assert.AreEqual(1, page.PageUndoCount, "one page step");
+        Assert.AreEqual("Undo: Set reminder", page.History.UndoToolTip);
+        Assert.IsNull(fixture.Items.FindById(item.Id)!.Reminder, "nothing is written before Save");
+        Assert.IsTrue(page.HasChanges);
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "the editor closed");
+
+        Assert.IsTrue(page.TrySave());
+        var stored = fixture.Items.FindById(item.Id)!.Reminder;
+        Assert.AreEqual(new DateOnly(2026, 11, 20), stored!.Date);
+        Assert.AreEqual(7, stored.IntervalDays);
+    }
+
+    // Use case 3c: confirming the same date and interval is no change and no step.
+    [TestMethod, TestCategory("Unit")]
+    public void ConfirmingTheSameReminder_ChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 12, 1), IntervalDays = 7 };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var before = page.Draft;
+
+        page.EditReminderCommand.Execute(null);
+        OpenEditor(fixture).ConfirmCommand.Execute(null);
+
+        Assert.AreEqual(before, page.Draft);
+        Assert.IsFalse(page.HasChanges, "the draft is not marked as changed");
+        Assert.AreEqual(0, page.PageUndoCount, "no step");
+    }
+
+    // Use case 2a: "Clear reminder" in the editor clears date and interval from the draft, as one step; the Deadline stays.
+    [TestMethod, TestCategory("Unit")]
+    public void ClearInTheEditor_ClearsTheReminder()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Deadline = new DateOnly(2026, 11, 30);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 12, 1), IntervalDays = 7 };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.EditReminderCommand.Execute(null);
+        OpenEditor(fixture).ClearCommand.Execute(null);
+
+        Assert.IsNull(page.Draft.Reminder);
+        Assert.IsFalse(page.HasReminder);
+        Assert.AreEqual("", page.ReminderText);
+        Assert.AreEqual(new DateOnly(2026, 11, 30), page.Draft.Deadline, "the Deadline never changes");
+        Assert.AreEqual(1, page.PageUndoCount);
+        Assert.AreEqual("Undo: Clear reminder", page.History.UndoToolTip);
+        Assert.IsNotNull(fixture.Items.FindById(item.Id)!.Reminder, "nothing is written before Save");
+    }
+
+    // Use case 3d: Cancel changes nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void CancelInTheEditor_ChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 12, 1), IntervalDays = null };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var before = page.Draft;
+
+        page.EditReminderCommand.Execute(null);
+        var editor = OpenEditor(fixture);
+        editor.SelectedDate = new DateTime(2026, 12, 24);
+        editor.CancelCommand.Execute(null);
+
+        Assert.AreEqual(before, page.Draft);
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsFalse(page.HasChanges);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    // ITEM-10, T-3-22: Refresh exists only for an expired, recurring draft Reminder whose next occurrence exists.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(-5, "", false, DisplayName = "one-time and expired")]
+    [DataRow(1, "7", false, DisplayName = "recurring, tomorrow: not expired")]
+    [DataRow(-5, "2147483647", false, DisplayName = "recurring, expired, next occurrence overflows")]
+    [DataRow(0, "7", true, DisplayName = "recurring, today: expired")]
+    [DataRow(-30, "7", true, DisplayName = "recurring, last month")]
+    public void Refresh_IsAvailableOnlyForAnExpiredRecurringDraftReminder(int dayOffset, string interval, bool expected)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsFalse(page.IsRefreshAvailable, "no Reminder: no Refresh");
+        Assert.IsFalse(page.RefreshReminderCommand.CanExecute(null));
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, Today.AddDays(dayOffset), interval);
+
+        Assert.AreEqual(expected, page.IsRefreshAvailable);
+        Assert.AreEqual(expected, page.RefreshReminderCommand.CanExecute(null));
+    }
+
+    // ITEM-10 (use case 2c): Refresh moves only the draft date to the next occurrence after today and keeps the interval.
+    [TestMethod, TestCategory("Unit")]
+    public void Refresh_AdvancesTheDraftDate_KeepsTheInterval_WritesNothing()
+    {
+        var today = new DateOnly(2026, 1, 8);
+        using var fixture = BacklogFixture.Create(today);
+        var seeded = Item.Create("Pay rent", "", today);
+        seeded.Deadline = new DateOnly(2026, 1, 3);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 1, 1), IntervalDays = 7 };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsTrue(page.IsRefreshAvailable);
+
+        page.RefreshReminderCommand.Execute(null);
+
+        Assert.AreEqual(new ReminderDraft(new DateOnly(2026, 1, 15), 7), page.Draft.Reminder);
+        Assert.AreEqual(new DateOnly(2026, 1, 3), page.Draft.Deadline, "the Deadline never changes");
+        Assert.AreEqual(1, page.PageUndoCount, "one page step");
+        Assert.AreEqual("Undo: Refresh reminder", page.History.UndoToolTip);
+        Assert.AreEqual(new DateOnly(2026, 1, 1), fixture.Items.FindById(item.Id)!.Reminder!.Date, "nothing is written before Save");
+        Assert.IsFalse(page.IsRefreshAvailable, "the refreshed Reminder is no longer expired");
+        Assert.IsFalse(page.RefreshReminderCommand.CanExecute(null));
+        Assert.AreEqual(DateText.FormatReminder(new ReminderDraft(new DateOnly(2026, 1, 15), 7)), page.ReminderText);
+
+        page.History.UndoCommand.Execute(null);
+        Assert.AreEqual(new ReminderDraft(new DateOnly(2026, 1, 1), 7), page.Draft.Reminder, "Undo puts the expired Reminder back");
+        Assert.IsTrue(page.IsRefreshAvailable);
+    }
+
+    // ITEM-10 and use case Additional Information: expiry is evaluated on the DRAFT, so an unsaved change can be refreshed.
+    [TestMethod, TestCategory("Unit")]
+    public void Refresh_IsEvaluatedOnTheDraft()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 12, 1), IntervalDays = 7 };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsFalse(page.IsRefreshAvailable, "the persisted Reminder is in the future");
+        var changed = new List<string?>();
+        page.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, new DateOnly(2026, 11, 1), "7");
+
+        Assert.IsTrue(page.IsRefreshAvailable, "the draft Reminder is expired before any Save");
+        Assert.IsTrue(page.RefreshReminderCommand.CanExecute(null));
+        CollectionAssert.Contains(changed, nameof(ItemPageViewModel.IsRefreshAvailable));
+    }
+
+    // D-12: the day is read when the command runs; a Reminder that is no longer expired is left alone.
+    [TestMethod, TestCategory("Unit")]
+    public void Refresh_WhenTodayMovedAndTheReminderIsNoLongerExpired_DoesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Reminder = new Reminder { Date = Today.AddDays(-5), IntervalDays = 7 };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsTrue(page.IsRefreshAvailable);
+        var before = page.Draft;
+
+        fixture.Time.SetDate(Today.AddDays(-10));
+        page.RefreshReminderCommand.Execute(null);
+
+        Assert.AreEqual(before, page.Draft, "the Reminder is not expired any more: nothing changes");
+        Assert.AreEqual(0, page.PageUndoCount, "no step");
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    // ITEM-09 (use case 1a): the small "x" clears date and interval of the draft, only with a Reminder, never the Deadline.
+    [TestMethod, TestCategory("Unit")]
+    public void ClearReminderX_OnlyWithAReminder_ClearsDateAndInterval()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Deadline = new DateOnly(2026, 11, 30);
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsFalse(page.ClearReminderCommand.CanExecute(null), "nothing to clear");
+        var enablement = 0;
+        page.ClearReminderCommand.CanExecuteChanged += (_, _) => enablement++;
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, new DateOnly(2026, 11, 20), "7");
+        Assert.IsTrue(page.ClearReminderCommand.CanExecute(null));
+        Assert.IsTrue(enablement >= 1, "CanExecuteChanged is raised when a Reminder appears");
+
+        page.ClearReminderCommand.Execute(null);
+
+        Assert.IsNull(page.Draft.Reminder, "date and interval are both gone");
+        Assert.AreEqual(new DateOnly(2026, 11, 30), page.Draft.Deadline, "the Deadline never changes");
+        Assert.AreEqual(2, page.PageUndoCount, "setting and clearing are two steps");
+        Assert.AreEqual("Undo: Clear reminder", page.History.UndoToolTip);
+        Assert.IsFalse(page.HasChanges, "the draft is back at the persisted values");
+        Assert.IsFalse(page.ClearReminderCommand.CanExecute(null));
+    }
+
+    // D-06: the control text is the date (through DateText, as on the cards) then the recurrence.
+    [TestMethod, TestCategory("Unit")]
+    public void ReminderText_IsDateThenTheRecurrence()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var date = new DateOnly(2026, 11, 20);
+        Assert.AreEqual("", page.ReminderText, "no Reminder: icon only");
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, date, "");
+        Assert.AreEqual(DateText.Format(date), page.ReminderText, "one-time");
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, date, "1");
+        Assert.AreEqual(DateText.Format(date) + ", every day", page.ReminderText);
+
+        page.EditReminderCommand.Execute(null);
+        Confirm(fixture, date, "7");
+        Assert.AreEqual(DateText.Format(date) + ", every 7 days", page.ReminderText);
+    }
 }
