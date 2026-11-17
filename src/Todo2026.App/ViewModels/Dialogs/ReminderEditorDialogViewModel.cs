@@ -1,41 +1,75 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.Core.Backlog;
 
 namespace Todo2026.App.ViewModels.Dialogs;
 
-// Null Reminder = Clear reminder; a null dialog result = Cancel.
+// The result of the Reminder editor: the Reminder to set, or null to clear it. A null dialog result means Cancel
+// (Set ITEM Reminder 3d).
 public sealed record ReminderEditorResult(ReminderDraft? Reminder);
 
-// RED skeleton: compiles, behaves wrongly on purpose until the GREEN commit.
-public sealed partial class ReminderEditorDialogViewModel(ReminderDraft? current, DateOnly today) : DialogViewModel<ReminderEditorResult>
+// The Reminder editor of Set ITEM Reminder (D-06). It is seeded with the Reminder it is given: the page passes its DRAFT
+// Reminder (D-02), so the editor shows what the USER would save. The editor rejects an invalid confirmation by disabling
+// "Set reminder" (3a, 3b); the page compares the returned Reminder with its draft, so confirming the same date and interval
+// changes nothing (3c). The interval grammar lives in ReminderRules; nothing here parses it.
+public sealed partial class ReminderEditorDialogViewModel : DialogViewModel<ReminderEditorResult>
 {
-    public DateTime? SelectedDate { get; set; }
+    public ReminderEditorDialogViewModel(ReminderDraft? current, DateOnly today)
+    {
+        IsClearAvailable = current is not null;
+        DisplayDate = (current?.Date ?? today).ToDateTime(TimeOnly.MinValue);
+        SelectedDate = current?.Date.ToDateTime(TimeOnly.MinValue);
+        IntervalText = current?.IntervalDays?.ToString(CultureInfo.InvariantCulture) ?? "";
+    }
 
-    public string IntervalText { get; set; } = "";
+    public string Heading { get; } = "Reminder";
 
-    public DateTime DisplayDate { get; } = DateTime.MinValue;
+    public string IntervalPlaceholder { get; } = "Repeat every … days (optional)";
 
+    public string ConfirmLabel { get; } = "Set reminder";
+
+    public string ClearLabel { get; } = "Clear reminder";
+
+    public string DateHint { get; } = "Choose a date.";
+
+    public string IntervalHint { get; } = "Enter a whole number of days, 1 or more.";
+
+    // The month the calendar opens on: the month of the given Reminder, or of today.
+    public DateTime DisplayDate { get; }
+
+    // "Clear reminder" is offered only when there is a Reminder to clear (2a).
     public bool IsClearAvailable { get; }
 
-    public bool IsDateHintVisible { get; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsDateHintVisible))]
+    public partial DateTime? SelectedDate { get; set; }
 
-    public string DateHint { get; } = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsIntervalHintVisible))]
+    public partial string IntervalText { get; set; } = "";
 
-    public bool IsIntervalHintVisible { get; }
+    public bool IsDateHintVisible => SelectedDate is null;
 
-    public string IntervalHint { get; } = "";
+    public bool IsIntervalHintVisible => !ReminderRules.TryParseInterval(IntervalText, out _);
 
-    public string Heading { get; } = "";
+    // The date is required (3a) and an empty interval is a one-time Reminder (2b); anything else must satisfy the one
+    // grammar of ReminderRules (3b).
+    private bool CanConfirm() => SelectedDate is not null && ReminderRules.TryParseInterval(IntervalText, out _);
 
-    public string IntervalPlaceholder { get; } = "";
+    [RelayCommand(CanExecute = nameof(CanConfirm))]
+    private void Confirm()
+    {
+        if (SelectedDate is not { } date || !ReminderRules.TryParseInterval(IntervalText, out var interval))
+        {
+            return;
+        }
 
-    public string ConfirmLabel { get; } = "";
-
-    public string ClearLabel { get; } = "";
+        Complete(new ReminderEditorResult(new ReminderDraft(DateOnly.FromDateTime(date), interval)));
+    }
 
     [RelayCommand(CanExecute = nameof(IsClearAvailable))]
-    private void Clear() => Complete(new ReminderEditorResult(current));
-
-    [RelayCommand(CanExecute = nameof(IsClearAvailable))]
-    private void Confirm() => Complete(new ReminderEditorResult(new ReminderDraft(today, null)));
+    private void Clear() => Complete(new ReminderEditorResult(null));
 }

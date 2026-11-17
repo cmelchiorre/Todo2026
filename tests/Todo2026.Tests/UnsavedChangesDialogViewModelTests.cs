@@ -69,6 +69,8 @@ public sealed class UnsavedChangesDialogViewModelTests
         Assert.IsFalse(dialog.SaveCommand.CanExecute(null));
         Assert.IsTrue(dialog.IsTitleRequiredVisible);
 
+        dialog.SaveCommand.Execute(null);
+        Assert.IsFalse(result.IsCompleted, "even a direct Execute of a disabled Save completes nothing");
         Assert.IsTrue(dialog.DiscardCommand.CanExecute(null), "Discard stays available");
         Assert.IsTrue(dialog.CancelCommand.CanExecute(null), "Cancel stays available");
 

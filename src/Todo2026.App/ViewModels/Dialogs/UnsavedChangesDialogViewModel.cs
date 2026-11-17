@@ -27,7 +27,14 @@ public sealed partial class UnsavedChangesDialogViewModel(bool isTitleValid) : D
     public bool IsSaveAvailable => isTitleValid;
 
     [RelayCommand(CanExecute = nameof(IsSaveAvailable))]
-    private void Save() => Complete(UnsavedChangesChoice.Save);
+    private void Save()
+    {
+        // The command is disabled with a blank Title; a direct Execute must not complete with Save either.
+        if (isTitleValid)
+        {
+            Complete(UnsavedChangesChoice.Save);
+        }
+    }
 
     [RelayCommand]
     private void Discard() => Complete(UnsavedChangesChoice.Discard);
