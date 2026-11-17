@@ -11,7 +11,7 @@ namespace Todo2026.App.ViewModels;
 // The editable ITEM PAGE. The fields live in an immutable ItemDraft that is compared by value with its baseline (the last
 // persisted values), so "has unsaved changes" is simply draft != baseline (D-14). Nothing is written while the USER types:
 // only Save writes, through ItemEditService. The page is disposable because it listens to the singleton DialogHost.
-public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
+public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, IDisposable
 {
     private readonly ItemEditService _editService;
     private readonly DialogHost _dialogs;
@@ -30,6 +30,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
         _dialogs = dialogs;
         _notifications = notifications;
         _navigator = navigator;
+
+        // The page history and its Undo/Redo commands (ItemPageViewModel.History.cs); built before the draft is first set.
+        History = new SessionHistoryCommands(_pageHistory, dialogs, notifications) { PendingEdit = this };
 
         Id = item.Id;
         _baseline = ItemDraft.From(item);
@@ -74,7 +77,11 @@ public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
 
     public void FocusTitle() => TitleFocusRequested?.Invoke(this, EventArgs.Empty);
 
-    public void Dispose() => _dialogs.PropertyChanged -= OnDialogsChanged;
+    public void Dispose()
+    {
+        _dialogs.PropertyChanged -= OnDialogsChanged;
+        History.Dispose();
+    }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save() => TrySave();
@@ -86,6 +93,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
     // notice is shown and the draft stays exactly as the USER typed it.
     public bool TrySave()
     {
+        // The text being typed is committed first, so a failed Save keeps it as a step and a successful one empties it with the rest.
+        FlushTextEdit();
+
         Item saved;
         try
         {
@@ -97,14 +107,27 @@ public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
             return false;
         }
 
+        // D-13: a Save leaves nothing to undo in either history (the service emptied the session history after its commit).
+        // An open text visit is re-based on the saved draft, so leaving the field afterwards records no step.
         _baseline = ItemDraft.From(saved);
+        RebaseTextEdit(_baseline);
+        _pageHistory.Clear();
         Draft = _baseline;
         RaiseDraftChanged();
         Saved?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
-    partial void OnDraftChanged(ItemDraft value) => RaiseDraftChanged();
+    partial void OnDraftChanged(ItemDraft value)
+    {
+        RaiseDraftChanged();
+
+        // The typing of an open text visit is a pending edit: Undo offers and names it while the USER types.
+        if (_visit is not null)
+        {
+            History.NotifyPendingChanged();
+        }
+    }
 
     private void RaiseDraftChanged()
     {

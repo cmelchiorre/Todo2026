@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.ViewModels.Dialogs;
@@ -6,14 +7,25 @@ using Todo2026.Core.Storage;
 
 namespace Todo2026.App.Services;
 
+// An uncommitted edit that belongs at the top of a history, e.g. the typing of the focused ITEM PAGE field (D-04).
+public interface IPendingEdit
+{
+    // The name of the pending edit ("Edit title"), or null when there is none.
+    string? PendingDescription { get; }
+
+    // Commits the pending edit as a step of the history, so the next Undo or Redo sees it.
+    void Flush();
+}
+
 // The one Undo/Redo command pair of the session history: the circular header buttons and the window shortcuts
 // bind these same command objects (D-18, D-20). Both are disabled while a dialog is open, while the history has
 // nothing to do, and while the DASHBOARD marks the history unavailable (the ITEM PAGE is the active view).
-public sealed partial class SessionHistoryCommands : ObservableObject
+public sealed partial class SessionHistoryCommands : ObservableObject, IDisposable
 {
     private readonly ChangeHistory _history;
     private readonly DialogHost _dialogs;
     private readonly NotificationCenter _notifications;
+    private readonly PropertyChangedEventHandler _onDialogsChanged;
 
     public SessionHistoryCommands(ChangeHistory history, DialogHost dialogs, NotificationCenter notifications)
     {
@@ -21,8 +33,9 @@ public sealed partial class SessionHistoryCommands : ObservableObject
         _dialogs = dialogs;
         _notifications = notifications;
 
-        UndoCommand = new AsyncRelayCommand(ExecuteUndoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanUndo);
-        RedoCommand = new AsyncRelayCommand(ExecuteRedoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo);
+        // A pending edit is the newest thing the USER did: it can be undone, and while it exists there is nothing to redo.
+        UndoCommand = new AsyncRelayCommand(ExecuteUndoAsync, () => IsAvailable && !_dialogs.IsOpen && (_history.CanUndo || HasPendingEdit));
+        RedoCommand = new AsyncRelayCommand(ExecuteRedoAsync, () => IsAvailable && !_dialogs.IsOpen && _history.CanRedo && !HasPendingEdit);
 
         _history.Changed += (_, _) =>
         {
@@ -30,18 +43,22 @@ public sealed partial class SessionHistoryCommands : ObservableObject
             RefreshToolTips();
         };
         _history.Applied += (_, args) => ForwardApplied(args);
-        _dialogs.PropertyChanged += (_, args) =>
+        _onDialogsChanged = (_, args) =>
         {
             if (args.PropertyName == nameof(DialogHost.IsOpen))
             {
                 RefreshCommands();
             }
         };
+        _dialogs.PropertyChanged += _onDialogsChanged;
     }
 
     public IRelayCommand UndoCommand { get; }
 
     public IRelayCommand RedoCommand { get; }
+
+    // The optional pending edit of the history (the typing of the focused ITEM PAGE field). Null for the session history.
+    public IPendingEdit? PendingEdit { get; init; }
 
     // False while the ITEM PAGE is the active view: the session history is not available there.
     [ObservableProperty]
@@ -52,14 +69,29 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     public partial SessionPage? ActivePage { get; set; }
 
     // Name the next step (D-16): "Undo: Create 'Pay rent'", or "Nothing to undo" when the button is disabled.
-    public string UndoToolTip => _history.NextUndo is { } step ? "Undo: " + step.Description : "Nothing to undo";
+    // A pending edit is named first: it is what Undo would undo next, and while it exists there is nothing to redo.
+    public string UndoToolTip => PendingEdit?.PendingDescription is { } pending
+        ? "Undo: " + pending
+        : _history.NextUndo is { } step ? "Undo: " + step.Description : "Nothing to undo";
 
-    public string RedoToolTip => _history.NextRedo is { } step ? "Redo: " + step.Description : "Nothing to redo";
+    public string RedoToolTip => !HasPendingEdit && _history.NextRedo is { } step ? "Redo: " + step.Description : "Nothing to redo";
+
+    private bool HasPendingEdit => PendingEdit?.PendingDescription is not null;
+
+    // The dialog host outlives a page history: a page detaches its own when it is disposed.
+    public void Dispose() => _dialogs.PropertyChanged -= _onDialogsChanged;
 
     // Raised after an Undo or Redo succeeded; pages refresh and reveal the affected card.
     public event EventHandler<HistoryAppliedEventArgs>? Applied;
 
     partial void OnIsAvailableChanged(bool value) => RefreshCommands();
+
+    // The pending edit started, changed or ended: the commands and the tooltips are re-evaluated.
+    public void NotifyPendingChanged()
+    {
+        RefreshCommands();
+        RefreshToolTips();
+    }
 
     // The restore has committed and both stacks have moved, so a failing view must never reach the "Undo failed / Redo
     // failed ... Your data is unchanged." catch in ExecuteUndo and ExecuteRedo (review WR-02). Each subscriber runs in
@@ -90,7 +122,14 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     {
         // The same conditions as CanExecute, re-checked because Execute can be called directly (a shortcut or code): nothing
         // happens on the ITEM PAGE or behind another dialog.
-        if (!IsAvailable || _dialogs.IsOpen || _history.NextUndo is not { } step)
+        if (!IsAvailable || _dialogs.IsOpen)
+        {
+            return;
+        }
+
+        // The uncommitted typing becomes the newest step first, so this Undo undoes it (D-04).
+        PendingEdit?.Flush();
+        if (_history.NextUndo is not { } step)
         {
             return;
         }
@@ -153,7 +192,14 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     private async Task ExecuteRedoAsync()
     {
         // The same conditions as CanExecute, re-checked because Execute can be called directly.
-        if (!IsAvailable || _dialogs.IsOpen || _history.NextRedo is not { } step)
+        if (!IsAvailable || _dialogs.IsOpen)
+        {
+            return;
+        }
+
+        // A pending edit is a new edit: committing it discards the redo steps, so there is then nothing to redo.
+        PendingEdit?.Flush();
+        if (_history.NextRedo is not { } step)
         {
             return;
         }

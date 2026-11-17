@@ -97,10 +97,42 @@ public sealed partial class DashboardViewModel : ObservableObject
             () => (ActivePage as ItemPageViewModel)?.FocusTitle(),
             () => IsItemPageOpen && !Dialogs.IsOpen);
 
-        // Undo and Redo: the very command objects of the header buttons, so button and shortcut can never disagree (D-20).
-        // They manage their own CanExecute (history, dialog, availability), so they are not in _windowCommands.
-        commands[ActionRegistry.Undo.Id] = sessionHistory.UndoCommand;
-        commands[ActionRegistry.Redo.Id] = sessionHistory.RedoCommand;
+        // Undo and Redo are routers (D-04): on the ITEM PAGE the shortcut reaches the focused field's native undo or the page
+        // history; on every other page it runs the very command objects of the header buttons, so button and shortcut can
+        // never disagree there (D-20 of Phase 2, confirmations included). On the ITEM PAGE they are enabled whenever no
+        // dialog is open, so Ctrl+Shift+Z (which a TextBox does not handle itself) still reaches the native redo.
+        var undoRouter = AddProxy(
+            commands,
+            ActionRegistry.Undo,
+            () =>
+            {
+                if (ActivePage is ItemPageViewModel page)
+                {
+                    page.UndoFromShortcut();
+                }
+                else
+                {
+                    SessionHistory.UndoCommand.Execute(null);
+                }
+            },
+            () => ActivePage is ItemPageViewModel ? !Dialogs.IsOpen : SessionHistory.UndoCommand.CanExecute(null));
+        var redoRouter = AddProxy(
+            commands,
+            ActionRegistry.Redo,
+            () =>
+            {
+                if (ActivePage is ItemPageViewModel page)
+                {
+                    page.RedoFromShortcut();
+                }
+                else
+                {
+                    SessionHistory.RedoCommand.Execute(null);
+                }
+            },
+            () => ActivePage is ItemPageViewModel ? !Dialogs.IsOpen : SessionHistory.RedoCommand.CanExecute(null));
+        sessionHistory.UndoCommand.CanExecuteChanged += (_, _) => undoRouter.NotifyCanExecuteChanged();
+        sessionHistory.RedoCommand.CanExecuteChanged += (_, _) => redoRouter.NotifyCanExecuteChanged();
 
         CommandsByActionId = commands;
 
@@ -217,7 +249,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     // Execute re-checks canExecute, so a proxy run directly (not through a key binding, which checks it first) still
     // does nothing where its action does not apply, for example behind an open dialog.
-    private void AddProxy(Dictionary<string, ICommand> commands, ActionDefinition action, Action execute, Func<bool> canExecute)
+    private RelayCommand AddProxy(Dictionary<string, ICommand> commands, ActionDefinition action, Action execute, Func<bool> canExecute)
     {
         var command = new RelayCommand(
             () =>
@@ -230,6 +262,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             canExecute);
         _windowCommands.Add(command);
         commands[action.Id] = command;
+        return command;
     }
 
     // Every window-level command re-evaluates when the page, the menu or the dialog state changes.

@@ -424,13 +424,112 @@ public sealed class DashboardViewModelTests
         Assert.IsTrue(rig.Dashboard.IsMenuVisible);
     }
 
+    // D-04 and D-15: the window shortcuts are routers, no longer the session command objects themselves, because on the
+    // ITEM PAGE they must reach the focused field's native undo or the page history. On the session pages they run the very
+    // commands of the header buttons, so shortcut and button can never disagree.
     [TestMethod, TestCategory("Unit")]
-    public void UndoAndRedo_AreTheSessionHistoryCommandObjects()
+    public void UndoAndRedo_OnSessionPages_RunTheSessionHistory()
     {
-        using var rig = new ItemPageRig();
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var dashboard = new PageRig(fixture).Dashboard;
+        var undo = dashboard.CommandsByActionId["Undo"];
+        var redo = dashboard.CommandsByActionId["Redo"];
+        var session = fixture.SessionHistory;
 
-        Assert.AreSame(rig.Dashboard.SessionHistory.UndoCommand, rig.Dashboard.CommandsByActionId["Undo"]);
-        Assert.AreSame(rig.Dashboard.SessionHistory.RedoCommand, rig.Dashboard.CommandsByActionId["Redo"]);
+        Assert.AreEqual(session.UndoCommand.CanExecute(null), undo.CanExecute(null), "empty history: Undo");
+        Assert.AreEqual(session.RedoCommand.CanExecute(null), redo.CanExecute(null), "empty history: Redo");
+        Assert.IsFalse(undo.CanExecute(null));
+
+        fixture.Service.ToggleStatus(item.Id);
+
+        Assert.AreEqual(session.UndoCommand.CanExecute(null), undo.CanExecute(null), "after a session step: Undo");
+        Assert.AreEqual(session.RedoCommand.CanExecute(null), redo.CanExecute(null), "after a session step: Redo");
+        Assert.IsTrue(undo.CanExecute(null));
+        Assert.IsFalse(redo.CanExecute(null));
+
+        undo.Execute(null);
+
+        Assert.AreEqual(0, fixture.History.UndoCount, "the shortcut ran the session Undo");
+        Assert.AreEqual(1, fixture.History.RedoCount);
+        Assert.IsTrue(redo.CanExecute(null));
+        Assert.IsFalse(undo.CanExecute(null));
+
+        redo.Execute(null);
+
+        Assert.AreEqual(1, fixture.History.UndoCount, "the shortcut ran the session Redo");
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoAndRedo_OnTheItemPage_RunThePageHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var items = fixture.Seed("Pay rent", "Call mum");
+        fixture.Service.ToggleStatus(items[1].Id);
+        var dashboard = new PageRig(fixture).Dashboard;
+        var undo = dashboard.CommandsByActionId["Undo"];
+        var redo = dashboard.CommandsByActionId["Redo"];
+        dashboard.ShowItemPage(items[0].Id);
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        page.BeginTextEdit(ItemTextField.Title);
+        page.Title = "Pay the rent";
+        page.EndTextEdit();
+        Assert.IsTrue(undo.CanExecute(null));
+
+        undo.Execute(null);
+
+        Assert.AreEqual("Pay rent", page.Title, "the shortcut undid the page step");
+        Assert.AreEqual(1, fixture.History.UndoCount, "the session history is untouched");
+        Assert.AreEqual(0, fixture.History.RedoCount);
+
+        redo.Execute(null);
+
+        Assert.AreEqual("Pay the rent", page.Title, "the shortcut redid the page step");
+        Assert.AreEqual(1, fixture.History.UndoCount);
+
+        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        Assert.IsFalse(undo.CanExecute(null), "nothing behind a dialog");
+        Assert.IsFalse(redo.CanExecute(null));
+        undo.Execute(null);
+        Assert.AreEqual("Pay the rent", page.Title, "Execute behind a dialog changes nothing");
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOnTheItemPage_WithATextFieldFocused_AsksForNativeUndo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var dashboard = new PageRig(fixture).Dashboard;
+        var undo = dashboard.CommandsByActionId["Undo"];
+        var redo = dashboard.CommandsByActionId["Redo"];
+        dashboard.ShowItemPage(item.Id);
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        var nativeUndos = 0;
+        var nativeRedos = 0;
+        page.NativeUndoRequested += (_, _) => nativeUndos++;
+        page.NativeRedoRequested += (_, _) => nativeRedos++;
+
+        page.BeginTextEdit(ItemTextField.Title);
+        page.Title = "Pay the rent";
+        Assert.IsTrue(undo.CanExecute(null), "enabled so that Ctrl+Shift+Z still reaches the native redo");
+        Assert.IsTrue(redo.CanExecute(null));
+
+        undo.Execute(null);
+        Assert.AreEqual(1, nativeUndos, "the shortcut asked for the field's native undo");
+        Assert.AreEqual(0, nativeRedos);
+        Assert.AreEqual(0, page.PageUndoCount, "no page step was recorded or undone");
+        Assert.AreEqual("Pay the rent", page.Title, "the view model changed nothing itself");
+
+        redo.Execute(null);
+        Assert.AreEqual(1, nativeRedos, "Redo asked for the field's native redo");
+        Assert.AreEqual(0, page.PageRedoCount);
+
+        page.EndTextEdit();
+        undo.Execute(null);
+        Assert.AreEqual(1, nativeUndos, "with no text field focused the page history answers");
+        Assert.AreEqual("Pay rent", page.Title);
     }
 
     [TestMethod, TestCategory("Unit")]

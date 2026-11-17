@@ -14,6 +14,13 @@ public partial class ItemPageView : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         Loaded += (_, _) => ScheduleNativeUndoReset();
+
+        // D-04: all the typing of one focus visit of a text field is one page-history step, so the visit opens when the field
+        // takes the keyboard focus and is committed when it loses it. Native undo never reaches back across a visit.
+        TitleBox.GotKeyboardFocus += (_, _) => _page?.BeginTextEdit(ItemTextField.Title);
+        TitleBox.LostKeyboardFocus += (_, _) => LeaveField(TitleBox);
+        DescriptionBox.GotKeyboardFocus += (_, _) => _page?.BeginTextEdit(ItemTextField.Description);
+        DescriptionBox.LostKeyboardFocus += (_, _) => LeaveField(DescriptionBox);
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -24,6 +31,9 @@ public partial class ItemPageView : UserControl
             _page = page;
             page.TitleFocusRequested += OnTitleFocusRequested;
             page.Saved += OnSaved;
+            page.DraftRestored += OnDraftRestored;
+            page.NativeUndoRequested += OnNativeUndoRequested;
+            page.NativeRedoRequested += OnNativeRedoRequested;
             ScheduleNativeUndoReset();
         }
     }
@@ -37,8 +47,32 @@ public partial class ItemPageView : UserControl
 
         _page.TitleFocusRequested -= OnTitleFocusRequested;
         _page.Saved -= OnSaved;
+        _page.DraftRestored -= OnDraftRestored;
+        _page.NativeUndoRequested -= OnNativeUndoRequested;
+        _page.NativeRedoRequested -= OnNativeRedoRequested;
         _page = null;
     }
+
+    // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z while a text field has the focus (D-04): only that field's own undo or redo, and nothing
+    // at all when it has nothing to undo or redo (gap G4). The page history never answers in that case.
+    private void OnNativeUndoRequested(object? sender, EventArgs e)
+    {
+        if (FocusedField() is { CanUndo: true } box)
+        {
+            box.Undo();
+        }
+    }
+
+    private void OnNativeRedoRequested(object? sender, EventArgs e)
+    {
+        if (FocusedField() is { CanRedo: true } box)
+        {
+            box.Redo();
+        }
+    }
+
+    private TextBox? FocusedField() =>
+        TitleBox.IsKeyboardFocused ? TitleBox : DescriptionBox.IsKeyboardFocused ? DescriptionBox : null;
 
     // Ctrl+T (EditItem.EditTitle, D-11): the caret goes to the Title with its text selected. Nothing takes the focus on
     // load: the first Tab stop is the Close control.
@@ -50,6 +84,17 @@ public partial class ItemPageView : UserControl
         });
 
     private void OnSaved(object? sender, EventArgs e) => ScheduleNativeUndoReset();
+
+    // A page Undo or Redo replaced the draft: the native undo of the boxes must not reach back across it (D-04).
+    private void OnDraftRestored(object? sender, EventArgs e) => ScheduleNativeUndoReset();
+
+    // The field lost the keyboard focus: its typing is committed as one page step, then the native undo of the box is emptied
+    // so a later visit starts with nothing to undo. Not inside a text change, so the toggle is safe (Pitfall 1).
+    private void LeaveField(TextBox box)
+    {
+        _page?.EndTextEdit();
+        ResetNativeUndo(box);
+    }
 
     // D-04 and research Pitfall 1: the text that was loaded or just saved must not be reachable by a native Ctrl+Z. Toggling
     // IsUndoEnabled clears the undo stack. It runs from the dispatcher, never inside a text-change event (the toggle throws

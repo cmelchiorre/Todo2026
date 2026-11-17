@@ -15,6 +15,7 @@ public sealed class SessionHistoryCommandsTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly bool[] UndoThenRedoDirections = [true, false];
+    private static readonly string[] FlushThenUndo = ["flush", "undo"];
 
     [TestMethod, TestCategory("Unit")]
     public void Commands_AreDisabled_WhenTheHistoryIsEmpty()
@@ -24,6 +25,57 @@ public sealed class SessionHistoryCommandsTests
         Assert.AreEqual(0, fixture.History.UndoCount);
         Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null));
         Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void APendingEdit_EnablesUndo_NamesIt_DisablesRedo_AndIsFlushedFirst()
+    {
+        var log = new List<string>();
+        var history = new ChangeHistory();
+        var pending = new FakePendingEdit(log) { PendingDescription = "Edit title" };
+        var commands = new SessionHistoryCommands(history, new DialogHost(), new NotificationCenter()) { PendingEdit = pending };
+
+        Assert.IsTrue(commands.UndoCommand.CanExecute(null), "an uncommitted edit can be undone");
+        Assert.AreEqual("Undo: Edit title", commands.UndoToolTip);
+        Assert.IsFalse(commands.RedoCommand.CanExecute(null));
+        Assert.AreEqual("Nothing to redo", commands.RedoToolTip);
+
+        // The pending edit becomes the step when it is flushed: the history runs only after Flush.
+        pending.OnFlush = () => history.Push(new HistoryStep("Edit title", () => log.Add("undo"), () => log.Add("redo")));
+        commands.UndoCommand.Execute(null);
+
+        CollectionAssert.AreEqual(FlushThenUndo, log);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void APendingEdit_DisablesRedo_EvenWithARedoStep()
+    {
+        var history = new ChangeHistory();
+        history.Push(new HistoryStep("Edit title", () => { }, () => { }));
+        history.Undo();
+        var pending = new FakePendingEdit([]);
+        var commands = new SessionHistoryCommands(history, new DialogHost(), new NotificationCenter()) { PendingEdit = pending };
+        Assert.IsTrue(commands.RedoCommand.CanExecute(null), "a redo step is available while nothing is pending");
+        Assert.AreEqual("Redo: Edit title", commands.RedoToolTip);
+
+        pending.PendingDescription = "Edit description";
+        commands.NotifyPendingChanged();
+
+        Assert.IsFalse(commands.RedoCommand.CanExecute(null), "a new edit discards the redo steps, so Redo is off");
+        Assert.AreEqual("Nothing to redo", commands.RedoToolTip);
+        Assert.AreEqual("Undo: Edit description", commands.UndoToolTip);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void WithoutAPendingEdit_NothingChanges()
+    {
+        var history = new ChangeHistory();
+        var commands = new SessionHistoryCommands(history, new DialogHost(), new NotificationCenter());
+
+        Assert.IsNull(commands.PendingEdit);
+        Assert.IsFalse(commands.UndoCommand.CanExecute(null));
+        Assert.AreEqual("Nothing to undo", commands.UndoToolTip);
+        Assert.AreEqual("Nothing to redo", commands.RedoToolTip);
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -452,9 +504,9 @@ public sealed class SessionHistoryCommandsTests
             id => fixture.NewItemPage(id),
             fixture.SessionHistory);
         var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, dashboard.CommandsByActionId);
-        var ctrlZ = BindingFor(bindings, dashboard.SessionHistory.UndoCommand, Key.Z, ModifierKeys.Control);
-        var ctrlY = BindingFor(bindings, dashboard.SessionHistory.RedoCommand, Key.Y, ModifierKeys.Control);
-        var ctrlShiftZ = BindingFor(bindings, dashboard.SessionHistory.RedoCommand, Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
+        var ctrlZ = BindingFor(bindings, dashboard.CommandsByActionId["Undo"], Key.Z, ModifierKeys.Control);
+        var ctrlY = BindingFor(bindings, dashboard.CommandsByActionId["Redo"], Key.Y, ModifierKeys.Control);
+        var ctrlShiftZ = BindingFor(bindings, dashboard.CommandsByActionId["Redo"], Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
 
         ctrlZ.Command.Execute(null);
         Assert.AreEqual("Undo?", fixture.ConfirmationDialog?.Heading, "Ctrl+Z asks");
@@ -468,6 +520,20 @@ public sealed class SessionHistoryCommandsTests
         ctrlShiftZ.Command.Execute(null);
         Assert.AreEqual("Redo?", fixture.ConfirmationDialog?.Heading, "Ctrl+Shift+Z asks");
         fixture.AnswerConfirmation(false);
+    }
+
+    // A pending edit whose flush is recorded in the log, optionally running more work (pushing the step, like the page does).
+    private sealed class FakePendingEdit(List<string> log) : IPendingEdit
+    {
+        public string? PendingDescription { get; set; }
+
+        public Action? OnFlush { get; set; }
+
+        public void Flush()
+        {
+            log.Add("flush");
+            OnFlush?.Invoke();
+        }
     }
 
     private static KeyBinding BindingFor(IReadOnlyList<KeyBinding> bindings, ICommand command, Key key, ModifierKeys modifiers) =>

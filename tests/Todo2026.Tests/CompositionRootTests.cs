@@ -131,7 +131,10 @@ public sealed class CompositionRootTests
             Assert.AreSame(shared, ((BacklogPageViewModel)dashboard.ActivePage!).History);
             Assert.AreSame(shared, provider.GetRequiredService<ArchivePageViewModel>().History);
             Assert.AreSame(shared, provider.GetRequiredService<SettingsPageViewModel>().History);
-            Assert.AreSame(dashboard.SessionHistory.UndoCommand, dashboard.CommandsByActionId["Undo"]);
+            // D-04/D-15: the Undo shortcut is a router, no longer the session command object; on the BACKLOG it follows it.
+            var undoShortcut = dashboard.CommandsByActionId["Undo"];
+            Assert.IsFalse(undoShortcut.CanExecute(null), "CommandsByActionId[\"Undo\"] cannot execute on a fresh BACKLOG");
+            Assert.AreEqual(shared.UndoCommand.CanExecute(null), undoShortcut.CanExecute(null), "like SessionHistory.UndoCommand");
         }
         finally
         {

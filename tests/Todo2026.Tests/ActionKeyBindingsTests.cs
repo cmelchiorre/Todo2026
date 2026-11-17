@@ -95,17 +95,17 @@ public sealed class ActionKeyBindingsTests
     }
 
     [STATestMethod, TestCategory("Wpf")]
-    public void WindowLevel_BindsCtrlZ_CtrlY_AndCtrlShiftZ_ToTheSessionHistoryCommands()
+    public void WindowLevel_BindsCtrlZ_CtrlY_AndCtrlShiftZ_ToTheUndoAndRedoCommands()
     {
         var dashboard = Dashboard();
         var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, dashboard.CommandsByActionId);
 
         var undo = bindings
-            .Where(binding => ReferenceEquals(binding.Command, dashboard.SessionHistory.UndoCommand))
+            .Where(binding => ReferenceEquals(binding.Command, dashboard.CommandsByActionId["Undo"]))
             .Select(binding => (KeyGesture)binding.Gesture)
             .ToList();
         var redo = bindings
-            .Where(binding => ReferenceEquals(binding.Command, dashboard.SessionHistory.RedoCommand))
+            .Where(binding => ReferenceEquals(binding.Command, dashboard.CommandsByActionId["Redo"]))
             .Select(binding => (KeyGesture)binding.Gesture)
             .ToList();
 

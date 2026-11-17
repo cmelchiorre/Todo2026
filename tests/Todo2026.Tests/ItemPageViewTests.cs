@@ -1,0 +1,195 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Todo2026.App.ViewModels;
+using Todo2026.App.Views;
+using Todo2026.Tests.Support;
+
+namespace Todo2026.Tests;
+
+// The ITEM PAGE in the real window: the page history buttons, the focus visits of the text fields and the native undo
+// that stays inside one visit (D-04). Modified gestures cannot be raised in-process (KeyGesture.Matches reads the physical
+// modifier state), so the window binding is located and its command executed.
+[TestClass]
+public sealed class ItemPageViewTests
+{
+    [TestMethod, TestCategory("Wpf")]
+    public void EditTitle_LeaveTheField_UndoButtonRestoresIt_RedoButtonReappliesIt()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.Text = "Pay the rent";
+            description.Focus();
+            WpfTestHost.DoEvents();
+
+            var undo = WpfTestHost.Find<Button>(window, "History.Undo");
+            var redo = WpfTestHost.Find<Button>(window, "History.Redo");
+            Assert.IsTrue(undo.IsEnabled, "leaving the field recorded one step");
+            Assert.AreEqual("Undo: Edit title", undo.ToolTip);
+            Assert.IsFalse(redo.IsEnabled);
+
+            WpfTestHost.Click(undo);
+            Assert.AreEqual("Pay rent", title.Text, "Undo brings the persisted Title back");
+            Assert.IsFalse(title.CanUndo, "native undo is empty after a page Undo");
+            Assert.IsTrue(redo.IsEnabled);
+            Assert.AreEqual("Redo: Edit title", redo.ToolTip);
+
+            WpfTestHost.Click(redo);
+            Assert.AreEqual("Pay the rent", title.Text, "Redo brings the typed Title again");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void NativeUndo_IsEmptyAfterLeaving_AfterPageUndo_AndAfterSave()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+            Assert.IsFalse(title.CanUndo, "loaded Title");
+
+            // AppendText stands for a keystroke: a bound programmatic Text assignment is not a native undo unit on this runtime.
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("x");
+            Assert.IsTrue(title.CanUndo, "a typed change is a native undo unit (the check is meaningful)");
+
+            // 1. leaving the field
+            description.Focus();
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(title.CanUndo, "Title after losing the focus");
+
+            // 2. after a page Undo and Redo: the button is invoked like UI Automation does, so the focus stays in the field
+            description.AppendText("y");
+            Assert.IsTrue(description.CanUndo, "a typed change is a native undo unit");
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "History.Undo"));
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("", description.Text, "the pending typing was committed and undone");
+            Assert.IsFalse(description.CanUndo, "Description after a page Undo");
+            close.Focus();
+            WpfTestHost.DoIdle();
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "History.Redo"));
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("y", description.Text, "Redo brought the typing back");
+            Assert.IsFalse(description.CanUndo, "Description after a page Redo");
+            Assert.IsFalse(title.CanUndo, "Title after a page Redo");
+
+            // 3. after Save
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("w");
+            Assert.IsTrue(title.CanUndo);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Save"));
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(title.CanUndo, "Title after Save");
+            Assert.IsFalse(description.CanUndo, "Description after Save");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlZ_InTheFocusedTitle_IsNativeOnly_OutsideItIsThePageHistory()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var ctrlZ = WindowBindingFor(window, Key.Z, ModifierKeys.Control);
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+
+            // In the focused field: only the field's own undo (AppendText stands for a keystroke).
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("x");
+            Assert.IsTrue(title.CanUndo);
+            Assert.IsTrue(ctrlZ.Command.CanExecute(null), "enabled while a field has the focus, so the key is never swallowed");
+
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay rent", title.Text, "the box undid its own typing");
+            Assert.AreEqual(0, page.PageUndoCount, "the page history was not touched");
+
+            // A focused field with nothing to undo ignores Ctrl+Z (gap G4).
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("Pay rent", title.Text, "nothing to undo natively: nothing happens");
+            Assert.AreEqual(0, page.PageUndoCount);
+
+            // Outside a text field: the page history. The visit is committed when the focus leaves.
+            title.AppendText("y");
+            close.Focus();
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(1, page.PageUndoCount);
+            Assert.AreEqual("Pay renty", title.Text);
+
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay rent", title.Text, "the page Undo restored the persisted Title");
+            Assert.AreEqual(0, page.PageUndoCount);
+            Assert.AreEqual(1, page.PageRedoCount);
+            Assert.IsFalse(title.CanUndo);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlShiftZ_InTheFocusedTitle_IsNativeRedo()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var ctrlZ = WindowBindingFor(window, Key.Z, ModifierKeys.Control);
+            var ctrlShiftZ = WindowBindingFor(window, Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("x");
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("Pay rent", title.Text);
+            Assert.IsTrue(title.CanRedo, "the box has something to redo (the check is meaningful)");
+
+            ctrlShiftZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay rentx", title.Text, "Ctrl+Shift+Z re-applied the typing natively");
+            Assert.AreEqual(0, page.PageUndoCount, "the page history was not touched");
+            Assert.AreEqual(0, page.PageRedoCount);
+        });
+    }
+
+    private static KeyBinding WindowBindingFor(Window window, Key key, ModifierKeys modifiers)
+    {
+        var matches = window.InputBindings.OfType<KeyBinding>()
+            .Where(binding => binding.Key == key && binding.Modifiers == modifiers)
+            .ToList();
+        Assert.AreEqual(1, matches.Count, $"exactly one window binding for {modifiers}+{key}");
+        return matches[0];
+    }
+
+    // Creates an ITEM through the capture dialog and leaves the window on its ITEM PAGE.
+    private static void CreateAndOpen(MainWindow window, string title)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
+        WpfTestHost.DoEvents();
+        var capture = WpfTestHost.Find<TextBox>(window, "Capture.Title");
+        capture.Text = title;
+        WpfTestHost.PressKey(capture, Key.Enter);
+        WpfTestHost.DoEvents();
+        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+    }
+}
