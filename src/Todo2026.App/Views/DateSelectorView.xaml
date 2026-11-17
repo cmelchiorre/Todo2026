@@ -1,0 +1,22 @@
+<UserControl x:Class="Todo2026.App.Views.DateSelectorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Focusable="False">
+  <!-- Host-independent date selection (D-07): the host (a Popup, an inline panel or a dialog) owns the open/close lifetime and
+       reacts to PickCommand and ClearCommand. Dates are never formatted here: the Calendar follows the current culture. -->
+  <StackPanel>
+    <Calendar x:Name="PickerCalendar"
+              AutomationProperties.AutomationId="DateSelector.Calendar"
+              Style="{StaticResource Style.Calendar}"
+              SelectionMode="SingleDate" />
+    <Button x:Name="ClearButton"
+            AutomationProperties.AutomationId="DateSelector.Clear"
+            AutomationProperties.Name="Clear"
+            Content="Clear"
+            Style="{StaticResource Style.Button.Secondary}"
+            Margin="{StaticResource Margin.Section}"
+            Command="{Binding ClearCommand, ElementName=Root}"
+            Visibility="{Binding IsClearVisible, ElementName=Root, Converter={StaticResource Converter.BoolToVisibility}}" />
+  </StackPanel>
+</UserControl>
