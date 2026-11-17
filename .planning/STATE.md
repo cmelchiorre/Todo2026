@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 31
-  completed_plans: 29
+  completed_plans: 30
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 03 (ITEM Page Core) — EXECUTING
-Plan: 7 of 9 complete (waves 1-4 done; next wave 5: 03-08, then wave 6: 03-09 checkpoint)
+Plan: 8 of 9 complete (waves 1-5 done; next wave 6: 03-09 checkpoint plan)
 Status: Executing Phase 03
 Last activity: 2026-11-17 — Phase 03 execution started
 
@@ -37,7 +37,7 @@ Progress: [███░░░░░░░] 33%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 29
+- Total plans completed: 30
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -47,7 +47,7 @@ Progress: [███░░░░░░░] 33%
 |-------|-------|-------|----------|
 | 01 | 7 | - | - |
 | 02 | 15 | - | - |
-| 03 | 7/9 | - | - |
+| 03 | 8/9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -69,7 +69,7 @@ Recent decisions affecting current work:
 - [Phase 1]: A store that fails to read at startup (damaged, foreign, newer, malformed record, locked) degrades to the Data Path unavailable flow: SETTINGS active, BACKLOG and ARCHIVE disabled, nothing written, lock released (commit a05a43c)
 - [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
 - [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
-- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1 to 4 on 2026-11-17).
+- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1 to 5 on 2026-11-17).
 
 ### Pending Todos
 
@@ -133,3 +133,5 @@ Notes:
 - 2026-11-17 WAVE 4 DONE (03-07): merged to main (04c9775), post-merge verify.ps1 PASSED (631 passed, 0 failed, 2 skipped), spot-checks passed, ROADMAP 7/9, UI safety gate acknowledged. Extra file outside files_modified (advisory warning): src/Todo2026.App/Views/PopupAnchorToggle.cs (shared popup open/close helper, tested). One unidentified single-test failure in one of the executor's full runs (3 later runs green): known desktop-dependent flake class. NEXT: wave 5 = 03-08 (needs 03-04, 03-07), then wave 6 = 03-09 (checkpoint).
 - Spec write-backs from 03-07 for the USER (NOT applied; diffs in 03-07-SUMMARY.md): ui-ux-specs.md section 2.4 two bullets (D-07: property popups, Esc closes only the popup); system-use-cases.md (D-02: step 2 of Set ITEM Deadline, Edit ITEM Priority and the Reminder editor says the draft value). 03-09 human checks from 03-07: Debug build at 200 percent: popup placement, shadow not clipped, 16 DIP left offset, option hover visible on the white panel; click on the open control closes and does not reopen it; real click on a day closes the calendar and the next click elsewhere works.
 - 2026-11-17 W5 DISPATCHED: base d6b4409; 03-08 -> .claude/worktrees/agent-a0b7a8d81e01ad540 (branch worktree-agent-a0b7a8d81e01ad540). Manifest .git/gsd-handoff/wave-manifest.json. Same merge routine as wave 2. After 03-08: wave 6 = 03-09 (checkpoint plan, autonomous: false: human-verify of the real-mouse/keyboard items collected above).
+- 2026-11-17 WAVE 5 DONE (03-08): merged to main (c11c1ad), post-merge verify.ps1 PASSED (651 passed, 0 failed, 2 skipped), spot-checks passed, ROADMAP 8/9, UI safety gate acknowledged. Extra edited file outside files_modified (advisory): src/Todo2026.App/Views/ItemPageView.xaml.cs (focus kept on the Reminder control when refresh/x collapse). NEXT: wave 6 = 03-09 (checkpoint plan).
+- Spec write-backs from 03-08 for the USER (NOT applied; diffs in 03-08-SUMMARY.md): ui-ux-specs.md section 1.11 ITEM PAGE bullet (D-10: top bar alignment, flag and arrow-path icons, 28-DIP small x, no other expired style) AND a real spec tension to decide: the 28-DIP small x versus section 1.7 minimum button height 40 DIP; system-use-cases.md Set ITEM Reminder Additional Information (D-12: expiry is evaluated when the draft changes and when an action runs, no timer). 03-09 human checks from 03-08: top bar look, one focus ring, date format equal to the card, long text scrolling in the single-line field, minimum window size keeps the top bar on one row, mouse-capture click on the Reminder editor.
