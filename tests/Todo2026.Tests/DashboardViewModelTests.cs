@@ -346,6 +346,71 @@ public sealed class DashboardViewModelTests
         Assert.IsFalse(proxy.CanExecute(null), "BACKLOG page again");
     }
 
+    // A DASHBOARD over a real store, able to open the real ITEM PAGE (the Save proxy writes through ItemEditService).
+    private static DashboardViewModel DashboardOverStore(BacklogFixture fixture) =>
+        new(
+            ThreeEntries(),
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            id => fixture.NewItemPage(id));
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemSaveProxy_SavesOnTheItemPage_NeverBehindADialogOrElsewhere()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var dashboard = DashboardOverStore(fixture);
+        var save = dashboard.CommandsByActionId.GetValueOrDefault("EditItem.Save");
+        Assert.IsNotNull(save, "the DASHBOARD provides an EditItem.Save command");
+        Assert.IsFalse(save.CanExecute(null), "off the ITEM PAGE");
+
+        dashboard.ShowItemPage(item.Id);
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        Assert.IsFalse(save.CanExecute(null), "unchanged draft");
+
+        page.Title = "Pay the rent";
+        Assert.IsTrue(save.CanExecute(null), "changed draft with a valid Title");
+
+        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        Assert.IsFalse(save.CanExecute(null), "a dialog is open");
+        save.Execute(null);
+        Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title, "Execute behind a dialog writes nothing");
+
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+        Assert.IsTrue(save.CanExecute(null), "dialog closed again");
+
+        save.Execute(null);
+        Assert.AreEqual("Pay the rent", fixture.Items.FindById(item.Id)!.Title);
+        Assert.IsFalse(save.CanExecute(null), "saved: nothing left to save");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemEditTitleProxy_RequestsTitleFocus()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var dashboard = DashboardOverStore(fixture);
+        var editTitle = dashboard.CommandsByActionId.GetValueOrDefault("EditItem.EditTitle");
+        Assert.IsNotNull(editTitle, "the DASHBOARD provides an EditItem.EditTitle command");
+        Assert.IsFalse(editTitle.CanExecute(null), "off the ITEM PAGE");
+
+        dashboard.ShowItemPage(item.Id);
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        var requests = 0;
+        page.TitleFocusRequested += (_, _) => requests++;
+        Assert.IsTrue(editTitle.CanExecute(null), "ITEM PAGE");
+
+        editTitle.Execute(null);
+        Assert.AreEqual(1, requests);
+
+        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        Assert.IsFalse(editTitle.CanExecute(null), "a dialog is open");
+        editTitle.Execute(null);
+        Assert.AreEqual(1, requests, "nothing behind a dialog");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void NavigatorRequests_OpenAndCloseTheItemPage()
     {

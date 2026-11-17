@@ -118,6 +118,105 @@ public sealed class KeyboardFlowTests
         });
     }
 
+    // Creates an ITEM through the capture dialog and leaves the window on its ITEM PAGE.
+    private static void CreateAndOpen(MainWindow window, string title)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
+        WpfTestHost.DoEvents();
+        var capture = WpfTestHost.Find<TextBox>(window, "Capture.Title");
+        capture.Text = title;
+        WpfTestHost.PressKey(capture, Key.Enter);
+        WpfTestHost.DoEvents();
+        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlS_SavesTheTypedTitle_WhileTheFieldHasFocus()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var ctrlS = WindowBindingFor(window, Key.S, ModifierKeys.Control);
+            var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.Text = "Pay the rent";
+            Assert.IsTrue(ctrlS.Command.CanExecute(null));
+
+            ctrlS.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.IsFalse(save.IsEnabled, "Save is disabled after Ctrl+S");
+            Assert.IsFalse(ctrlS.Command.CanExecute(null), "a second Ctrl+S does nothing");
+            Assert.AreSame(title, FocusManager.GetFocusedElement(window), "the Title box keeps the focus");
+
+            // The store has the typed Title: the fresh BACKLOG page re-reads it.
+            WpfTestHost.PressKey(window, Key.Escape);
+            var firstCard = WpfTestHost.Find<UserControl>(window, "Backlog.Card");
+            Assert.AreEqual("Pay the rent", AutomationProperties.GetName(firstCard));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlT_FocusesTheTitle_AndSelectsAll()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var ctrlT = WindowBindingFor(window, Key.T, ModifierKeys.Control);
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            Assert.IsTrue(ctrlT.Command.CanExecute(null));
+
+            ctrlT.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreSame(title, FocusManager.GetFocusedElement(window), "the Title is the focused element");
+            Assert.AreEqual("Pay rent".Length, title.SelectionLength, "its whole text is selected");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void OpeningThePage_GivesNoFieldTheFocus()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+            Assert.IsFalse(title.IsKeyboardFocused, "Title keyboard focus");
+            Assert.IsFalse(description.IsKeyboardFocused, "Description keyboard focus");
+            Assert.IsNotInstanceOfType<TextBox>(FocusManager.GetFocusedElement(window), "no field has logical focus");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void LoadedAndSavedText_HasNoNativeUndo()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+            Assert.IsFalse(title.CanUndo, "loaded Title");
+            Assert.IsFalse(description.CanUndo, "loaded Description");
+
+            // Typed text is an undo unit (AppendText stands for a keystroke; a bound programmatic Text assignment is not one
+            // on this runtime, so it could not prove the reset).
+            title.AppendText("x");
+            Assert.IsTrue(title.CanUndo, "a typed change is an undo unit (the check is meaningful)");
+
+            WindowBindingFor(window, Key.S, ModifierKeys.Control).Command.Execute(null);
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(title.CanUndo, "Title after Save");
+            Assert.IsFalse(description.CanUndo, "Description after Save");
+        });
+    }
+
     private static KeyBinding WindowBindingFor(Window window, Key key, ModifierKeys modifiers)
     {
         var matches = window.InputBindings.OfType<KeyBinding>()
