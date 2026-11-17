@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 31
-  completed_plans: 24
+  completed_plans: 26
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 03 (ITEM Page Core) — EXECUTING
-Plan: 2 of 9 complete (wave 1 done; next wave 2: 03-03 + 03-04)
+Plan: 4 of 9 complete (waves 1-2 done; next wave 3: 03-05 + 03-06)
 Status: Executing Phase 03
 Last activity: 2026-11-17 — Phase 03 execution started
 
@@ -37,7 +37,7 @@ Progress: [███░░░░░░░] 33%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 24
+- Total plans completed: 26
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -47,7 +47,7 @@ Progress: [███░░░░░░░] 33%
 |-------|-------|-------|----------|
 | 01 | 7 | - | - |
 | 02 | 15 | - | - |
-| 03 | 2/9 | - | - |
+| 03 | 4/9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -69,7 +69,7 @@ Recent decisions affecting current work:
 - [Phase 1]: A store that fails to read at startup (damaged, foreign, newer, malformed record, locked) degrades to the Data Path unavailable flow: SETTINGS active, BACKLOG and ARCHIVE disabled, nothing written, lock released (commit a05a43c)
 - [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
 - [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
-- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for wave 1 on 2026-11-17).
+- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1 and 2 on 2026-11-17).
 
 ### Pending Todos
 
@@ -123,3 +123,5 @@ Notes:
 - Carried to 03-09 smoke (from 03-02): pick a calendar day with a real mouse click or keyboard (UIA has no Invoke on day buttons); real mouse capture when the popup closes (A3); UIA exposure of popup content (A5). Plan 03-07 may add a transparent margin so the popup shadow is not clipped; year/decade views leave blank space under the month buttons. Flake seen once: BacklogCardViewTests.HoverShadow_IsHiddenUntilTheCardIsHovered_AndFadesInOverTheFastDuration (real pointer; passed alone and on rerun).
 - 2026-11-17 W2 DISPATCHED: base 652c86b; 03-03 -> .claude/worktrees/agent-a757ae87f685690dc (branch worktree-agent-a757ae87f685690dc); 03-04 -> .claude/worktrees/agent-a43e31390fe72af49 (branch worktree-agent-a43e31390fe72af49). Manifest .git/gsd-handoff/wave-manifest.json (both recorded). Merge step: clear the harmless 'M .claude/settings.local.json' line-ending flag in each worktree (git -C <wt> checkout -- .claude/settings.local.json) then worktree.cleanup-wave --manifest <manifest>; then run scripts/verify.ps1 on main, spot-check SUMMARYs, roadmap.update-plan-progress, acknowledge UI safety gate, commit tracking.
 - 2026-11-17 W2: 03-04 REPORTED COMPLETE (worktree agent-a43e31390fe72af49, SUMMARY c8b440c, own verify 555 passed/0 failed); 03-03 still running. Spec write-backs from 03-04 for the USER (diffs in 03-04-SUMMARY.md, NOT applied): ui-ux-specs.md v1.19->1.20 (D-05 unsaved-changes dialog, D-06 Reminder editor texts/hints/keys in 1.11 Dialogs; 2.1 rule: dialog keys like Esc/Enter need no registry row; 1.11 compact Reminder control text ', every N days'); system-use-cases.md v1.54->1.55 (Refresh not exposed when next occurrence passes the last representable date). Plan 03-09 smoke must check with a real mouse: one click on a calendar day then ONE click on 'Set reminder' (Calendar mouse capture released on PreviewMouseUp in the Reminder editor view), plus a visual check of both dialogs.
+- 2026-11-17 WAVE 2 DONE (03-03, 03-04): merged to main (6196be7, 19bb116), post-merge verify.ps1 PASSED (571 passed, 0 failed, 2 skipped), spot-checks passed, ROADMAP 4/9, UI safety gate acknowledged. Worktrees removed. NEXT: wave 3 = 03-05 (needs 03-03, 03-04) + 03-06 (needs 03-03).
+- More spec write-backs for the USER from 03-03 (diffs in 03-03-SUMMARY.md, NOT applied): ui-ux-specs.md 1.19->1.20 section 1.11 'Required fields' bullet (D-01, peach pill under a blank Title); section 2.4 Rules two bullets (D-11: no initial focus on the ITEM PAGE, Ctrl+T selects the Title). Finding: a bound programmatic TextBox.Text assignment is NOT a native-undo unit on this runtime (contradicts 03-RESEARCH Pitfall 1); load-time undo reset kept as defence. Human check at phase end (03-09): peach pill look, full-width label-free layout, Save tooltip.
