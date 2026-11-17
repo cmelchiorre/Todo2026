@@ -1,6 +1,5 @@
-using Todo2026.App.Services;
-using Todo2026.App.ViewModels;
 using Todo2026.Core.Domain;
+using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
 
@@ -10,37 +9,67 @@ public sealed class ItemPageViewModelTests
     private static readonly DateOnly Today = new(2026, 11, 10);
 
     [TestMethod, TestCategory("Unit")]
-    public void ExposesTitleAndDescription_ReadOnly()
+    public void OpensWithThePersistedValues_AndNoChanges()
     {
-        var item = Item.Create("Pay rent", "Before the 5th", Today);
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed(Item.Create("Pay rent", "Before the 5th", Today))[0];
 
-        var viewModel = new ItemPageViewModel(item, new PageNavigator());
+        using var page = fixture.NewItemPage(item.Id);
 
-        Assert.AreEqual(item.Id, viewModel.Id);
-        Assert.AreEqual("Pay rent", viewModel.Title);
-        Assert.AreEqual("Before the 5th", viewModel.Description);
-        Assert.IsTrue(viewModel.HasDescription);
-        Assert.IsNull(typeof(ItemPageViewModel).GetProperty(nameof(ItemPageViewModel.Title))!.SetMethod, "Title has no setter");
-        Assert.IsNull(typeof(ItemPageViewModel).GetProperty(nameof(ItemPageViewModel.Description))!.SetMethod, "Description has no setter");
+        Assert.AreEqual(item.Id, page.Id);
+        Assert.AreEqual("Pay rent", page.Title);
+        Assert.AreEqual("Before the 5th", page.Description);
+        Assert.IsFalse(page.HasChanges);
+        Assert.IsFalse(page.SaveCommand.CanExecute(null), "Save is disabled while nothing changed");
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void EmptyDescription_IsNotShown()
+    public void EditingTheTitle_EnablesSave()
     {
-        var viewModel = new ItemPageViewModel(Item.Create("Pay rent", "", Today), new PageNavigator());
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var changes = 0;
+        page.SaveCommand.CanExecuteChanged += (_, _) => changes++;
 
-        Assert.IsFalse(viewModel.HasDescription);
+        page.Title = "Pay the rent";
+
+        Assert.IsTrue(page.HasChanges);
+        Assert.IsTrue(page.SaveCommand.CanExecute(null));
+        Assert.IsTrue(changes >= 1, "CanExecuteChanged is raised when the draft changes");
+        Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title, "nothing is written while the USER types");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Save_WritesTheDraft_AndTheDraftBecomesTheBaseline()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var saves = 0;
+        page.Saved += (_, _) => saves++;
+        page.Title = "Pay the rent";
+        page.Description = "By the 5th";
+
+        Assert.IsTrue(page.TrySave());
+
+        var stored = fixture.Items.FindById(item.Id)!;
+        Assert.AreEqual("Pay the rent", stored.Title);
+        Assert.AreEqual("By the 5th", stored.Description);
+        Assert.AreEqual(1, saves);
+        Assert.IsFalse(page.HasChanges);
+        Assert.IsFalse(page.SaveCommand.CanExecute(null), "Save is disabled right after a Save");
     }
 
     [TestMethod, TestCategory("Unit")]
     public void Close_RequestsCloseFromTheNavigator()
     {
-        var navigator = new PageNavigator();
+        using var fixture = BacklogFixture.Create(Today);
         var closes = 0;
-        navigator.ItemCloseRequested += (_, _) => closes++;
-        var viewModel = new ItemPageViewModel(Item.Create("Pay rent", "", Today), navigator);
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(Item.Create("Pay rent", "", Today));
 
-        viewModel.CloseCommand.Execute(null);
+        page.CloseCommand.Execute(null);
 
         Assert.AreEqual(1, closes);
     }

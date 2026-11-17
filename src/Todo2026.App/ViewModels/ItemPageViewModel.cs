@@ -1,22 +1,127 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
 
 namespace Todo2026.App.ViewModels;
 
-// Minimal ITEM PAGE host (D-11): read-only Title and Description and a Close. Editing is Phase 3.
-// No Undo or Redo here: the session history is not available while the ITEM PAGE is active.
-public sealed partial class ItemPageViewModel(Item item, PageNavigator navigator) : ObservableObject
+// The editable ITEM PAGE. The fields live in an immutable ItemDraft that is compared by value with its baseline (the last
+// persisted values), so "has unsaved changes" is simply draft != baseline (D-14). Nothing is written while the USER types:
+// only Save writes, through ItemEditService. The page is disposable because it listens to the singleton DialogHost.
+public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
 {
-    public Guid Id { get; } = item.Id;
+    private readonly ItemEditService _editService;
+    private readonly DialogHost _dialogs;
+    private readonly NotificationCenter _notifications;
+    private readonly PageNavigator _navigator;
+    private ItemDraft _baseline;
 
-    public string Title { get; } = item.Title;
+    public ItemPageViewModel(
+        Item item,
+        ItemEditService editService,
+        DialogHost dialogs,
+        NotificationCenter notifications,
+        PageNavigator navigator)
+    {
+        _editService = editService;
+        _dialogs = dialogs;
+        _notifications = notifications;
+        _navigator = navigator;
 
-    public string Description { get; } = item.Description;
+        Id = item.Id;
+        _baseline = ItemDraft.From(item);
+        Draft = _baseline;
 
-    public bool HasDescription => !string.IsNullOrEmpty(Description);
+        _dialogs.PropertyChanged += OnDialogsChanged;
+    }
 
-    [RelayCommand]
-    private void Close() => navigator.CloseItem();
+    public Guid Id { get; }
+
+    [ObservableProperty]
+    public partial ItemDraft Draft { get; private set; }
+
+    // True when the draft differs from the persisted values by value (typing the persisted text back is no change).
+    public bool HasChanges => Draft != _baseline;
+
+    public string Title
+    {
+        get => Draft.Title;
+        set => Draft = Draft with { Title = value ?? "" };
+    }
+
+    public string Description
+    {
+        get => Draft.Description;
+        set => Draft = Draft with { Description = value ?? "" };
+    }
+
+    // D-01: a blank or whitespace-only Title is accepted in the draft; this signals it and disables Save.
+    public bool IsTitleRequiredVisible => !Draft.IsTitleValid;
+
+    // The sentence of the pill under the Title; empty while the Title is valid (the pill is then collapsed anyway).
+    public string TitleRequiredMessage => IsTitleRequiredVisible ? ItemDraft.TitleRequiredMessage : "";
+
+    public string SaveToolTip => Draft.IsTitleValid ? "Save (Ctrl+S)" : ItemDraft.TitleRequiredMessage;
+
+    // Raised when something asks the view to put the caret in the Title and select its text (Ctrl+T, D-11).
+    public event EventHandler? TitleFocusRequested;
+
+    // Raised after a successful Save, once the draft is the new baseline.
+    public event EventHandler? Saved;
+
+    public void FocusTitle() => TitleFocusRequested?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose() => _dialogs.PropertyChanged -= OnDialogsChanged;
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private void Save() => TrySave();
+
+    // Never behind an open dialog (the Phase 2 rule); only a changed draft with a valid Title can be saved.
+    private bool CanSave() => HasChanges && Draft.IsTitleValid && !_dialogs.IsOpen;
+
+    // Writes the draft. On success the saved (normalized) values become the draft and the baseline. On failure one calm
+    // notice is shown and the draft stays exactly as the USER typed it.
+    public bool TrySave()
+    {
+        Item saved;
+        try
+        {
+            saved = _editService.Save(Id, Draft);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            return false;
+        }
+
+        _baseline = ItemDraft.From(saved);
+        Draft = _baseline;
+        RaiseDraftChanged();
+        Saved?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    partial void OnDraftChanged(ItemDraft value) => RaiseDraftChanged();
+
+    private void RaiseDraftChanged()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(HasChanges));
+        OnPropertyChanged(nameof(IsTitleRequiredVisible));
+        OnPropertyChanged(nameof(TitleRequiredMessage));
+        OnPropertyChanged(nameof(SaveToolTip));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(DialogHost.IsOpen))
+        {
+            SaveCommand.NotifyCanExecuteChanged();
+        }
+    }
 }

@@ -140,11 +140,12 @@ public sealed class DashboardViewModelTests
     }
 
     // Three entries whose page factories count their invocations, plus a DASHBOARD that can open ITEM PAGEs.
-    private sealed class ItemPageRig
+    private sealed class ItemPageRig : IDisposable
     {
         public ItemPageRig(bool backlogEnabled = true, bool archiveEnabled = true)
         {
-            Navigator = new PageNavigator();
+            Fixture = BacklogFixture.Create(Today);
+            Navigator = Fixture.Navigator;
             Entries =
             [
                 new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", backlogEnabled, () =>
@@ -158,11 +159,13 @@ public sealed class DashboardViewModelTests
             Dashboard = new DashboardViewModel(
                 Entries,
                 backlogEnabled ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id,
-                new NotificationCenter(),
-                new DialogHost(),
+                Fixture.Notifications,
+                Fixture.Dialogs,
                 Navigator,
-                _ => new ItemPageViewModel(Item.Create("Pay rent", "Monthly", Today), Navigator));
+                _ => Fixture.NewItemPage(Item.Create("Pay rent", "Monthly", Today)));
         }
+
+        public BacklogFixture Fixture { get; }
 
         public PageNavigator Navigator { get; }
 
@@ -171,12 +174,14 @@ public sealed class DashboardViewModelTests
         public DashboardViewModel Dashboard { get; }
 
         public int BacklogCreated { get; private set; }
+
+        public void Dispose() => Fixture.Dispose();
     }
 
     [TestMethod, TestCategory("Unit")]
     public void ShowItemPage_HidesTheMenu_AndDisablesCtrlDigitCommands()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         Assert.IsTrue(rig.Dashboard.IsMenuVisible);
 
         rig.Dashboard.ShowItemPage(Guid.NewGuid());
@@ -193,7 +198,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void CloseItemPage_ReturnsToAFreshBacklogPage_WithTheMenuVisible_AndTheSameEntriesEnabled()
     {
-        var rig = new ItemPageRig(archiveEnabled: false);
+        using var rig = new ItemPageRig(archiveEnabled: false);
         var enabledBefore = rig.Entries.Select(entry => entry.IsEnabled).ToArray();
         var backlogBefore = rig.Dashboard.ActivePage;
         Assert.AreEqual(1, rig.BacklogCreated);
@@ -250,7 +255,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void CloseItemPage_WhenNoItemPageIsOpen_DoesNothing()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         var pageBefore = rig.Dashboard.ActivePage;
 
         rig.Dashboard.CloseItemPage();
@@ -327,7 +332,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void EditItemCloseProxy_CanExecuteOnlyOnTheItemPage()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         var proxy = rig.Dashboard.CommandsByActionId.GetValueOrDefault("EditItem.Close");
         Assert.IsNotNull(proxy, "the DASHBOARD provides an EditItem.Close command");
 
@@ -344,7 +349,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void NavigatorRequests_OpenAndCloseTheItemPage()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
 
         rig.Navigator.OpenItem(Guid.NewGuid());
         Assert.IsTrue(rig.Dashboard.IsItemPageOpen);
@@ -357,7 +362,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void UndoAndRedo_AreTheSessionHistoryCommandObjects()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
 
         Assert.AreSame(rig.Dashboard.SessionHistory.UndoCommand, rig.Dashboard.CommandsByActionId["Undo"]);
         Assert.AreSame(rig.Dashboard.SessionHistory.RedoCommand, rig.Dashboard.CommandsByActionId["Redo"]);
@@ -366,7 +371,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void ShowItemPage_MakesTheSessionHistoryUnavailable_CloseRestoresIt()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         Assert.IsTrue(rig.Dashboard.SessionHistory.IsAvailable);
 
         rig.Dashboard.ShowItemPage(Guid.NewGuid());
@@ -404,7 +409,7 @@ public sealed class DashboardViewModelTests
                 fixture.Notifications,
                 fixture.Dialogs,
                 fixture.Navigator,
-                id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+                id => fixture.NewItemPage(id),
                 fixture.SessionHistory);
         }
 

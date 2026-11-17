@@ -32,7 +32,7 @@ public sealed class KeyboardFlowTests
 
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
             Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "Enter in the Title field created the ITEM and opened it");
-            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBlock>(window, "ItemPage.Title").Text);
+            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text);
 
             WpfTestHost.PressKey(window, Key.Escape);
 
