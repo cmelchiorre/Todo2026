@@ -116,6 +116,27 @@
                                     IsClearVisible="{Binding HasDeadline}" />
           </Border>
         </Popup>
+
+        <!-- Reminder (ITEM-09, D-06): the bell icon plus "date, every N days" once one is set. It opens the Reminder editor
+             dialog on the DRAFT Reminder (D-02). -->
+        <Button x:Name="ReminderButton"
+                Margin="{StaticResource Margin.IconGap}"
+                AutomationProperties.AutomationId="ItemPage.Reminder"
+                AutomationProperties.Name="Reminder"
+                AutomationProperties.ItemStatus="{Binding ReminderText}"
+                ToolTip="Reminder"
+                Style="{StaticResource Style.Button.Toolbar}"
+                Command="{Binding EditReminderCommand}">
+          <StackPanel Orientation="Horizontal">
+            <Path Style="{StaticResource Style.Icon.Small}"
+                  Data="{StaticResource Icon.Bell}"
+                  VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ReminderText}"
+                       Margin="{StaticResource Margin.IconGap}"
+                       VerticalAlignment="Center"
+                       Visibility="{Binding HasReminder, Converter={StaticResource Converter.BoolToVisibility}}" />
+          </StackPanel>
+        </Button>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal">
         <!-- The page history (D-10 order: Undo, Redo, Save). Always the page's own history, never the session one. -->
