@@ -1,3 +1,5 @@
+using System.Globalization;
+using Calendar = System.Windows.Controls.Calendar;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -70,6 +72,139 @@ public sealed class DateSelectorViewTests
             Assert.AreEqual(0, rig.EscapeCount, "the window-level Esc binding did not run");
             Assert.AreSame(rig.Anchor, FocusManager.GetFocusedElement(rig.Window), "focus returns to the anchor");
         });
+    }
+
+    // ITEM-08 adjacency / T-3-06: an arrow key only moves within the calendar and reports nothing; Enter or Space reports the day
+    // the keyboard is on.
+    [TestMethod, TestCategory("Wpf")]
+    public void ArrowKeys_ReportNothing_EnterPicksTheKeyboardDay()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector(new DateTime(2026, 11, 20));
+            Open(rig);
+            Assert.AreEqual(new DateTime(2026, 11, 20), FocusedDay(), "the keyboard starts on the selected day");
+
+            WpfTestHost.PressKey(Focused(), Key.Right);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(new DateTime(2026, 11, 21), FocusedDay(), "the arrow moved the keyboard to the next day");
+            Assert.AreEqual(0, rig.Picks.Count, "an arrow key reports nothing");
+            Assert.IsTrue(rig.Popup.IsOpen, "an arrow key does not close the popup");
+
+            WpfTestHost.PressKey(Focused(), Key.Enter);
+            WpfTestHost.DoIdle();
+            CollectionAssert.AreEqual(new[] { new DateOnly(2026, 11, 21) }, rig.Picks, "Enter reports the day the keyboard is on, once");
+            Assert.IsFalse(rig.Popup.IsOpen);
+
+            // The same with Space on the next opening (the selection given to the selector is still the 20th).
+            Open(rig);
+            Assert.AreEqual(new DateTime(2026, 11, 20), FocusedDay(), "reopened on the given selection");
+            WpfTestHost.PressKey(Focused(), Key.Left);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(1, rig.Picks.Count, "the arrow reported nothing");
+            WpfTestHost.PressKey(Focused(), Key.Space);
+            WpfTestHost.DoIdle();
+            CollectionAssert.AreEqual(new[] { new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 19) }, rig.Picks, "Space reports the day the keyboard is on, once");
+        });
+    }
+
+    // Research Pitfall 5: the Calendar raises no selection change for the day that is already selected; a click on it still reports it.
+    [TestMethod, TestCategory("Wpf")]
+    public void ClickOnTheSelectedDay_StillReportsIt()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector(new DateTime(2026, 11, 20));
+            Open(rig);
+            var calendar = WpfTestHost.Find<Calendar>(rig.Window, "DateSelector.Calendar");
+
+            WpfTestHost.RaiseClick(DayButton(calendar, new DateTime(2026, 11, 20)));
+            WpfTestHost.DoIdle();
+
+            CollectionAssert.AreEqual(new[] { new DateOnly(2026, 11, 20) }, rig.Picks);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ClearButton_ShowsOnlyWhenAsked_AndRunsTheClearCommand()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector();
+            Open(rig);
+            Assert.IsFalse(WpfTestHost.Exists(rig.Window, "DateSelector.Clear"), "no Clear button when none is asked for");
+
+            rig.Selector.IsClearVisible = true;
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(WpfTestHost.Exists(rig.Window, "DateSelector.Clear"), "the Clear button shows when asked for");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(rig.Window, "DateSelector.Clear"));
+            Assert.AreEqual(1, rig.ClearCount, "the click ran ClearCommand once");
+            Assert.AreEqual(0, rig.Picks.Count, "Clear reports no date");
+        });
+    }
+
+    // D-02: whatever the arrows or the month buttons did, a reopened selector shows what it is given: the selection when there is one,
+    // else the month of DisplayDate with no selection.
+    [TestMethod, TestCategory("Wpf")]
+    public void Reopening_ShowsTheGivenSelectionAgain()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector(new DateTime(2026, 11, 20));
+            Open(rig);
+            var calendar = WpfTestHost.Find<Calendar>(rig.Window, "DateSelector.Calendar");
+            WpfTestHost.PressKey(Focused(), Key.Right);
+            WpfTestHost.PressKey(Focused(), Key.PageDown);
+            Assert.AreEqual(12, calendar.DisplayDate.Month, "the USER moved the calendar away from the selection");
+            WpfTestHost.PressKey(Focused(), Key.Escape);
+            Assert.IsFalse(rig.Popup.IsOpen);
+
+            Open(rig);
+
+            Assert.AreEqual(new DateTime(2026, 11, 20), calendar.SelectedDate, "the given selection is shown again");
+            Assert.AreEqual(2026, calendar.DisplayDate.Year);
+            Assert.AreEqual(11, calendar.DisplayDate.Month);
+        });
+
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector();
+            Open(rig);
+            var calendar = WpfTestHost.Find<Calendar>(rig.Window, "DateSelector.Calendar");
+            WpfTestHost.PressKey(Focused(), Key.Right);
+            WpfTestHost.PressKey(Focused(), Key.PageDown);
+            Assert.AreEqual(12, calendar.DisplayDate.Month, "the USER moved the calendar away from the given month");
+            WpfTestHost.PressKey(Focused(), Key.Escape);
+            Assert.IsFalse(rig.Popup.IsOpen);
+
+            Open(rig);
+
+            Assert.IsNull(calendar.SelectedDate, "no selection when none is given");
+            Assert.AreEqual(2026, calendar.DisplayDate.Year);
+            Assert.AreEqual(11, calendar.DisplayDate.Month, "the month of DisplayDate");
+        });
+    }
+
+    // D-06: one date formatter for every date shown; the XAML language is en-us, so dates are never formatted by a binding.
+    [TestMethod, TestCategory("Unit")]
+    public void DateText_FormatsWithTheCurrentCulture()
+    {
+        var date = new DateOnly(2026, 11, 15);
+        Assert.AreEqual(date.ToString("d", CultureInfo.CurrentCulture), DateText.Format(date));
+
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("it-IT");
+            Assert.AreEqual("15/11/2026", DateText.Format(date));
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            Assert.AreEqual("11/15/2026", DateText.Format(date));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     // ITEM-22 / D-11: every focusable part of the Calendar (days, month and year buttons, header, previous, next) shows exactly
@@ -257,13 +392,13 @@ public sealed class DateSelectorViewTests
 
     // A window with an anchor Button and a Popup holding a DateSelectorView in the raised panel, plus a window-level Esc binding
     // that counts how often it runs (the stand-in of EditItem.Close).
-    private static Rig ShowAnchoredSelector()
+    private static Rig ShowAnchoredSelector(DateTime? selected = null, bool clearVisible = false)
     {
         var anchor = new Button { Content = "Anchor" };
         AutomationProperties.SetAutomationId(anchor, "Test.Anchor");
 
         var picks = new List<DateOnly>();
-        var selector = new DateSelectorView { DisplayDate = DisplayMonth };
+        var selector = new DateSelectorView { DisplayDate = DisplayMonth, SelectedDate = selected, IsClearVisible = clearVisible };
         var popup = new Popup
         {
             PlacementTarget = anchor,
@@ -285,9 +420,26 @@ public sealed class DateSelectorViewTests
 
         var window = WpfTestHost.Show(panel);
         var rig = new Rig(window, anchor, popup, selector, picks);
+        selector.ClearCommand = new RelayCommand(() =>
+        {
+            rig.ClearCount++;
+            popup.IsOpen = false;
+        });
         window.InputBindings.Add(new KeyBinding(new RelayCommand(() => rig.EscapeCount++), ActionKeyBindings.ParseGesture("Esc")));
         return rig;
     }
+
+    private static void Open(Rig rig)
+    {
+        rig.Popup.IsOpen = true;
+        WpfTestHost.DoIdle();
+    }
+
+    // The element that has keyboard focus inside the open popup.
+    private static IInputElement Focused() => Keyboard.FocusedElement;
+
+    // The date of the day button that has keyboard focus, or null when focus is elsewhere.
+    private static DateTime? FocusedDay() => Keyboard.FocusedElement is CalendarDayButton { DataContext: DateTime day } ? day.Date : null;
 
     // The button of one day of the displayed month (a CalendarDayButton carries its date as DataContext).
     private static Button DayButton(Calendar calendar, DateTime date)
@@ -324,6 +476,8 @@ public sealed class DateSelectorViewTests
         public List<DateOnly> Picks { get; } = picks;
 
         public int EscapeCount { get; set; }
+
+        public int ClearCount { get; set; }
 
         public void Dispose()
         {
