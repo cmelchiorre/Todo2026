@@ -16,6 +16,9 @@
     <DataTemplate DataType="{x:Type dialogs:ConfirmationDialogViewModel}">
       <dialogviews:ConfirmationDialogView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type dialogs:UnsavedChangesDialogViewModel}">
+      <dialogviews:UnsavedChangesDialogView />
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid>

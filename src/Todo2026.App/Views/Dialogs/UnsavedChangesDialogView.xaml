@@ -1,0 +1,41 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.UnsavedChangesDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="UnsavedDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <TextBlock AutomationProperties.AutomationId="UnsavedDialog.Message"
+               Text="{Binding Message}"
+               Style="{StaticResource Style.Text.Body}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <!-- D-01: shown only while the Title is blank, which is also why Save is disabled. -->
+    <TextBlock AutomationProperties.AutomationId="UnsavedDialog.TitleRequired"
+               Text="{Binding TitleRequiredMessage}"
+               Style="{StaticResource Style.Text.Secondary}"
+               Margin="{StaticResource Margin.StackItem}"
+               Visibility="{Binding IsTitleRequiredVisible, Converter={StaticResource Converter.BoolToVisibility}}" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="CancelButton"
+              AutomationProperties.AutomationId="UnsavedDialog.Cancel"
+              Content="Cancel"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding CancelCommand}" />
+      <Button AutomationProperties.AutomationId="UnsavedDialog.Discard"
+              Content="Discard"
+              Style="{StaticResource Style.Button.Neutral}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding DiscardCommand}" />
+      <Button x:Name="SaveButton"
+              AutomationProperties.AutomationId="UnsavedDialog.Save"
+              Content="Save"
+              Style="{StaticResource Style.Button.Primary}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding SaveCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
