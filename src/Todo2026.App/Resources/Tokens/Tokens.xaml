@@ -68,12 +68,16 @@
   <Thickness x:Key="Margin.StackItem">0,0,0,16</Thickness>
   <Thickness x:Key="Margin.StackItemSmall">0,0,0,8</Thickness>
   <Thickness x:Key="Margin.IconGap">8,0,0,0</Thickness>
+  <!-- Transparent room around a popup panel, so its elevation shadow (blur 40, depth 12) is not clipped by the popup window. -->
+  <Thickness x:Key="Margin.PopupShadow">16,8,16,32</Thickness>
 
   <!-- Sizes, strokes, opacity -->
   <sys:Double x:Key="Size.Icon">24</sys:Double>
   <sys:Double x:Key="Size.NavWidth">240</sys:Double>
   <sys:Double x:Key="Size.ButtonHeight">40</sys:Double>
   <sys:Double x:Key="Size.IconButton">40</sys:Double>
+  <!-- The small circular "x" next to a property control of the ITEM PAGE top bar (D-10). -->
+  <sys:Double x:Key="Size.IconButtonSmall">28</sys:Double>
   <sys:Double x:Key="Size.DialogWidth">480</sys:Double>
   <sys:Double x:Key="Size.IconSmall">16</sys:Double>
   <!-- A card Description shows two lines of FontSize.Body at this line height (D-04). -->

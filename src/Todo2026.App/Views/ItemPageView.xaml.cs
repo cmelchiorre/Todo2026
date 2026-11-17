@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Todo2026.App.ViewModels;
 
@@ -21,6 +23,23 @@ public partial class ItemPageView : UserControl
         TitleBox.LostKeyboardFocus += (_, _) => LeaveField(TitleBox);
         DescriptionBox.GotKeyboardFocus += (_, _) => _page?.BeginTextEdit(ItemTextField.Description);
         DescriptionBox.LostKeyboardFocus += (_, _) => LeaveField(DescriptionBox);
+
+        // D-07: the property controls of the top bar open popups anchored under them; a click on the control toggles its popup.
+        _ = new PopupAnchorToggle(PriorityPopup, PriorityButton);
+        _ = new PopupAnchorToggle(DeadlinePopup, DeadlineButton);
+
+        // The "x" disappears with the Deadline it clears: the keyboard focus stays in the top bar, on the Deadline control.
+        DeadlineClearButton.Click += (_, _) => DeadlineButton.Focus();
+    }
+
+    // A choice was made in the Priority popup: the button's own command sets the Priority, then the popup closes (after the
+    // command ran, and after the click completed). Choosing the current value closes it too.
+    private void OnPriorityChosen(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is Button)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => PriorityPopup.IsOpen = false);
+        }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -29,6 +48,10 @@ public partial class ItemPageView : UserControl
         if (e.NewValue is ItemPageViewModel page)
         {
             _page = page;
+
+            // Choosing a day, or Clear, edits the draft and closes the popup (the selector reports after the click completed).
+            DeadlineSelector.PickCommand = new ClosingCommand(page.SetDeadlineCommand, DeadlinePopup);
+            DeadlineSelector.ClearCommand = new ClosingCommand(page.ClearDeadlineCommand, DeadlinePopup);
             page.TitleFocusRequested += OnTitleFocusRequested;
             page.Saved += OnSaved;
             page.DraftRestored += OnDraftRestored;
@@ -51,6 +74,10 @@ public partial class ItemPageView : UserControl
         _page.NativeUndoRequested -= OnNativeUndoRequested;
         _page.NativeRedoRequested -= OnNativeRedoRequested;
         _page = null;
+        DeadlineSelector.PickCommand = null;
+        DeadlineSelector.ClearCommand = null;
+        DeadlinePopup.IsOpen = false;
+        PriorityPopup.IsOpen = false;
     }
 
     // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z while a text field has the focus (D-04): only that field's own undo or redo, and nothing
@@ -112,5 +139,24 @@ public partial class ItemPageView : UserControl
     {
         box.IsUndoEnabled = false;
         box.IsUndoEnabled = true;
+    }
+
+    // Runs a page command and then closes the popup that the choice was made in: choosing a value always closes it, also when the
+    // value is the current one and the command changes nothing. Enablement is the page command's own.
+    private sealed class ClosingCommand(ICommand inner, Popup popup) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add => inner.CanExecuteChanged += value;
+            remove => inner.CanExecuteChanged -= value;
+        }
+
+        public bool CanExecute(object? parameter) => inner.CanExecute(parameter);
+
+        public void Execute(object? parameter)
+        {
+            inner.Execute(parameter);
+            popup.IsOpen = false;
+        }
     }
 }

@@ -62,6 +62,14 @@
     </Setter>
   </Style>
 
+  <!-- The small circular "x" that clears a property of the ITEM PAGE (D-10): the circular button at Size.IconButtonSmall, with
+       the same Ring, hover tint and focus handling inherited from the base style. -->
+  <Style x:Key="Style.IconButton.CircularSmall" TargetType="Button" BasedOn="{StaticResource Style.IconButton.Circular}">
+    <Setter Property="Width" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+  </Style>
+
   <!-- Shared template of the rounded text buttons: hover overlay over Duration.Fast, accent focus ring, muted when disabled. -->
   <ControlTemplate x:Key="Template.Button.Rounded" TargetType="Button">
     <Grid x:Name="Root">
@@ -150,6 +158,17 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
+  </Style>
+
+  <!-- A choice in a property popup of the ITEM PAGE (D-07): a toolbar button that fills the popup's width and is tinted pastel
+       blue while its Tag is true (the choice that is currently selected). One focus indicator, the template's Ring. -->
+  <Style x:Key="Style.Button.Option" TargetType="Button" BasedOn="{StaticResource Style.Button.Toolbar}">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+        <Setter Property="Background" Value="{StaticResource Brush.Pastel.Blue}" />
+      </DataTrigger>
+    </Style.Triggers>
   </Style>
 
   <!-- Neutral action (§2.3): non-saturated, never the accent. Used for the irreversible Delete choice (D-10, P2-13). -->

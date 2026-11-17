@@ -1,8 +1,13 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
+using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -13,6 +18,8 @@ namespace Todo2026.Tests;
 [TestClass]
 public sealed class ItemPageViewTests
 {
+    private static readonly string[] PriorityNames = ["Highest", "High", "Medium", "Low"];
+
     [TestMethod, TestCategory("Wpf")]
     public void EditTitle_LeaveTheField_UndoButtonRestoresIt_RedoButtonReappliesIt()
     {
@@ -171,6 +178,343 @@ public sealed class ItemPageViewTests
         });
     }
 
+    // ITEM-08 tracer: Deadline control -> popup -> calendar day -> draft -> Save -> a fresh BACKLOG card.
+    [TestMethod, TestCategory("Wpf")]
+    public void DeadlineChosenInTheSelector_IsSaved_AndShownOnTheCard()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            var today = DateOnly.FromDateTime(page.TodayDisplayDate);
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(deadlineButton), "no Deadline yet: icon only");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            var calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            WpfTestHost.RaiseClick(DayButton(calendar, today.ToDateTime(TimeOnly.MinValue)));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "choosing a day closed the popup");
+            Assert.AreEqual(DateText.Format(today), AutomationProperties.GetItemStatus(deadlineButton), "the control shows the date");
+            Assert.AreEqual("Undo: Set deadline", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+            Assert.AreEqual(today, page.Draft.Deadline, "the draft holds the Deadline");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Save"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+            WpfTestHost.DoIdle();
+
+            var backlog = (BacklogPageViewModel)dashboard.ActivePage!;
+            var card = backlog.Items[0];
+            Assert.IsTrue(card.HasExpiredDeadline, "a Deadline of today is expired");
+            StringAssert.Contains(card.DeadlineText, DateText.Format(today));
+        });
+    }
+
+    // ITEM-08 (use case 3b): the small circular "x" exists only while the draft has a Deadline and clears it directly.
+    [TestMethod, TestCategory("Wpf")]
+    public void XButton_IsShownOnlyWithADeadline_AndClearsWithoutOpeningTheSelector()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "no Deadline, no x");
+
+            page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+            WpfTestHost.DoEvents();
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "the x shows while a Deadline is set");
+            var clear = WpfTestHost.Find<Button>(window, "ItemPage.Deadline.Clear");
+            Assert.AreEqual("Clear deadline", clear.ToolTip);
+            Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), clear.Style);
+
+            WpfTestHost.Click(clear);
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(page.Draft.Deadline, "the x cleared the draft Deadline");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the selector was never opened");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "the x is gone with the Deadline");
+            Assert.AreSame(WpfTestHost.Find<Button>(window, "ItemPage.Deadline"), FocusManager.GetFocusedElement(window), "focus stays on the Deadline control");
+            Assert.AreEqual("Undo: Clear deadline", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+        });
+    }
+
+    // ITEM-08 (use case 3b): "Clear" inside the selector clears the Deadline and closes it; without a Deadline it is not there.
+    [TestMethod, TestCategory("Wpf")]
+    public void ClearInsideTheSelector_ClearsAndCloses()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the selector is open");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Clear"), "no Deadline: no Clear in the selector");
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "DateSelector.Clear"), "a Deadline is set: Clear is shown");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "DateSelector.Clear"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(page.Draft.Deadline, "Clear cleared the draft Deadline");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "Clear closed the selector");
+            Assert.AreSame(deadlineButton, FocusManager.GetFocusedElement(window), "focus is back on the Deadline control");
+        });
+    }
+
+    // T-3-20, use case 3b: the first Esc inside the selector closes only the selector.
+    [TestMethod, TestCategory("Wpf")]
+    public void EscInsideTheSelector_ClosesOnlyTheSelector()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+            var draft = page.Draft;
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "DateSelector.Calendar"));
+            Assert.IsTrue(page.HasChanges, "the page has unsaved changes, so a leaking Esc would ask first");
+            Assert.IsInstanceOfType<CalendarDayButton>(Keyboard.FocusedElement, "keyboard focus moved into the selector");
+
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the popup is closed");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the ITEM PAGE is still shown");
+            Assert.IsFalse(WpfTestHost.Exists(window, "UnsavedDialog.Heading"), "no unsaved-changes dialog");
+            Assert.AreEqual(draft, page.Draft, "the draft is unchanged");
+            Assert.AreSame(deadlineButton, FocusManager.GetFocusedElement(window), "focus is back on the Deadline control");
+        });
+    }
+
+    // D-02: the selector shows the DRAFT Deadline each time it opens, also after an unsaved change; none means no selection
+    // and the month of today.
+    [TestMethod, TestCategory("Wpf")]
+    public void ReopeningTheSelector_ShowsTheDraftDeadline()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var today = page.TodayDisplayDate;
+            var chosen = new DateTime(today.Year, today.Month, today.Day == 1 ? 2 : 1);
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            var calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            Assert.IsNull(calendar.SelectedDate, "no Deadline: no selection");
+            Assert.AreEqual(today.Month, calendar.DisplayDate.Month, "the month of today");
+            WpfTestHost.RaiseClick(DayButton(calendar, chosen));
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(page.HasChanges, "the picked Deadline is not saved");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            Assert.AreEqual(chosen, calendar.SelectedDate, "the selector shows the draft Deadline, not the persisted value");
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            page.ClearDeadlineCommand.Execute(null);
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            Assert.IsNull(calendar.SelectedDate, "after Clear: no selection");
+            Assert.AreEqual(today.Month, calendar.DisplayDate.Month, "after Clear: the month of today");
+        });
+    }
+
+    // ITEM-07: the Priority control always shows the flag and the value; its popup lists the four choices in order, marks the
+    // draft one, and a choice sets the draft Priority, closes the popup and returns the focus to the control.
+    [TestMethod, TestCategory("Wpf")]
+    public void PriorityChosenInThePopup_IsTheDraftPriority_AndThePopupCloses()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var priorityButton = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+            Assert.AreEqual("Medium", AutomationProperties.GetItemStatus(priorityButton));
+            Assert.AreSame(Application.Current.FindResource("Icon.Flag"), FindDescendant<System.Windows.Shapes.Path>(priorityButton)!.Data, "the flag icon");
+            Assert.AreEqual("Medium", FindDescendant<TextBlock>(priorityButton)!.Text, "icon and value, always");
+
+            WpfTestHost.Click(priorityButton);
+            WpfTestHost.DoIdle();
+            var options = PriorityNames
+                .Select(name => WpfTestHost.Find<Button>(window, "ItemPage.Priority." + name))
+                .ToList();
+            var tops = options.Select(option => option.TranslatePoint(new Point(0, 0), options[0]).Y).ToList();
+            CollectionAssert.AreEqual(tops.OrderBy(top => top).ToList(), tops, "Highest, High, Medium, Low from top to bottom");
+            Assert.AreEqual(4, tops.Distinct().Count());
+            Assert.AreEqual("Selected", AutomationProperties.GetItemStatus(options[2]), "the draft Priority is marked");
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(options[1]));
+            var blue = ((SolidColorBrush)Application.Current.FindResource("Brush.Pastel.Blue")).Color;
+            Assert.AreEqual(blue, ((SolidColorBrush)options[2].Background).Color, $"the current choice is tinted (tag {options[2].Tag})");
+            Assert.AreNotEqual(blue, ((SolidColorBrush)options[1].Background).Color, "the others are not");
+            StringAssert.StartsWith(AutomationProperties.GetAutomationId((DependencyObject)Keyboard.FocusedElement), "ItemPage.Priority.", "keyboard focus moved into the popup");
+
+            WpfTestHost.Click(options[1]);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.High"), "choosing a value closed the popup");
+            Assert.AreEqual(Priority.High, page.Draft.Priority);
+            Assert.AreEqual("High", AutomationProperties.GetItemStatus(priorityButton));
+            Assert.AreEqual("High", FindDescendant<TextBlock>(priorityButton)!.Text);
+            Assert.AreEqual("Undo: Set priority 'High'", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+            Assert.AreSame(priorityButton, FocusManager.GetFocusedElement(window), "focus is back on the Priority control");
+
+            // Choosing the current value closes the popup too and changes nothing.
+            WpfTestHost.Click(priorityButton);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("Selected", AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Priority.High")));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Priority.High"));
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.High"));
+            Assert.AreEqual(1, page.PageUndoCount, "the same value added no step");
+        });
+    }
+
+    // T-3-20: the first Esc inside the Priority popup closes only the popup.
+    [TestMethod, TestCategory("Wpf")]
+    public void EscInThePriorityPopup_ClosesOnlyThePopup()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            page.SetPriorityCommand.Execute(Priority.Low);
+            var draft = page.Draft;
+            var priorityButton = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+
+            WpfTestHost.Click(priorityButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Priority.Low"));
+            Assert.IsTrue(page.HasChanges, "the page has unsaved changes, so a leaking Esc would ask first");
+            var focusedId = AutomationProperties.GetAutomationId((DependencyObject)Keyboard.FocusedElement);
+            StringAssert.StartsWith(focusedId, "ItemPage.Priority.", "keyboard focus moved into the popup, onto one of the choices");
+
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.Low"), "the popup is closed");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the ITEM PAGE is still shown");
+            Assert.IsFalse(WpfTestHost.Exists(window, "UnsavedDialog.Heading"), "no unsaved-changes dialog");
+            Assert.AreEqual(draft, page.Draft, "the draft is unchanged");
+            Assert.AreSame(priorityButton, FocusManager.GetFocusedElement(window), "focus is back on the Priority control");
+        });
+    }
+
+    // ui-ux-specs §1.11 (D-10): close, Priority, Deadline from left to right.
+    [TestMethod, TestCategory("Wpf")]
+    public void TopBar_IsCloseThenPriorityThenDeadline()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+            var priority = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+            var deadline = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            var left = new[] { close, priority, deadline }.Select(button => button.TranslatePoint(new Point(0, 0), window).X).ToList();
+
+            Assert.IsTrue(left[0] < left[1] && left[1] < left[2], $"Close, Priority, Deadline from left to right: {string.Join(", ", left)}");
+        });
+    }
+
+    // Research Pitfall 7: the press that closes a StaysOpen=false popup also reaches its anchor; the click that completes it must
+    // not open the popup again. A real pointer cannot be driven in-process, so the closing press is reported to the toggle.
+    [TestMethod, TestCategory("Wpf")]
+    public void AnchorToggle_OpensAndCloses_AndIgnoresTheClickThatClosedThePopup()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var anchor = new Button { Content = "Anchor" };
+            var popup = new Popup { PlacementTarget = anchor, StaysOpen = false, Child = new Border { Child = new TextBlock { Text = "content" } } };
+            var toggle = new PopupAnchorToggle(popup, anchor);
+            var panel = new StackPanel();
+            panel.Children.Add(anchor);
+            panel.Children.Add(popup);
+            var window = WpfTestHost.Show(panel);
+            try
+            {
+                WpfTestHost.Click(anchor);
+                Assert.IsTrue(popup.IsOpen, "a click opens the popup");
+
+                WpfTestHost.Click(anchor);
+                Assert.IsFalse(popup.IsOpen, "a click on the anchor while it is open closes it");
+
+                toggle.NotePopupClosed(pointerIsPressingTheAnchor: true);
+                WpfTestHost.Click(anchor);
+                Assert.IsFalse(popup.IsOpen, "the click that completes the closing press does not reopen it");
+
+                WpfTestHost.Click(anchor);
+                Assert.IsTrue(popup.IsOpen, "the next click opens it again");
+            }
+            finally
+            {
+                popup.IsOpen = false;
+                window.Close();
+            }
+        });
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindDescendant<T>(child) is { } deep)
+            {
+                return deep;
+            }
+        }
+
+        return null;
+    }
+
+    // The button of one day of the displayed month (a CalendarDayButton carries its date as DataContext).
+    private static Button DayButton(DependencyObject calendar, DateTime date)
+    {
+        var found = new List<Button>();
+        CollectDayButtons(calendar, date.Date, found);
+        Assert.AreEqual(1, found.Count, $"exactly one day button for {date:yyyy-MM-dd}");
+        return found[0];
+    }
+
+    private static void CollectDayButtons(DependencyObject node, DateTime date, List<Button> found)
+    {
+        if (node is CalendarDayButton { DataContext: DateTime day } button && day.Date == date)
+        {
+            found.Add(button);
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            CollectDayButtons(VisualTreeHelper.GetChild(node, i), date, found);
+        }
+    }
+
     private static KeyBinding WindowBindingFor(Window window, Key key, ModifierKeys modifiers)
     {
         var matches = window.InputBindings.OfType<KeyBinding>()
@@ -191,5 +535,9 @@ public sealed class ItemPageViewTests
         WpfTestHost.PressKey(capture, Key.Enter);
         WpfTestHost.DoEvents();
         Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+
+        // The capture dialog's focus restore runs at ContextIdle, after everything else: let it finish, or it would steal the
+        // focus from a popup a test opens right away (no USER acts within that millisecond).
+        WpfTestHost.DoIdle();
     }
 }
