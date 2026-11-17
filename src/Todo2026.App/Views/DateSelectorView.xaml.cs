@@ -34,6 +34,9 @@ public partial class DateSelectorView : UserControl
 
         // handledEventsToo: the Calendar marks the day button's Click as handled once it has updated its own selection.
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnClick), handledEventsToo: true);
+
+        // Enter and Space report the day the keyboard is on. Arrow keys are left to the Calendar: they only move.
+        PickerCalendar.PreviewKeyDown += OnCalendarPreviewKeyDown;
     }
 
     // The date the selector shows as the selection each time it opens (D-02: the ITEM PAGE binds the DRAFT Deadline).
@@ -107,6 +110,25 @@ public partial class DateSelectorView : UserControl
         if (e.OriginalSource is CalendarDayButton { DataContext: DateTime date })
         {
             Commit(date);
+        }
+    }
+
+    // Handled here, once, on key down: the framework would otherwise commit Enter through its own Click and Space only on key up, so
+    // the two keys would not behave alike, and a held key would report the day over and over before the host could close.
+    private void OnCalendarPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space) || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        if (Keyboard.FocusedElement is CalendarDayButton { DataContext: DateTime date })
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+            {
+                Commit(date);
+            }
         }
     }
 
