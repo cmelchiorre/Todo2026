@@ -1,8 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Backlog;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -84,4 +86,196 @@ public sealed class ItemDialogsViewTests
             WpfTestHost.DoIdle();
         });
     }
+
+    private static readonly DateOnly Today = new(2026, 11, 15);
+    private static readonly ReminderDraft Weekly = new(new DateOnly(2026, 11, 20), 7);
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_StartsWithFocusInTheCalendar()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            _ = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(Weekly, Today));
+            WpfTestHost.DoIdle();
+
+            var calendar = WpfTestHost.Find<Calendar>(window, "ReminderDialog.Calendar");
+            var focused = FocusManager.GetFocusedElement(window) as DependencyObject;
+            Assert.IsNotNull(focused, "something has focus");
+            Assert.IsTrue(IsInside(focused, calendar), $"focus is inside the calendar: {focused}");
+            Assert.AreEqual(new DateTime(2026, 11, 20), calendar.SelectedDate, "the calendar shows the given Reminder date");
+            Assert.AreEqual("Reminder", WpfTestHost.Find<TextBlock>(window, "ReminderDialog.Heading").Text);
+
+            var interval = WpfTestHost.Find<TextBox>(window, "ReminderDialog.Interval");
+            Assert.AreEqual("7", interval.Text, "the interval is shown as text");
+            Assert.AreEqual("Repeat every … days (optional)", interval.Tag);
+
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_WithoutAReminder_OpensOnTodayWithNoDate()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            _ = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(null, Today));
+            WpfTestHost.DoIdle();
+
+            var calendar = WpfTestHost.Find<Calendar>(window, "ReminderDialog.Calendar");
+            Assert.IsNull(calendar.SelectedDate, "no date is chosen");
+            Assert.AreEqual(2026, calendar.DisplayDate.Year);
+            Assert.AreEqual(11, calendar.DisplayDate.Month, "the calendar opens on the month of today");
+            Assert.AreEqual("", WpfTestHost.Find<TextBox>(window, "ReminderDialog.Interval").Text);
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "ReminderDialog.Confirm").IsEnabled, "Set reminder waits for a date");
+
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_PickingADay_EnablesSetReminder_AndConfirmReturnsIt()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var pending = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(null, Today));
+            WpfTestHost.DoIdle();
+
+            WpfTestHost.Find<Calendar>(window, "ReminderDialog.Calendar").SelectedDate = new DateTime(2026, 12, 24);
+            WpfTestHost.DoEvents();
+            var confirm = WpfTestHost.Find<Button>(window, "ReminderDialog.Confirm");
+            Assert.IsTrue(confirm.IsEnabled, "a date is enough: the interval is optional");
+
+            WpfTestHost.Click(confirm);
+
+            Assert.AreEqual(new ReminderDraft(new DateOnly(2026, 12, 24), null), pending.Result!.Reminder);
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_EnterInTheInterval_ConfirmsOnlyWhenValid()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var pending = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(Weekly, Today));
+            WpfTestHost.DoIdle();
+            var interval = WpfTestHost.Find<TextBox>(window, "ReminderDialog.Interval");
+
+            interval.Text = "0";
+            WpfTestHost.PressKey(interval, Key.Enter);
+            Assert.IsFalse(pending.IsCompleted, "Enter with an invalid interval does nothing");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ReminderDialog.Confirm"), "the dialog stays open");
+
+            interval.Text = "7";
+            WpfTestHost.PressKey(interval, Key.Enter);
+            Assert.IsTrue(pending.IsCompleted, "Enter with a valid interval confirms");
+            Assert.AreEqual(7, pending.Result!.Reminder!.IntervalDays);
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_EscCancels()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var pending = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(Weekly, Today));
+            WpfTestHost.DoIdle();
+
+            WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
+
+            Assert.IsTrue(pending.IsCompleted, "Esc completed the dialog");
+            Assert.IsNull(pending.Result, "Esc cancels");
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "the overlay is gone");
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_ClearButton_IsShownOnlyWhenAReminderIsSet()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+
+            var empty = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(null, Today));
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(WpfTestHost.Exists(window, "ReminderDialog.Clear"), "no Reminder, no Clear reminder button");
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            Assert.IsNull(empty.Result);
+            WpfTestHost.DoIdle();
+
+            var seeded = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(Weekly, Today));
+            WpfTestHost.DoIdle();
+            var clear = WpfTestHost.Find<Button>(window, "ReminderDialog.Clear");
+            Assert.IsTrue(clear.IsVisible, "a Reminder is set, so Clear reminder is visible");
+            Assert.AreEqual("Clear reminder", clear.Content);
+
+            WpfTestHost.Click(clear);
+
+            Assert.IsNotNull(seeded.Result, "Clear is not a cancellation");
+            Assert.IsNull(seeded.Result.Reminder, "the Clear result carries no Reminder");
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReminderDialog_HintsFollowTheValues()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var dialog = new ReminderEditorDialogViewModel(null, Today);
+            _ = dashboard.Dialogs.ShowAsync(dialog);
+            WpfTestHost.DoIdle();
+            var interval = WpfTestHost.Find<TextBox>(window, "ReminderDialog.Interval");
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "ReminderDialog.DateHint"), "no date: the date hint shows");
+            Assert.AreEqual("Choose a date.", WpfTestHost.Find<TextBlock>(window, "ReminderDialog.DateHint").Text);
+            Assert.IsFalse(WpfTestHost.Exists(window, "ReminderDialog.IntervalHint"), "an empty interval is fine");
+
+            dialog.SelectedDate = new DateTime(2026, 12, 1);
+            interval.Text = "abc";
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(WpfTestHost.Exists(window, "ReminderDialog.DateHint"), "a date is chosen");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ReminderDialog.IntervalHint"), "abc is not a number of days");
+            Assert.AreEqual("Enter a whole number of days, 1 or more.", WpfTestHost.Find<TextBlock>(window, "ReminderDialog.IntervalHint").Text);
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "ReminderDialog.Confirm").IsEnabled, "Set reminder is disabled");
+
+            interval.Text = "7";
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(WpfTestHost.Exists(window, "ReminderDialog.DateHint"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "ReminderDialog.IntervalHint"));
+            Assert.IsTrue(WpfTestHost.Find<Button>(window, "ReminderDialog.Confirm").IsEnabled);
+
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    // Visual parent for visuals, logical parent for the rest (a focused TextBox content element, for instance).
+    private static bool IsInside(DependencyObject node, DependencyObject ancestor)
+    {
+        for (var current = node; current is not null; current = Parent(current))
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static DependencyObject? Parent(DependencyObject node) =>
+        (node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null)
+        ?? LogicalTreeHelper.GetParent(node);
 }

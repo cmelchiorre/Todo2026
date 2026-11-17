@@ -8,6 +8,7 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Backlog;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -175,8 +176,8 @@ public sealed class TabStopTests
     private static bool IsInteractiveControl(DependencyObject? element) =>
         element is Button or RadioButton or ToggleButton or CheckBox or TextBox;
 
-    // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the three dialogs,
-    // ARCHIVE and SETTINGS.
+    // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the dialogs (capture,
+    // Archive/Delete, confirmation, unsaved changes with a valid and a blank Title, Reminder editor), ARCHIVE and SETTINGS.
     private static List<(string State, List<FrameworkElement> Stops)> AuditEveryState(MainWindow window)
     {
         var dashboard = (DashboardViewModel)window.DataContext;
@@ -207,6 +208,24 @@ public sealed class TabStopTests
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
+        _ = dashboard.Dialogs.ShowAsync(new UnsavedChangesDialogViewModel(true));
+        WpfTestHost.DoEvents();
+        states.Add(("UNSAVED-CHANGES dialog", TabStopsIn(window)));
+        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+        WpfTestHost.DoIdle();
+
+        _ = dashboard.Dialogs.ShowAsync(new UnsavedChangesDialogViewModel(false));
+        WpfTestHost.DoEvents();
+        states.Add(("UNSAVED-CHANGES dialog, Title blank", TabStopsIn(window)));
+        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+        WpfTestHost.DoIdle();
+
+        _ = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(new ReminderDraft(new DateOnly(2026, 11, 20), 7), new DateOnly(2026, 11, 15)));
+        WpfTestHost.DoEvents();
+        states.Add(("REMINDER dialog", TabStopsIn(window)));
+        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+        WpfTestHost.DoIdle();
+
         dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].Execute(null);
         WpfTestHost.DoEvents();
         states.Add(("ARCHIVE", TabStopsIn(window)));
@@ -216,6 +235,17 @@ public sealed class TabStopTests
         states.Add(("SETTINGS", TabStopsIn(window)));
 
         Assert.IsTrue(states.All(state => state.Item2.Count > 0), "every audited state has Tab stops");
+
+        // A dialog state that never rendered its view would still list the stops of the window behind it; the audit must
+        // prove the dialog's own controls were in it.
+        foreach (var (state, prefix) in new[] { ("UNSAVED-CHANGES dialog", "UnsavedDialog."), ("UNSAVED-CHANGES dialog, Title blank", "UnsavedDialog."), ("REMINDER dialog", "ReminderDialog.") })
+        {
+            var stops = states.Single(entry => entry.Item1 == state).Item2;
+            Assert.IsTrue(
+                stops.Any(stop => AutomationProperties.GetAutomationId(stop).StartsWith(prefix, StringComparison.Ordinal)),
+                $"{state}: the dialog's own controls ('{prefix}*') are among the audited Tab stops");
+        }
+
         return states;
     }
 
