@@ -117,3 +117,4 @@ Notes:
 ### Phase 3 execution log
 
 - 2026-11-17: execution started; isolation harness-worktree, executor model sonnet; no wave finished yet.
+- 2026-11-17 W1 DISPATCHED: base abc30dd; 03-01 -> worktree .claude/worktrees/agent-a4b937e09400f68a5 (branch worktree-agent-a4b937e09400f68a5); 03-02 -> worktree .claude/worktrees/agent-a790a0353c400bb97 (branch worktree-agent-a790a0353c400bb97). Wave manifest: .git/gsd-handoff/wave-manifest.json (both agents recorded). On crash: inspect those worktrees/branches for commits + SUMMARY before re-dispatching; merge with 'node .claude/gsd-core/bin/gsd-tools.cjs query worktree.cleanup-wave --manifest <manifest>'.
