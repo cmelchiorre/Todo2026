@@ -19,6 +19,9 @@
     <DataTemplate DataType="{x:Type dialogs:UnsavedChangesDialogViewModel}">
       <dialogviews:UnsavedChangesDialogView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type dialogs:ReminderEditorDialogViewModel}">
+      <dialogviews:ReminderEditorDialogView />
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid>
