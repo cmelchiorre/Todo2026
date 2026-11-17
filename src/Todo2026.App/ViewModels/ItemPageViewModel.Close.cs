@@ -26,6 +26,12 @@ public sealed partial class ItemPageViewModel
             return true;
         }
 
+        // One unsaved-changes dialog at a time: a second close request (Esc, "×", the window) changes nothing.
+        if (_dialogs.Current is UnsavedChangesDialogViewModel)
+        {
+            return false;
+        }
+
         var choice = await _dialogs.ShowAsync(new UnsavedChangesDialogViewModel(Draft.IsTitleValid));
         return choice switch
         {
