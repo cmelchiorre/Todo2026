@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -86,9 +87,18 @@ internal static class WpfTestHost
     // Invokes the button the way UI Automation does, then lets the dispatcher settle.
     public static void Click(Button button)
     {
-        var peer = (ButtonAutomationPeer)UIElementAutomationPeer.CreatePeerForElement(button);
-        var invoke = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke);
+        var peer = UIElementAutomationPeer.CreatePeerForElement(button);
+        var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider
+            ?? throw new InvalidOperationException($"{peer.GetType().Name} offers no Invoke pattern (a CalendarDayButton does not: use RaiseClick).");
         invoke.Invoke();
+        DoEvents();
+    }
+
+    // Raises the button's Click event, which is what a completed mouse click or Enter/Space produces, then lets the dispatcher
+    // settle. For controls whose UI Automation peer has no Invoke pattern; a real pointer is never involved.
+    public static void RaiseClick(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
         DoEvents();
     }
 
@@ -140,6 +150,12 @@ internal static class WpfTestHost
             {
                 return found;
             }
+        }
+
+        // The content of an open Popup lives in its own window, not under the Popup in the visual tree (research Pitfall 8).
+        if (node is Popup { IsOpen: true, Child: { } popupContent })
+        {
+            return Walk(popupContent, automationId, visibleOnly);
         }
 
         return null;

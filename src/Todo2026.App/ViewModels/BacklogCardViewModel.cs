@@ -1,6 +1,6 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.Services;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 
@@ -76,14 +76,12 @@ public sealed partial class BacklogCardViewModel : ObservableObject
         Tags = [.. item.Tags];
 
         HasExpiredDeadline = Expiry.IsExpired(item.Deadline, _owner.Today);
-        DeadlineText = item.Deadline is { } deadline ? "Deadline " + Format(deadline) : "";
+        DeadlineText = item.Deadline is { } deadline ? "Deadline " + DateText.Format(deadline) : "";
 
         var reminderDate = item.Reminder?.Date;
         HasExpiredReminder = Expiry.IsExpired(reminderDate, _owner.Today);
-        ReminderText = reminderDate is { } reminder ? "Reminder " + Format(reminder) : "";
+        ReminderText = reminderDate is { } reminder ? "Reminder " + DateText.Format(reminder) : "";
     }
-
-    private static string Format(DateOnly date) => date.ToString("d", CultureInfo.CurrentCulture);
 
     [RelayCommand]
     private void ToggleStatus() => _owner.ToggleStatus(Id);
