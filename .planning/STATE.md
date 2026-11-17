@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 3
+current_phase: 03
 current_phase_name: ITEM Page Core
-status: planning
+status: executing
 stopped_at: Phase 02 complete, ready to plan Phase 3
-last_updated: "2026-11-15T14:27:44.409Z"
-last_activity: 2026-11-15
-last_activity_desc: Phase 02 complete, transitioned to Phase 3
-state_head: c19e0efdac9a44611b79680cc463b2ed8bdb0071
+last_updated: "2026-11-17T14:00:20.927Z"
+last_activity: 2026-11-17
+last_activity_desc: Phase 03 execution started
+state_head: 60a1147a182b72f1051855803a7f6eb33c70b592
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 22
+  total_plans: 31
   completed_plans: 22
   percent: 33
 ---
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-11)
 
 **Core value:** An ITEM is only useful if it connects to the rest of the USER's work: files, folders, web pages and emails (Outlook) can be attached as links by drag and drop and opened with one click.
-**Current focus:** Phase 02 — Backlog Core
+**Current focus:** Phase 03 — ITEM Page Core
 
 ## Current Position
 
-Phase: 3 — ITEM Page Core
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-15 — Phase 02 complete, transitioned to Phase 3
+Phase: 03 (ITEM Page Core) — EXECUTING
+Plan: 1 of 9
+Status: Executing Phase 03
+Last activity: 2026-11-17 — Phase 03 execution started
 
 Progress: [███░░░░░░░] 33%
 
@@ -99,9 +99,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15
-Stopped at: Phase 02 complete (15/15 plans, verification passed 13/13, security SECURED 52/52, Nyquist compliant, USER visual checks and the 13-scenario smoke run passed). Ready to plan Phase 3.
-Resume file: none
+Last session: 2026-11-17
+Stopped at: Phase 03 EXECUTION IN PROGRESS (/gsd-execute-phase 3, parallel worktree executors, 6 waves: W1 03-01+03-02, W2 03-03+03-04, W3 03-05+03-06, W4 03-07, W5 03-08, W6 03-09 = checkpoint plan, autonomous: false). Plans committed in 60a1147.
+Resume file: none. To resume after a crash: run /gsd-resume-work then /gsd-execute-phase 3 (it skips plans that have a SUMMARY; check git worktree list and .claude/worktrees for leftover executor worktrees first; a plan with commits but no SUMMARY needs the safe-resume close-out).
+Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
 1. DONE 2026-11-15: the Redo conflict was resolved by the USER ("apply"): ui-ux-specs 1.19 §1.11 now lists Undo, Redo, Save on the editable ITEM PAGE top bar, as ITEM-22 and §2.1 say.
@@ -112,3 +113,7 @@ Notes:
 - GSD tooling in this install: `state.planned-phase`, `state.begin-phase` and `roadmap.annotate-dependencies` miscounted this phase's plans (cumulative counts, and 7 waves over executed plans); the numbers were corrected by hand and `phase.complete` was correct. Check STATE.md/ROADMAP.md diffs after any such call.
 - The Debug app uses bin/Debug/net10.0-windows/Data (created by hand, settings.yaml in %APPDATA%\Todo2026 says dataPath: Data, relative to each exe folder); artifacts/publish/win-x64/Data also exists (UAT test 9).
 - Smoke script: `scripts/smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario All` (13 scenarios) must be run by the USER with hands off keyboard and mouse; it parks the pointer on the primary monitor before launching.
+
+### Phase 3 execution log
+
+- 2026-11-17: execution started; isolation harness-worktree, executor model sonnet; no wave finished yet.
