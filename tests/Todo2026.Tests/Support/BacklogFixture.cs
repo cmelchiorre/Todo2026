@@ -31,6 +31,7 @@ internal sealed class BacklogFixture : IDisposable
         Navigator = new PageNavigator();
         Notifications = new NotificationCenter();
         SessionHistory = new SessionHistoryCommands(History, Dialogs, Notifications);
+        EditService = new ItemEditService(Data, Items, History, Time);
     }
 
     public LiteDatabase Database { get; }
@@ -48,6 +49,8 @@ internal sealed class BacklogFixture : IDisposable
     public SessionHistoryCommands SessionHistory { get; }
 
     public BacklogService Service { get; }
+
+    public ItemEditService EditService { get; }
 
     public DialogHost Dialogs { get; }
 
@@ -85,6 +88,12 @@ internal sealed class BacklogFixture : IDisposable
         new(database, today, null, null);
 
     public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications);
+
+    // The one place that constructs the ITEM PAGE in tests; plan 03-03 changes its constructor here.
+    public ItemPageViewModel NewItemPage(Guid id) =>
+        NewItemPage(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."));
+
+    public ItemPageViewModel NewItemPage(Item item) => new(item, Navigator);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)

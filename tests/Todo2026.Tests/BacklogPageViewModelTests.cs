@@ -152,7 +152,7 @@ public sealed class BacklogPageViewModelTests
             fixture.Notifications,
             fixture.Dialogs,
             fixture.Navigator,
-            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator));
+            id => fixture.NewItemPage(id));
 
         fixture.Navigator.OpenItem(itemId);
         Assert.IsTrue(dashboard.IsItemPageOpen);

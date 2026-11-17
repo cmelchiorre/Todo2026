@@ -1,6 +1,7 @@
 namespace Todo2026.Core.Actions;
 
-// The declarative registry (ui-ux-specs §2). Phase 2 adds the BACKLOG capture and the ITEM PAGE Close rows (P-10).
+// The declarative registry (ui-ux-specs §2). Phase 2 adds the BACKLOG capture and the ITEM PAGE Close rows (P-10);
+// Phase 3 adds the ITEM PAGE rows of §2.4 (Title, Description, Priority, Deadline, Reminder, Save, unsaved-changes dialog).
 public static class ActionRegistry
 {
     public static readonly ActionDefinition DashboardShowBacklog = new(
@@ -112,6 +113,108 @@ public static class ActionRegistry
         ["Esc"],
         "Button \"Cancel\" in the dialog; also Esc, or dismissal.");
 
+    // The ITEM PAGE rows of ui-ux-specs §2.4 that Phase 3 realizes (Title, Description, Priority, Deadline, Reminder,
+    // Save). None is window-level yet: the dashboard commands that make Save and EditTitle so arrive with the page.
+    public static readonly ActionDefinition EditItemEditTitle = new(
+        "EditItem.EditTitle",
+        "EditItem",
+        "Title",
+        ["Ctrl+T"],
+        "Click in the Title field at the top of the column");
+
+    public static readonly ActionDefinition EditItemEditDescription = new(
+        "EditItem.EditDescription",
+        "EditItem",
+        "Add a description…",
+        [],
+        "Click in the Description field, below the Title");
+
+    public static readonly ActionDefinition EditItemEditPriority = new(
+        "EditItem.EditPriority",
+        "EditItem",
+        "Priority",
+        [],
+        "Priority control in the top bar (icon + value); opens a selector with Highest, High, Medium, Low");
+
+    public static readonly ActionDefinition EditItemSetDeadline = new(
+        "EditItem.SetDeadline",
+        "EditItem",
+        "Deadline",
+        [],
+        "Deadline control in the top bar (calendar icon, plus the date when set); opens the date selection control");
+
+    public static readonly ActionDefinition EditItemSetDeadlineClear = new(
+        "EditItem.SetDeadline:ClearDeadline",
+        "EditItem",
+        "Clear",
+        [],
+        "Button \"Clear\" inside the open date selection control");
+
+    public static readonly ActionDefinition EditItemClearDeadline = new(
+        "EditItem.ClearDeadline",
+        "EditItem",
+        "Clear deadline",
+        [],
+        "Small circular \"×\" on the Deadline control, shown only when a Deadline is set");
+
+    public static readonly ActionDefinition EditItemSetReminder = new(
+        "EditItem.SetReminder",
+        "EditItem",
+        "Reminder",
+        [],
+        "Reminder control in the top bar (bell icon, plus the date when set); opens the Reminder editor dialog");
+
+    // The Reminder editor is a dialog, so its row has its own surface, like every other dialog.
+    public static readonly ActionDefinition EditItemReminderEditorClear = new(
+        "EditItem.SetReminder.ReminderEditor:ClearReminder",
+        "EditItem.ReminderDialog",
+        "Clear reminder",
+        [],
+        "Button \"Clear reminder\" inside the open Reminder editor");
+
+    public static readonly ActionDefinition EditItemClearReminder = new(
+        "EditItem.ClearReminder",
+        "EditItem",
+        "Clear reminder",
+        [],
+        "Small circular \"×\" on the Reminder control, shown only when a Reminder is set");
+
+    public static readonly ActionDefinition EditItemRefreshReminder = new(
+        "EditItem.RefreshReminder",
+        "EditItem",
+        "Refresh reminder",
+        [],
+        "Refresh icon on the Reminder control, shown only when the Reminder is expired and recurring");
+
+    public static readonly ActionDefinition EditItemSave = new(
+        "EditItem.Save",
+        "EditItem",
+        "Save",
+        ["Ctrl+S"],
+        "Primary button \"Save\" at the end of the top bar");
+
+    // The unsaved-changes dialog is its own surface (ui-ux-specs §2 Rules): its Esc must not collide with EditItem.Close.
+    public static readonly ActionDefinition EditItemCloseSave = new(
+        "EditItem.Close:Save",
+        "EditItem.CloseDialog",
+        "Save",
+        [],
+        "Primary button \"Save\" in the unsaved-changes dialog");
+
+    public static readonly ActionDefinition EditItemCloseDiscard = new(
+        "EditItem.Close:Discard",
+        "EditItem.CloseDialog",
+        "Discard",
+        [],
+        "Button \"Discard\" in the unsaved-changes dialog");
+
+    public static readonly ActionDefinition EditItemCloseCancel = new(
+        "EditItem.Close:Cancel",
+        "EditItem.CloseDialog",
+        "Cancel",
+        ["Esc"],
+        "Button \"Cancel\" in the unsaved-changes dialog; also Esc");
+
     // Undo and Redo have no surface prefix and are grouped under Application (ui-ux-specs §2.1).
     public static readonly ActionDefinition Undo = new(
         "Undo",
@@ -165,6 +268,20 @@ public static class ActionRegistry
         BacklogArchiveOrDeleteCancel,
         BacklogApplyDefaultOrder,
         BacklogMoveItem,
+        EditItemEditTitle,
+        EditItemEditDescription,
+        EditItemEditPriority,
+        EditItemSetDeadline,
+        EditItemSetDeadlineClear,
+        EditItemClearDeadline,
+        EditItemSetReminder,
+        EditItemReminderEditorClear,
+        EditItemClearReminder,
+        EditItemRefreshReminder,
+        EditItemSave,
+        EditItemCloseSave,
+        EditItemCloseDiscard,
+        EditItemCloseCancel,
         Undo,
         Redo,
     ];
