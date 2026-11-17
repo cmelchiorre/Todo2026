@@ -137,6 +137,31 @@
                        Visibility="{Binding HasReminder, Converter={StaticResource Converter.BoolToVisibility}}" />
           </StackPanel>
         </Button>
+        <!-- Refresh (ITEM-10): shown only while the DRAFT Reminder is expired and recurring with a next occurrence; it moves the
+             draft date to that occurrence and opens nothing. -->
+        <Button x:Name="ReminderRefreshButton"
+                AutomationProperties.AutomationId="ItemPage.Reminder.Refresh"
+                AutomationProperties.Name="Refresh reminder"
+                ToolTip="Refresh reminder"
+                Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Style="{StaticResource Style.IconButton.CircularSmall}"
+                Command="{Binding RefreshReminderCommand}"
+                Visibility="{Binding IsRefreshAvailable, Converter={StaticResource Converter.BoolToVisibility}}">
+          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Refresh}" />
+        </Button>
+        <!-- The small "x" (use case 1a): shown only while the draft has a Reminder; it clears it without opening the editor. -->
+        <Button x:Name="ReminderClearButton"
+                AutomationProperties.AutomationId="ItemPage.Reminder.Clear"
+                AutomationProperties.Name="Clear reminder"
+                ToolTip="Clear reminder"
+                Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Style="{StaticResource Style.IconButton.CircularSmall}"
+                Command="{Binding ClearReminderCommand}"
+                Visibility="{Binding HasReminder, Converter={StaticResource Converter.BoolToVisibility}}">
+          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+        </Button>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal">
         <!-- The page history (D-10 order: Undo, Redo, Save). Always the page's own history, never the session one. -->

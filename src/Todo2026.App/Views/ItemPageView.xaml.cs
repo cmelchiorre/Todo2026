@@ -30,6 +30,10 @@ public partial class ItemPageView : UserControl
 
         // The "x" disappears with the Deadline it clears: the keyboard focus stays in the top bar, on the Deadline control.
         DeadlineClearButton.Click += (_, _) => DeadlineButton.Focus();
+
+        // The refresh icon and the "x" of the Reminder disappear with what they act on: the focus stays on the Reminder control.
+        ReminderRefreshButton.Click += (_, _) => ReminderButton.Focus();
+        ReminderClearButton.Click += (_, _) => ReminderButton.Focus();
     }
 
     // A choice was made in the Priority popup: the button's own command sets the Priority, then the popup closes (after the

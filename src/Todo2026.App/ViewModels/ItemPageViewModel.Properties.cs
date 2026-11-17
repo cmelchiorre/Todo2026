@@ -119,14 +119,32 @@ public sealed partial class ItemPageViewModel
         }
     }
 
-    // RED skeleton: replaced by the real members in the GREEN commit.
-    public bool IsRefreshAvailable => Draft.Reminder is { IntervalDays: int.MinValue };
+    // ITEM-10: Refresh is offered only for an expired, recurring DRAFT Reminder whose next occurrence exists. Evaluated each time
+    // it is read, with today from the service: no timer (D-12), so a day that changes while the page is open is seen the next
+    // time the draft changes or a command runs.
+    public bool IsRefreshAvailable => ReminderRules.IsRefreshable(Draft.Reminder, _editService.Today());
 
-    [RelayCommand]
-    private void RefreshReminder() => _ = Draft;
+    // *Set ITEM Reminder* 2c: the date becomes the next occurrence after today, the interval stays; the draft only, nothing is
+    // written before Save. The availability is checked again here, because the day may have changed since the icon was shown.
+    [RelayCommand(CanExecute = nameof(IsRefreshAvailable))]
+    private void RefreshReminder()
+    {
+        var today = _editService.Today();
+        if (!ReminderRules.IsRefreshable(Draft.Reminder, today))
+        {
+            return;
+        }
 
-    [RelayCommand]
-    private void ClearReminder() => _ = Draft;
+        Edit("Refresh reminder", draft =>
+            draft.Reminder is { IntervalDays: { } interval } reminder
+            && ReminderRules.NextOccurrenceAfter(reminder.Date, interval, today) is { } next
+                ? draft with { Reminder = reminder with { Date = next } }
+                : draft);
+    }
+
+    // *Set ITEM Reminder* 1a: the small "x" clears date and interval of the draft, only while there is a Reminder; never the Deadline.
+    [RelayCommand(CanExecute = nameof(HasReminder))]
+    private void ClearReminder() => Edit("Clear reminder", draft => draft with { Reminder = null });
 
     private void RaisePropertiesChanged()
     {
@@ -142,5 +160,8 @@ public sealed partial class ItemPageViewModel
         ClearDeadlineCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasReminder));
         OnPropertyChanged(nameof(ReminderText));
+        OnPropertyChanged(nameof(IsRefreshAvailable));
+        RefreshReminderCommand.NotifyCanExecuteChanged();
+        ClearReminderCommand.NotifyCanExecuteChanged();
     }
 }
