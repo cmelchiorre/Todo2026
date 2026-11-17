@@ -15,7 +15,15 @@ public sealed class ItemPageViewModelTests
 
     private static readonly string[] ExpectedOrder = ["one", "second", "three"];
 
-    private static readonly string[] SeededOrder = ["one", "two", "three"];
+    private static readonly Priority[] PriorityOrder = [Priority.Highest, Priority.High, Priority.Medium, Priority.Low];
+
+    private static readonly string[] PriorityLabels = ["Highest", "High", "Medium", "Low"];
+
+    private static readonly Priority[] OnlyMedium = [Priority.Medium];
+
+    private static readonly Priority[] OnlyLow = [Priority.Low];
+
+    private static readonly string[] SeededOrder =["one", "two", "three"];
 
     private static readonly string[] DefaultOrdered = ["three", "one", "two"];
 
@@ -355,6 +363,86 @@ public sealed class ItemPageViewModelTests
         page.History.UndoCommand.Execute(null);
         Assert.IsNull(page.Draft.Deadline, "Undo reverts only the Deadline");
         Assert.AreEqual("Pay the rent", page.Title, "the typing is still there");
+    }
+
+    // *Edit ITEM Priority* (main flow, 3a): the step is named with the NEW value; nothing else changes.
+    [TestMethod, TestCategory("Unit")]
+    public void SetPriority_ChangesOnlyThePriority_AndNamesTheStepWithTheNewValue()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Deadline = new DateOnly(2026, 11, 20);
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.AreEqual("Medium", page.PriorityText);
+
+        page.SetPriorityCommand.Execute(Priority.High);
+
+        Assert.AreEqual(Priority.High, page.Draft.Priority);
+        Assert.AreEqual("High", page.PriorityText);
+        Assert.AreEqual(new DateOnly(2026, 11, 20), page.Draft.Deadline, "the Deadline is untouched");
+        Assert.AreEqual(1, page.PageUndoCount);
+        Assert.AreEqual("Undo: Set priority 'High'", page.History.UndoToolTip);
+        Assert.AreEqual(Priority.Medium, fixture.Items.FindById(item.Id)!.Priority, "nothing is written before Save");
+
+        page.History.UndoCommand.Execute(null);
+
+        Assert.AreEqual(Priority.Medium, page.Draft.Priority);
+        Assert.AreEqual("Medium", page.PriorityText);
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    // *Edit ITEM Priority* 3a: choosing the current value is no change and no step.
+    [TestMethod, TestCategory("Unit")]
+    public void ChoosingTheCurrentPriority_ChangesNothing_AndAddsNoStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.SetPriorityCommand.Execute(Priority.Medium);
+
+        Assert.IsFalse(page.HasChanges, "the draft is not marked as changed");
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsFalse(page.History.UndoCommand.CanExecute(null));
+    }
+
+    // ITEM-07: exactly four choices, always in this order; the draft one is the selected one and it follows Undo.
+    [TestMethod, TestCategory("Unit")]
+    public void PriorityOptions_AreTheFourValuesInOrder_WithTheDraftOneSelected()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+
+        CollectionAssert.AreEqual(PriorityOrder, page.PriorityOptions.Select(option => option.Value).ToArray());
+        CollectionAssert.AreEqual(PriorityLabels, page.PriorityOptions.Select(option => option.Label).ToArray());
+        CollectionAssert.AreEqual(OnlyMedium, page.PriorityOptions.Where(option => option.IsSelected).Select(option => option.Value).ToArray());
+
+        page.SetPriorityCommand.Execute(Priority.Low);
+        CollectionAssert.AreEqual(OnlyLow, page.PriorityOptions.Where(option => option.IsSelected).Select(option => option.Value).ToArray());
+
+        page.History.UndoCommand.Execute(null);
+        CollectionAssert.AreEqual(OnlyMedium, page.PriorityOptions.Where(option => option.IsSelected).Select(option => option.Value).ToArray(), "the mark follows an Undo");
+    }
+
+    // ITEM-07 ordering: the Priority never moves the Deadline and the reverse.
+    [TestMethod, TestCategory("Unit")]
+    public void PriorityAndDeadline_NeverAffectEachOther()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.SetPriorityCommand.Execute(Priority.Highest);
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+        Assert.AreEqual(Priority.Highest, page.Draft.Priority, "setting a Deadline kept the Priority");
+
+        page.ClearDeadlineCommand.Execute(null);
+        Assert.AreEqual(Priority.Highest, page.Draft.Priority, "clearing the Deadline kept the Priority");
+
+        page.SetPriorityCommand.Execute(Priority.Low);
+        Assert.IsNull(page.Draft.Deadline, "setting the Priority kept the Deadline cleared");
     }
 
     // ITEM-07/ITEM-08 ordering: Save of a Deadline never reorders the BACKLOG; a later Default order applies it.

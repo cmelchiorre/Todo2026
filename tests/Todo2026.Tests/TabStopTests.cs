@@ -202,6 +202,12 @@ public sealed class TabStopTests
         WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
         WpfTestHost.DoIdle();
 
+        WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Priority"));
+        WpfTestHost.DoIdle();
+        states.Add(("PRIORITY popup open", TabStopsIn(window)));
+        WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+        WpfTestHost.DoIdle();
+
         // The page now has unsaved changes: Esc asks first, and Discard leaves for the BACKLOG.
         WpfTestHost.PressKey(window, Key.Escape);
         WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Discard"));
@@ -269,6 +275,9 @@ public sealed class TabStopTests
         Assert.IsTrue(
             states.Single(entry => entry.Item1 == "DEADLINE selector open").Item2.Any(stop => stop is CalendarDayButton),
             "DEADLINE selector open: the calendar's day buttons are among the audited Tab stops");
+        Assert.IsTrue(
+            states.Single(entry => entry.Item1 == "PRIORITY popup open").Item2.Count(stop => AutomationProperties.GetAutomationId(stop).StartsWith("ItemPage.Priority.", StringComparison.Ordinal)) == 4,
+            "PRIORITY popup open: the four choices are among the audited Tab stops");
         Assert.IsTrue(
             states.Single(entry => entry.Item1 == "ITEM PAGE, Deadline set").Item2.Any(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Deadline.Clear"),
             "ITEM PAGE, Deadline set: the small x is among the audited Tab stops");

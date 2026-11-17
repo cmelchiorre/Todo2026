@@ -1,8 +1,21 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
 
 namespace Todo2026.App.ViewModels;
+
+// One of the four Priority choices of the top-bar popup; IsSelected marks the Priority of the draft.
+public sealed partial class PriorityOption(Priority value) : ObservableObject
+{
+    public Priority Value { get; } = value;
+
+    public string Label { get; } = value.ToString();
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
 
 // The compact properties of the ITEM PAGE top bar that this file owns: Priority (*Edit ITEM Priority*) and Deadline
 // (*Set ITEM Deadline*). Every edit changes the DRAFT only and is one step of the page history; Save writes it.
@@ -47,6 +60,14 @@ public sealed partial class ItemPageViewModel
     // *Set ITEM Deadline* 3b: only while a Deadline is set; it never touches the Reminder.
     [RelayCommand(CanExecute = nameof(HasDeadline))]
     private void ClearDeadline() => Edit("Clear deadline", draft => draft with { Deadline = null });
+
+    // SKELETON of the RED commit: replaced by the implementation in the GREEN commit.
+    public string PriorityText => Draft.Title.Length < 0 ? "x" : "";
+
+    public IReadOnlyList<PriorityOption> PriorityOptions { get; } = [];
+
+    [RelayCommand]
+    private void SetPriority(Priority value) => _ = Draft.Priority == value;
 
     private void RaisePropertiesChanged()
     {

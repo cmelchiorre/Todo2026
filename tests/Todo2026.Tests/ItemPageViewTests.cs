@@ -7,6 +7,7 @@ using System.Windows.Media;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
+using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -17,6 +18,8 @@ namespace Todo2026.Tests;
 [TestClass]
 public sealed class ItemPageViewTests
 {
+    private static readonly string[] PriorityNames = ["Highest", "High", "Medium", "Low"];
+
     [TestMethod, TestCategory("Wpf")]
     public void EditTitle_LeaveTheField_UndoButtonRestoresIt_RedoButtonReappliesIt()
     {
@@ -335,6 +338,118 @@ public sealed class ItemPageViewTests
             Assert.IsNull(calendar.SelectedDate, "after Clear: no selection");
             Assert.AreEqual(today.Month, calendar.DisplayDate.Month, "after Clear: the month of today");
         });
+    }
+
+    // ITEM-07: the Priority control always shows the flag and the value; its popup lists the four choices in order, marks the
+    // draft one, and a choice sets the draft Priority, closes the popup and returns the focus to the control.
+    [TestMethod, TestCategory("Wpf")]
+    public void PriorityChosenInThePopup_IsTheDraftPriority_AndThePopupCloses()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var priorityButton = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+            Assert.AreEqual("Medium", AutomationProperties.GetItemStatus(priorityButton));
+            Assert.AreSame(Application.Current.FindResource("Icon.Flag"), FindDescendant<System.Windows.Shapes.Path>(priorityButton)!.Data, "the flag icon");
+            Assert.AreEqual("Medium", FindDescendant<TextBlock>(priorityButton)!.Text, "icon and value, always");
+
+            WpfTestHost.Click(priorityButton);
+            WpfTestHost.DoIdle();
+            var options = PriorityNames
+                .Select(name => WpfTestHost.Find<Button>(window, "ItemPage.Priority." + name))
+                .ToList();
+            var tops = options.Select(option => option.TranslatePoint(new Point(0, 0), options[0]).Y).ToList();
+            CollectionAssert.AreEqual(tops.OrderBy(top => top).ToList(), tops, "Highest, High, Medium, Low from top to bottom");
+            Assert.AreEqual(4, tops.Distinct().Count());
+            Assert.AreEqual("Selected", AutomationProperties.GetItemStatus(options[2]), "the draft Priority is marked");
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(options[1]));
+
+            WpfTestHost.Click(options[1]);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.High"), "choosing a value closed the popup");
+            Assert.AreEqual(Priority.High, page.Draft.Priority);
+            Assert.AreEqual("High", AutomationProperties.GetItemStatus(priorityButton));
+            Assert.AreEqual("High", FindDescendant<TextBlock>(priorityButton)!.Text);
+            Assert.AreEqual("Undo: Set priority 'High'", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+            Assert.AreSame(priorityButton, FocusManager.GetFocusedElement(window), "focus is back on the Priority control");
+
+            // Choosing the current value closes the popup too and changes nothing.
+            WpfTestHost.Click(priorityButton);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("Selected", AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Priority.High")));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Priority.High"));
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.High"));
+            Assert.AreEqual(1, page.PageUndoCount, "the same value added no step");
+        });
+    }
+
+    // T-3-20: the first Esc inside the Priority popup closes only the popup.
+    [TestMethod, TestCategory("Wpf")]
+    public void EscInThePriorityPopup_ClosesOnlyThePopup()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            page.SetPriorityCommand.Execute(Priority.Low);
+            var draft = page.Draft;
+            var priorityButton = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+
+            WpfTestHost.Click(priorityButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Priority.Low"));
+            Assert.IsTrue(page.HasChanges, "the page has unsaved changes, so a leaking Esc would ask first");
+            var focusedId = AutomationProperties.GetAutomationId((DependencyObject)Keyboard.FocusedElement);
+            StringAssert.StartsWith(focusedId, "ItemPage.Priority.", "keyboard focus moved into the popup, onto one of the choices");
+
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.Low"), "the popup is closed");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the ITEM PAGE is still shown");
+            Assert.IsFalse(WpfTestHost.Exists(window, "UnsavedDialog.Heading"), "no unsaved-changes dialog");
+            Assert.AreEqual(draft, page.Draft, "the draft is unchanged");
+            Assert.AreSame(priorityButton, FocusManager.GetFocusedElement(window), "focus is back on the Priority control");
+        });
+    }
+
+    // ui-ux-specs §1.11 (D-10): close, Priority, Deadline from left to right.
+    [TestMethod, TestCategory("Wpf")]
+    public void TopBar_IsCloseThenPriorityThenDeadline()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+            var priority = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+            var deadline = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            var left = new[] { close, priority, deadline }.Select(button => button.TranslatePoint(new Point(0, 0), window).X).ToList();
+
+            Assert.IsTrue(left[0] < left[1] && left[1] < left[2], $"Close, Priority, Deadline from left to right: {string.Join(", ", left)}");
+        });
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindDescendant<T>(child) is { } deep)
+            {
+                return deep;
+            }
+        }
+
+        return null;
     }
 
     // The button of one day of the displayed month (a CalendarDayButton carries its date as DataContext).
