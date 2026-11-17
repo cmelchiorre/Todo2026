@@ -116,6 +116,36 @@ public sealed class CreateItemFlowTests
         }
     }
 
+    // D-01: a blank Title stays in the draft, with a calm message under the Title and Save disabled.
+    [TestMethod, TestCategory("Wpf")]
+    public void BlankTitle_ShowsTheRequiredPill_OnThePage()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+
+        RunInMainWindow(appData, baseDirectory, window =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.TitleRequired"), "a valid Title shows no message");
+
+            title.Text = "";
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.TitleRequired"));
+            Assert.AreEqual("A title is required to save.", WpfTestHost.Find<TextBlock>(window, "ItemPage.TitleRequired").Text);
+            Assert.IsFalse(save.IsEnabled, "Save is disabled while the Title is blank");
+            Assert.AreEqual("A title is required to save.", save.ToolTip);
+
+            title.Text = "P";
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.TitleRequired"), "the message is gone with a visible character");
+            Assert.IsTrue(save.IsEnabled);
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void CreateButton_IsDisabled_UntilTheTitleHasAVisibleCharacter()
     {
