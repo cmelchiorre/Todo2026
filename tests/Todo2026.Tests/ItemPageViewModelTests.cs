@@ -1,3 +1,5 @@
+using Todo2026.App.Services;
+using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
@@ -12,6 +14,12 @@ public sealed class ItemPageViewModelTests
     private static readonly DateOnly Today = new(2026, 11, 10);
 
     private static readonly string[] ExpectedOrder = ["one", "second", "three"];
+
+    private static readonly string[] SeededOrder = ["one", "two", "three"];
+
+    private static readonly string[] DefaultOrdered = ["three", "one", "two"];
+
+    private static readonly string[] DeadlineChanges = [nameof(ItemPageViewModel.HasDeadline), nameof(ItemPageViewModel.DeadlineText), nameof(ItemPageViewModel.DeadlineSelection)];
 
     [TestMethod, TestCategory("Unit")]
     public void OpensWithThePersistedValues_AndNoChanges()
@@ -215,5 +223,74 @@ public sealed class ItemPageViewModelTests
         Assert.AreEqual("a b", page.Title, "the page shows the saved, normalized Title");
         Assert.AreEqual("a b", fixture.Items.FindById(item.Id)!.Title);
         Assert.IsFalse(page.HasChanges);
+    }
+
+    // *Set ITEM Deadline*: only the draft Deadline changes, as one named page step; the store is untouched until Save.
+    [TestMethod, TestCategory("Unit")]
+    public void SetDeadline_ChangesOnlyTheDraftDeadline_AndAddsOneStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 12, 1), IntervalDays = 7 };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var deadline = new DateOnly(2026, 11, 20);
+
+        page.SetDeadlineCommand.Execute(deadline);
+
+        Assert.AreEqual(deadline, page.Draft.Deadline);
+        Assert.AreEqual(new ReminderDraft(new DateOnly(2026, 12, 1), 7), page.Draft.Reminder, "the Reminder is untouched");
+        Assert.IsTrue(page.HasDeadline);
+        Assert.AreEqual(1, page.PageUndoCount, "one page step");
+        Assert.AreEqual("Undo: Set deadline", page.History.UndoToolTip);
+        Assert.IsNull(fixture.Items.FindById(item.Id)!.Deadline, "nothing is written before Save");
+        Assert.IsTrue(page.HasChanges);
+        Assert.IsTrue(page.SaveCommand.CanExecute(null));
+    }
+
+    // D-02 and use case 2: the selector is given the DRAFT Deadline, as a selection; none means no selection and today's month.
+    [TestMethod, TestCategory("Unit")]
+    public void TheSelectorValues_FollowTheDraft_AndTheMonthOfTodayWhenThereIsNone()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var changed = new List<string?>();
+        page.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        Assert.IsFalse(page.HasDeadline);
+        Assert.IsNull(page.DeadlineSelection, "no selection while the draft has no Deadline");
+        Assert.AreEqual("", page.DeadlineText, "icon only");
+        Assert.AreEqual(Today.ToDateTime(TimeOnly.MinValue), page.TodayDisplayDate);
+
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+
+        Assert.AreEqual(new DateTime(2026, 11, 20), page.DeadlineSelection);
+        Assert.AreEqual(DateText.Format(new DateOnly(2026, 11, 20)), page.DeadlineText);
+        CollectionAssert.IsSubsetOf(DeadlineChanges, changed);
+    }
+
+    // ITEM-07/ITEM-08 ordering: Save of a Deadline never reorders the BACKLOG; a later Default order applies it.
+    [TestMethod, TestCategory("Unit")]
+    public void SaveWritesTheDeadline_AndDefaultOrderAppliesIt()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var orderingBefore = StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
+        using var page = fixture.NewItemPage(seeded[2].Id);
+        page.SetDeadlineCommand.Execute(Today);
+
+        Assert.IsTrue(page.TrySave());
+
+        Assert.AreEqual(Today, fixture.Items.FindById(seeded[2].Id)!.Deadline, "Save wrote the Deadline");
+        Assert.AreEqual(orderingBefore, StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder), "Save did not reorder");
+        CollectionAssert.AreEqual(SeededOrder, fixture.Backlog.GetOrderedBacklog().Select(item => item.Title).ToArray());
+
+        fixture.Service.ApplyDefaultOrder();
+
+        CollectionAssert.AreEqual(
+            DefaultOrdered,
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Title).ToArray(),
+            "an expired Deadline comes first once Default order runs");
     }
 }

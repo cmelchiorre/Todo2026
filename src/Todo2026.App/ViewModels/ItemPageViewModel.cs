@@ -138,6 +138,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         OnPropertyChanged(nameof(TitleRequiredMessage));
         OnPropertyChanged(nameof(SaveToolTip));
         SaveCommand.NotifyCanExecuteChanged();
+        RaisePropertiesChanged();
     }
 
     private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)

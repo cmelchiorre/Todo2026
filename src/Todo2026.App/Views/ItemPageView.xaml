@@ -23,6 +23,39 @@
                 Command="{Binding CloseCommand}">
           <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
         </Button>
+
+        <!-- Deadline (ITEM-08, D-07): the calendar icon plus the date once one is set. It opens the date selector as a popup
+             anchored under it; the selector shows the DRAFT Deadline (D-02). -->
+        <Button x:Name="DeadlineButton"
+                Margin="{StaticResource Margin.IconGap}"
+                AutomationProperties.AutomationId="ItemPage.Deadline"
+                AutomationProperties.Name="Deadline"
+                AutomationProperties.ItemStatus="{Binding DeadlineText}"
+                ToolTip="Deadline"
+                Style="{StaticResource Style.Button.Toolbar}">
+          <StackPanel Orientation="Horizontal">
+            <Path Style="{StaticResource Style.Icon.Small}"
+                  Data="{StaticResource Icon.Calendar}"
+                  VerticalAlignment="Center" />
+            <TextBlock Text="{Binding DeadlineText}"
+                       Margin="{StaticResource Margin.IconGap}"
+                       VerticalAlignment="Center"
+                       Visibility="{Binding HasDeadline, Converter={StaticResource Converter.BoolToVisibility}}" />
+          </StackPanel>
+        </Button>
+        <Popup x:Name="DeadlinePopup"
+               PlacementTarget="{Binding ElementName=DeadlineButton}"
+               Placement="Bottom"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               views:PopupKeyboard.IsEnabled="True">
+          <Border Style="{StaticResource Style.Popup.Panel}" Margin="{StaticResource Margin.PopupShadow}">
+            <views:DateSelectorView x:Name="DeadlineSelector"
+                                    SelectedDate="{Binding DeadlineSelection}"
+                                    DisplayDate="{Binding TodayDisplayDate}"
+                                    IsClearVisible="{Binding HasDeadline}" />
+          </Border>
+        </Popup>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal">
         <!-- The page history (D-10 order: Undo, Redo, Save). Always the page's own history, never the session one. -->

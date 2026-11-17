@@ -1,6 +1,10 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
 using Todo2026.Tests.Support;
@@ -169,6 +173,63 @@ public sealed class ItemPageViewTests
             Assert.AreEqual(0, page.PageUndoCount, "the page history was not touched");
             Assert.AreEqual(0, page.PageRedoCount);
         });
+    }
+
+    // ITEM-08 tracer: Deadline control -> popup -> calendar day -> draft -> Save -> a fresh BACKLOG card.
+    [TestMethod, TestCategory("Wpf")]
+    public void DeadlineChosenInTheSelector_IsSaved_AndShownOnTheCard()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            var today = DateOnly.FromDateTime(page.TodayDisplayDate);
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(deadlineButton), "no Deadline yet: icon only");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            var calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            WpfTestHost.RaiseClick(DayButton(calendar, today.ToDateTime(TimeOnly.MinValue)));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "choosing a day closed the popup");
+            Assert.AreEqual(DateText.Format(today), AutomationProperties.GetItemStatus(deadlineButton), "the control shows the date");
+            Assert.AreEqual("Undo: Set deadline", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+            Assert.AreEqual(today, page.Draft.Deadline, "the draft holds the Deadline");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Save"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+            WpfTestHost.DoIdle();
+
+            var backlog = (BacklogPageViewModel)dashboard.ActivePage!;
+            var card = backlog.Items[0];
+            Assert.IsTrue(card.HasExpiredDeadline, "a Deadline of today is expired");
+            StringAssert.Contains(card.DeadlineText, DateText.Format(today));
+        });
+    }
+
+    // The button of one day of the displayed month (a CalendarDayButton carries its date as DataContext).
+    private static Button DayButton(DependencyObject calendar, DateTime date)
+    {
+        var found = new List<Button>();
+        CollectDayButtons(calendar, date.Date, found);
+        Assert.AreEqual(1, found.Count, $"exactly one day button for {date:yyyy-MM-dd}");
+        return found[0];
+    }
+
+    private static void CollectDayButtons(DependencyObject node, DateTime date, List<Button> found)
+    {
+        if (node is CalendarDayButton { DataContext: DateTime day } button && day.Date == date)
+        {
+            found.Add(button);
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            CollectDayButtons(VisualTreeHelper.GetChild(node, i), date, found);
+        }
     }
 
     private static KeyBinding WindowBindingFor(Window window, Key key, ModifierKeys modifiers)
