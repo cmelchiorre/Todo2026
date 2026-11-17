@@ -188,7 +188,25 @@ public sealed class TabStopTests
 
         CreateItem(window, "Third");
         states.Add(("ITEM PAGE", TabStopsIn(window)));
+
+        // D-11: the page with a Deadline set (the "x" appears), and with the date selector open in its popup.
+        WpfTestHost.DoIdle();
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+        WpfTestHost.DoEvents();
+        states.Add(("ITEM PAGE, Deadline set", TabStopsIn(window)));
+
+        WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Deadline"));
+        WpfTestHost.DoIdle();
+        states.Add(("DEADLINE selector open", TabStopsIn(window)));
+        WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+        WpfTestHost.DoIdle();
+
+        // The page now has unsaved changes: Esc asks first, and Discard leaves for the BACKLOG.
         WpfTestHost.PressKey(window, Key.Escape);
+        WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Discard"));
+        WpfTestHost.DoIdle();
+        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"), "back on the BACKLOG after discarding");
 
         _ = dashboard.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
         WpfTestHost.DoEvents();
@@ -246,6 +264,15 @@ public sealed class TabStopTests
                 $"{state}: the dialog's own controls ('{prefix}*') are among the audited Tab stops");
         }
 
+        // A popup state that never rendered the selector would list the stops of the page behind it; the audit must prove the
+        // selector's own controls were in it.
+        Assert.IsTrue(
+            states.Single(entry => entry.Item1 == "DEADLINE selector open").Item2.Any(stop => stop is CalendarDayButton),
+            "DEADLINE selector open: the calendar's day buttons are among the audited Tab stops");
+        Assert.IsTrue(
+            states.Single(entry => entry.Item1 == "ITEM PAGE, Deadline set").Item2.Any(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Deadline.Clear"),
+            "ITEM PAGE, Deadline set: the small x is among the audited Tab stops");
+
         return states;
     }
 
@@ -273,6 +300,12 @@ public sealed class TabStopTests
         for (var i = 0; i < count; i++)
         {
             Collect(VisualTreeHelper.GetChild(node, i), stops);
+        }
+
+        // The content of an open Popup lives in its own window, not under the Popup in the visual tree (the rule of WpfTestHost).
+        if (node is Popup { IsOpen: true, Child: { } popupContent })
+        {
+            Collect(popupContent, stops);
         }
     }
 

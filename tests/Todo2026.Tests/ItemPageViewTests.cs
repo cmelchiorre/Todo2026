@@ -210,6 +210,132 @@ public sealed class ItemPageViewTests
         });
     }
 
+    // ITEM-08 (use case 3b): the small circular "x" exists only while the draft has a Deadline and clears it directly.
+    [TestMethod, TestCategory("Wpf")]
+    public void XButton_IsShownOnlyWithADeadline_AndClearsWithoutOpeningTheSelector()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "no Deadline, no x");
+
+            page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+            WpfTestHost.DoEvents();
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "the x shows while a Deadline is set");
+            var clear = WpfTestHost.Find<Button>(window, "ItemPage.Deadline.Clear");
+            Assert.AreEqual("Clear deadline", clear.ToolTip);
+            Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), clear.Style);
+
+            WpfTestHost.Click(clear);
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(page.Draft.Deadline, "the x cleared the draft Deadline");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the selector was never opened");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "the x is gone with the Deadline");
+            Assert.AreEqual("Undo: Clear deadline", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+        });
+    }
+
+    // ITEM-08 (use case 3b): "Clear" inside the selector clears the Deadline and closes it; without a Deadline it is not there.
+    [TestMethod, TestCategory("Wpf")]
+    public void ClearInsideTheSelector_ClearsAndCloses()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the selector is open");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Clear"), "no Deadline: no Clear in the selector");
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "DateSelector.Clear"), "a Deadline is set: Clear is shown");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "DateSelector.Clear"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(page.Draft.Deadline, "Clear cleared the draft Deadline");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "Clear closed the selector");
+            Assert.AreSame(deadlineButton, FocusManager.GetFocusedElement(window), "focus is back on the Deadline control");
+        });
+    }
+
+    // T-3-20, use case 3b: the first Esc inside the selector closes only the selector.
+    [TestMethod, TestCategory("Wpf")]
+    public void EscInsideTheSelector_ClosesOnlyTheSelector()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+            var draft = page.Draft;
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "DateSelector.Calendar"));
+            Assert.IsTrue(page.HasChanges, "the page has unsaved changes, so a leaking Esc would ask first");
+            Assert.IsInstanceOfType<CalendarDayButton>(Keyboard.FocusedElement, "keyboard focus moved into the selector");
+
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the popup is closed");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the ITEM PAGE is still shown");
+            Assert.IsFalse(WpfTestHost.Exists(window, "UnsavedDialog.Heading"), "no unsaved-changes dialog");
+            Assert.AreEqual(draft, page.Draft, "the draft is unchanged");
+            Assert.AreSame(deadlineButton, FocusManager.GetFocusedElement(window), "focus is back on the Deadline control");
+        });
+    }
+
+    // D-02: the selector shows the DRAFT Deadline each time it opens, also after an unsaved change; none means no selection
+    // and the month of today.
+    [TestMethod, TestCategory("Wpf")]
+    public void ReopeningTheSelector_ShowsTheDraftDeadline()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var today = page.TodayDisplayDate;
+            var chosen = new DateTime(today.Year, today.Month, today.Day == 1 ? 2 : 1);
+            var deadlineButton = WpfTestHost.Find<Button>(window, "ItemPage.Deadline");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            var calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            Assert.IsNull(calendar.SelectedDate, "no Deadline: no selection");
+            Assert.AreEqual(today.Month, calendar.DisplayDate.Month, "the month of today");
+            WpfTestHost.RaiseClick(DayButton(calendar, chosen));
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(page.HasChanges, "the picked Deadline is not saved");
+
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            Assert.AreEqual(chosen, calendar.SelectedDate, "the selector shows the draft Deadline, not the persisted value");
+            WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
+            WpfTestHost.DoIdle();
+
+            page.ClearDeadlineCommand.Execute(null);
+            WpfTestHost.Click(deadlineButton);
+            WpfTestHost.DoIdle();
+            calendar = WpfTestHost.Find<Calendar>(window, "DateSelector.Calendar");
+            Assert.IsNull(calendar.SelectedDate, "after Clear: no selection");
+            Assert.AreEqual(today.Month, calendar.DisplayDate.Month, "after Clear: the month of today");
+        });
+    }
+
     // The button of one day of the displayed month (a CalendarDayButton carries its date as DataContext).
     private static Button DayButton(DependencyObject calendar, DateTime date)
     {
@@ -252,5 +378,9 @@ public sealed class ItemPageViewTests
         WpfTestHost.PressKey(capture, Key.Enter);
         WpfTestHost.DoEvents();
         Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+
+        // The capture dialog's focus restore runs at ContextIdle, after everything else: let it finish, or it would steal the
+        // focus from a popup a test opens right away (no USER acts within that millisecond).
+        WpfTestHost.DoIdle();
     }
 }

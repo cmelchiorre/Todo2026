@@ -270,6 +270,93 @@ public sealed class ItemPageViewModelTests
         CollectionAssert.IsSubsetOf(DeadlineChanges, changed);
     }
 
+    // ITEM-08 adjacency (use case 3a): choosing the date already in the draft is no change and no step.
+    [TestMethod, TestCategory("Unit")]
+    public void ChoosingTheSameDeadline_ChangesNothing_AndAddsNoStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Deadline = new DateOnly(2026, 11, 20);
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var before = page.Draft;
+
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+
+        Assert.AreEqual(before, page.Draft);
+        Assert.IsFalse(page.HasChanges, "the draft is not marked as changed");
+        Assert.AreEqual(0, page.PageUndoCount, "no step");
+
+        // The same holds for a Deadline set in the draft and chosen again.
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 25));
+        Assert.AreEqual(1, page.PageUndoCount);
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 25));
+        Assert.AreEqual(1, page.PageUndoCount, "choosing the draft date again adds no step");
+    }
+
+    // ITEM-08 (use case 3b): Clear exists only while a Deadline is set, touches nothing else, and is one step.
+    [TestMethod, TestCategory("Unit")]
+    public void ClearDeadline_OnlyWhenSet_ClearsTheDraft_AndAddsOneStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today);
+        seeded.Reminder = new Reminder { Date = new DateOnly(2026, 12, 1), IntervalDays = null };
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        Assert.IsFalse(page.ClearDeadlineCommand.CanExecute(null), "nothing to clear");
+        var enablement = 0;
+        page.ClearDeadlineCommand.CanExecuteChanged += (_, _) => enablement++;
+
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+        Assert.IsTrue(page.ClearDeadlineCommand.CanExecute(null));
+        Assert.IsTrue(enablement >= 1, "CanExecuteChanged is raised when a Deadline appears");
+
+        page.ClearDeadlineCommand.Execute(null);
+
+        Assert.IsNull(page.Draft.Deadline);
+        Assert.IsFalse(page.HasDeadline);
+        Assert.AreEqual(new ReminderDraft(new DateOnly(2026, 12, 1), null), page.Draft.Reminder, "the Reminder is untouched");
+        Assert.AreEqual(2, page.PageUndoCount, "setting and clearing are two steps");
+        Assert.AreEqual("Undo: Clear deadline", page.History.UndoToolTip);
+        Assert.IsFalse(page.HasChanges, "the draft is back at the persisted values");
+        Assert.IsFalse(page.ClearDeadlineCommand.CanExecute(null));
+    }
+
+    // ITEM-08 adjacency: today and past dates are accepted; the Deadline is then expired.
+    [TestMethod, TestCategory("Unit")]
+    public void APastDeadline_IsAccepted()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.SetDeadlineCommand.Execute(Today.AddDays(-1));
+
+        Assert.AreEqual(Today.AddDays(-1), page.Draft.Deadline);
+        Assert.IsTrue(page.TrySave());
+        Assert.AreEqual(Today.AddDays(-1), fixture.Items.FindById(item.Id)!.Deadline);
+    }
+
+    // Typing in an open text visit and then editing a property: the property edit is its own step and the typing another one,
+    // and leaving the field afterwards records nothing more (D-04).
+    [TestMethod, TestCategory("Unit")]
+    public void AnEdit_CommitsThePendingTextEditFirst_AndOwnsItsStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        page.BeginTextEdit(ItemTextField.Title);
+        page.Title = "Pay the rent";
+
+        page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
+        page.EndTextEdit();
+
+        Assert.AreEqual(2, page.PageUndoCount, "the typing and the Deadline are two steps");
+        page.History.UndoCommand.Execute(null);
+        Assert.IsNull(page.Draft.Deadline, "Undo reverts only the Deadline");
+        Assert.AreEqual("Pay the rent", page.Title, "the typing is still there");
+    }
+
     // ITEM-07/ITEM-08 ordering: Save of a Deadline never reorders the BACKLOG; a later Default order applies it.
     [TestMethod, TestCategory("Unit")]
     public void SaveWritesTheDeadline_AndDefaultOrderAppliesIt()
