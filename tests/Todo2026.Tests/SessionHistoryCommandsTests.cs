@@ -387,7 +387,7 @@ public sealed class SessionHistoryCommandsTests
             fixture.Notifications,
             fixture.Dialogs,
             fixture.Navigator,
-            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+            id => fixture.NewItemPage(id),
             fixture.SessionHistory);
         dashboard.ShowItemPage(created.Id);
         var storeBefore = fixture.StoreSnapshot();
@@ -449,7 +449,7 @@ public sealed class SessionHistoryCommandsTests
             fixture.Notifications,
             fixture.Dialogs,
             fixture.Navigator,
-            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+            id => fixture.NewItemPage(id),
             fixture.SessionHistory);
         var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, dashboard.CommandsByActionId);
         var ctrlZ = BindingFor(bindings, dashboard.SessionHistory.UndoCommand, Key.Z, ModifierKeys.Control);
@@ -593,7 +593,7 @@ public sealed class SessionHistoryCommandsTests
             fixture.Notifications,
             fixture.Dialogs,
             fixture.Navigator,
-            id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+            id => fixture.NewItemPage(id),
             fixture.SessionHistory);
         Assert.IsTrue(fixture.SessionHistory.UndoCommand.CanExecute(null));
 
