@@ -55,6 +55,15 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
+        // D-09: a run of line breaks in the visited field becomes one space when the visit is committed.
+        var single = visit.Field == ItemTextField.Title
+            ? Draft with { Title = ItemDraft.SingleLine(Draft.Title) }
+            : Draft with { Description = ItemDraft.SingleLine(Draft.Description) };
+        if (single != Draft)
+        {
+            Draft = single;
+        }
+
         if (Draft != visit.Before)
         {
             PushStep(StepName(visit.Field), visit.Before, Draft);
@@ -71,14 +80,29 @@ public sealed partial class ItemPageViewModel
     // Undo and Redo of a step: the draft becomes the snapshot. It never pushes a step and cannot fail (nothing persists).
     private void Restore(ItemDraft snapshot)
     {
+        RebaseTextEdit(snapshot);
         Draft = snapshot;
-        if (_visit is { } visit)
-        {
-            _visit = visit with { Before = snapshot };
-        }
-
         DraftRestored?.Invoke(this, EventArgs.Empty);
     }
+
+    // An open visit continues from the given draft: what it holds as "before" is the draft that was just restored or saved.
+    private void RebaseTextEdit(ItemDraft draft)
+    {
+        if (_visit is { } visit)
+        {
+            _visit = visit with { Before = draft };
+        }
+    }
+
+    // True while a text field of the page has the keyboard focus (a visit is open): the undo shortcuts then act on the field.
+    public bool IsTextFieldFocused => _visit is not null;
+
+    // IPendingEdit: the typing of the open visit that is not yet a step. The Undo button offers it and names it.
+    public string? PendingDescription =>
+        _visit is { } visit && Draft != visit.Before ? StepName(visit.Field) : null;
+
+    // IPendingEdit: commits the typing as a step before an Undo or Redo runs.
+    public void Flush() => FlushTextEdit();
 
     // The number of page-history steps Undo and Redo would still run.
     public int PageUndoCount => _pageHistory.UndoCount;
