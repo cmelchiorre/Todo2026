@@ -31,6 +31,7 @@ internal sealed class BacklogFixture : IDisposable
         Navigator = new PageNavigator();
         Notifications = new NotificationCenter();
         SessionHistory = new SessionHistoryCommands(History, Dialogs, Notifications);
+        EditService = new ItemEditService(Data, Items, History, Time);
     }
 
     public LiteDatabase Database { get; }
@@ -48,6 +49,8 @@ internal sealed class BacklogFixture : IDisposable
     public SessionHistoryCommands SessionHistory { get; }
 
     public BacklogService Service { get; }
+
+    public ItemEditService EditService { get; }
 
     public DialogHost Dialogs { get; }
 

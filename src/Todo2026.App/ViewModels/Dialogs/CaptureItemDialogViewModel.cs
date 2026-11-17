@@ -1,6 +1,6 @@
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.Core.Backlog;
 
 namespace Todo2026.App.ViewModels.Dialogs;
 
@@ -19,13 +19,9 @@ public sealed partial class CaptureItemDialogViewModel : DialogViewModel<Capture
     // A Title with no visible character cannot be confirmed (alternate 3a); an empty Description is allowed.
     private bool CanCreate() => !string.IsNullOrWhiteSpace(Title);
 
+    // Pasted line breaks become one space (plan decision P2-03, the shared ItemDraft.SingleLine rule of D-09); the
+    // text is otherwise kept exactly as typed.
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private void Create() =>
-        Complete(new CaptureItemResult(SingleLine(Title), SingleLine(Description)));
-
-    // Pasted line breaks become one space (plan decision P2-03); the text is otherwise kept exactly as typed.
-    private static string SingleLine(string text) => LineBreaks().Replace(text, " ");
-
-    [GeneratedRegex("[\r\n]+")]
-    private static partial Regex LineBreaks();
+        Complete(new CaptureItemResult(ItemDraft.SingleLine(Title), ItemDraft.SingleLine(Description)));
 }

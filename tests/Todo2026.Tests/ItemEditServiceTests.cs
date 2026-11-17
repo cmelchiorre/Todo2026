@@ -1,0 +1,177 @@
+using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
+using Todo2026.Tests.Support;
+
+namespace Todo2026.Tests;
+
+[TestClass]
+public sealed class ItemEditServiceTests
+{
+    private static readonly DateOnly Today = new(2026, 11, 10);
+
+    private static string Ordering(BacklogFixture fixture) =>
+        StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
+
+    [TestMethod, TestCategory("Unit")]
+    public void Save_WritesTheDraftFields_SetsLastModifiedDate_AndKeepsTheRest()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var target = seeded[1];
+        var orderingBefore = Ordering(fixture);
+        var saveDay = Today.AddDays(3);
+        fixture.Time.SetDate(saveDay);
+        var draft = new ItemDraft(
+            "second",
+            "about the second",
+            Priority.High,
+            new DateOnly(2026, 12, 24),
+            new ReminderDraft(new DateOnly(2026, 11, 20), 7));
+
+        var saved = fixture.EditService.Save(target.Id, draft);
+
+        var stored = fixture.Items.FindById(target.Id)!;
+        Assert.AreEqual("second", stored.Title);
+        Assert.AreEqual("about the second", stored.Description);
+        Assert.AreEqual(Priority.High, stored.Priority);
+        Assert.AreEqual(new DateOnly(2026, 12, 24), stored.Deadline);
+        Assert.AreEqual(new DateOnly(2026, 11, 20), stored.Reminder!.Date);
+        Assert.AreEqual(7, stored.Reminder.IntervalDays);
+        Assert.AreEqual(saveDay, stored.LastModifiedDate);
+        Assert.AreEqual(ItemStatus.Open, stored.Status);
+        Assert.AreEqual(Today, stored.CreatedDate);
+        Assert.IsNull(stored.ArchivedDate);
+        Assert.AreEqual(saveDay, saved.LastModifiedDate);
+        Assert.AreEqual(orderingBefore, Ordering(fixture), "Saving never reorders the BACKLOG");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Save_EmptiesTheSessionHistory_AfterTheCommit()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.Service.ToggleStatus(seeded[1].Id);
+        fixture.History.Undo();
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount);
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Title = "renamed" });
+
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void SavingAnEqualDraft_WritesNothing_AndKeepsTheHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        fixture.Time.SetDate(Today.AddDays(5));
+
+        var saved = fixture.EditService.Save(seeded[1].Id, ItemDraft.From(fixture.Items.FindById(seeded[1].Id)!));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(Today, saved.LastModifiedDate);
+        Assert.AreEqual(Today, fixture.Items.FindById(seeded[1].Id)!.LastModifiedDate);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void SavingTwice_WritesOnce()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var draft = ItemDraft.From(seeded[0]) with { Priority = Priority.Low };
+        fixture.Time.SetDate(Today.AddDays(1));
+        fixture.EditService.Save(seeded[0].Id, draft);
+        var afterFirst = fixture.StoreSnapshot();
+        fixture.Time.SetDate(Today.AddDays(2));
+
+        fixture.EditService.Save(seeded[0].Id, draft);
+
+        Assert.AreEqual(afterFirst, fixture.StoreSnapshot());
+        Assert.AreEqual(Today.AddDays(1), fixture.Items.FindById(seeded[0].Id)!.LastModifiedDate);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void BlankTitle_IsRejected_AndNothingIsWritten()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Title = "   " }));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void WhitespaceDescription_IsSavedAsGiven()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Description = "   " });
+        Assert.AreEqual("   ", fixture.Items.FindById(seeded[0].Id)!.Description);
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Description = "" });
+        Assert.AreEqual("", fixture.Items.FindById(seeded[0].Id)!.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedSave_RollsBack_AndKeepsTheSessionHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        Assert.IsTrue(fixture.Items.Delete(seeded[1].Id), "the ITEM is removed behind the service");
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+            fixture.EditService.Save(seeded[1].Id, ItemDraft.From(seeded[1]) with { Title = "renamed" }));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void LineBreaks_BecomeSpacesAtSave()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Title = "first\r\nsecond", Description = "a\n\nb" });
+
+        var stored = fixture.Items.FindById(seeded[0].Id)!;
+        Assert.AreEqual("first second", stored.Title);
+        Assert.AreEqual("a b", stored.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DefaultOrder_AfterSave_AppliesTheSavedPriority()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var orderingBefore = Ordering(fixture);
+
+        fixture.EditService.Save(seeded[1].Id, ItemDraft.From(seeded[1]) with { Priority = Priority.Highest });
+
+        Assert.AreEqual(orderingBefore, Ordering(fixture), "Save does not reorder");
+        CollectionAssert.AreEqual(
+            new[] { seeded[0].Id, seeded[1].Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+
+        Assert.IsTrue(fixture.Service.ApplyDefaultOrder());
+
+        CollectionAssert.AreEqual(
+            new[] { seeded[1].Id, seeded[0].Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
+    }
+}
