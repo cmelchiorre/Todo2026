@@ -51,4 +51,48 @@ public sealed class ItemPageFlowTests
             Assert.AreEqual("Pay rent", stored.Title, "Discard wrote nothing");
         });
     }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CloseButtonWithChanges_SaveChoice_ReturnsWithTheUpdatedCard()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window);
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay the rent";
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "UnsavedDialog.Heading"), "the \"×\" asks first");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Save"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "Page.Item"));
+            Assert.AreEqual("Pay the rent", FirstCardName(window));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void EscWithChanges_CancelKeepsThePageAndTheDraft()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window);
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay the rent";
+
+            WpfTestHost.PressKey(window, Key.Escape);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(WpfTestHost.Exists(window, "UnsavedDialog.Heading"));
+
+            WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "Esc in the dialog closed it");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the page stays");
+            Assert.AreEqual("Pay the rent", WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text);
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.IsTrue(((ItemPageViewModel)dashboard.ActivePage!).HasChanges);
+        });
+    }
 }

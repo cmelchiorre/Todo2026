@@ -1,5 +1,5 @@
 using Todo2026.App.ViewModels.Dialogs;
-using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -37,5 +37,191 @@ public sealed class ItemPageCloseTests
         Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title);
         Assert.AreEqual(Today, fixture.Items.FindById(item.Id)!.LastModifiedDate);
         Assert.AreEqual(undoBefore, fixture.History.UndoCount, "the session history is untouched");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NoChanges_ClosesAtOnce_WithoutADialog()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.CloseCommand.Execute(null);
+
+        Assert.AreEqual(1, closes);
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no dialog without unsaved changes");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditsTypedBackToThePersistedValues_CloseAtOnce()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "Pay rents";
+        page.Title = "Pay rent";
+
+        page.CloseCommand.Execute(null);
+
+        Assert.AreEqual(1, closes);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Save_SavesThenCloses()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "Pay rent");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(seeded[1].Id);
+        page.Title = "Pay the rent";
+        page.Description = "By the 5th";
+
+        page.CloseCommand.Execute(null);
+        Assert.AreEqual(0, closes, "nothing closes before the USER decides");
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Save);
+
+        var stored = fixture.Items.FindById(seeded[1].Id)!;
+        Assert.AreEqual("Pay the rent", stored.Title);
+        Assert.AreEqual("By the 5th", stored.Description);
+        Assert.AreEqual(1, closes);
+        Assert.AreEqual(0, fixture.History.UndoCount, "Save empties the session history");
+        Assert.IsFalse(page.HasChanges);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "a successful Save shows no notice");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Cancel_StaysWithTheDraft()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "Pay the rent";
+        var draft = page.Draft;
+        var storeBefore = fixture.StoreSnapshot();
+
+        page.CloseCommand.Execute(null);
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Cancel);
+
+        Assert.AreEqual(0, closes);
+        Assert.AreEqual(draft, page.Draft, "the draft is unchanged");
+        Assert.IsTrue(page.HasChanges);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "Cancel writes nothing");
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+
+        // Esc in the dialog is the dialog's own CancelCommand (EditItem.Close:Cancel); a dismissal changes nothing either.
+        page.CloseCommand.Execute(null);
+        fixture.UnsavedChangesDialog!.CancelCommand.Execute(null);
+
+        Assert.AreEqual(0, closes);
+        Assert.AreEqual(draft, page.Draft);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void BlankTitle_DialogHasSaveDisabled_DiscardAndCancelWork()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "  ";
+        var storeBefore = fixture.StoreSnapshot();
+
+        page.CloseCommand.Execute(null);
+
+        var dialog = fixture.UnsavedChangesDialog!;
+        Assert.IsFalse(dialog.IsSaveAvailable);
+        Assert.IsFalse(dialog.SaveCommand.CanExecute(null));
+        Assert.IsTrue(dialog.IsTitleRequiredVisible);
+        Assert.AreEqual("A title is required to save.", dialog.TitleRequiredMessage);
+
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Cancel);
+        Assert.AreEqual(0, closes, "Cancel keeps the page open");
+        Assert.AreEqual("  ", page.Title, "the blank draft is kept");
+
+        page.CloseCommand.Execute(null);
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+
+        Assert.AreEqual(1, closes, "Discard closes");
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FailedSaveFromTheDialog_StaysOpen_KeepsTheDraft_AndShowsOneNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "Pay the rent";
+        Assert.IsTrue(fixture.Items.Delete(item.Id), "the ITEM is removed behind the service");
+
+        page.CloseCommand.Execute(null);
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Save);
+
+        Assert.AreEqual(0, closes, "a failed Save keeps the page open");
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The ITEM could not be saved", notice.Title);
+        StringAssert.EndsWith(notice.Detail, "Your data is unchanged.");
+        Assert.AreEqual("Pay the rent", page.Title, "the draft is kept");
+        Assert.IsTrue(page.HasChanges);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CloseAgainWhileTheDialogIsOpen_OpensNoSecondDialog()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "Pay the rent";
+
+        page.CloseCommand.Execute(null);
+        var first = fixture.Dialogs.Current;
+        page.CloseCommand.Execute(null);
+
+        Assert.AreSame(first, fixture.Dialogs.Current, "the same dialog is still the open one");
+        Assert.AreEqual(0, closes);
+
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Cancel);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+        Assert.AreEqual(0, closes);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void NoChoiceChangesTheOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two", "three");
+        var orderingBefore = StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
+
+        foreach (var choice in new[] { UnsavedChangesChoice.Discard, UnsavedChangesChoice.Save, UnsavedChangesChoice.Cancel })
+        {
+            using var page = fixture.NewItemPage(seeded[1].Id);
+            page.Title = "second " + choice;
+
+            page.CloseCommand.Execute(null);
+            fixture.AnswerUnsavedChanges(choice);
+
+            Assert.AreEqual(
+                orderingBefore,
+                StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder),
+                $"{choice} leaves the BACKLOG ordering as it was");
+        }
     }
 }
