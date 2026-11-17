@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 31
-  completed_plans: 26
+  completed_plans: 28
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 03 (ITEM Page Core) — EXECUTING
-Plan: 4 of 9 complete (waves 1-2 done; next wave 3: 03-05 + 03-06)
+Plan: 6 of 9 complete (waves 1-3 done; next wave 4: 03-07 alone, then 03-08, then 03-09 checkpoint)
 Status: Executing Phase 03
 Last activity: 2026-11-17 — Phase 03 execution started
 
@@ -37,7 +37,7 @@ Progress: [███░░░░░░░] 33%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 26
+- Total plans completed: 28
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -47,7 +47,7 @@ Progress: [███░░░░░░░] 33%
 |-------|-------|-------|----------|
 | 01 | 7 | - | - |
 | 02 | 15 | - | - |
-| 03 | 4/9 | - | - |
+| 03 | 6/9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -69,7 +69,7 @@ Recent decisions affecting current work:
 - [Phase 1]: A store that fails to read at startup (damaged, foreign, newer, malformed record, locked) degrades to the Data Path unavailable flow: SETTINGS active, BACKLOG and ARCHIVE disabled, nothing written, lock released (commit a05a43c)
 - [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
 - [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
-- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1 and 2 on 2026-11-17).
+- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1, 2 and 3 on 2026-11-17).
 
 ### Pending Todos
 
@@ -127,3 +127,5 @@ Notes:
 - More spec write-backs for the USER from 03-03 (diffs in 03-03-SUMMARY.md, NOT applied): ui-ux-specs.md 1.19->1.20 section 1.11 'Required fields' bullet (D-01, peach pill under a blank Title); section 2.4 Rules two bullets (D-11: no initial focus on the ITEM PAGE, Ctrl+T selects the Title). Finding: a bound programmatic TextBox.Text assignment is NOT a native-undo unit on this runtime (contradicts 03-RESEARCH Pitfall 1); load-time undo reset kept as defence. Human check at phase end (03-09): peach pill look, full-width label-free layout, Save tooltip.
 - 2026-11-17 W3 DISPATCHED: base 40d43d7; 03-05 -> .claude/worktrees/agent-aa35fe2da8e98fe8a (branch worktree-agent-aa35fe2da8e98fe8a); 03-06 -> .claude/worktrees/agent-a755ec47294b48a97 (branch worktree-agent-a755ec47294b48a97). Manifest .git/gsd-handoff/wave-manifest.json (both recorded). Same merge routine as wave 2.
 - 2026-11-17 W3: 03-05 REPORTED COMPLETE (worktree agent-aa35fe2da8e98fe8a, SUMMARY b697acd, own verify 589 passed/0 failed); 03-06 still running. Spec write-back for the USER from 03-05 (NOT applied; diff in 03-05-SUMMARY.md): system-use-cases.md 1.54->1.55 bullet under Close ITEM PAGE Additional Information (D-08: closing the app window with unsaved changes asks Save/Discard/Cancel). Open assumption: Windows logoff/shutdown only via the window Closing event, untested. 03-09 smoke: real title-bar close and Alt+F4 on a dirty page. Flake seen twice more: BacklogCardViewTests.HoverShadow_IsHiddenUntilTheCardIsHovered_AndFadesInOverTheFastDuration (real pointer; Phase 6 hardening list).
+- 2026-11-17 WAVE 3 DONE (03-05, 03-06): merged to main (ab0c8cb, 64047d8), post-merge verify.ps1 PASSED (611 passed, 0 failed, 2 skipped), spot-checks passed, ROADMAP 6/9, UI safety gate acknowledged. Worktrees removed. NEXT: wave 4 = 03-07 (needs 03-02, 03-05, 03-06), then wave 5 = 03-08, wave 6 = 03-09 (checkpoint, autonomous: false).
+- Spec write-backs from 03-06 for the USER (NOT applied; diffs in 03-06-SUMMARY.md): ui-ux-specs.md section 2.1 D-03 page-history step names ('Edit title', 'Edit description', 'Set priority <value>', ...) and D-04 ITEM PAGE bullet (native undo/redo only while a text field has focus; one step per focus visit; native undo scoped to the focus visit). Handoff for 03-07/03-08: record property steps with FlushTextEdit() then PushStep(name, before, after). SessionHistoryCommands is now IDisposable (page disposes it). 03-09 human check: real Ctrl+Z / Tab / Ctrl+Y / Save in a Debug build.
