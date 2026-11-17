@@ -54,6 +54,25 @@ created: "2026-11-15"
 
 *Status: planner fills task IDs per plan; `validate-phase` sets green/red after execution.*
 
+### Plan and task map (filled by the planner, 2026-11-15)
+
+| Requirement | Plan / task | Key tests (class.method) |
+|-------------|-------------|--------------------------|
+| ITEM-01 | 03-01 T1, 03-03 T1/T3, 03-09 T1 | `ItemDraftTests.IsTitleValid_IsFalseForBlankAndWhitespace`, `ItemEditServiceTests.BlankTitle_IsRejected_AndNothingIsWritten`, `ItemPageViewModelTests.BlankTitle_IsAcceptedInTheDraft_DisablesSave_AndShowsTheMessage`, `CreateItemFlowTests.BlankTitle_ShowsTheRequiredPill_OnThePage` |
+| ITEM-02 | 03-01 T1, 03-03 T1/T3 | `ItemEditServiceTests.WhitespaceDescription_IsSavedAsGiven`, `ItemPageViewModelTests.EmptyOrWhitespaceDescription_IsValid_AndEnablesSave` |
+| ITEM-07 | 03-01 T1, 03-07 T3 | `ItemEditServiceTests.DefaultOrder_AfterSave_AppliesTheSavedPriority`, `ItemPageViewModelTests.SetPriority_ChangesOnlyThePriority_AndNamesTheStepWithTheNewValue`, `ItemPageViewTests.PriorityChosenInThePopup_IsTheDraftPriority_AndThePopupCloses` |
+| ITEM-08 | 03-02 T1-T3, 03-07 T1/T2 | `DateSelectorViewTests.*`, `ItemPageViewTests.DeadlineChosenInTheSelector_IsSaved_AndShownOnTheCard`, `...XButton_IsShownOnlyWithADeadline_AndClearsWithoutOpeningTheSelector`, `...EscInsideTheSelector_ClosesOnlyTheSelector` |
+| ITEM-09 | 03-01 T2, 03-04 T2/T3, 03-08 T1/T2 | `ReminderRulesTests` (grammar), `ReminderEditorDialogViewModelTests.*`, `ItemDialogsViewTests.ReminderDialog_*`, `ItemPageFlowTests.ReminderSetInTheEditor_IsSaved_AndTheCardCarriesIt` |
+| ITEM-10 | 03-01 T2, 03-08 T2 | `ReminderRulesTests` (NextOccurrenceAfter, IsRefreshable), `ItemPageViewModelTests.Refresh_*` |
+| ITEM-19 | 03-01 T1, 03-03 T1-T3, 03-05 T2, 03-06 T2 | `ItemEditServiceTests.*`, `KeyboardFlowTests.CtrlS_SavesTheTypedTitle_WhileTheFieldHasFocus`, `ItemPageViewModelTests.FailedSave_ShowsOneNotice_KeepsTheDraft_AndSaveStaysEnabled`, **`ItemPageHistoryTests.SuccessfulSave_EmptiesBothHistories`** (ROADMAP-required) |
+| ITEM-20 | 03-04 T1, 03-05 T1-T3 | `UnsavedChangesDialogViewModelTests.*`, `ItemPageCloseTests.*`, `ItemPageFlowTests.EscWithChanges_*`, `ItemPageFlowTests.ClosingTheWindowWithChanges_*` (D-08) |
+| ITEM-21 | 03-06 T1-T3 | `ItemPageHistoryTests.*`, `ItemPageViewTests.CtrlZ_InTheFocusedTitle_IsNativeOnly_OutsideItIsThePageHistory`, `DashboardViewModelTests.UndoAndRedo_OnTheItemPage_RunThePageHistory` |
+| ITEM-22 | 03-02 T2, 03-03 T1, 03-07 T1-T3, 03-08 T3 | `ItemPageViewTests.TopBar_HasTheSpecOrder_PropertiesLeft_ActionsRight`, `...Column_IsFullWidth_WithPlaceholdersAndNoLabels`, `TabStopTests` (14 states), `DesignTokenTests`, `IconTests` |
+| Registry | 03-01 T3, 03-03 T2 | `ActionRegistryConformanceTests.EditItemPageRows_AreOnTheEditItemSurface`, `...EditItemCloseDialogRows_UseTheirOwnSurface`, `...WindowLevelActions_AreRegisteredAndHaveShortcuts` |
+| Smoke (all) | 03-09 T1-T3 | `scripts/smoke-phase1.ps1 -Scenario ItemEdit` / `All` (USER-run) |
+
+Wave 0 owners: `ReminderRulesTests`, `ItemEditServiceTests`, `ItemDraftTests`, `BacklogFixture.EditService`/`NewItemPage` -> 03-01; `WpfTestHost` popup walk -> 03-02; `ItemPageViewModelTests` rewrite, `KeyboardFlowTests`/`CreateItemFlowTests` TextBox edits, `ExpectedWindowLevelIds` -> 03-03; dialog VM tests, `ItemDialogsViewTests`, dialog `TabStopTests` states -> 03-04; `ItemPageCloseTests`, `ItemPageFlowTests` -> 03-05; `ItemPageHistoryTests`, `ItemPageViewTests`, router assertions -> 03-06; ITEM PAGE `TabStopTests` states -> 03-07/03-08; smoke `ItemEdit` -> 03-09.
+
 ---
 
 ## Wave 0 Requirements
