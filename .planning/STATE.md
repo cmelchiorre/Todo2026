@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 31
-  completed_plans: 22
+  completed_plans: 24
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 03 (ITEM Page Core) — EXECUTING
-Plan: 1 of 9
+Plan: 2 of 9 complete (wave 1 done; next wave 2: 03-03 + 03-04)
 Status: Executing Phase 03
 Last activity: 2026-11-17 — Phase 03 execution started
 
@@ -37,7 +37,7 @@ Progress: [███░░░░░░░] 33%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 22
+- Total plans completed: 24
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -47,6 +47,7 @@ Progress: [███░░░░░░░] 33%
 |-------|-------|-------|----------|
 | 01 | 7 | - | - |
 | 02 | 15 | - | - |
+| 03 | 2/9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -68,7 +69,7 @@ Recent decisions affecting current work:
 - [Phase 1]: A store that fails to read at startup (damaged, foreign, newer, malformed record, locked) degrades to the Data Path unavailable flow: SETTINGS active, BACKLOG and ARCHIVE disabled, nothing written, lock released (commit a05a43c)
 - [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
 - [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
-- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe.
+- [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for wave 1 on 2026-11-17).
 
 ### Pending Todos
 
@@ -117,4 +118,6 @@ Notes:
 ### Phase 3 execution log
 
 - 2026-11-17: execution started; isolation harness-worktree, executor model sonnet; no wave finished yet.
-- 2026-11-17 W1 DISPATCHED: base abc30dd; 03-01 -> worktree .claude/worktrees/agent-a4b937e09400f68a5 (branch worktree-agent-a4b937e09400f68a5); 03-02 -> worktree .claude/worktrees/agent-a790a0353c400bb97 (branch worktree-agent-a790a0353c400bb97). Wave manifest: .git/gsd-handoff/wave-manifest.json (both agents recorded). On crash: inspect those worktrees/branches for commits + SUMMARY before re-dispatching; merge with 'node .claude/gsd-core/bin/gsd-tools.cjs query worktree.cleanup-wave --manifest <manifest>'.
+- 2026-11-17 WAVE 1 DONE (03-01, 03-02): merged to main (merge commits 8cc224b, 7caffd1), post-merge verify.ps1 PASSED (517 passed, 0 failed, 2 skipped), spot-checks passed, ROADMAP 2/9. UI safety gate acknowledged (no UI-SPEC.md, see Decisions). Worktrees removed. NEXT: wave 2 = 03-03 (needs 03-01) + 03-04 (needs 03-01, 03-02); overlap check: both touch tests/.../ActionRegistryConformanceTests? 03-03 yes, 03-04 no (TabStopTests).
+- Spec write-backs collected for the USER (record at phase end, NEVER edit .specs without confirmation): (1) from 03-01: system-use-cases.md v1.54 -> 1.55, D-09, 'Line breaks in pasted text become single spaces when the edit is committed and again at Save ITEM' for Title and Description (exact diff in 03-01-SUMMARY.md); (2) from 03-02: D-07 spec diff stays with plan 03-07 ('popup').
+- Carried to 03-09 smoke (from 03-02): pick a calendar day with a real mouse click or keyboard (UIA has no Invoke on day buttons); real mouse capture when the popup closes (A3); UIA exposure of popup content (A5). Plan 03-07 may add a transparent margin so the popup shadow is not clipped; year/decade views leave blank space under the month buttons. Flake seen once: BacklogCardViewTests.HoverShadow_IsHiddenUntilTheCardIsHovered_AndFadesInOverTheFastDuration (real pointer; passed alone and on rerun).

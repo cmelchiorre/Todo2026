@@ -91,11 +91,11 @@ Foundation laid here without owning a requirement (consumed by later phases): th
   3. `Ctrl+S` saves all fields at once, sets LastModifiedDate, and leaves the ITEM's Status and BACKLOG position unchanged (saving never reorders; "Default order" afterwards applies the new Priority, Deadline and Reminder); Save is disabled when nothing changed; a failed save shows an error and keeps the draft; a successful save empties both histories.
   4. Closing the page (circular "×" or `Esc`) with unsaved changes offers Save, Discard or Cancel (Save disabled with a Title-required message when the Title is blank; Discard leaves the persisted ITEM and its LastModifiedDate untouched); with no changes it closes silently; either way the USER returns to the BACKLOG, whose card shows the updated data.
   5. Undo and Redo (circular buttons, `Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`) step through the draft edits of the page history when no text field has focus, and always when the buttons are clicked; a focused text field uses its native undo.
-**Plans**: 9 plans
+**Plans**: 2/9 plans executed
 
 Plans:
-- [ ] 03-01-PLAN.md — Core: ItemDraft, ReminderRules, transactional ItemEditService.Save (empties the session history), ITEM PAGE registry rows, fixture seam (wave 1)
-- [ ] 03-02-PLAN.md — Spike: restyled Calendar date selector in a popup with Esc containment, shared DateText formatter; dialog-host fallback recorded (wave 1)
+- [x] 03-01-PLAN.md — Core: ItemDraft, ReminderRules, transactional ItemEditService.Save (empties the session history), ITEM PAGE registry rows, fixture seam (wave 1)
+- [x] 03-02-PLAN.md — Spike: restyled Calendar date selector in a popup with Esc containment, shared DateText formatter; dialog-host fallback recorded (wave 1)
 - [ ] 03-03-PLAN.md — Tracer: editable Title and Description in a draft, Save and Ctrl+S, Ctrl+T, Title-required signal, migrated tests (wave 2)
 - [ ] 03-04-PLAN.md — Dialogs: unsaved-changes (Save/Discard/Cancel) and Reminder editor on the dialog host, Tab-stop audit (wave 2)
 - [ ] 03-05-PLAN.md — Close flow: Esc and "×" ask Save/Discard/Cancel; application window close guarded (D-08) (wave 3)
@@ -169,7 +169,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
 | 2. Backlog Core | 15/15 | Complete    | 2026-11-15 |
-| 3. ITEM Page Core | 0/9 | Planned | - |
+| 3. ITEM Page Core | 2/9 | In Progress | - |
 | 4. Rich Contents, TAGs & Filter | 0/TBD | Not started | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
 | 6. Archive & Settings Completion | 0/TBD | Not started | - |
