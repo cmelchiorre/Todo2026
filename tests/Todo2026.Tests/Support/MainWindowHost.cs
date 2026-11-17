@@ -1,6 +1,8 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
+using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
@@ -32,7 +34,7 @@ internal static class MainWindowHost
                 }
                 finally
                 {
-                    window.Close();
+                    CloseWindow(window);
                 }
             });
         }
@@ -41,4 +43,26 @@ internal static class MainWindowHost
             startup.Database?.Dispose();
         }
     }
+
+    // A test may already have closed the window (calling Close again would throw). A page left with unsaved changes
+    // asks first (D-08): answer Discard so no test ever leaks an open window into the next one.
+    private static void CloseWindow(MainWindow window)
+    {
+        if (!IsOpen(window))
+        {
+            return;
+        }
+
+        window.Close();
+        if (window.DataContext is DashboardViewModel { Dialogs.Current: UnsavedChangesDialogViewModel dialog })
+        {
+            dialog.DiscardCommand.Execute(null);
+            for (var attempt = 0; attempt < 20 && IsOpen(window); attempt++)
+            {
+                WpfTestHost.DoIdle();
+            }
+        }
+    }
+
+    private static bool IsOpen(MainWindow window) => PresentationSource.FromVisual(window) is not null;
 }

@@ -204,6 +204,48 @@ public sealed class ItemPageCloseTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public async Task ConfirmLeave_WithAnotherDialogOpen_CancelsItFirst()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "Pay the rent";
+        var capture = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+
+        var leaving = page.ConfirmLeaveAsync();
+
+        Assert.IsTrue(capture.IsCompleted, "the open dialog was cancelled first");
+        Assert.IsNull(await capture, "its Cancel changes nothing");
+        Assert.IsNotNull(fixture.UnsavedChangesDialog, "then the unsaved-changes dialog asks");
+        Assert.IsFalse(leaving.IsCompleted);
+
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Cancel);
+        Assert.IsFalse(await leaving);
+        Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public async Task ConfirmLeave_WhileTheUnsavedDialogIsOpen_ReturnsFalseAtOnce()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        page.Title = "Pay the rent";
+        var first = page.ConfirmLeaveAsync();
+        var dialog = fixture.UnsavedChangesDialog;
+        Assert.IsNotNull(dialog);
+
+        var second = page.ConfirmLeaveAsync();
+
+        Assert.IsTrue(second.IsCompleted, "answered at once");
+        Assert.IsFalse(await second);
+        Assert.AreSame(dialog, fixture.UnsavedChangesDialog, "the one dialog is untouched");
+
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+        Assert.IsTrue(await first, "the first request still gets the USER's answer");
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void NoChoiceChangesTheOrdering()
     {
         using var fixture = BacklogFixture.Create(Today);

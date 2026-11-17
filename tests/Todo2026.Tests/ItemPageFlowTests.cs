@@ -73,6 +73,101 @@ public sealed class ItemPageFlowTests
         });
     }
 
+    // A closed window has no presentation source any more.
+    private static bool IsOpen(Window window) => PresentationSource.FromVisual(window) is not null;
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ClosingTheWindowWithChanges_AsksFirst_CancelKeepsItOpen()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window);
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay the rent";
+
+            window.Close();
+            WpfTestHost.DoIdle();
+
+            Assert.IsTrue(IsOpen(window), "the window is still shown");
+            Assert.AreEqual("Unsaved changes", WpfTestHost.Find<TextBlock>(window, "UnsavedDialog.Heading").Text);
+
+            // A second close request (Alt+F4 again) while the dialog is open changes nothing.
+            window.Close();
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(IsOpen(window));
+            Assert.IsTrue(WpfTestHost.Exists(window, "UnsavedDialog.Heading"));
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Cancel"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsTrue(IsOpen(window), "Cancel keeps the window open");
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+            Assert.AreEqual("Pay the rent", WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text, "the draft is intact");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ClosingTheWindowWithChanges_DiscardClosesIt_AndWritesNothing()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            CreateAndOpen(window);
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay the rent";
+
+            window.Close();
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(IsOpen(window));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Discard"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(IsOpen(window), "the window closed");
+            Assert.AreEqual("Pay rent", provider.GetRequiredService<ItemRepository>().GetAll().Single().Title);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ClosingTheWindowWithChanges_SaveSavesThenCloses()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            CreateAndOpen(window);
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay the rent";
+
+            window.Close();
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(IsOpen(window));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Save"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(IsOpen(window), "the window closed");
+            Assert.AreEqual("Pay the rent", provider.GetRequiredService<ItemRepository>().GetAll().Single().Title);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ClosingTheWindowWithoutChanges_ClosesAtOnce()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window);
+
+            window.Close();
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(IsOpen(window), "no unsaved changes: the window closes at once");
+        });
+
+        MainWindowHost.Run(window =>
+        {
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"));
+
+            window.Close();
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(IsOpen(window), "the BACKLOG closes at once too");
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void EscWithChanges_CancelKeepsThePageAndTheDraft()
     {
