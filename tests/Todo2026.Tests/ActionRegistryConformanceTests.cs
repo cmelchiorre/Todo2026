@@ -42,6 +42,10 @@ public sealed class ActionRegistryConformanceTests
 
     private static readonly string[] ArchiveDialogButtonIds = ["Backlog.ArchiveOrDelete:Archive", "Backlog.ArchiveOrDelete:Delete"];
 
+    private static readonly string[] CtrlTOnly = ["Ctrl+T"];
+
+    private static readonly string[] CtrlSOnly = ["Ctrl+S"];
+
     private static readonly string[] CtrlZOnly = ["Ctrl+Z"];
 
     private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
@@ -188,6 +192,68 @@ public sealed class ActionRegistryConformanceTests
         Assert.AreEqual("Grip handle (drag)", move.Label);
         Assert.AreEqual(0, move.Shortcuts.Count);
         CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), move.Id);
+    }
+
+    // Phase 3: the ITEM PAGE rows of ui-ux-specs 2.4 realized so far. Only EditTitle and Save have a shortcut; none is
+    // window-level yet (the commands that make them so arrive with the ITEM PAGE view model).
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemPageRows_AreOnTheEditItemSurface()
+    {
+        string[] ids =
+        [
+            "EditItem.EditTitle",
+            "EditItem.EditDescription",
+            "EditItem.EditPriority",
+            "EditItem.SetDeadline",
+            "EditItem.SetDeadline:ClearDeadline",
+            "EditItem.ClearDeadline",
+            "EditItem.SetReminder",
+            "EditItem.ClearReminder",
+            "EditItem.RefreshReminder",
+            "EditItem.Save",
+        ];
+
+        foreach (var id in ids)
+        {
+            var action = ActionRegistry.All.SingleOrDefault(a => a.Id == id);
+            Assert.IsNotNull(action, $"{id} is not registered");
+            Assert.AreEqual("EditItem", action.Surface, id);
+            CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
+        }
+
+        CollectionAssert.AreEqual(CtrlTOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.EditTitle").Shortcuts.ToArray());
+        CollectionAssert.AreEqual(CtrlSOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.Save").Shortcuts.ToArray());
+        foreach (var id in ids.Where(id => id is not ("EditItem.EditTitle" or "EditItem.Save")))
+        {
+            Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == id).Shortcuts.Count, id);
+        }
+
+        Assert.AreEqual("Add a description…", ActionRegistry.All.Single(a => a.Id == "EditItem.EditDescription").Label);
+    }
+
+    // Each dialog is its own surface (ui-ux-specs 2 Rules): Esc in the unsaved-changes dialog never collides with the
+    // page-level EditItem.Close.
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemCloseDialogRows_UseTheirOwnSurface()
+    {
+        string[] dialogIds = ["EditItem.Close:Save", "EditItem.Close:Discard", "EditItem.Close:Cancel"];
+        foreach (var id in dialogIds)
+        {
+            var action = ActionRegistry.All.SingleOrDefault(a => a.Id == id);
+            Assert.IsNotNull(action, $"{id} is not registered");
+            Assert.AreEqual("EditItem.CloseDialog", action.Surface, id);
+            CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
+        }
+
+        CollectionAssert.AreEqual(EscOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.Close:Cancel").Shortcuts.ToArray());
+        Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "EditItem.Close:Save").Shortcuts.Count);
+        Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "EditItem.Close:Discard").Shortcuts.Count);
+
+        var reminderClear = ActionRegistry.All.SingleOrDefault(a => a.Id == "EditItem.SetReminder.ReminderEditor:ClearReminder");
+        Assert.IsNotNull(reminderClear);
+        Assert.AreEqual("EditItem.ReminderDialog", reminderClear.Surface);
+        Assert.AreEqual(0, reminderClear.Shortcuts.Count);
+        Assert.AreEqual("EditItem", ActionRegistry.EditItemClose.Surface);
     }
 
     [TestMethod, TestCategory("Unit")]
