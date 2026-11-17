@@ -174,4 +174,44 @@ public sealed class ItemEditServiceTests
             new[] { seeded[1].Id, seeded[0].Id },
             fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray());
     }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(0)]
+    [DataRow(-5)]
+    public void ReminderWithIntervalZero_IsRejected_AndNothingIsWritten(int interval)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        var draft = ItemDraft.From(seeded[0]) with { Reminder = new ReminderDraft(Today.AddDays(1), interval) };
+
+        Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ReminderAndDeadline_AreIndependent()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var deadline = new DateOnly(2026, 12, 24);
+        var reminder = new ReminderDraft(new DateOnly(2026, 12, 1), 7);
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Deadline = deadline });
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(fixture.Items.FindById(seeded[0].Id)!) with { Reminder = reminder });
+
+        var stored = fixture.Items.FindById(seeded[0].Id)!;
+        Assert.AreEqual(deadline, stored.Deadline, "a Reminder change leaves the Deadline as it was");
+        Assert.AreEqual(reminder.Date, stored.Reminder!.Date);
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(stored) with { Deadline = null });
+
+        stored = fixture.Items.FindById(seeded[0].Id)!;
+        Assert.IsNull(stored.Deadline);
+        Assert.AreEqual(reminder.Date, stored.Reminder!.Date, "a Deadline change leaves the Reminder as it was");
+        Assert.AreEqual(7, stored.Reminder.IntervalDays);
+    }
 }
