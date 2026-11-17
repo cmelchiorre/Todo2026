@@ -10,7 +10,10 @@ namespace Todo2026.Tests.Support;
 // Starts the real application composition in temp folders and shows the real main window on the shared WPF thread.
 internal static class MainWindowHost
 {
-    public static void Run(Action<MainWindow> body)
+    public static void Run(Action<MainWindow> body) => Run((window, _) => body(window));
+
+    // The same, with the composition's services for tests that look into the store.
+    public static void Run(Action<MainWindow, IServiceProvider> body)
     {
         using var appData = new TempFolder();
         using var baseDirectory = new TempFolder();
@@ -25,7 +28,7 @@ internal static class MainWindowHost
                 try
                 {
                     WpfTestHost.DoEvents();
-                    body(window);
+                    body(window, provider);
                 }
                 finally
                 {

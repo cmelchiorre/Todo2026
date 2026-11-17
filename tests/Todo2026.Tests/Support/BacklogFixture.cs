@@ -75,6 +75,27 @@ internal sealed class BacklogFixture : IDisposable
         }
     }
 
+    // The open unsaved-changes dialog of Close ITEM PAGE, or null when none is open.
+    public UnsavedChangesDialogViewModel? UnsavedChangesDialog => Dialogs.Current as UnsavedChangesDialogViewModel;
+
+    // Answers the open unsaved-changes dialog with the given choice. Fails when none is open.
+    public void AnswerUnsavedChanges(UnsavedChangesChoice choice)
+    {
+        var dialog = UnsavedChangesDialog ?? throw new AssertFailedException("No unsaved-changes dialog is open.");
+        switch (choice)
+        {
+            case UnsavedChangesChoice.Save:
+                dialog.SaveCommand.Execute(null);
+                break;
+            case UnsavedChangesChoice.Discard:
+                dialog.DiscardCommand.Execute(null);
+                break;
+            default:
+                dialog.CancelCommand.Execute(null);
+                break;
+        }
+    }
+
     // A fresh store in its own temp folder; the fixture owns and disposes both.
     public static BacklogFixture Create(DateOnly today)
     {
