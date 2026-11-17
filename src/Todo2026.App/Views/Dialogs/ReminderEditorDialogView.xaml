@@ -1,0 +1,60 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.ReminderEditorDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="ReminderDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <!-- The date is required; SelectedDate is the dialog's own working value, only "Set reminder" returns it. -->
+    <Calendar x:Name="DateCalendar"
+              AutomationProperties.AutomationId="ReminderDialog.Calendar"
+              Style="{StaticResource Style.Calendar}"
+              SelectionMode="SingleDate"
+              HorizontalAlignment="Center"
+              SelectedDate="{Binding SelectedDate, Mode=TwoWay}"
+              DisplayDate="{Binding DisplayDate, Mode=OneWay}"
+              Margin="{StaticResource Margin.StackItemSmall}" />
+
+    <TextBlock AutomationProperties.AutomationId="ReminderDialog.DateHint"
+               Text="{Binding DateHint}"
+               Style="{StaticResource Style.Text.Secondary}"
+               Margin="{StaticResource Margin.StackItemSmall}"
+               Visibility="{Binding IsDateHintVisible, Converter={StaticResource Converter.BoolToVisibility}}" />
+
+    <TextBox x:Name="IntervalBox"
+             AutomationProperties.AutomationId="ReminderDialog.Interval"
+             AutomationProperties.Name="Repeat every … days"
+             Tag="{Binding IntervalPlaceholder}"
+             AcceptsReturn="False"
+             MaxLines="1"
+             Style="{StaticResource Style.Input.Text}"
+             Margin="{StaticResource Margin.StackItemSmall}"
+             Text="{Binding IntervalText, UpdateSourceTrigger=PropertyChanged}" />
+
+    <TextBlock AutomationProperties.AutomationId="ReminderDialog.IntervalHint"
+               Text="{Binding IntervalHint}"
+               Style="{StaticResource Style.Text.Secondary}"
+               Margin="{StaticResource Margin.StackItemSmall}"
+               Visibility="{Binding IsIntervalHintVisible, Converter={StaticResource Converter.BoolToVisibility}}" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{StaticResource Margin.Section}">
+      <Button AutomationProperties.AutomationId="ReminderDialog.Cancel"
+              Content="Cancel"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding CancelCommand}" />
+      <Button AutomationProperties.AutomationId="ReminderDialog.Clear"
+              Content="{Binding ClearLabel}"
+              Style="{StaticResource Style.Button.Neutral}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding ClearCommand}"
+              Visibility="{Binding IsClearAvailable, Converter={StaticResource Converter.BoolToVisibility}}" />
+      <Button AutomationProperties.AutomationId="ReminderDialog.Confirm"
+              Content="{Binding ConfirmLabel}"
+              Style="{StaticResource Style.Button.Primary}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding ConfirmCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
