@@ -504,9 +504,9 @@ public sealed class SessionHistoryCommandsTests
             id => fixture.NewItemPage(id),
             fixture.SessionHistory);
         var bindings = ActionKeyBindings.Create(ActionRegistry.WindowLevel, dashboard.CommandsByActionId);
-        var ctrlZ = BindingFor(bindings, dashboard.SessionHistory.UndoCommand, Key.Z, ModifierKeys.Control);
-        var ctrlY = BindingFor(bindings, dashboard.SessionHistory.RedoCommand, Key.Y, ModifierKeys.Control);
-        var ctrlShiftZ = BindingFor(bindings, dashboard.SessionHistory.RedoCommand, Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
+        var ctrlZ = BindingFor(bindings, dashboard.CommandsByActionId["Undo"], Key.Z, ModifierKeys.Control);
+        var ctrlY = BindingFor(bindings, dashboard.CommandsByActionId["Redo"], Key.Y, ModifierKeys.Control);
+        var ctrlShiftZ = BindingFor(bindings, dashboard.CommandsByActionId["Redo"], Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
 
         ctrlZ.Command.Execute(null);
         Assert.AreEqual("Undo?", fixture.ConfirmationDialog?.Heading, "Ctrl+Z asks");

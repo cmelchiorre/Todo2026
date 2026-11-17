@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Todo2026.App.ViewModels;
@@ -92,6 +93,91 @@ public sealed class ItemPageViewTests
             Assert.IsFalse(title.CanUndo, "Title after Save");
             Assert.IsFalse(description.CanUndo, "Description after Save");
         });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlZ_InTheFocusedTitle_IsNativeOnly_OutsideItIsThePageHistory()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var ctrlZ = WindowBindingFor(window, Key.Z, ModifierKeys.Control);
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+
+            // In the focused field: only the field's own undo (AppendText stands for a keystroke).
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("x");
+            Assert.IsTrue(title.CanUndo);
+            Assert.IsTrue(ctrlZ.Command.CanExecute(null), "enabled while a field has the focus, so the key is never swallowed");
+
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay rent", title.Text, "the box undid its own typing");
+            Assert.AreEqual(0, page.PageUndoCount, "the page history was not touched");
+
+            // A focused field with nothing to undo ignores Ctrl+Z (gap G4).
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("Pay rent", title.Text, "nothing to undo natively: nothing happens");
+            Assert.AreEqual(0, page.PageUndoCount);
+
+            // Outside a text field: the page history. The visit is committed when the focus leaves.
+            title.AppendText("y");
+            close.Focus();
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(1, page.PageUndoCount);
+            Assert.AreEqual("Pay renty", title.Text);
+
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay rent", title.Text, "the page Undo restored the persisted Title");
+            Assert.AreEqual(0, page.PageUndoCount);
+            Assert.AreEqual(1, page.PageRedoCount);
+            Assert.IsFalse(title.CanUndo);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlShiftZ_InTheFocusedTitle_IsNativeRedo()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var ctrlZ = WindowBindingFor(window, Key.Z, ModifierKeys.Control);
+            var ctrlShiftZ = WindowBindingFor(window, Key.Z, ModifierKeys.Control | ModifierKeys.Shift);
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("x");
+            ctrlZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("Pay rent", title.Text);
+            Assert.IsTrue(title.CanRedo, "the box has something to redo (the check is meaningful)");
+
+            ctrlShiftZ.Command.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay rentx", title.Text, "Ctrl+Shift+Z re-applied the typing natively");
+            Assert.AreEqual(0, page.PageUndoCount, "the page history was not touched");
+            Assert.AreEqual(0, page.PageRedoCount);
+        });
+    }
+
+    private static KeyBinding WindowBindingFor(Window window, Key key, ModifierKeys modifiers)
+    {
+        var matches = window.InputBindings.OfType<KeyBinding>()
+            .Where(binding => binding.Key == key && binding.Modifiers == modifiers)
+            .ToList();
+        Assert.AreEqual(1, matches.Count, $"exactly one window binding for {modifiers}+{key}");
+        return matches[0];
     }
 
     // Creates an ITEM through the capture dialog and leaves the window on its ITEM PAGE.

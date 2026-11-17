@@ -104,6 +104,38 @@ public sealed partial class ItemPageViewModel
     // IPendingEdit: commits the typing as a step before an Undo or Redo runs.
     public void Flush() => FlushTextEdit();
 
+    // Raised when an undo or redo shortcut arrives while a text field has the focus: the view performs the field's own
+    // native undo or redo (D-04). Nothing else happens, so the page history is never touched in that case.
+    public event EventHandler? NativeUndoRequested;
+
+    public event EventHandler? NativeRedoRequested;
+
+    // Ctrl+Z on the ITEM PAGE: the focused text field's native undo, or the page history when no text field has focus.
+    public void UndoFromShortcut()
+    {
+        if (IsTextFieldFocused)
+        {
+            NativeUndoRequested?.Invoke(this, EventArgs.Empty);
+        }
+        else if (History.UndoCommand.CanExecute(null))
+        {
+            History.UndoCommand.Execute(null);
+        }
+    }
+
+    // Ctrl+Y and Ctrl+Shift+Z on the ITEM PAGE, the same way.
+    public void RedoFromShortcut()
+    {
+        if (IsTextFieldFocused)
+        {
+            NativeRedoRequested?.Invoke(this, EventArgs.Empty);
+        }
+        else if (History.RedoCommand.CanExecute(null))
+        {
+            History.RedoCommand.Execute(null);
+        }
+    }
+
     // The number of page-history steps Undo and Redo would still run.
     public int PageUndoCount => _pageHistory.UndoCount;
 
