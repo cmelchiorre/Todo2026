@@ -47,6 +47,19 @@
                FontSize="{StaticResource FontSize.Title}"
                FontWeight="{StaticResource FontWeight.Title}"
                Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
+
+      <!-- D-01: a blank Title is accepted in the draft; a calm peach pill says why Save is disabled. -->
+      <Border Background="{StaticResource Brush.Pastel.Peach}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Padding="{StaticResource Inset.Pill}"
+              HorizontalAlignment="Left"
+              Margin="{StaticResource Margin.StackItem}"
+              Visibility="{Binding IsTitleRequiredVisible, Converter={StaticResource Converter.BoolToVisibility}}">
+        <TextBlock AutomationProperties.AutomationId="ItemPage.TitleRequired"
+                   Style="{StaticResource Style.Text.Secondary}"
+                   Text="{Binding TitleRequiredMessage}" />
+      </Border>
+
       <TextBox x:Name="DescriptionBox"
                AutomationProperties.AutomationId="ItemPage.Description"
                AutomationProperties.Name="Description"
