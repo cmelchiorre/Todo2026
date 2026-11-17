@@ -26,6 +26,9 @@ public partial class ItemPageView : UserControl
 
         // D-07: the property controls of the top bar open popups anchored under them; a click on the control toggles its popup.
         _ = new PopupAnchorToggle(DeadlinePopup, DeadlineButton);
+
+        // The "x" disappears with the Deadline it clears: the keyboard focus stays in the top bar, on the Deadline control.
+        DeadlineClearButton.Click += (_, _) => DeadlineButton.Focus();
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)

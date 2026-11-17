@@ -62,6 +62,14 @@
     </Setter>
   </Style>
 
+  <!-- The small circular "x" that clears a property of the ITEM PAGE (D-10): the circular button at Size.IconButtonSmall, with
+       the same Ring, hover tint and focus handling inherited from the base style. -->
+  <Style x:Key="Style.IconButton.CircularSmall" TargetType="Button" BasedOn="{StaticResource Style.IconButton.Circular}">
+    <Setter Property="Width" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+  </Style>
+
   <!-- Shared template of the rounded text buttons: hover overlay over Duration.Fast, accent focus ring, muted when disabled. -->
   <ControlTemplate x:Key="Template.Button.Rounded" TargetType="Button">
     <Grid x:Name="Root">

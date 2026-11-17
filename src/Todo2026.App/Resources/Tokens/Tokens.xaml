@@ -76,6 +76,8 @@
   <sys:Double x:Key="Size.NavWidth">240</sys:Double>
   <sys:Double x:Key="Size.ButtonHeight">40</sys:Double>
   <sys:Double x:Key="Size.IconButton">40</sys:Double>
+  <!-- The small circular "x" next to a property control of the ITEM PAGE top bar (D-10). -->
+  <sys:Double x:Key="Size.IconButtonSmall">28</sys:Double>
   <sys:Double x:Key="Size.DialogWidth">480</sys:Double>
   <sys:Double x:Key="Size.IconSmall">16</sys:Double>
   <!-- A card Description shows two lines of FontSize.Body at this line height (D-04). -->

@@ -234,6 +234,7 @@ public sealed class ItemPageViewTests
             Assert.IsNull(page.Draft.Deadline, "the x cleared the draft Deadline");
             Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the selector was never opened");
             Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Deadline.Clear"), "the x is gone with the Deadline");
+            Assert.AreSame(WpfTestHost.Find<Button>(window, "ItemPage.Deadline"), FocusManager.GetFocusedElement(window), "focus stays on the Deadline control");
             Assert.AreEqual("Undo: Clear deadline", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
         });
     }

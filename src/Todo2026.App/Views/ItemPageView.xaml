@@ -43,6 +43,18 @@
                        Visibility="{Binding HasDeadline, Converter={StaticResource Converter.BoolToVisibility}}" />
           </StackPanel>
         </Button>
+        <!-- The small "x" (use case 3b): shown only while the draft has a Deadline; it clears it without opening the selector. -->
+        <Button x:Name="DeadlineClearButton"
+                AutomationProperties.AutomationId="ItemPage.Deadline.Clear"
+                AutomationProperties.Name="Clear deadline"
+                ToolTip="Clear deadline"
+                Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Style="{StaticResource Style.IconButton.CircularSmall}"
+                Command="{Binding ClearDeadlineCommand}"
+                Visibility="{Binding HasDeadline, Converter={StaticResource Converter.BoolToVisibility}}">
+          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+        </Button>
         <Popup x:Name="DeadlinePopup"
                PlacementTarget="{Binding ElementName=DeadlineButton}"
                Placement="Bottom"
