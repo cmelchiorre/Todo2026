@@ -25,10 +25,21 @@ public partial class ItemPageView : UserControl
         DescriptionBox.LostKeyboardFocus += (_, _) => LeaveField(DescriptionBox);
 
         // D-07: the property controls of the top bar open popups anchored under them; a click on the control toggles its popup.
+        _ = new PopupAnchorToggle(PriorityPopup, PriorityButton);
         _ = new PopupAnchorToggle(DeadlinePopup, DeadlineButton);
 
         // The "x" disappears with the Deadline it clears: the keyboard focus stays in the top bar, on the Deadline control.
         DeadlineClearButton.Click += (_, _) => DeadlineButton.Focus();
+    }
+
+    // A choice was made in the Priority popup: the button's own command sets the Priority, then the popup closes (after the
+    // command ran, and after the click completed). Choosing the current value closes it too.
+    private void OnPriorityChosen(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is Button)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => PriorityPopup.IsOpen = false);
+        }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -66,6 +77,7 @@ public partial class ItemPageView : UserControl
         DeadlineSelector.PickCommand = null;
         DeadlineSelector.ClearCommand = null;
         DeadlinePopup.IsOpen = false;
+        PriorityPopup.IsOpen = false;
     }
 
     // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z while a text field has the focus (D-04): only that field's own undo or redo, and nothing

@@ -13,7 +13,14 @@ public sealed partial class PriorityOption(Priority value) : ObservableObject
 
     public string Label { get; } = value.ToString();
 
+    // The automation id of the choice, e.g. ItemPage.Priority.High (the smoke and the tests find it by this).
+    public string AutomationId { get; } = "ItemPage.Priority." + value;
+
+    // What UI Automation reads: "Selected" for the marked choice, nothing otherwise.
+    public string Status => IsSelected ? "Selected" : "";
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
     public partial bool IsSelected { get; set; }
 }
 
@@ -61,16 +68,30 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(HasDeadline))]
     private void ClearDeadline() => Edit("Clear deadline", draft => draft with { Deadline = null });
 
-    // SKELETON of the RED commit: replaced by the implementation in the GREEN commit.
-    public string PriorityText => Draft.Title.Length < 0 ? "x" : "";
+    // The Priority control's text: there is no unset Priority, so the control always shows the icon and this value (ITEM-07).
+    public string PriorityText => Draft.Priority.ToString();
 
-    public IReadOnlyList<PriorityOption> PriorityOptions { get; } = [];
+    // The four choices, always Highest, High, Medium, Low; the one of the draft is marked (D-02: the draft, not the saved value).
+    public IReadOnlyList<PriorityOption> PriorityOptions { get; } =
+    [
+        new(Priority.Highest),
+        new(Priority.High),
+        new(Priority.Medium),
+        new(Priority.Low),
+    ];
 
+    // *Edit ITEM Priority*: the step is named with the NEW value (D-03); the same value is no change and no step.
     [RelayCommand]
-    private void SetPriority(Priority value) => _ = Draft.Priority == value;
+    private void SetPriority(Priority value) => Edit($"Set priority '{value}'", draft => draft with { Priority = value });
 
     private void RaisePropertiesChanged()
     {
+        OnPropertyChanged(nameof(PriorityText));
+        foreach (var option in PriorityOptions)
+        {
+            option.IsSelected = option.Value == Draft.Priority;
+        }
+
         OnPropertyChanged(nameof(HasDeadline));
         OnPropertyChanged(nameof(DeadlineText));
         OnPropertyChanged(nameof(DeadlineSelection));

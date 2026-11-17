@@ -364,6 +364,10 @@ public sealed class ItemPageViewTests
             Assert.AreEqual(4, tops.Distinct().Count());
             Assert.AreEqual("Selected", AutomationProperties.GetItemStatus(options[2]), "the draft Priority is marked");
             Assert.AreEqual("", AutomationProperties.GetItemStatus(options[1]));
+            var blue = ((SolidColorBrush)Application.Current.FindResource("Brush.Pastel.Blue")).Color;
+            Assert.AreEqual(blue, ((SolidColorBrush)options[2].Background).Color, $"the current choice is tinted (tag {options[2].Tag})");
+            Assert.AreNotEqual(blue, ((SolidColorBrush)options[1].Background).Color, "the others are not");
+            StringAssert.StartsWith(AutomationProperties.GetAutomationId((DependencyObject)Keyboard.FocusedElement), "ItemPage.Priority.", "keyboard focus moved into the popup");
 
             WpfTestHost.Click(options[1]);
             WpfTestHost.DoIdle();
