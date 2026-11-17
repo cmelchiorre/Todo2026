@@ -6,6 +6,16 @@ using Todo2026.Core.Storage;
 
 namespace Todo2026.App.Services;
 
+// An uncommitted edit that belongs at the top of a history, e.g. the typing of the focused ITEM PAGE field (D-04).
+public interface IPendingEdit
+{
+    // The name of the pending edit ("Edit title"), or null when there is none.
+    string? PendingDescription { get; }
+
+    // Commits the pending edit as a step of the history, so the next Undo or Redo sees it.
+    void Flush();
+}
+
 // The one Undo/Redo command pair of the session history: the circular header buttons and the window shortcuts
 // bind these same command objects (D-18, D-20). Both are disabled while a dialog is open, while the history has
 // nothing to do, and while the DASHBOARD marks the history unavailable (the ITEM PAGE is the active view).
@@ -43,6 +53,9 @@ public sealed partial class SessionHistoryCommands : ObservableObject
 
     public IRelayCommand RedoCommand { get; }
 
+    // The optional pending edit of the history (the typing of the focused ITEM PAGE field). Null for the session history.
+    public IPendingEdit? PendingEdit { get; init; }
+
     // False while the ITEM PAGE is the active view: the session history is not available there.
     [ObservableProperty]
     public partial bool IsAvailable { get; set; } = true;
@@ -60,6 +73,13 @@ public sealed partial class SessionHistoryCommands : ObservableObject
     public event EventHandler<HistoryAppliedEventArgs>? Applied;
 
     partial void OnIsAvailableChanged(bool value) => RefreshCommands();
+
+    // The pending edit started, changed or ended: the commands and the tooltips are re-evaluated.
+    public void NotifyPendingChanged()
+    {
+        RefreshCommands();
+        RefreshToolTips();
+    }
 
     // The restore has committed and both stacks have moved, so a failing view must never reach the "Undo failed / Redo
     // failed ... Your data is unchanged." catch in ExecuteUndo and ExecuteRedo (review WR-02). Each subscriber runs in

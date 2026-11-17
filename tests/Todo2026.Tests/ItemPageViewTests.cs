@@ -44,6 +44,56 @@ public sealed class ItemPageViewTests
         });
     }
 
+    [TestMethod, TestCategory("Wpf")]
+    public void NativeUndo_IsEmptyAfterLeaving_AfterPageUndo_AndAfterSave()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            WpfTestHost.DoIdle();
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
+            Assert.IsFalse(title.CanUndo, "loaded Title");
+
+            // AppendText stands for a keystroke: a bound programmatic Text assignment is not a native undo unit on this runtime.
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("x");
+            Assert.IsTrue(title.CanUndo, "a typed change is a native undo unit (the check is meaningful)");
+
+            // 1. leaving the field
+            description.Focus();
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(title.CanUndo, "Title after losing the focus");
+
+            // 2. after a page Undo and Redo: the button is invoked like UI Automation does, so the focus stays in the field
+            description.AppendText("y");
+            Assert.IsTrue(description.CanUndo, "a typed change is a native undo unit");
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "History.Undo"));
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("", description.Text, "the pending typing was committed and undone");
+            Assert.IsFalse(description.CanUndo, "Description after a page Undo");
+            close.Focus();
+            WpfTestHost.DoIdle();
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "History.Redo"));
+            WpfTestHost.DoIdle();
+            Assert.AreEqual("y", description.Text, "Redo brought the typing back");
+            Assert.IsFalse(description.CanUndo, "Description after a page Redo");
+            Assert.IsFalse(title.CanUndo, "Title after a page Redo");
+
+            // 3. after Save
+            title.Focus();
+            WpfTestHost.DoEvents();
+            title.AppendText("w");
+            Assert.IsTrue(title.CanUndo);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Save"));
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(title.CanUndo, "Title after Save");
+            Assert.IsFalse(description.CanUndo, "Description after Save");
+        });
+    }
+
     // Creates an ITEM through the capture dialog and leaves the window on its ITEM PAGE.
     private static void CreateAndOpen(MainWindow window, string title)
     {
