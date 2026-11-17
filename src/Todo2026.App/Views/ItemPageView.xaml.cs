@@ -32,6 +32,8 @@ public partial class ItemPageView : UserControl
             page.TitleFocusRequested += OnTitleFocusRequested;
             page.Saved += OnSaved;
             page.DraftRestored += OnDraftRestored;
+            page.NativeUndoRequested += OnNativeUndoRequested;
+            page.NativeRedoRequested += OnNativeRedoRequested;
             ScheduleNativeUndoReset();
         }
     }
@@ -46,8 +48,31 @@ public partial class ItemPageView : UserControl
         _page.TitleFocusRequested -= OnTitleFocusRequested;
         _page.Saved -= OnSaved;
         _page.DraftRestored -= OnDraftRestored;
+        _page.NativeUndoRequested -= OnNativeUndoRequested;
+        _page.NativeRedoRequested -= OnNativeRedoRequested;
         _page = null;
     }
+
+    // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z while a text field has the focus (D-04): only that field's own undo or redo, and nothing
+    // at all when it has nothing to undo or redo (gap G4). The page history never answers in that case.
+    private void OnNativeUndoRequested(object? sender, EventArgs e)
+    {
+        if (FocusedField() is { CanUndo: true } box)
+        {
+            box.Undo();
+        }
+    }
+
+    private void OnNativeRedoRequested(object? sender, EventArgs e)
+    {
+        if (FocusedField() is { CanRedo: true } box)
+        {
+            box.Redo();
+        }
+    }
+
+    private TextBox? FocusedField() =>
+        TitleBox.IsKeyboardFocused ? TitleBox : DescriptionBox.IsKeyboardFocused ? DescriptionBox : null;
 
     // Ctrl+T (EditItem.EditTitle, D-11): the caret goes to the Title with its text selected. Nothing takes the focus on
     // load: the first Tab stop is the Close control.
