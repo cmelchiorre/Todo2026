@@ -119,6 +119,15 @@ public sealed partial class ItemPageViewModel
         }
     }
 
+    // RED skeleton: replaced by the real members in the GREEN commit.
+    public bool IsRefreshAvailable => Draft.Reminder is { IntervalDays: int.MinValue };
+
+    [RelayCommand]
+    private void RefreshReminder() => _ = Draft;
+
+    [RelayCommand]
+    private void ClearReminder() => _ = Draft;
+
     private void RaisePropertiesChanged()
     {
         OnPropertyChanged(nameof(PriorityText));

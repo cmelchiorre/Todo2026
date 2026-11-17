@@ -6,7 +6,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
@@ -434,6 +436,69 @@ public sealed class ItemPageViewTests
             var left = new[] { close, priority, deadline }.Select(button => button.TranslatePoint(new Point(0, 0), window).X).ToList();
 
             Assert.IsTrue(left[0] < left[1] && left[1] < left[2], $"Close, Priority, Deadline from left to right: {string.Join(", ", left)}");
+        });
+    }
+
+    // Sets the draft Reminder the way the USER does: through the editor dialog, answered by its view model.
+    private static void SetReminderThroughTheEditor(MainWindow window, DateOnly date, string interval)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        page.EditReminderCommand.Execute(null);
+        var editor = (ReminderEditorDialogViewModel)dashboard.Dialogs.Current!;
+        editor.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
+        editor.IntervalText = interval;
+        editor.ConfirmCommand.Execute(null);
+        WpfTestHost.DoIdle();
+    }
+
+    // ITEM-09, ITEM-10: the refresh icon and the small "x" sit right after the Reminder control and exist only when they apply;
+    // clicking them edits the draft Reminder and the focus stays on the Reminder control.
+    [TestMethod, TestCategory("Wpf")]
+    public void RefreshAndClear_AreShownOnlyWhenTheyApply()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateAndOpen(window, "Pay rent");
+            var page = (ItemPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var today = DateOnly.FromDateTime(page.TodayDisplayDate);
+            var reminder = WpfTestHost.Find<Button>(window, "ItemPage.Reminder");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "no Reminder, no refresh");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"), "no Reminder, no x");
+
+            SetReminderThroughTheEditor(window, today.AddDays(3), "7");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "a Reminder that is not expired has no refresh");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"), "the x shows with a Reminder");
+            var clear = WpfTestHost.Find<Button>(window, "ItemPage.Reminder.Clear");
+            Assert.AreEqual("Clear reminder", clear.ToolTip);
+            Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), clear.Style);
+
+            SetReminderThroughTheEditor(window, today.AddDays(-10), "7");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "an expired recurring Reminder has a refresh");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"));
+            var refresh = WpfTestHost.Find<Button>(window, "ItemPage.Reminder.Refresh");
+            Assert.AreEqual("Refresh reminder", refresh.ToolTip);
+            Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), refresh.Style);
+            Assert.AreSame(Application.Current.FindResource("Icon.Refresh"), FindDescendant<System.Windows.Shapes.Path>(refresh)!.Data, "the arrow-path icon");
+
+            WpfTestHost.Click(refresh);
+            WpfTestHost.DoIdle();
+
+            var next = new ReminderDraft(today.AddDays(4), 7);
+            Assert.AreEqual(next, page.Draft.Reminder, "the next occurrence after today, the interval kept");
+            Assert.AreEqual(DateText.FormatReminder(next), AutomationProperties.GetItemStatus(reminder), "the control shows the new date");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"), "no longer expired: the refresh is gone");
+            Assert.AreSame(reminder, FocusManager.GetFocusedElement(window), "focus stays on the Reminder control");
+            Assert.AreEqual("Undo: Refresh reminder", WpfTestHost.Find<Button>(window, "History.Undo").ToolTip);
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Reminder.Clear"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(page.Draft.Reminder);
+            Assert.AreEqual("", AutomationProperties.GetItemStatus(reminder), "only the bell is left");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Clear"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Reminder.Refresh"));
+            Assert.AreSame(reminder, FocusManager.GetFocusedElement(window), "focus stays on the Reminder control");
         });
     }
 
