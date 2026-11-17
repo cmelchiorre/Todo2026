@@ -32,6 +32,9 @@ public sealed partial class ItemPageViewModel
             return false;
         }
 
+        // Any other open dialog is cancelled first (D-08, the window close): every dialog's Cancel changes nothing.
+        _dialogs.Current?.CancelCommand.Execute(null);
+
         var choice = await _dialogs.ShowAsync(new UnsavedChangesDialogViewModel(Draft.IsTitleValid));
         return choice switch
         {
