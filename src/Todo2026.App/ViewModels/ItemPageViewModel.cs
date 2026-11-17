@@ -31,6 +31,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IDisposable
         _notifications = notifications;
         _navigator = navigator;
 
+        // The page history and its Undo/Redo commands (ItemPageViewModel.History.cs); built before the draft is first set.
+        History = new SessionHistoryCommands(_pageHistory, dialogs, notifications);
+
         Id = item.Id;
         _baseline = ItemDraft.From(item);
         Draft = _baseline;
