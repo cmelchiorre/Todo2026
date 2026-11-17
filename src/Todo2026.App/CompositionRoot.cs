@@ -28,6 +28,7 @@ public static class CompositionRoot
             services.AddSingleton<ItemRepository>();
             services.AddSingleton<DataStore>();
             services.AddSingleton<BacklogService>();
+            services.AddSingleton<ItemEditService>();
             services.AddTransient<BacklogPageViewModel>();
         }
 
@@ -62,6 +63,9 @@ public static class CompositionRoot
                 ? id => new ItemPageViewModel(
                     provider.GetRequiredService<ItemRepository>().FindById(id)
                         ?? throw new InvalidOperationException("The ITEM no longer exists."),
+                    provider.GetRequiredService<ItemEditService>(),
+                    provider.GetRequiredService<DialogHost>(),
+                    provider.GetRequiredService<NotificationCenter>(),
                     provider.GetRequiredService<PageNavigator>())
                 : null;
 

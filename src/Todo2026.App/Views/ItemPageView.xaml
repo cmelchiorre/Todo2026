@@ -8,30 +8,66 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <!-- Top bar (§1.11): the circular Close is its first control. -->
-    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="{StaticResource Margin.StackItem}">
-      <Button AutomationProperties.AutomationId="ItemPage.Close"
-              AutomationProperties.Name="Close"
-              ToolTip="Close (Esc)"
-              Style="{StaticResource Style.IconButton.Circular}"
-              Command="{Binding CloseCommand}">
-        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
-      </Button>
-    </StackPanel>
+    <!-- Top bar (§1.11): the circular Close is its first control, Save is at the end. -->
+    <Grid Grid.Row="0" Margin="{StaticResource Margin.StackItem}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="0" Orientation="Horizontal">
+        <Button AutomationProperties.AutomationId="ItemPage.Close"
+                AutomationProperties.Name="Close"
+                ToolTip="Close (Esc)"
+                Style="{StaticResource Style.IconButton.Circular}"
+                Command="{Binding CloseCommand}">
+          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
+        </Button>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <Button AutomationProperties.AutomationId="ItemPage.Save"
+                AutomationProperties.Name="Save"
+                Content="Save"
+                ToolTip="{Binding SaveToolTip}"
+                ToolTipService.ShowOnDisabled="True"
+                Style="{StaticResource Style.Button.Primary}"
+                Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </Grid>
 
-    <!-- Full-width single column, no max-width container (§1.11). -->
+    <!-- Full-width single column, no labels, no max-width container (§1.11). The fields bind on every keystroke so
+         Ctrl+S saves what is being typed. -->
     <StackPanel Grid.Row="1">
-      <TextBlock AutomationProperties.AutomationId="ItemPage.Title"
-                 Text="{Binding Title}"
-                 Style="{StaticResource Style.Text.Title}"
-                 TextWrapping="Wrap"
-                 Margin="{StaticResource Margin.StackItem}" />
-      <TextBlock AutomationProperties.AutomationId="ItemPage.Description"
-                 Text="{Binding Description}"
-                 Style="{StaticResource Style.Text.Body}"
-                 TextWrapping="Wrap"
-                 Margin="{StaticResource Margin.StackItem}"
-                 Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+      <TextBox x:Name="TitleBox"
+               AutomationProperties.AutomationId="ItemPage.Title"
+               AutomationProperties.Name="Title"
+               Tag="Title"
+               AcceptsReturn="False"
+               MaxLines="1"
+               Style="{StaticResource Style.Input.Text}"
+               FontSize="{StaticResource FontSize.Title}"
+               FontWeight="{StaticResource FontWeight.Title}"
+               Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
+
+      <!-- D-01: a blank Title is accepted in the draft; a calm peach pill says why Save is disabled. -->
+      <Border Background="{StaticResource Brush.Pastel.Peach}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Padding="{StaticResource Inset.Pill}"
+              HorizontalAlignment="Left"
+              Margin="{StaticResource Margin.StackItem}"
+              Visibility="{Binding IsTitleRequiredVisible, Converter={StaticResource Converter.BoolToVisibility}}">
+        <TextBlock AutomationProperties.AutomationId="ItemPage.TitleRequired"
+                   Style="{StaticResource Style.Text.Secondary}"
+                   Text="{Binding TitleRequiredMessage}" />
+      </Border>
+
+      <TextBox x:Name="DescriptionBox"
+               AutomationProperties.AutomationId="ItemPage.Description"
+               AutomationProperties.Name="Description"
+               Tag="Add a description…"
+               AcceptsReturn="False"
+               MaxLines="1"
+               Style="{StaticResource Style.Input.Text}"
+               Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
     </StackPanel>
   </Grid>
 </UserControl>

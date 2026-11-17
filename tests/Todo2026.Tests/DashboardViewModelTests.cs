@@ -140,11 +140,12 @@ public sealed class DashboardViewModelTests
     }
 
     // Three entries whose page factories count their invocations, plus a DASHBOARD that can open ITEM PAGEs.
-    private sealed class ItemPageRig
+    private sealed class ItemPageRig : IDisposable
     {
         public ItemPageRig(bool backlogEnabled = true, bool archiveEnabled = true)
         {
-            Navigator = new PageNavigator();
+            Fixture = BacklogFixture.Create(Today);
+            Navigator = Fixture.Navigator;
             Entries =
             [
                 new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", backlogEnabled, () =>
@@ -158,11 +159,13 @@ public sealed class DashboardViewModelTests
             Dashboard = new DashboardViewModel(
                 Entries,
                 backlogEnabled ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id,
-                new NotificationCenter(),
-                new DialogHost(),
+                Fixture.Notifications,
+                Fixture.Dialogs,
                 Navigator,
-                _ => new ItemPageViewModel(Item.Create("Pay rent", "Monthly", Today), Navigator));
+                _ => Fixture.NewItemPage(Item.Create("Pay rent", "Monthly", Today)));
         }
+
+        public BacklogFixture Fixture { get; }
 
         public PageNavigator Navigator { get; }
 
@@ -171,12 +174,14 @@ public sealed class DashboardViewModelTests
         public DashboardViewModel Dashboard { get; }
 
         public int BacklogCreated { get; private set; }
+
+        public void Dispose() => Fixture.Dispose();
     }
 
     [TestMethod, TestCategory("Unit")]
     public void ShowItemPage_HidesTheMenu_AndDisablesCtrlDigitCommands()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         Assert.IsTrue(rig.Dashboard.IsMenuVisible);
 
         rig.Dashboard.ShowItemPage(Guid.NewGuid());
@@ -193,7 +198,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void CloseItemPage_ReturnsToAFreshBacklogPage_WithTheMenuVisible_AndTheSameEntriesEnabled()
     {
-        var rig = new ItemPageRig(archiveEnabled: false);
+        using var rig = new ItemPageRig(archiveEnabled: false);
         var enabledBefore = rig.Entries.Select(entry => entry.IsEnabled).ToArray();
         var backlogBefore = rig.Dashboard.ActivePage;
         Assert.AreEqual(1, rig.BacklogCreated);
@@ -250,7 +255,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void CloseItemPage_WhenNoItemPageIsOpen_DoesNothing()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         var pageBefore = rig.Dashboard.ActivePage;
 
         rig.Dashboard.CloseItemPage();
@@ -327,7 +332,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void EditItemCloseProxy_CanExecuteOnlyOnTheItemPage()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         var proxy = rig.Dashboard.CommandsByActionId.GetValueOrDefault("EditItem.Close");
         Assert.IsNotNull(proxy, "the DASHBOARD provides an EditItem.Close command");
 
@@ -341,10 +346,75 @@ public sealed class DashboardViewModelTests
         Assert.IsFalse(proxy.CanExecute(null), "BACKLOG page again");
     }
 
+    // A DASHBOARD over a real store, able to open the real ITEM PAGE (the Save proxy writes through ItemEditService).
+    private static DashboardViewModel DashboardOverStore(BacklogFixture fixture) =>
+        new(
+            ThreeEntries(),
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            id => fixture.NewItemPage(id));
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemSaveProxy_SavesOnTheItemPage_NeverBehindADialogOrElsewhere()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var dashboard = DashboardOverStore(fixture);
+        var save = dashboard.CommandsByActionId.GetValueOrDefault("EditItem.Save");
+        Assert.IsNotNull(save, "the DASHBOARD provides an EditItem.Save command");
+        Assert.IsFalse(save.CanExecute(null), "off the ITEM PAGE");
+
+        dashboard.ShowItemPage(item.Id);
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        Assert.IsFalse(save.CanExecute(null), "unchanged draft");
+
+        page.Title = "Pay the rent";
+        Assert.IsTrue(save.CanExecute(null), "changed draft with a valid Title");
+
+        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        Assert.IsFalse(save.CanExecute(null), "a dialog is open");
+        save.Execute(null);
+        Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title, "Execute behind a dialog writes nothing");
+
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+        Assert.IsTrue(save.CanExecute(null), "dialog closed again");
+
+        save.Execute(null);
+        Assert.AreEqual("Pay the rent", fixture.Items.FindById(item.Id)!.Title);
+        Assert.IsFalse(save.CanExecute(null), "saved: nothing left to save");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EditItemEditTitleProxy_RequestsTitleFocus()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var dashboard = DashboardOverStore(fixture);
+        var editTitle = dashboard.CommandsByActionId.GetValueOrDefault("EditItem.EditTitle");
+        Assert.IsNotNull(editTitle, "the DASHBOARD provides an EditItem.EditTitle command");
+        Assert.IsFalse(editTitle.CanExecute(null), "off the ITEM PAGE");
+
+        dashboard.ShowItemPage(item.Id);
+        var page = (ItemPageViewModel)dashboard.ActivePage!;
+        var requests = 0;
+        page.TitleFocusRequested += (_, _) => requests++;
+        Assert.IsTrue(editTitle.CanExecute(null), "ITEM PAGE");
+
+        editTitle.Execute(null);
+        Assert.AreEqual(1, requests);
+
+        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        Assert.IsFalse(editTitle.CanExecute(null), "a dialog is open");
+        editTitle.Execute(null);
+        Assert.AreEqual(1, requests, "nothing behind a dialog");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void NavigatorRequests_OpenAndCloseTheItemPage()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
 
         rig.Navigator.OpenItem(Guid.NewGuid());
         Assert.IsTrue(rig.Dashboard.IsItemPageOpen);
@@ -357,7 +427,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void UndoAndRedo_AreTheSessionHistoryCommandObjects()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
 
         Assert.AreSame(rig.Dashboard.SessionHistory.UndoCommand, rig.Dashboard.CommandsByActionId["Undo"]);
         Assert.AreSame(rig.Dashboard.SessionHistory.RedoCommand, rig.Dashboard.CommandsByActionId["Redo"]);
@@ -366,7 +436,7 @@ public sealed class DashboardViewModelTests
     [TestMethod, TestCategory("Unit")]
     public void ShowItemPage_MakesTheSessionHistoryUnavailable_CloseRestoresIt()
     {
-        var rig = new ItemPageRig();
+        using var rig = new ItemPageRig();
         Assert.IsTrue(rig.Dashboard.SessionHistory.IsAvailable);
 
         rig.Dashboard.ShowItemPage(Guid.NewGuid());
@@ -404,7 +474,7 @@ public sealed class DashboardViewModelTests
                 fixture.Notifications,
                 fixture.Dialogs,
                 fixture.Navigator,
-                id => new ItemPageViewModel(fixture.Items.FindById(id)!, fixture.Navigator),
+                id => fixture.NewItemPage(id),
                 fixture.SessionHistory);
         }
 

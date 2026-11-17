@@ -79,10 +79,22 @@ public sealed partial class DashboardViewModel : ObservableObject
             ActionRegistry.BacklogCreateItem,
             () => (ActivePage as BacklogPageViewModel)?.NewItemCommand.Execute(null),
             () => ActivePage is BacklogPageViewModel page && !Dialogs.IsOpen && page.NewItemCommand.CanExecute(null));
+        // Close runs the page's own command: the page decides whether and how to close (plan 03-05 adds the
+        // unsaved-changes flow there). CloseItemPage stays the unconditional close the navigator triggers.
         AddProxy(
             commands,
             ActionRegistry.EditItemClose,
-            CloseItemPage,
+            () => (ActivePage as ItemPageViewModel)?.CloseCommand.Execute(null),
+            () => IsItemPageOpen && !Dialogs.IsOpen);
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemSave,
+            () => (ActivePage as ItemPageViewModel)?.SaveCommand.Execute(null),
+            () => ActivePage is ItemPageViewModel page && !Dialogs.IsOpen && page.SaveCommand.CanExecute(null));
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemEditTitle,
+            () => (ActivePage as ItemPageViewModel)?.FocusTitle(),
             () => IsItemPageOpen && !Dialogs.IsOpen);
 
         // Undo and Redo: the very command objects of the header buttons, so button and shortcut can never disagree (D-20).
@@ -203,9 +215,19 @@ public sealed partial class DashboardViewModel : ObservableObject
         RefreshCommands();
     }
 
+    // Execute re-checks canExecute, so a proxy run directly (not through a key binding, which checks it first) still
+    // does nothing where its action does not apply, for example behind an open dialog.
     private void AddProxy(Dictionary<string, ICommand> commands, ActionDefinition action, Action execute, Func<bool> canExecute)
     {
-        var command = new RelayCommand(execute, canExecute);
+        var command = new RelayCommand(
+            () =>
+            {
+                if (canExecute())
+                {
+                    execute();
+                }
+            },
+            canExecute);
         _windowCommands.Add(command);
         commands[action.Id] = command;
     }

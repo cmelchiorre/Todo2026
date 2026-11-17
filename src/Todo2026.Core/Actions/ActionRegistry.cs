@@ -114,7 +114,7 @@ public static class ActionRegistry
         "Button \"Cancel\" in the dialog; also Esc, or dismissal.");
 
     // The ITEM PAGE rows of ui-ux-specs §2.4 that Phase 3 realizes (Title, Description, Priority, Deadline, Reminder,
-    // Save). None is window-level yet: the dashboard commands that make Save and EditTitle so arrive with the page.
+    // Save). Save (Ctrl+S) and EditTitle (Ctrl+T) are window-level; the other rows are controls of the page.
     public static readonly ActionDefinition EditItemEditTitle = new(
         "EditItem.EditTitle",
         "EditItem",
@@ -247,6 +247,8 @@ public static class ActionRegistry
         DashboardShowSetting,
         BacklogCreateItem,
         EditItemClose,
+        EditItemSave,
+        EditItemEditTitle,
         Undo,
         Redo,
     ];

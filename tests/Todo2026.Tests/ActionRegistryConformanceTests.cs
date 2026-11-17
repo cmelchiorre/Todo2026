@@ -34,6 +34,8 @@ public sealed class ActionRegistryConformanceTests
         "Dashboard.ShowSetting",
         "Backlog.CreateItem",
         "EditItem.Close",
+        "EditItem.Save",
+        "EditItem.EditTitle",
         "Undo",
         "Redo",
     ];
@@ -194,8 +196,8 @@ public sealed class ActionRegistryConformanceTests
         CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), move.Id);
     }
 
-    // Phase 3: the ITEM PAGE rows of ui-ux-specs 2.4 realized so far. Only EditTitle and Save have a shortcut; none is
-    // window-level yet (the commands that make them so arrive with the ITEM PAGE view model).
+    // Phase 3: the ITEM PAGE rows of ui-ux-specs 2.4 realized so far. Only EditTitle and Save have a shortcut, and only
+    // those two are window-level (Ctrl+T and Ctrl+S work whatever has focus); the other rows are not.
     [TestMethod, TestCategory("Unit")]
     public void EditItemPageRows_AreOnTheEditItemSurface()
     {
@@ -218,7 +220,14 @@ public sealed class ActionRegistryConformanceTests
             var action = ActionRegistry.All.SingleOrDefault(a => a.Id == id);
             Assert.IsNotNull(action, $"{id} is not registered");
             Assert.AreEqual("EditItem", action.Surface, id);
-            CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
+            if (id is "EditItem.EditTitle" or "EditItem.Save")
+            {
+                CollectionAssert.Contains(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
+            }
+            else
+            {
+                CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
+            }
         }
 
         CollectionAssert.AreEqual(CtrlTOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.EditTitle").Shortcuts.ToArray());

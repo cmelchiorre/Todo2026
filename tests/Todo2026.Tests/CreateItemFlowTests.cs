@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
+using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Settings;
@@ -36,7 +37,7 @@ public sealed class CreateItemFlowTests
             // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE with the menu hidden.
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
             Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
-            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBlock>(window, "ItemPage.Title").Text);
+            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text);
             Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Backlog"));
             Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Archive"));
             Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Settings"));
@@ -65,6 +66,84 @@ public sealed class CreateItemFlowTests
         {
             reopened.Database?.Dispose();
         }
+    }
+
+    // The tracer of Phase 3: type on the ITEM PAGE, Save with the button, and the BACKLOG card shows the saved Title.
+    [TestMethod, TestCategory("Wpf")]
+    public void EditedTitle_SavedWithTheSaveButton_ShowsOnTheCard()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+
+        RunInMainWindow(appData, baseDirectory, window =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+
+            var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
+            Assert.IsFalse(save.IsEnabled, "nothing changed yet");
+
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay the rent";
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Description").Text = "By the 5th";
+            Assert.IsTrue(save.IsEnabled);
+
+            WpfTestHost.Click(save);
+
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            Assert.IsFalse(page.HasChanges);
+            Assert.IsFalse(save.IsEnabled, "Save is disabled after a Save");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+
+            var firstCard = WpfTestHost.Find<UserControl>(window, "Backlog.Card");
+            Assert.AreEqual("Pay the rent", AutomationProperties.GetName(firstCard));
+        });
+
+        var reopened = StartUp(appData, baseDirectory);
+        try
+        {
+            var first = new BacklogRepository(reopened.Database!).GetOrderedBacklog()[0];
+            Assert.AreEqual("Pay the rent", first.Title);
+            Assert.AreEqual("By the 5th", first.Description);
+            Assert.AreEqual(DateOnly.FromDateTime(DateTime.Now), first.LastModifiedDate);
+        }
+        finally
+        {
+            reopened.Database?.Dispose();
+        }
+    }
+
+    // D-01: a blank Title stays in the draft, with a calm message under the Title and Save disabled.
+    [TestMethod, TestCategory("Wpf")]
+    public void BlankTitle_ShowsTheRequiredPill_OnThePage()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+
+        RunInMainWindow(appData, baseDirectory, window =>
+        {
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.TitleRequired"), "a valid Title shows no message");
+
+            title.Text = "";
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.TitleRequired"));
+            Assert.AreEqual("A title is required to save.", WpfTestHost.Find<TextBlock>(window, "ItemPage.TitleRequired").Text);
+            Assert.IsFalse(save.IsEnabled, "Save is disabled while the Title is blank");
+            Assert.AreEqual("A title is required to save.", save.ToolTip);
+
+            title.Text = "P";
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.TitleRequired"), "the message is gone with a visible character");
+            Assert.IsTrue(save.IsEnabled);
+        });
     }
 
     [TestMethod, TestCategory("Wpf")]

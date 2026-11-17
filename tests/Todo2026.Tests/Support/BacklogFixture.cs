@@ -89,11 +89,11 @@ internal sealed class BacklogFixture : IDisposable
 
     public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications);
 
-    // The one place that constructs the ITEM PAGE in tests; plan 03-03 changes its constructor here.
+    // The one place that constructs the ITEM PAGE in tests.
     public ItemPageViewModel NewItemPage(Guid id) =>
         NewItemPage(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."));
 
-    public ItemPageViewModel NewItemPage(Item item) => new(item, Navigator);
+    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)
