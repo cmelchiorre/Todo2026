@@ -437,6 +437,43 @@ public sealed class ItemPageViewTests
         });
     }
 
+    // Research Pitfall 7: the press that closes a StaysOpen=false popup also reaches its anchor; the click that completes it must
+    // not open the popup again. A real pointer cannot be driven in-process, so the closing press is reported to the toggle.
+    [TestMethod, TestCategory("Wpf")]
+    public void AnchorToggle_OpensAndCloses_AndIgnoresTheClickThatClosedThePopup()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var anchor = new Button { Content = "Anchor" };
+            var popup = new Popup { PlacementTarget = anchor, StaysOpen = false, Child = new Border { Child = new TextBlock { Text = "content" } } };
+            var toggle = new PopupAnchorToggle(popup, anchor);
+            var panel = new StackPanel();
+            panel.Children.Add(anchor);
+            panel.Children.Add(popup);
+            var window = WpfTestHost.Show(panel);
+            try
+            {
+                WpfTestHost.Click(anchor);
+                Assert.IsTrue(popup.IsOpen, "a click opens the popup");
+
+                WpfTestHost.Click(anchor);
+                Assert.IsFalse(popup.IsOpen, "a click on the anchor while it is open closes it");
+
+                toggle.NotePopupClosed(pointerIsPressingTheAnchor: true);
+                WpfTestHost.Click(anchor);
+                Assert.IsFalse(popup.IsOpen, "the click that completes the closing press does not reopen it");
+
+                WpfTestHost.Click(anchor);
+                Assert.IsTrue(popup.IsOpen, "the next click opens it again");
+            }
+            finally
+            {
+                popup.IsOpen = false;
+                window.Close();
+            }
+        });
+    }
+
     private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
