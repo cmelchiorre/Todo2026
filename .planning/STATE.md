@@ -12,8 +12,8 @@ progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 31
-  completed_plans: 30
-  percent: 33
+  completed_plans: 31
+  percent: 100
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 03 (ITEM Page Core) — EXECUTING
-Plan: 8 of 9 complete (waves 1-5 done; next wave 6: 03-09 checkpoint plan)
+Plan: 9 of 9 complete (03-09 done: smoke ItemEdit, F1 fixed; awaiting phase verification)
 Status: Executing Phase 03
 Last activity: 2026-11-17 — Phase 03 execution started
 
-Progress: [███░░░░░░░] 33%
+Progress: [██████████] 100% (plans of phase 3)
 
 ## Performance Metrics
 
@@ -101,8 +101,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-18
-Stopped at: Session resumed. Phase 03 waves 1-5 done (03-01..03-08 have SUMMARY). Wave 6 = 03-09 is open: Tasks 1-2 done as UNCOMMITTED changes (scripts/smoke-phase1.ps1, draft 03-09-SUMMARY.md) because the default-branch commit guard blocked them; Task 3 is the USER's checkpoint (verify, publish, smoke -Scenario All). Open app finding F1: a real mouse click on a Deadline calendar day does not commit it. Next: decide commit route (allow_default_branch_commits or a branch), commit, then the USER checkpoint.
-Resume file: none. To resume after a crash: run /gsd-resume-work; 03-09 has no HANDOFF or continue-here file, so resume from its draft SUMMARY and the uncommitted smoke script.
+Stopped at: Plan 03-09 complete on branch gsd/phase-03-item-page-core. F1 (real mouse click on a Deadline day) fixed in DateSelectorView, verify PASSED (653), smoke All PASSED on the published build (one unexplained CreateItem flake on the first run). Next: phase 3 verification and the spec batch confirmation (see 03-09-SUMMARY.md).
+Resume file: none. Plan 03-09 has a final SUMMARY; the branch is not yet merged to main.
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
