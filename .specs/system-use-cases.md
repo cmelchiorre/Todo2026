@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.54
+version: 1.55
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-11-15
+last-updated: 2026-11-18
 ---
 
 # 0. Document Scope
@@ -423,7 +423,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * No other ITEM field is changed.
 
 **Additional Information:**
-* Title is a single line of text.
+* Title is a single line of text. Line breaks in pasted text become single spaces when the edit is committed (the field loses focus or another action runs) and again at *Save ITEM*, as in *Create New ITEM*.
 * Editing the Title does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*.
 * A blank or whitespace-only Title is allowed in the draft but is not valid for saving: while the draft Title is invalid, <Action:EditItem.Save> and <Action:EditItem.Close:Save> are disabled. How the UI signals that the Title is required is defined in the UI/UX specification.
 * In read-only mode the Title is displayed but cannot be edited (see §3 shared behavior).
@@ -454,7 +454,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * No other ITEM field is changed.
 
 **Additional Information:**
-* Description is a single line of text.
+* Description is a single line of text. Line breaks in pasted text become single spaces when the edit is committed and again at *Save ITEM*.
 * Description is optional: an empty or whitespace-only Description is valid for saving.
 * Editing the Description does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*.
 * In read-only mode the Description is displayed but cannot be edited (see §3 shared behavior).
@@ -613,7 +613,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Main Flow:**
 1. The USER triggers <Action:EditItem.EditPriority> on the ITEM PAGE.
-2. The SYSTEM makes the Priority selector editable and displays the ITEM's persisted Priority as the selected value.
+2. The SYSTEM makes the Priority selector editable and displays the Priority of the ITEM PAGE's draft as the selected value.
 3. The USER selects one of the four Priority values: Highest, High, Medium, Low.
 4. The SYSTEM updates the Priority in the ITEM PAGE's unsaved draft and displays the selected value.
 
@@ -645,7 +645,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Main Flow:**
 1. The USER triggers <Action:EditItem.SetDeadline> on the Deadline control.
-2. The SYSTEM opens a date selection control, showing the ITEM's persisted Deadline as the current selection if one is set, or the not-set state otherwise.
+2. The SYSTEM opens a date selection control, showing the Deadline of the ITEM PAGE's draft as the current selection if one is set, or the not-set state otherwise.
 3. The USER chooses a date.
 4. The SYSTEM updates the Deadline in the ITEM PAGE's unsaved draft and displays the chosen date in the Deadline control.
 
@@ -681,7 +681,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Main Flow:**
 1. The USER triggers <Action:EditItem.SetReminder> on the Reminder control.
-2. The SYSTEM opens the Reminder editor dialog showing the ITEM's current Reminder date, or the not-set state, and its current recurring interval, or an empty interval.
+2. The SYSTEM opens the Reminder editor dialog showing the Reminder date of the ITEM PAGE's draft, or the not-set state, and its recurring interval, or an empty interval.
 3. The USER chooses a date and, optionally, enters or clears a recurring interval in whole days. Leaving the interval empty makes the Reminder one-time.
 4. The USER confirms the Reminder editor dialog. 
 5. The SYSTEM updates the Reminder in the ITEM PAGE's unsaved draft and displays the chosen date and recurrence state in the Reminder control — one-time when no interval is set, recurring with the interval otherwise.
@@ -709,8 +709,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * The Reminder control displays the current Reminder from the draft: the date and, when set, the recurring interval; otherwise the not-set state. A recurring Reminder is not presented as a separate kind of control.
 * The Reminder editor is opened by <Action:EditItem.SetReminder>; it allows choosing a date, entering or changing the recurring interval, clearing the interval (making the Reminder one-time), and clearing the Reminder through <Action:EditItem.SetReminder.ReminderEditor:ClearReminder>.
 * <Action:EditItem.ClearReminder> clears the whole Reminder immediately from the Reminder control, without opening the editor. It is exposed when a Reminder is set.
-* <Action:EditItem.RefreshReminder> is a quick action exposed on the Reminder control only when the current draft Reminder is expired and recurring. It opens no editor or date picker. It advances the date to the first occurrence strictly after today and keeps the recurring interval unchanged. It is not exposed for a one-time Reminder, a non-expired Reminder, or an ITEM without a Reminder.
-* Expiration and Refresh availability are evaluated on the current draft Reminder, so a Reminder changed to an expired date in the draft can be refreshed before saving.
+* <Action:EditItem.RefreshReminder> is a quick action exposed on the Reminder control only when the current draft Reminder is expired and recurring. It opens no editor or date picker. It advances the date to the first occurrence strictly after today and keeps the recurring interval unchanged. It is not exposed for a one-time Reminder, a non-expired Reminder, or an ITEM without a Reminder. When the next occurrence would fall after the last representable date, Refresh is not exposed.
+* Expiration and Refresh availability are evaluated on the current draft Reminder, so a Reminder changed to an expired date in the draft can be refreshed before saving. They are evaluated when the draft changes and when an action runs; the ITEM PAGE does not re-evaluate them by itself when the date changes while it is open.
 * An expired Reminder remains expired until the USER changes, clears, or refreshes it; the SYSTEM does not dismiss or advance it automatically. For a recurring Reminder, leaving it expired without refreshing corresponds to *keep active*.
 * Editing the Reminder does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. This includes <Action:EditItem.RefreshReminder>, which changes the draft only.
 * Reminder is a criterion of *Order BACKLOG, Default Ordering*, but saving a Reminder change does not reorder the BACKLOG (see *Save ITEM*).
@@ -1104,6 +1104,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * Closing without saving does not undo ITEM creation (see *Create New ITEM*): the ITEM remains in the BACKLOG with the data persisted so far.
 * On return, the BACKLOG PAGE or the ARCHIVE PAGE shows its full list with an empty filter field (see the BACKLOG PAGE shared behavior (§2) and *Filter ARCHIVE*).
 * While the ITEM PAGE is open, the DASHBOARD navigation menu is hidden: this UC is the only way out of the ITEM PAGE (see *Open ITEM for Editing*, *Open ITEM for Viewing*).
+* Closing the application window while the ITEM PAGE has unsaved changes runs the same check and dialog (alternate flow 2b): Save or Discard then closes the application, Cancel (or a failed save) keeps it open with the draft. A dialog already open is cancelled first; while the unsaved-changes dialog is open, a further close request changes nothing. With no unsaved changes the application closes at once.
 * The "has unsaved changes" test is the same used to enable <Action:EditItem.Save> (see *Save ITEM*).
 
 

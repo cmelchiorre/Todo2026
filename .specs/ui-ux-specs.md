@@ -2,12 +2,12 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.19
+version: 1.20
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the visual and interaction style of the user interface
-last-updated: 2026-11-15
+last-updated: 2026-11-18
 ---
 
 # 0. Document Scope
@@ -117,10 +117,11 @@ Rules:
 ## 1.11 Form and page composition
 
 - **No field labels.** A field's purpose is made clear by its position and formatting. An empty field shows placeholder text that names it (e.g. "Title", "Add a description…"); a filled field shows only its value.
-- **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set.
+- **Required fields.** While the ITEM PAGE Title is blank or whitespace-only, the message "A title is required to save." is shown directly under the Title field, in secondary text on a `Color.Pastel.Peach` pill (no saturated color); Save is disabled and its tooltip carries the same sentence. The unsaved-changes dialog states the same sentence while its Save is disabled. The message disappears as soon as the Title has a visible character.
+- **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set. The Reminder control shows its date, followed by ", every N days" for a recurring Reminder (", every day" for an interval of 1). Dates use the short date format of the USER's regional settings.
 - **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
-- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. The column below holds Title, Description, Tags, Contents and Links.
-- **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page. The element that invoked a dialog is the control that had keyboard focus when it opened; a dialog opened by a keyboard shortcut with no focused control has none. The return of focus happens once the dialog's action has finished; an invoking control that is then disabled or gone is skipped and focus goes to the first focusable element of the active page.
+- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. Close and the properties are left-aligned; Undo, Redo and Save are right-aligned, with the free space between them. The Priority icon is `flag`. The Deadline and Reminder controls are followed by their small circular "×" (and, for an expired recurring Reminder, the `arrow-path` refresh icon before the "×"), 28 DIPs wide: an explicit exception to the 40-DIP button height of §1.7, as §2.4 calls them small. An expired Deadline or Reminder has no other special style on the ITEM PAGE. The column below holds Title, Description, Tags, Contents and Links.
+- **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). The unsaved-changes dialog has the heading "Unsaved changes", the text "Save your changes before closing?" and the buttons Cancel (secondary), Discard (neutral) and Save (primary, rightmost); Save has the initial focus, or Cancel while Save is disabled because the Title is blank, in which case the dialog also states "A title is required to save." The Reminder editor has the heading "Reminder", a date selection (required), a recurring-interval field with the placeholder "Repeat every … days (optional)" that accepts a whole number from 1 to 2147483647, and the buttons Cancel, "Clear reminder" (neutral, only when a Reminder is set) and "Set reminder" (primary); while no date is chosen or the interval is not valid, "Set reminder" is disabled and a hint under the field says "Choose a date." or "Enter a whole number of days, 1 or more."; `Esc` cancels and `Enter` in the interval field confirms. `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page. The element that invoked a dialog is the control that had keyboard focus when it opened; a dialog opened by a keyboard shortcut with no focused control has none. The return of focus happens once the dialog's action has finished; an invoking control that is then disabled or gone is skipped and focus goes to the first focusable element of the active page.
 - **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged." When a change was saved but the list cannot be re-read, the notice is "The list could not be refreshed", the plain cause and "Reopen the page to reload it." (the data did change, so "Your data is unchanged." would be false). When the ITEM PAGE cannot be opened after Create, the notice is "The ITEM could not be opened", the plain cause and "The new ITEM is first on the BACKLOG." After a failed change, a failing list refresh adds no second notice.
 
 
@@ -148,10 +149,11 @@ Rules:
 Rules:
 - Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.
 - A step is named "<verb> '<Title>'" (Title cut to 39 characters plus an ellipsis beyond 40).
+- A step of the page history is named for the edit it reverts: "Edit title", "Edit description", "Set priority '<value>'" (the new value), "Set deadline", "Clear deadline", "Set reminder", "Clear reminder", "Refresh reminder".
 - Confirmation (session history only, see *Undo Last Change* 1b and *Redo Last Undone Change* 1b): a dialog with the heading "Undo?" or "Redo?", the buttons Cancel and Undo/Redo (primary, initial focus), `Esc` cancels. The text adapts, e.g. `Undo "Create 'Task C'"? The ITEM 'Task C' will be removed. Redo can bring it back until your next change.` The message is `{Verb} "{step description}"?`, then ` This change was made on the {PAGE} page.` when the step's origin page and the active page are both known and differ (PAGE is BACKLOG, ARCHIVE or SETTINGS), then, when the step removes an entity, `The {ITEM|TAG} '{name}' will be removed. {Other verb} can bring it back until your next change.` Examples: `Undo "Archive 'Pay rent'"? This change was made on the BACKLOG page.`; `Undo "Create 'Pay rent'"? This change was made on the BACKLOG page. The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.`; `Redo "Delete TAG 'work'"? The TAG 'work' will be removed. Undo can bring it back until your next change.` The same confirmation dialog is reused by the other dialogs that ask the USER to confirm (e.g. Reopen ITEM, Delete TAG).
-- Keys that a rule of this section assigns to a dialog (e.g. `Esc` in the Undo/Redo confirmation) are bound in that dialog's view and need no Action Registry row.
+- Keys that a rule of this document assigns to a dialog (e.g. `Esc` in the Undo/Redo confirmation, `Esc` and `Enter` in the Reminder editor, §1.11) are bound in that dialog's view and need no Action Registry row.
 - A failed Undo or Redo shows the notice "Undo failed" / "Redo failed" with the cause and "Your data is unchanged."; success shows no notice.
-- On the ITEM PAGE, while a text field has focus, `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` perform the field's native text undo and redo. The page-history action applies when no text field has focus, and always when the button is clicked.
+- On the ITEM PAGE, while a text field has focus, `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` perform only the field's native text undo and redo (nothing happens when the field has nothing to undo or redo). The page-history action applies when no text field has focus, and always when the button is clicked. All the typing of one focus visit of a text field is one page-history step, recorded when focus leaves the field or another action runs; the Undo button already offers it while the USER types. The native undo of a field covers only the current focus visit: it is empty when the page opens, when the field gains focus, and after a page-history Undo or Redo or a Save.
 
 ## 2.2 Dashboard
 
@@ -224,6 +226,10 @@ Rules:
 - Contents is multiline: Up and Down move the caret as usual, and Up moves focus to Tags only when the caret is on the first visual line of Contents. Down does nothing at the last visual line.
 - While the tag suggestion list is open, Up and Down move the highlight in the list (`EditItem.AddTag:SelectExisting`) and do not move focus.
 - When focus enters Contents, the caret goes to its start.
+- When the ITEM PAGE opens, no field has focus; the first Tab stop is the close control.
+- `Ctrl+T` (`EditItem.EditTitle`) moves focus to the Title field and selects its text.
+- The Priority selector and the Deadline date selection control open as popups anchored below their top-bar control. A click outside, or the first `Esc`, closes the popup without a change (that `Esc` does not close the ITEM PAGE); choosing a value closes it and returns focus to the control.
+- In the date selection control, the arrow keys move between days; a click, `Enter` or `Space` chooses the day. Its "Clear" button is shown only while a Deadline is set.
 
 ## 2.5 Archive
 

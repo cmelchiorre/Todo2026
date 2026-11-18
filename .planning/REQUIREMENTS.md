@@ -186,8 +186,8 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | ITEM-16 | Phase 5 | Pending |
 | ITEM-17 | Phase 5 | Pending |
 | ITEM-18 | Phase 5 | Pending |
-| ITEM-19 | Phase 3 | Pending |
-| ITEM-20 | Phase 3 | Pending |
+| ITEM-19 | Phase 5 | Pending |
+| ITEM-20 | Phase 5 | Pending |
 | ITEM-21 | Phase 3 | Complete |
 | ITEM-22 | Phase 3 | Complete |
 | ITEM-23 | Phase 4 | Pending |

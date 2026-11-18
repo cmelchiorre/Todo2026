@@ -84,7 +84,7 @@ Foundation laid here without owning a requirement (consumed by later phases): th
 **Mode:** mvp
 **Depends on**: Phase 2
 **Use cases**: Edit ITEM Title; Edit ITEM Description; Edit ITEM Priority; Set ITEM Deadline; Set ITEM Reminder; Save ITEM; Close ITEM PAGE; Undo Last Change and Redo Last Undone Change (page history); `ui-ux-specs.md` §1.11, §2.1, §2.4
-**Requirements**: ITEM-01, ITEM-02, ITEM-07, ITEM-08, ITEM-09, ITEM-10, ITEM-19, ITEM-20, ITEM-21, ITEM-22
+**Requirements**: ITEM-01, ITEM-02, ITEM-07, ITEM-08, ITEM-09, ITEM-10, ITEM-21, ITEM-22
 **Success Criteria** (what must be TRUE):
   1. The ITEM PAGE shows a compact top bar (close, Priority, Deadline, Reminder, Undo, Redo, Save) above a single full-width column that starts with Title and Description, with placeholder text instead of field labels (Tags, Contents and Links join the column in later phases); the USER edits the Title (a blank Title is accepted in the draft but disables Save and signals that the Title is required) and the single-line Description (may be empty).
   2. The USER changes Priority among Highest, High, Medium and Low; sets or clears the Deadline with the date selector or the "×" on the control; sets, edits or clears a Reminder (date plus optional recurring interval in whole days; an invalid interval or a missing date is rejected); and refreshes an expired recurring Reminder to the first `date + k × interval` strictly after today; Deadline and Reminder never affect each other.
@@ -124,7 +124,7 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 4
 **Use cases**: Add LINK to ITEM (Manual); Add LINK to ITEM (Drag and Drop); Create FILE and add LINK; Edit LINK; Remove LINK from ITEM; Order LINKS, Manual Ordering; Open LINK; Delete or Archive ITEM (Delete with managed files, 3a.2-3a.5, 3a.3a); Save ITEM (3a); Close ITEM PAGE (2b.3, 2b.3a); `architectural-decisions.md` §1.5; `ui-ux-specs.md` §2.4
-**Requirements**: ITEM-11, ITEM-12, ITEM-13, ITEM-14, ITEM-15, ITEM-16, ITEM-17, ITEM-18, BKLG-08, INTEG-01, INTEG-02
+**Requirements**: ITEM-11, ITEM-12, ITEM-13, ITEM-14, ITEM-15, ITEM-16, ITEM-17, ITEM-18, ITEM-19, ITEM-20, BKLG-08, INTEG-01, INTEG-02
 **Success Criteria** (what must be TRUE):
   1. The USER adds a LINK manually (Caption and Target both required, duplicates allowed), edits its Caption and Target without changing its position, removes it (for a managed file choosing between deleting the file on Save or keeping it), and reorders LINKs by dragging the grip handle with `Esc` cancelling the drag; each LINK shows as a clickable caption.
   2. The USER drops one file, folder, URL or Outlook email on the Links control and a LINK appears; multiple or unsupported drops are rejected with a message; a dropped Outlook email is saved as an `.eml` copy under `Files\<YYYY>\<MM>\` with a path relative to the Data Path, and cancelling the dialog leaves no copy.
