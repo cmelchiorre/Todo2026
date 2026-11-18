@@ -1,8 +1,9 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2 scenarios (CreateItem, Reorder, UndoRedo) send real keyboard and mouse input to the Todo2026 window under
-# test, and only while that window is the foreground window; leave the keyboard and mouse alone while they run.
+# The Phase 2 and 3 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit) send real keyboard and mouse input to the
+# Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse alone
+# while they run.
 param(
     [string]$ExeDir = 'artifacts/publish/win-x64',
     [string]$Scenario = 'All'
@@ -748,7 +749,11 @@ function Assert-PointReachable {
     $point.Y = $Y
     $hit = [NativeInput]::WindowFromPoint($point)
     $root = if ($hit -eq [IntPtr]::Zero) { [IntPtr]::Zero } else { [NativeInput]::GetAncestor($hit, 2) }
-    if ($root -ne $Process.MainWindowHandle) {
+    # A popup of the app under test (the calendar of the Deadline) is a top-level window of its own, in the same process:
+    # it may hold the point. A window of any other process still refuses the click.
+    $rootProcessId = [uint32]0
+    if ($root -ne [IntPtr]::Zero) { [void][NativeInput]::GetWindowThreadProcessId($root, [ref]$rootProcessId) }
+    if ($root -ne $Process.MainWindowHandle -and $rootProcessId -ne [uint32]$Process.Id) {
         throw "real input refused: another window covers the point ($X, $Y): $(Get-WindowDescription -Handle $root)"
     }
 }
@@ -1135,6 +1140,315 @@ $Scenarios['Persistence'] = {
     }
     finally {
         Stop-Todo2026 -Process $process
+    }
+}
+
+# --- Phase 3 helpers: the ITEM PAGE -----------------------------------------------
+
+function Wait-Shown {
+    # Polls until an element with the id is on screen.
+    param($Process, [string]$AutomationId, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-Shown -Process $Process -AutomationId $AutomationId) { return }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "'$AutomationId' was not shown within $TimeoutSeconds seconds"
+}
+
+function Assert-FocusNot {
+    # The keyboard-focused element must not have the id (the ITEM PAGE opens with no field focused, D-11).
+    param([string]$AutomationId)
+    $current = [System.Windows.Automation.AutomationElement]::FocusedElement.Current
+    if ($current.AutomationId -ceq $AutomationId) {
+        throw "keyboard focus is on '$AutomationId', expected it to be elsewhere"
+    }
+}
+
+function Find-InProcess {
+    # An element with the id in ANY top-level window of the app (a Popup is a window of its own, not under the main window).
+    # Waits up to the timeout; with -Optional it returns $null instead of failing when the element is not there.
+    param($Process, [string]$AutomationId, [int]$TimeoutSeconds = 5, [switch]$Optional)
+    $idCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $AutomationId)
+    $processCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Children, $processCondition)
+        foreach ($window in $windows) {
+            $found = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $idCondition)
+            if ($null -ne $found) { return $found }
+        }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    } while ($true)
+    if ($Optional) { return $null }
+    throw "automation element '$AutomationId' not found in any window of the app within $TimeoutSeconds seconds"
+}
+
+function Wait-AbsentInProcess {
+    # Polls until no window of the app holds an element with the id (a popup that has closed).
+    param($Process, [string]$AutomationId, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if ($null -eq (Find-InProcess -Process $Process -AutomationId $AutomationId -TimeoutSeconds 0 -Optional)) { return }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "'$AutomationId' was still there $TimeoutSeconds seconds later, expected it to be gone"
+}
+
+function Get-ItemStatus {
+    # The UI Automation ItemStatus of an element: the value a top-bar control reports (Priority, Deadline, Reminder).
+    param($Element)
+    return [string]$Element.Current.ItemStatus
+}
+
+function Wait-ItemStatus {
+    # Polls the ItemStatus of an element until it matches the case-sensitive pattern; the failure names what it reads.
+    param($Process, [string]$AutomationId, [string]$Pattern, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $seen = Get-ItemStatus (Find-ByAutomationId -Process $Process -AutomationId $AutomationId -TimeoutSeconds 2)
+            if ($seen -clike $Pattern) { return $seen }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the status of '$AutomationId' is '$seen', expected it to match '$Pattern'"
+}
+
+function Wait-FocusOnDay {
+    # Polls until the keyboard focus is on a calendar day button (the popup calendar opens with the focus on its day) and
+    # returns that element.
+    param([int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $current = $focused.Current
+            $seen = "'$($current.AutomationId)' (class '$($current.ClassName)', name '$($current.Name)')"
+            if ($current.ClassName -ceq 'CalendarDayButton') { return $focused }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "keyboard focus is on $seen, expected a calendar day"
+}
+
+function Set-ElementFocus {
+    # Moves the keyboard focus to an element through UI Automation (no input is sent) and waits until it has it.
+    param($Element)
+    $Element.SetFocus()
+    Wait-Focus -AutomationId $Element.Current.AutomationId
+}
+
+function Invoke-MouseDoubleClick {
+    # One real double click on the centre of an element: two left clicks at one point within the system double-click time.
+    param($Process, $Element)
+    Assert-Foreground -Process $Process
+    $point = Get-ScreenCenter -Element $Element
+    Assert-PointInWindow -Process $Process -X $point.X -Y $point.Y
+    Assert-PointReachable -Process $Process -X $point.X -Y $point.Y
+    Move-Cursor -X $point.X -Y $point.Y
+    Start-Sleep -Milliseconds 100
+    Assert-Foreground -Process $Process
+    foreach ($click in 1..2) {
+        [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 40
+        [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
+        if ($click -eq 1) { Start-Sleep -Milliseconds 80 }
+    }
+    Start-Sleep -Milliseconds 300
+}
+
+function Open-CardByDoubleClick {
+    # Opens the ITEM PAGE of the card with the Title by a real double click on the card body (BKLG-16).
+    param($Process, [string]$Title)
+    Wait-CardsStable -Process $Process
+    Invoke-MouseDoubleClick -Process $Process -Element (Get-CardElement -Process $Process -Title $Title)
+    [void](Find-ByAutomationId -Process $Process -AutomationId 'Page.Item')
+    Wait-Gone -Process $Process -AutomationId 'Nav.Backlog'
+    Start-Sleep -Milliseconds 500
+}
+
+# --- Scenarios of Phase 3 -----------------------------------------------------------
+
+$Scenarios['ItemEdit'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # Ctrl+N, a Title, Enter: the ITEM PAGE opens with no field focused (D-11).
+        Send-Keys -Process $process -Keys '^n'
+        Wait-Focus -AutomationId 'Capture.Title'
+        Send-Text -Process $process -Text 'Pay rent'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Start-Sleep -Milliseconds 500
+        Assert-FocusNot -AutomationId 'ItemPage.Title'
+        Assert-FocusNot -AutomationId 'ItemPage.Description'
+
+        # Ctrl+T selects the Title; typing replaces it and the draft becomes savable (Save is disabled while nothing changed).
+        Send-Keys -Process $process -Keys '^t'
+        Wait-Focus -AutomationId 'ItemPage.Title'
+        Send-Text -Process $process -Text 'Pay the rent'
+        Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $true
+
+        # A blank Title is accepted in the draft: the pill says why, and Save is disabled (D-01).
+        Send-Keys -Process $process -Keys '^a{DEL}'
+        Wait-Shown -Process $process -AutomationId 'ItemPage.TitleRequired'
+        Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+        Send-Text -Process $process -Text 'Pay the rent'
+        Wait-Gone -Process $process -AutomationId 'ItemPage.TitleRequired'
+        Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $true
+
+        # Ctrl+S saves (D-13: Save empties the page history, so Undo has nothing).
+        Send-Keys -Process $process -Keys '^s'
+        Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected 'Nothing to undo'
+
+        # Esc with no unsaved changes closes the page at once: the card carries the saved Title.
+        Send-Keys -Process $process -Keys '{ESC}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-CardTitles -Process $process -Expected @('Pay the rent')
+
+        # Reopen the card with a real double click on its body.
+        Open-CardByDoubleClick -Process $process -Title 'Pay the rent'
+        Assert-FocusNot -AutomationId 'ItemPage.Title'
+        Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+
+        # Priority with the keyboard (ITEM-07, D-07): Enter opens the popup with the focus on its first choice, Down moves to
+        # High, Enter chooses it and the popup closes.
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Priority')
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Find-InProcess -Process $process -AutomationId 'ItemPage.Priority.Highest')
+        Wait-Focus -AutomationId 'ItemPage.Priority.Highest'
+        Send-Keys -Process $process -Keys '{DOWN}'
+        Wait-Focus -AutomationId 'ItemPage.Priority.High'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-AbsentInProcess -Process $process -AutomationId 'ItemPage.Priority.Highest'
+        [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Priority' -Pattern 'High')
+        # Esc inside a reopened popup closes only the popup: the page stays and no unsaved-changes dialog opens (research Pitfall 6).
+        Wait-Focus -AutomationId 'ItemPage.Priority'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Find-InProcess -Process $process -AutomationId 'ItemPage.Priority.Highest')
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-AbsentInProcess -Process $process -AutomationId 'ItemPage.Priority.Highest'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Priority' -Pattern 'High')
+
+        # Deadline with one real mouse click on a day of the popup calendar (ITEM-08, Pitfall 4).
+        Invoke-MouseClick -Process $process -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Deadline')
+        $day = Wait-FocusOnDay
+        Invoke-MouseClick -Process $process -Element $day
+        try { Wait-AbsentInProcess -Process $process -AutomationId 'DateSelector.Calendar' }
+        catch { throw "one real mouse click on the calendar day did not choose it and close the popup ($($_.Exception.Message))" }
+        [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Deadline' -Pattern '?*')
+        # The mouse capture of the calendar is released with the popup: the next real click elsewhere takes effect at once.
+        Invoke-MouseClick -Process $process -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Title')
+        Wait-Focus -AutomationId 'ItemPage.Title' -TimeoutSeconds 2
+
+        # Reminder (ITEM-09): the editor opens on the draft; a real click on today, the interval 7, one real click on Set reminder.
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Reminder')
+        $heading = (Find-ByAutomationId -Process $process -AutomationId 'ReminderDialog.Heading').Current.Name
+        if ($heading -cne 'Reminder') { throw "the Reminder editor heading is '$heading', expected 'Reminder'" }
+        Start-Sleep -Milliseconds 500
+        $reminderDay = Wait-FocusOnDay
+        Invoke-MouseClick -Process $process -Element $reminderDay
+        Set-ElementText (Find-ByAutomationId -Process $process -AutomationId 'ReminderDialog.Interval') '7'
+        Wait-Enabled -Process $process -AutomationId 'ReminderDialog.Confirm' -Enabled $true
+        Invoke-MouseClick -Process $process -Element (Find-ByAutomationId -Process $process -AutomationId 'ReminderDialog.Confirm')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Reminder' -Pattern '*, every 7 days')
+        Wait-Shown -Process $process -AutomationId 'ItemPage.Reminder.Clear'
+
+        # Undo routing (ITEM-21, D-04). In the Title, Ctrl+Z is the field's own undo and never the page history.
+        $titleBox = Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Title'
+        Set-ElementFocus $titleBox
+        Send-Keys -Process $process -Keys '{END}'
+        Send-Text -Process $process -Text '!'
+        $typed = $titleBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        if (-not $typed.EndsWith('!')) { throw "the Title reads '$typed' after typing '!', expected it to end with '!'" }
+        Send-Keys -Process $process -Keys '^z'
+        $deadline = (Get-Date).AddSeconds(5)
+        while ($titleBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value.EndsWith('!')) {
+            if ((Get-Date) -ge $deadline) { throw 'Ctrl+Z in the Title did not undo the typing in the field' }
+            Start-Sleep -Milliseconds 100
+        }
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected 'Undo: Set reminder'
+        Wait-Shown -Process $process -AutomationId 'ItemPage.Reminder.Clear'
+        # Outside a text field, Ctrl+Z is the page history: the last page step ("Set reminder") is undone.
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Close')
+        Send-Keys -Process $process -Keys '^z'
+        Wait-Gone -Process $process -AutomationId 'ItemPage.Reminder.Clear'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+
+        # Close flow (ITEM-20, D-05): Esc with changes asks first, with Save focused; Esc cancels; the draft is kept.
+        Send-Keys -Process $process -Keys '{ESC}'
+        $dialogHeading = (Find-ByAutomationId -Process $process -AutomationId 'UnsavedDialog.Heading').Current.Name
+        if ($dialogHeading -cne 'Unsaved changes') { throw "the dialog heading is '$dialogHeading', expected 'Unsaved changes'" }
+        Wait-Focus -AutomationId 'UnsavedDialog.Save'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Priority' -Pattern 'High')
+        # Esc then Discard returns to the BACKLOG with the persisted Title.
+        Send-Keys -Process $process -Keys '{ESC}'
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'UnsavedDialog.Discard')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-CardTitles -Process $process -Expected @('Pay the rent')
+
+        # Reopen, edit the Title, Esc then Save: back on the BACKLOG with the updated card.
+        Open-CardByDoubleClick -Process $process -Title 'Pay the rent'
+        Send-Keys -Process $process -Keys '^t'
+        Wait-Focus -AutomationId 'ItemPage.Title'
+        Send-Text -Process $process -Text 'Pay all rents'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'UnsavedDialog.Save')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-CardTitles -Process $process -Expected @('Pay all rents')
+
+        # Window close with a dirty page (D-08): the unsaved-changes dialog appears and the process keeps running; Discard exits.
+        Open-CardByDoubleClick -Process $process -Title 'Pay all rents'
+        Send-Keys -Process $process -Keys '^t'
+        Wait-Focus -AutomationId 'ItemPage.Title'
+        Send-Text -Process $process -Text 'Unsaved'
+        [void]$process.CloseMainWindow()
+        [void](Find-ByAutomationId -Process $process -AutomationId 'UnsavedDialog.Heading')
+        if ($process.WaitForExit(2000)) { throw 'the process exited on a window close with unsaved changes, expected the dialog to keep it running' }
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'UnsavedDialog.Discard')
+        if (-not $process.WaitForExit(15000)) { throw 'the process did not exit within 15 seconds of Discard' }
+        if ($process.ExitCode -ne 0) { throw "process exit code was $($process.ExitCode), expected 0" }
+
+        # Discard wrote nothing: the same store shows the saved Title after a restart.
+        $process = Start-Todo2026 -Sandbox $Sandbox
+        Wait-MainWindow -Process $process
+        Wait-CardTitles -Process $process -Expected @('Pay all rents')
+        $passed = $true
+    }
+    finally {
+        if ($passed) {
+            Stop-Todo2026 -Process $process
+        }
+        elseif (-not $process.HasExited) {
+            # A failed step may leave a dirty page that would hold the window open: end the process and keep the first error.
+            $process.Kill()
+            [void]$process.WaitForExit(5000)
+        }
     }
 }
 
