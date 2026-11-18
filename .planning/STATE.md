@@ -100,9 +100,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-17
-Stopped at: Phase 03 EXECUTION IN PROGRESS (/gsd-execute-phase 3, parallel worktree executors, 6 waves: W1 03-01+03-02, W2 03-03+03-04, W3 03-05+03-06, W4 03-07, W5 03-08, W6 03-09 = checkpoint plan, autonomous: false). Plans committed in 60a1147.
-Resume file: none. To resume after a crash: run /gsd-resume-work then /gsd-execute-phase 3 (it skips plans that have a SUMMARY; check git worktree list and .claude/worktrees for leftover executor worktrees first; a plan with commits but no SUMMARY needs the safe-resume close-out).
+Last session: 2026-11-18
+Stopped at: Session resumed. Phase 03 waves 1-5 done (03-01..03-08 have SUMMARY). Wave 6 = 03-09 is open: Tasks 1-2 done as UNCOMMITTED changes (scripts/smoke-phase1.ps1, draft 03-09-SUMMARY.md) because the default-branch commit guard blocked them; Task 3 is the USER's checkpoint (verify, publish, smoke -Scenario All). Open app finding F1: a real mouse click on a Deadline calendar day does not commit it. Next: decide commit route (allow_default_branch_commits or a branch), commit, then the USER checkpoint.
+Resume file: none. To resume after a crash: run /gsd-resume-work; 03-09 has no HANDOFF or continue-here file, so resume from its draft SUMMARY and the uncommitted smoke script.
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
