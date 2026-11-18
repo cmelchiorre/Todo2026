@@ -37,7 +37,19 @@ public partial class DateSelectorView : UserControl
 
         // Enter and Space report the day the keyboard is on. Arrow keys are left to the Calendar: they only move.
         PickerCalendar.PreviewKeyDown += OnCalendarPreviewKeyDown;
+
+        // A real mouse click reports the day too. The Calendar captures the mouse on press, so the day button does not get
+        // its own mouse-up and its Click is not raised: the click is detected here, on the Calendar, from press and release.
+        PickerCalendar.PreviewMouseLeftButtonDown += OnCalendarMouseDown;
+        PickerCalendar.PreviewMouseLeftButtonUp += OnCalendarMouseUp;
     }
+
+    // The day button under the press, until the release decides whether it was a click on that same day (F1, Phase 3 smoke).
+    private CalendarDayButton? _pressedDay;
+
+    // True from the moment a day is reported until the host has received it: a click that raises both the mouse path and the
+    // Click event reports the day once.
+    private bool _commitPending;
 
     // The date the selector shows as the selection each time it opens (D-02: the ITEM PAGE binds the DRAFT Deadline).
     public DateTime? SelectedDate
@@ -105,6 +117,44 @@ public partial class DateSelectorView : UserControl
         }
     }
 
+    private void OnCalendarMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _pressedDay = DayButtonAt(e.OriginalSource as DependencyObject);
+    }
+
+    // A click is a press and a release on the same day button. The release is located by its position, not by its source,
+    // because the captured Calendar is the source of a release made over another day.
+    private void OnCalendarMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        var pressed = _pressedDay;
+        _pressedDay = null;
+        var released = DayButtonAt(VisualTreeHelper.HitTest(PickerCalendar, e.GetPosition(PickerCalendar))?.VisualHit);
+        ReportMouseClick(pressed, released);
+    }
+
+    // The decision of a click, separated from the pointer so that it is testable: the same day button pressed and released
+    // is a pick of that day; anything else (press and release on different days, or a release outside the grid) picks nothing.
+    public void ReportMouseClick(CalendarDayButton? pressed, CalendarDayButton? released)
+    {
+        if (pressed is null || !ReferenceEquals(pressed, released) || pressed.DataContext is not DateTime date)
+        {
+            return;
+        }
+
+        Commit(date);
+    }
+
+    // The day button that the element is, or is inside of; null outside the calendar's day grid.
+    private static CalendarDayButton? DayButtonAt(DependencyObject? element)
+    {
+        while (element is not null and not CalendarDayButton)
+        {
+            element = element is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : null;
+        }
+
+        return element as CalendarDayButton;
+    }
+
     private void OnClick(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is CalendarDayButton { DataContext: DateTime date })
@@ -136,6 +186,12 @@ public partial class DateSelectorView : UserControl
     // (research Pitfall 4): closing a popup in the middle of its own click can leave the mouse captured by the Calendar.
     private void Commit(DateTime date)
     {
+        if (_commitPending)
+        {
+            return;
+        }
+
+        _commitPending = true;
         if (Mouse.Captured is DependencyObject captured && (ReferenceEquals(captured, PickerCalendar) || PickerCalendar.IsAncestorOf(captured)))
         {
             Mouse.Capture(null);
@@ -144,9 +200,16 @@ public partial class DateSelectorView : UserControl
         var parameter = DateOnly.FromDateTime(date);
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
-            if (PickCommand is { } command && command.CanExecute(parameter))
+            try
             {
-                command.Execute(parameter);
+                if (PickCommand is { } command && command.CanExecute(parameter))
+                {
+                    command.Execute(parameter);
+                }
+            }
+            finally
+            {
+                _commitPending = false;
             }
         });
     }

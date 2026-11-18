@@ -125,6 +125,54 @@ public sealed class DateSelectorViewTests
         });
     }
 
+    // F1 (Phase 3 smoke): a real mouse click on a day is a press and a release on the same day button. The Calendar captures the
+    // mouse on press, so the Click event is not raised for the day; the decision is taken from the press and the release.
+    [TestMethod, TestCategory("Wpf")]
+    public void MouseClickOnADay_PicksIt_ButAPressAndReleaseOnDifferentDaysPicksNothing()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector(new DateTime(2026, 11, 20));
+            Open(rig);
+            var calendar = WpfTestHost.Find<Calendar>(rig.Window, "DateSelector.Calendar");
+            var day = (CalendarDayButton)DayButton(calendar, new DateTime(2026, 11, 24));
+            var other = (CalendarDayButton)DayButton(calendar, new DateTime(2026, 11, 25));
+
+            rig.Selector.ReportMouseClick(pressed: other, released: day);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(0, rig.Picks.Count, "a press on one day and a release on another picks nothing");
+            Assert.IsTrue(rig.Popup.IsOpen);
+
+            rig.Selector.ReportMouseClick(pressed: null, released: day);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(0, rig.Picks.Count, "a release without a press picks nothing");
+
+            rig.Selector.ReportMouseClick(pressed: day, released: day);
+            WpfTestHost.DoIdle();
+            CollectionAssert.AreEqual(new[] { new DateOnly(2026, 11, 24) }, rig.Picks, "a press and a release on the same day picks it");
+            Assert.IsFalse(rig.Popup.IsOpen, "the host closed the popup from PickCommand");
+        });
+    }
+
+    // The mouse path and the Click event of the same gesture report the day once.
+    [TestMethod, TestCategory("Wpf")]
+    public void MouseClickThatAlsoRaisesClick_ReportsTheDayOnce()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector(new DateTime(2026, 11, 20));
+            Open(rig);
+            var calendar = WpfTestHost.Find<Calendar>(rig.Window, "DateSelector.Calendar");
+            var day = (CalendarDayButton)DayButton(calendar, new DateTime(2026, 11, 24));
+
+            rig.Selector.ReportMouseClick(pressed: day, released: day);
+            WpfTestHost.RaiseClick(day);
+            WpfTestHost.DoIdle();
+
+            CollectionAssert.AreEqual(new[] { new DateOnly(2026, 11, 24) }, rig.Picks);
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void ClearButton_ShowsOnlyWhenAsked_AndRunsTheClearCommand()
     {
