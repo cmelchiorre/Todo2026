@@ -47,16 +47,16 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### ITEM page (ITEM)
 
-- [ ] **ITEM-01**: User edits the Title; a blank Title is accepted in the draft but disables Save (UC *Edit ITEM Title*)
-- [ ] **ITEM-02**: User edits the single-line Description, which may be empty (UC *Edit ITEM Description*)
+- [x] **ITEM-01**: User edits the Title; a blank Title is accepted in the draft but disables Save (UC *Edit ITEM Title*)
+- [x] **ITEM-02**: User edits the single-line Description, which may be empty (UC *Edit ITEM Description*)
 - [ ] **ITEM-03**: User adds a TAG by typing `#name` in the tag bar, selecting a suggestion or ending with space/Tab/Enter; an unknown name creates the TAG with an unused random color (UC *Add TAG to ITEM*)
 - [ ] **ITEM-04**: User removes a TAG from the ITEM with the "×" on its badge, without deleting it from the global set (UC *Remove TAG from ITEM*)
 - [ ] **ITEM-05**: User reorders an ITEM's TAGs by dragging badges in the tag bar (UC *Order TAGs, Manual Ordering*, added in `system-use-cases.md` v1.51)
 - [ ] **ITEM-06**: User edits Contents as rich text (bold, italic, underline, text color, background color) with embedded links via `Ctrl+K` (UC *Edit ITEM Contents*)
-- [ ] **ITEM-07**: User changes Priority among Highest, High, Medium, Low (UC *Edit ITEM Priority*)
-- [ ] **ITEM-08**: User sets or clears a Deadline with a date selector or the "×" on the control (UC *Set ITEM Deadline*)
-- [ ] **ITEM-09**: User sets, clears or edits a Reminder (date plus optional recurring interval in whole days), independently of the Deadline (UC *Set ITEM Reminder*)
-- [ ] **ITEM-10**: User refreshes an expired recurring Reminder to the first `date + k × interval` strictly after today (UC *Set ITEM Reminder* 2c)
+- [x] **ITEM-07**: User changes Priority among Highest, High, Medium, Low (UC *Edit ITEM Priority*)
+- [x] **ITEM-08**: User sets or clears a Deadline with a date selector or the "×" on the control (UC *Set ITEM Deadline*)
+- [x] **ITEM-09**: User sets, clears or edits a Reminder (date plus optional recurring interval in whole days), independently of the Deadline (UC *Set ITEM Reminder*)
+- [x] **ITEM-10**: User refreshes an expired recurring Reminder to the first `date + k × interval` strictly after today (UC *Set ITEM Reminder* 2c)
 - [ ] **ITEM-11**: User adds a LINK manually with required Caption and Target; duplicates are allowed (UC *Add LINK to ITEM (Manual)*)
 - [ ] **ITEM-12**: User adds a LINK by dropping one file, folder, URL or Outlook email on the Links control; multiple or unsupported drops are rejected with a message (UC *Add LINK to ITEM (Drag and Drop)*)
 - [ ] **ITEM-13**: A dropped Outlook email is saved as an `.eml` copy under `Files\<YYYY>\<MM>\` with a path relative to the Data Path; cancelling the dialog leaves no copy (UC *Add LINK to ITEM (Drag and Drop)*)
@@ -67,8 +67,8 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [ ] **ITEM-18**: User opens a LINK or embedded link with one click: URL in the default browser, folder in Explorer, file in its associated app; failures show an error (UC *Open LINK*)
 - [ ] **ITEM-19**: User saves the draft with `Ctrl+S`; it writes all fields, deletes staged files and sets LastModifiedDate; a failed save keeps the draft (UC *Save ITEM*)
 - [ ] **ITEM-20**: User closes the ITEM PAGE and, with unsaved changes, chooses Save, Discard or Cancel; Discard deletes managed files created since the last save (UC *Close ITEM PAGE*)
-- [ ] **ITEM-21**: User can undo and redo draft edits through the page history; a focused text field uses its native undo (UC *Undo Last Change*; `ui-ux-specs.md` §2.1)
-- [ ] **ITEM-22**: The ITEM PAGE shows a compact top bar (close, Priority, Deadline, Reminder, Undo, Redo, Save) above a single full-width column of Title, Description, Tags, Contents, Links with no field labels (`ui-ux-specs.md` §1.11)
+- [x] **ITEM-21**: User can undo and redo draft edits through the page history; a focused text field uses its native undo (UC *Undo Last Change*; `ui-ux-specs.md` §2.1)
+- [x] **ITEM-22**: The ITEM PAGE shows a compact top bar (close, Priority, Deadline, Reminder, Undo, Redo, Save) above a single full-width column of Title, Description, Tags, Contents, Links with no field labels (`ui-ux-specs.md` §1.11)
 - [ ] **ITEM-23**: Up and Down move focus between Title, Description, Tags and Contents as specified (`ui-ux-specs.md` §2.4 rules)
 
 ### Archive (ARCH)
@@ -168,16 +168,16 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | BKLG-15 | Phase 4 | Pending |
 | BKLG-16 | Phase 2 | Complete |
 | BKLG-17 | Phase 2 | Complete |
-| ITEM-01 | Phase 3 | Pending |
-| ITEM-02 | Phase 3 | Pending |
+| ITEM-01 | Phase 3 | Complete |
+| ITEM-02 | Phase 3 | Complete |
 | ITEM-03 | Phase 4 | Pending |
 | ITEM-04 | Phase 4 | Pending |
 | ITEM-05 | Phase 4 | Pending |
 | ITEM-06 | Phase 4 | Pending |
-| ITEM-07 | Phase 3 | Pending |
-| ITEM-08 | Phase 3 | Pending |
-| ITEM-09 | Phase 3 | Pending |
-| ITEM-10 | Phase 3 | Pending |
+| ITEM-07 | Phase 3 | Complete |
+| ITEM-08 | Phase 3 | Complete |
+| ITEM-09 | Phase 3 | Complete |
+| ITEM-10 | Phase 3 | Complete |
 | ITEM-11 | Phase 5 | Pending |
 | ITEM-12 | Phase 5 | Pending |
 | ITEM-13 | Phase 5 | Pending |
@@ -188,8 +188,8 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | ITEM-18 | Phase 5 | Pending |
 | ITEM-19 | Phase 3 | Pending |
 | ITEM-20 | Phase 3 | Pending |
-| ITEM-21 | Phase 3 | Pending |
-| ITEM-22 | Phase 3 | Pending |
+| ITEM-21 | Phase 3 | Complete |
+| ITEM-22 | Phase 3 | Complete |
 | ITEM-23 | Phase 4 | Pending |
 | ARCH-01 | Phase 6 | Pending |
 | ARCH-02 | Phase 6 | Pending |
