@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Walking Skeleton** - Self-contained app that starts, resolves its Data Path, opens LiteDB and shows the styled DASHBOARD with navigation, including first-run and failure paths (completed 2026-11-11)
 - [x] **Phase 2: Backlog Core** - Create, show, toggle, archive/delete and order ITEMs on the BACKLOG, with session-level undo/redo (completed 2026-11-15)
-- [ ] **Phase 3: ITEM Page Core** - Edit Title, Description, Priority, Deadline and Reminder in an unsaved draft with Save, Close and page-level undo/redo
+- [x] **Phase 3: ITEM Page Core** - Edit Title, Description, Priority, Deadline and Reminder in an unsaved draft with Save, Close and page-level undo/redo
 - [ ] **Phase 4: Rich Contents, TAGs & Filter** - Rich-text Contents with embedded links, colored TAGs (ITEM PAGE and SETTINGS PAGE) and the fuzzy text/#tag BACKLOG filter
 - [ ] **Phase 5: LINKs & Windows Integration** - Manual and drag-and-drop LINKs (Explorer, Outlook), managed `.eml`/`.docx` files and one-click opening of every target
 - [ ] **Phase 6: Archive & Settings Completion** - ARCHIVE PAGE (view, reopen, filter, export JSON/DOCX), Change Data Path, and final Action Registry/keyboard conformance
@@ -185,7 +185,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
 | 2. Backlog Core | 15/15 | Complete    | 2026-11-15 |
-| 3. ITEM Page Core | 9/9 | Human verification needed | - |
+| 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
 | 4. Rich Contents, TAGs & Filter | 0/14 | Planned | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
 | 6. Archive & Settings Completion | 0/TBD | Not started | - |

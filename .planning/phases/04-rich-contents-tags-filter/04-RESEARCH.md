@@ -413,14 +413,16 @@ static readonly Regex TagToken = new(@"(?<!\S)#(\S+)", RegexOptions.CultureInvar
 
 Spec write-back candidates (diffs to present to the USER, nothing edited): **SW-1** arch §1.4 wording (SC-1); **SW-2** entity-model/ui-ux note that TAG colors for random assignment are pastel/deep tones and the palette is the color selection control (SC-6/7); **SW-3** `system-use-cases.md` Undo Last Change verbs and `ui-ux-specs.md` §2.1 page-history step names for tags and contents (SC-11, A8).
 
-## Open Questions (for the USER or discuss-phase)
+## Open Questions (RESOLVED)
 
-1. **D-OPEN-1 (SW-1):** accept the XML walk of the stored XAML instead of a FlowDocument walk? Recommendation: yes (measured).
-2. **D-OPEN-2:** TAG color selection control. Recommendation: a grid of ~16 palette swatches (pastel and deep, outside the weak-contrast band) plus an optional `#RRGGBB` field; when editing a TAG whose current color is not in the palette, show it as an extra selected swatch. Random assignment draws an unused palette color first, then a random pastel HSL until the hex is unused.
-3. **D-OPEN-3:** text-color/background palette for the editor (same C# palette mechanism, plus a "default" entry that removes the property).
-4. **D-OPEN-4:** paste policy for Contents: plain text only (recommended) versus keeping external formatting.
-5. **D-OPEN-5:** page-history step names for tags/contents (A8) and the Phase 5 click-versus-Ctrl+Click decision for embedded links (SC-3).
-6. **D-OPEN-6:** Undo of `Delete TAG` after an implicit creation of the same name: fail gracefully (recommended) or empty the session history.
+All six were decided by the orchestrator on 2026-11-18 (the USER delegated minor decisions; spec changes remain proposals awaiting the USER's confirmation).
+
+1. **D-OPEN-1 (SW-1):** accept the XML walk of the stored XAML instead of a FlowDocument walk? RESOLVED: yes (measured); spec refinement stays a proposal.
+2. **D-OPEN-2:** TAG color selection control. RESOLVED: swatch palette (C# data) plus a `#RRGGBB` field. Research recommendation: a grid of ~16 palette swatches (pastel and deep, outside the weak-contrast band) plus an optional `#RRGGBB` field; when editing a TAG whose current color is not in the palette, show it as an extra selected swatch. Random assignment draws an unused palette color first, then a random pastel HSL until the hex is unused.
+3. **D-OPEN-3:** text-color/background palette for the editor (same C# palette mechanism, plus a "default" entry that removes the property). RESOLVED: fixed palette as C# data.
+4. **D-OPEN-4:** paste policy for Contents: plain text only (recommended) versus keeping external formatting. RESOLVED: plain text only.
+5. **D-OPEN-5:** page-history step names for tags/contents (A8) and the Phase 5 click-versus-Ctrl+Click decision for embedded links (SC-3). RESOLVED: use the research step names; link opening belongs to Phase 5.
+6. **D-OPEN-6:** Undo of `Delete TAG` after an implicit creation of the same name: fail gracefully (recommended) or empty the session history. RESOLVED: fail gracefully.
 7. **Plan size:** STATE.md says to split the phase if planning shows it is too large. The seams are clean (Core pieces / SETTINGS slice / BACKLOG filter / ITEM PAGE tag bar / Contents editor); see the suggested decomposition below. Recommendation: keep one phase, spike the editor first.
 
 ## Suggested Plan Decomposition (for the planner)

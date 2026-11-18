@@ -1,12 +1,12 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 03
-current_phase_name: ITEM Page Core
-status: executing
-stopped_at: Phase 02 complete, ready to plan Phase 3
+current_phase: 04
+current_phase_name: Rich Contents, TAGs & Filter
+status: planned
+stopped_at: Phase 03 complete (verified, spec batch recorded); Phase 04 planned (14 plans, 9 waves), ready to execute
 last_updated: "2026-11-17T14:00:20.927Z"
-last_activity: 2026-11-17
-last_activity_desc: Phase 03 execution started
+last_activity: 2026-11-18
+last_activity_desc: Phase 04 planned
 state_head: 60a1147a182b72f1051855803a7f6eb33c70b592
 progress:
   total_phases: 6
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 
 ## Current Position
 
-Phase: 03 (ITEM Page Core) — EXECUTING
-Plan: 9 of 9 complete (03-09 done: smoke ItemEdit, F1 fixed; awaiting phase verification)
-Status: Executing Phase 03
-Last activity: 2026-11-17 — Phase 03 execution started
+Phase: 04 (Rich Contents, TAGs & Filter) - PLANNED
+Plan: 0 of 14 complete (9 waves; wave 1 = 04-01, 04-02, 04-03, 04-04)
+Status: Ready to execute Phase 04
+Last activity: 2026-11-18 - Phase 04 planned
 
 Progress: [██████████] 100% (plans of phase 3)
 
@@ -101,8 +101,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-18
-Stopped at: Plan 03-09 complete on branch gsd/phase-03-item-page-core. F1 (real mouse click on a Deadline day) fixed in DateSelectorView, verify PASSED (653), smoke All PASSED on the published build (one unexplained CreateItem flake on the first run). Next: phase 3 verification and the spec batch confirmation (see 03-09-SUMMARY.md).
-Resume file: none. Plan 03-09 has a final SUMMARY; the branch is not yet merged to main.
+Stopped at: Phase 03 complete and merged to main. Phase 04 researched and planned (14 plans, 9 waves); the plan check is at iteration 2 of 3 (blocker B1 fixed, warnings W1 to W5 triaged). Next: execute Phase 04 (/gsd-execute-phase 4). Spec proposals SW-1..SW-3 and P4-xx await the USER confirmation.
+Resume file: none. Plans are in .planning/phases/04-rich-contents-tags-filter/ (04-VALIDATION.md and 04-RESEARCH.md alongside).
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
