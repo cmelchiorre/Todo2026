@@ -171,6 +171,51 @@
     </Style.Triggers>
   </Style>
 
+  <!-- Round TAG color swatch of the TAG dialog (D-OPEN-2): a RadioButton whose Background is the TAG color. The checked one is
+       ringed in the accent on the edge of its disc; a keyboard-focused one gets the accent ring around it, like the other
+       buttons. Sized like the small circular icon buttons (28 DIPs, the accepted ITEM PAGE exception). -->
+  <Style x:Key="Style.Swatch" TargetType="RadioButton">
+    <Setter Property="Width" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <!-- The template's own FocusRing is the only focus indicator. -->
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid x:Name="Root">
+            <Ellipse x:Name="Disc"
+                     Fill="{TemplateBinding Background}"
+                     Stroke="{StaticResource Brush.Separator}"
+                     StrokeThickness="{StaticResource Stroke.Icon}" />
+            <Ellipse x:Name="CheckedRing"
+                     Stroke="{StaticResource Brush.Accent}"
+                     StrokeThickness="{StaticResource Stroke.Focus}"
+                     Visibility="Hidden" />
+            <Ellipse x:Name="FocusRing"
+                     Stroke="{StaticResource Brush.Accent}"
+                     StrokeThickness="{StaticResource Stroke.Icon}"
+                     RenderTransformOrigin="0.5,0.5"
+                     Visibility="Hidden">
+              <Ellipse.RenderTransform>
+                <ScaleTransform ScaleX="1.3" ScaleY="1.3" />
+              </Ellipse.RenderTransform>
+            </Ellipse>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="CheckedRing" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Neutral action (§2.3): non-saturated, never the accent. Used for the irreversible Delete choice (D-10, P2-13). -->
   <Style x:Key="Style.Button.Neutral" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.Separator}" />

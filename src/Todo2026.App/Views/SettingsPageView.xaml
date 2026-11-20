@@ -2,10 +2,16 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Todo2026.App.Views"
+             x:Name="Root"
              AutomationProperties.AutomationId="Page.Settings">
-  <StackPanel>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
     <!-- Header (D-20): page title left, the shared Undo/Redo control right. -->
-    <Grid Margin="{StaticResource Margin.StackItem}">
+    <Grid Grid.Row="0" Margin="{StaticResource Margin.StackItem}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
@@ -17,24 +23,108 @@
       <views:HistoryButtonsView Grid.Column="1" DataContext="{Binding History}" VerticalAlignment="Center" />
     </Grid>
 
-    <TextBox AutomationProperties.AutomationId="Settings.DataPath"
-             AutomationProperties.Name="Data Path"
-             ToolTip="Data Path"
-             Style="{StaticResource Style.Input.ReadOnly}"
-             Text="{Binding DataPath, Mode=OneWay}" />
-
-    <!-- The automation id sits on the heading: a Border has no automation peer, so it would not be visible to UI Automation. -->
-    <Border Style="{StaticResource Style.Banner}"
-            Visibility="{Binding IsDataPathUnavailable, Converter={StaticResource Converter.BoolToVisibility}}">
+    <!-- The page scrolls vertically when the TAG list is taller than the window. -->
+    <ScrollViewer Grid.Row="1"
+                  Focusable="False"
+                  VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBlock AutomationProperties.AutomationId="Settings.DataPathStatus"
-                   Text="The Data Path is unavailable"
-                   Style="{StaticResource Style.Text.Subtitle}" />
-        <TextBlock Text="{Binding UnavailableCause}"
-                   Style="{StaticResource Style.Text.Body}" />
-        <TextBlock Text="{Binding RecoveryHint}"
-                   Style="{StaticResource Style.Text.Secondary}" />
+        <TextBox AutomationProperties.AutomationId="Settings.DataPath"
+                 AutomationProperties.Name="Data Path"
+                 ToolTip="Data Path"
+                 Style="{StaticResource Style.Input.ReadOnly}"
+                 Text="{Binding DataPath, Mode=OneWay}" />
+
+        <!-- The automation id sits on the heading: a Border has no automation peer, so it would not be visible to UI Automation. -->
+        <Border Style="{StaticResource Style.Banner}"
+                Visibility="{Binding IsDataPathUnavailable, Converter={StaticResource Converter.BoolToVisibility}}">
+          <StackPanel>
+            <TextBlock AutomationProperties.AutomationId="Settings.DataPathStatus"
+                       Text="The Data Path is unavailable"
+                       Style="{StaticResource Style.Text.Subtitle}" />
+            <TextBlock Text="{Binding UnavailableCause}"
+                       Style="{StaticResource Style.Text.Body}" />
+            <TextBlock Text="{Binding RecoveryHint}"
+                       Style="{StaticResource Style.Text.Secondary}" />
+          </StackPanel>
+        </Border>
+
+        <!-- The global TAG set (Show SETTINGS PAGE 4, 4a). Not shown while the store is unavailable. -->
+        <StackPanel Visibility="{Binding HasTagList, Converter={StaticResource Converter.BoolToVisibility}}">
+          <!-- Header row: the "TAGs" subtitle left, the primary "New TAG" button right (Settings.CreateNewTag, Ctrl+N). -->
+          <Grid Margin="{StaticResource Margin.StackItem}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="TAGs"
+                       Style="{StaticResource Style.Text.Subtitle}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    AutomationProperties.AutomationId="Settings.NewTag"
+                    AutomationProperties.Name="New TAG"
+                    Content="New TAG"
+                    ToolTip="New TAG (Ctrl+N)"
+                    Style="{StaticResource Style.Button.Primary}"
+                    Command="{Binding NewTagCommand}" />
+          </Grid>
+
+          <StackPanel Visibility="{Binding IsTagListEmpty, Converter={StaticResource Converter.BoolToVisibility}}">
+            <TextBlock AutomationProperties.AutomationId="Settings.TagsEmpty"
+                       Text="No TAGs yet."
+                       Style="{StaticResource Style.Text.Subtitle}" />
+            <TextBlock Text="TAGs you create here or on an ITEM appear here."
+                       Style="{StaticResource Style.Text.Secondary}" />
+          </StackPanel>
+
+          <!-- An ItemsControl is a container: only the controls on the badges are Tab stops, never the list itself. -->
+          <ItemsControl AutomationProperties.AutomationId="Settings.Tags"
+                        Focusable="False"
+                        ItemsSource="{Binding Tags}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Style.TagBadge}">
+                  <StackPanel Orientation="Horizontal">
+                    <!-- No text style here: the badge sets the foreground (UI-05) and the name inherits it. -->
+                    <TextBlock AutomationProperties.AutomationId="Settings.TagName"
+                               AutomationProperties.Name="{Binding Name}"
+                               AutomationProperties.ItemStatus="{Binding Color}"
+                               Text="{Binding Name}"
+                               FontSize="{StaticResource FontSize.Body}"
+                               VerticalAlignment="Center" />
+                    <!-- Circular icon buttons on the badge (SC-13, the exception already accepted on the ITEM PAGE top bar). -->
+                    <Button AutomationProperties.AutomationId="Settings.EditTag"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Edit TAG \'{0}\''}"
+                            ToolTip="Edit TAG"
+                            Margin="{StaticResource Margin.IconGap}"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource Style.IconButton.CircularSmall}"
+                            Command="{Binding DataContext.EditTagCommand, ElementName=Root}"
+                            CommandParameter="{Binding}">
+                      <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
+                    </Button>
+                    <Button AutomationProperties.AutomationId="Settings.DeleteTag"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Delete TAG \'{0}\''}"
+                            ToolTip="Delete TAG"
+                            Margin="{StaticResource Margin.IconGap}"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource Style.IconButton.CircularSmall}"
+                            Command="{Binding DataContext.DeleteTagCommand, ElementName=Root}"
+                            CommandParameter="{Binding}">
+                      <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
-    </Border>
-  </StackPanel>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

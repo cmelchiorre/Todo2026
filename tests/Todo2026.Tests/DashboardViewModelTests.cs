@@ -565,7 +565,10 @@ public sealed class DashboardViewModelTests
                         Status = StoreStatus.Ready,
                         Notices = [],
                     },
-                    fixture.SessionHistory)),
+                    fixture.SessionHistory,
+                    fixture.Dialogs,
+                    fixture.Notifications,
+                    fixture.TagService)),
             ];
             Dashboard = new DashboardViewModel(
                 Entries,
@@ -582,6 +585,63 @@ public sealed class DashboardViewModelTests
         public List<NavigationEntry> Entries { get; }
 
         public DashboardViewModel Dashboard { get; }
+    }
+
+    // Settings.CreateNewTag and Backlog.CreateItem share Ctrl+N on different pages: the one window command routes to the page.
+    [TestMethod, TestCategory("Unit")]
+    public void CreateItemShortcut_RoutesToTheActivePage_AndNeverBehindADialog()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var rig = new PageRig(fixture);
+        var createItem = rig.Dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id];
+
+        createItem.Execute(null);
+        Assert.IsInstanceOfType<CaptureItemDialogViewModel>(fixture.Dialogs.Current, "BACKLOG PAGE: the capture dialog");
+        Assert.IsFalse(createItem.CanExecute(null));
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+
+        rig.Dashboard.Activate(rig.Entries[1]);
+        Assert.IsFalse(createItem.CanExecute(null), "ARCHIVE PAGE: Ctrl+N does nothing");
+
+        rig.Dashboard.Activate(rig.Entries[2]);
+        Assert.IsTrue(createItem.CanExecute(null), "SETTINGS PAGE: the TAG dialog is available");
+        createItem.Execute(null);
+        Assert.IsInstanceOfType<TagEditorDialogViewModel>(fixture.Dialogs.Current, "SETTINGS PAGE: the TAG dialog");
+        Assert.IsFalse(createItem.CanExecute(null));
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+        Assert.IsTrue(createItem.CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CreateItemShortcut_OnTheSettingsPage_DoesNothingWithoutAStore()
+    {
+        var notifications = new NotificationCenter();
+        var dialogs = new DialogHost();
+        var history = new SessionHistoryCommands(new ChangeHistory(), dialogs, notifications);
+        var settings = new SettingsPageViewModel(
+            new StartupResult
+            {
+                SettingsFilePath = "settings.json",
+                StoredDataPath = "gone",
+                DataPath = "gone",
+                IsFirstRun = false,
+                Status = StoreStatus.Unavailable,
+                Notices = [],
+            },
+            history,
+            dialogs,
+            notifications);
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true, () => settings),
+        };
+        var dashboard = new DashboardViewModel(entries, ActionRegistry.DashboardShowSetting.Id, notifications, dialogs, new PageNavigator(), null, history);
+
+        var createItem = dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id];
+
+        Assert.IsFalse(createItem.CanExecute(null));
+        createItem.Execute(null);
+        Assert.IsFalse(dialogs.IsOpen);
     }
 
     [TestMethod, TestCategory("Unit")]

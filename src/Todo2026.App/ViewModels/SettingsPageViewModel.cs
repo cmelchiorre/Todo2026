@@ -1,26 +1,286 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.History;
 using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
-// Shows the Data Path read-only, and why it cannot be used when it is unavailable.
+// Shows the Data Path read-only (and why it cannot be used when it is unavailable) and the global TAG set below it.
 // Change Data Path itself arrives in a later version.
-public sealed class SettingsPageViewModel(StartupResult startup, SessionHistoryCommands history) : ObservableObject
+//
+// Disposable because it subscribes to the singleton session history: the DASHBOARD disposes a replaced page, which
+// unsubscribes it so a page nobody sees no longer reacts to Undo or Redo.
+public sealed partial class SettingsPageViewModel : ObservableObject, IDisposable
 {
+    private const int StepNameLimit = 40;
+
+    private readonly StartupResult _startup;
+    private readonly DialogHost _dialogs;
+    private readonly NotificationCenter _notifications;
+    private readonly TagService? _tags;
+
+    // The TagService is null when the store is unavailable (it is registered only when the store is ready); the TAG
+    // section is then not shown.
+    public SettingsPageViewModel(
+        StartupResult startup,
+        SessionHistoryCommands history,
+        DialogHost dialogs,
+        NotificationCenter notifications,
+        TagService? tags = null)
+    {
+        _startup = startup;
+        _dialogs = dialogs;
+        _notifications = notifications;
+        _tags = tags;
+        History = history;
+
+        Tags.CollectionChanged += OnTagsChanged;
+        TryRefresh(dataChanged: true);
+
+        // Subscribe after the first read, so a page that never came to be leaves no handler on the singleton history.
+        History.Applied += OnHistoryApplied;
+        _dialogs.PropertyChanged += OnDialogsChanged;
+    }
+
     // The shared Undo/Redo pair of the page header.
-    public SessionHistoryCommands History { get; } = history;
+    public SessionHistoryCommands History { get; }
 
-    public string DataPath => startup.DataPath;
+    public string DataPath => _startup.DataPath;
 
-    public bool IsDataPathAvailable => startup.Status == StoreStatus.Ready;
+    public bool IsDataPathAvailable => _startup.Status == StoreStatus.Ready;
 
     public bool IsDataPathUnavailable => !IsDataPathAvailable;
 
-    public string? UnavailableCause => startup.UnavailableCause;
+    public string? UnavailableCause => _startup.UnavailableCause;
 
-    public string SettingsFilePath => startup.SettingsFilePath;
+    public string SettingsFilePath => _startup.SettingsFilePath;
 
     public string RecoveryHint =>
         $"Reconnect the drive or restore the folder, or set dataPath in {SettingsFilePath} to another folder, then restart Todo2026.";
+
+    // False while the store is unavailable: the TAG section is not shown (Show SETTINGS PAGE 4).
+    public bool HasTagList => _tags is not null;
+
+    // The TAGs of the global set, alphabetical ignoring case (Show SETTINGS PAGE 4).
+    public ObservableCollection<SettingsTagItem> Tags { get; } = [];
+
+    // True with no TAG: the section shows the empty-state message (Show SETTINGS PAGE 4a).
+    public bool IsTagListEmpty => Tags.Count == 0;
+
+    public bool HasTags => Tags.Count > 0;
+
+    public void Dispose()
+    {
+        History.Applied -= OnHistoryApplied;
+        _dialogs.PropertyChanged -= OnDialogsChanged;
+    }
+
+    // Create new TAG (SETT-05): the dialog is awaited before any service call, so no transaction spans the await and the
+    // store is untouched while the dialog is open. Cancel and every dismissal change nothing. A name that exists only
+    // recolors that TAG (the service decides). A failure shows one calm notice and leaves the list as the store holds it.
+    [RelayCommand(CanExecute = nameof(CanOpenTagDialog))]
+    private async Task NewTagAsync()
+    {
+        if (_tags is null)
+        {
+            return;
+        }
+
+        TagEditorDialogViewModel dialog;
+        try
+        {
+            var usedColors = _tags.GetAllSorted().Select(tag => tag.Color).ToList();
+            dialog = new TagEditorDialogViewModel(
+                TagEditorMode.Create,
+                "",
+                TagColors.PickUnused(usedColors, Random.Shared),
+                TagColors.Palette,
+                name => OtherTagName(name, exceptId: null));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowRefreshFailed(ex);
+            return;
+        }
+
+        if (await _dialogs.ShowAsync(dialog) is not { } result)
+        {
+            return;
+        }
+
+        try
+        {
+            _tags.CreateOrRecolor(result.Name, result.Color);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The TAG could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        TryRefresh(dataChanged: true);
+    }
+
+    // Edit TAG (SETT-06): the same dialog, prefilled. A rename reaches every OPEN or SCHEDULED ITEM that carries the TAG
+    // (the service does that in one transaction).
+    [RelayCommand(CanExecute = nameof(CanOpenTagDialog))]
+    private async Task EditTagAsync(SettingsTagItem? tag)
+    {
+        if (_tags is null || tag is null)
+        {
+            return;
+        }
+
+        var dialog = new TagEditorDialogViewModel(
+            TagEditorMode.Edit,
+            tag.Name,
+            tag.Color,
+            TagColors.Palette,
+            name => OtherTagName(name, tag.Id));
+        if (await _dialogs.ShowAsync(dialog) is not { } result)
+        {
+            return;
+        }
+
+        try
+        {
+            _tags.Edit(tag.Id, result.Name, result.Color);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The TAG could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        TryRefresh(dataChanged: true);
+    }
+
+    // Delete TAG (SETT-07): at once when no OPEN or SCHEDULED ITEM carries it; otherwise the shared confirmation dialog (the
+    // one of Undo and Redo, ui-ux-specs 2.1) names how many ITEMs lose it and the TAG goes only on Delete. The dialog is
+    // awaited before the service runs, and Cancel changes nothing. The deletion is one undoable step.
+    [RelayCommand(CanExecute = nameof(CanOpenTagDialog))]
+    private async Task DeleteTagAsync(SettingsTagItem? tag)
+    {
+        if (_tags is null || tag is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var carriers = _tags.CountActiveCarriers(tag.Id);
+            if (carriers > 0)
+            {
+                var noun = carriers == 1 ? "ITEM" : "ITEMs";
+                var question = new ConfirmationDialogViewModel(
+                    "Delete TAG?",
+                    $"The TAG '{Shorten(tag.Name)}' will be removed from {carriers} {noun} on the BACKLOG. Undo can bring it back until your next change.",
+                    "Delete");
+                if (!await _dialogs.ShowAsync(question))
+                {
+                    return;
+                }
+            }
+
+            _tags.Delete(tag.Id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The TAG could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        TryRefresh(dataChanged: true);
+    }
+
+    // A long name is cut to 39 characters plus an ellipsis in a sentence, as in the step names of the history (P2-07).
+    private static string Shorten(string name) => name.Length > StepNameLimit ? name[..(StepNameLimit - 1)] + "…" : name;
+
+    // The dialogs open only where there is a TAG set to change, and never behind another dialog.
+    private bool CanOpenTagDialog() => HasTagList && !_dialogs.IsOpen;
+
+    // The stored name of another TAG that matches the typed name, ignoring case, or null. The dialog calls this on every
+    // keystroke for display only; a failed read simply means "no other TAG", and the service checks again before it writes.
+    private string? OtherTagName(string name, Guid? exceptId)
+    {
+        try
+        {
+            return _tags?.Find(name) is { } found && found.Id != exceptId ? found.Name : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(DialogHost.IsOpen))
+        {
+            NewTagCommand.NotifyCanExecuteChanged();
+            EditTagCommand.NotifyCanExecuteChanged();
+            DeleteTagCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    // Reads the TAG set and rebuilds the list. Reads only; nothing is written.
+    public void Refresh()
+    {
+        if (_tags is null)
+        {
+            return;
+        }
+
+        var target = _tags.GetAllSorted().Select(tag => new SettingsTagItem(tag.Id, tag.Name, tag.Color)).ToList();
+        if (target.SequenceEqual(Tags))
+        {
+            return;
+        }
+
+        Tags.Clear();
+        foreach (var item in target)
+        {
+            Tags.Add(item);
+        }
+    }
+
+    // After every Undo or Redo the list is re-read from the committed data, so the page shows the restored state.
+    private void OnHistoryApplied(object? sender, HistoryAppliedEventArgs args) => TryRefresh(dataChanged: true);
+
+    // The refresh that follows a write or a restore. A read failure never leaves the page: it would reach the global handler
+    // and show a raw message. The notice is shown only when the data did change; after an unchanged store the list on screen
+    // still matches the data, so a second notice would only add noise.
+    private bool TryRefresh(bool dataChanged)
+    {
+        try
+        {
+            Refresh();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (dataChanged)
+            {
+                _notifications.ShowRefreshFailed(ex);
+            }
+
+            return false;
+        }
+    }
+
+    private void OnTagsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(IsTagListEmpty));
+        OnPropertyChanged(nameof(HasTags));
+    }
 }
