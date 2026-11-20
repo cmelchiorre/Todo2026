@@ -1,0 +1,192 @@
+using System.Xml;
+
+namespace Todo2026.Core.Contents;
+
+// The whitelist of the stored Contents (STORE-04, T-4-01, T-4-02). The Contents of an ITEM are the XAML of a FlowDocument
+// in a string of the database, and that file can be replaced by the USER or by another program. XamlReader instantiates
+// any CLR type a document names (a spike created a Button from stored XAML), so every stored string must pass this check
+// BEFORE it is parsed. The check is an XML walk: no WPF, no STA thread, no instantiation.
+//
+// Allowed: a FlowDocument root in the WPF presentation namespace holding only the text elements below, with plain
+// attributes. Refused: any other element, property elements (a dot in the name), markup extensions, XAML-language
+// attributes and elements, event attributes, namespaces that name CLR types, processing instructions and DTDs.
+public static class ContentsXaml
+{
+    private const string PresentationNamespace = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private const string XamlLanguageNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
+    private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
+
+    // A document nested deeper than this is refused: XamlReader recurses, and no editor command nests this far.
+    private const int MaxDepth = 64;
+
+    private static readonly HashSet<string> AllowedElements = new(StringComparer.Ordinal)
+    {
+        "FlowDocument", "Section", "Paragraph", "Run", "Span", "Bold", "Italic", "Underline",
+        "Hyperlink", "LineBreak", "List", "ListItem",
+    };
+
+    // Attributes that wire a handler. XamlReader cannot bind one without code-behind, but none belongs in stored text.
+    private static readonly HashSet<string> EventAttributes = new(StringComparer.Ordinal)
+    {
+        "Click", "RequestNavigate", "Loaded", "Unloaded", "Initialized", "MouseDown", "MouseUp", "MouseEnter",
+        "MouseLeave", "KeyDown", "KeyUp", "GotFocus", "LostFocus",
+    };
+
+    // Throws FormatException with the reason when the stored XAML is not allowed.
+    public static void EnsureAllowed(string xaml)
+    {
+        if (!TryValidate(xaml, out var reason))
+        {
+            throw new FormatException(reason);
+        }
+    }
+
+    public static bool TryValidate(string xaml, out string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(xaml))
+        {
+            reason = "The Contents are empty.";
+            return false;
+        }
+
+        // T-4-02: DTDs are prohibited (no entity expansion) and nothing is ever fetched.
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            IgnoreComments = true,
+        };
+
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(xaml), settings);
+            var sawRoot = false;
+            while (reader.Read())
+            {
+                switch (reader.NodeType)
+                {
+                    case XmlNodeType.Element:
+                        if (!CheckElement(reader, sawRoot, out reason))
+                        {
+                            return false;
+                        }
+
+                        sawRoot = true;
+                        break;
+                    case XmlNodeType.ProcessingInstruction:
+                        reason = "A processing instruction is not allowed.";
+                        return false;
+                }
+            }
+
+            reason = sawRoot ? null : "The Contents hold no element.";
+            return sawRoot;
+        }
+        catch (XmlException ex)
+        {
+            reason = "The Contents are not well-formed XML: " + ex.Message;
+            return false;
+        }
+    }
+
+    private static bool CheckElement(XmlReader reader, bool sawRoot, out string? reason)
+    {
+        var name = reader.LocalName;
+        if (!sawRoot && name != "FlowDocument")
+        {
+            reason = $"The root element must be a FlowDocument, not '{name}'.";
+            return false;
+        }
+
+        if (reader.NamespaceURI != PresentationNamespace)
+        {
+            reason = $"The element '{name}' is not in the WPF presentation namespace.";
+            return false;
+        }
+
+        if (name.Contains('.', StringComparison.Ordinal))
+        {
+            reason = $"The property element '{name}' is not allowed.";
+            return false;
+        }
+
+        if (!AllowedElements.Contains(name))
+        {
+            reason = $"The element '{name}' is not allowed.";
+            return false;
+        }
+
+        if (reader.Depth > MaxDepth)
+        {
+            reason = "The Contents are nested too deeply.";
+            return false;
+        }
+
+        return CheckAttributes(reader, out reason);
+    }
+
+    private static bool CheckAttributes(XmlReader reader, out string? reason)
+    {
+        if (!reader.MoveToFirstAttribute())
+        {
+            reason = null;
+            return true;
+        }
+
+        do
+        {
+            if (!CheckAttribute(reader, out reason))
+            {
+                reader.MoveToElement();
+                return false;
+            }
+        }
+        while (reader.MoveToNextAttribute());
+
+        reader.MoveToElement();
+        reason = null;
+        return true;
+    }
+
+    private static bool CheckAttribute(XmlReader reader, out string? reason)
+    {
+        var name = reader.LocalName;
+        var value = reader.Value;
+
+        if (reader.NamespaceURI == XmlnsNamespace)
+        {
+            // Only the two namespaces of XAML itself may be declared; a clr-namespace declaration is how a type gets named.
+            if (value is not (PresentationNamespace or XamlLanguageNamespace))
+            {
+                reason = $"The namespace declaration '{value}' is not allowed.";
+                return false;
+            }
+
+            reason = null;
+            return true;
+        }
+
+        if (reader.NamespaceURI is not ("" or XmlNamespace))
+        {
+            reason = $"The attribute '{reader.Name}' is not allowed (XAML-language or foreign namespace).";
+            return false;
+        }
+
+        if (EventAttributes.Contains(name))
+        {
+            reason = $"The event attribute '{name}' is not allowed.";
+            return false;
+        }
+
+        // A markup extension ("{Binding ...}", "{x:Static ...}") runs code when parsed; "{}" is the escape for a literal brace.
+        if (value.StartsWith('{') && !value.StartsWith("{}", StringComparison.Ordinal))
+        {
+            reason = $"The attribute '{name}' holds a markup extension.";
+            return false;
+        }
+
+        reason = null;
+        return true;
+    }
+}

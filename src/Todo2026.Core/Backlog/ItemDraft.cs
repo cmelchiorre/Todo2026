@@ -9,7 +9,8 @@ public sealed record ReminderDraft(DateOnly Date, int? IntervalDays);
 
 // The editable fields of the ITEM PAGE: what the USER changes before Save ITEM (D-14). The draft is an immutable value,
 // so "has unsaved changes" is simply draft != baseline. Equality is the record's ordinal value equality (no trimming,
-// no Unicode normalization). Phases 4 and 5 add Tags, Contents and Links here, with sequence equality.
+// no Unicode normalization). Contents is part of the draft since Phase 4 (the stored FlowDocument XAML, or "" when empty);
+// Tags and Links are added by later plans, with sequence equality.
 public sealed partial record ItemDraft(
     string Title,
     string Description,
@@ -17,6 +18,11 @@ public sealed partial record ItemDraft(
     DateOnly? Deadline,
     ReminderDraft? Reminder)
 {
+    // The Contents of the ITEM as stored: the XAML of the FlowDocument, or "" for an empty editor (the Contents of a new
+    // ITEM). An init property, not a positional parameter, so every existing construction of a draft keeps compiling;
+    // record value equality includes it.
+    public string Contents { get; init; } = "";
+
     // D-01: the one sentence shown by the ITEM PAGE, the Save tooltip and the unsaved-changes dialog.
     public const string TitleRequiredMessage = "A title is required to save.";
 
@@ -28,13 +34,17 @@ public sealed partial record ItemDraft(
         item.Description,
         item.Priority,
         item.Deadline,
-        item.Reminder is null ? null : new ReminderDraft(item.Reminder.Date, item.Reminder.IntervalDays));
+        item.Reminder is null ? null : new ReminderDraft(item.Reminder.Date, item.Reminder.IntervalDays))
+    {
+        Contents = item.Contents,
+    };
 
-    // Writes exactly the draft fields and nothing else: Status, dates, Contents, Tags and Links stay as they are.
+    // Writes exactly the draft fields and nothing else: Status, dates, Tags and Links stay as they are.
     public void ApplyTo(Item item)
     {
         item.Title = Title;
         item.Description = Description;
+        item.Contents = Contents;
         item.Priority = Priority;
         item.Deadline = Deadline;
         item.Reminder = Reminder is null ? null : new Reminder { Date = Reminder.Date, IntervalDays = Reminder.IntervalDays };

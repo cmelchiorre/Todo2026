@@ -46,8 +46,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     [ObservableProperty]
     public partial ItemDraft Draft { get; private set; }
 
-    // True when the draft differs from the persisted values by value (typing the persisted text back is no change).
-    public bool HasChanges => Draft != _baseline;
+    // True when the draft differs from the persisted values by value (typing the persisted text back is no change), or the
+    // Contents editor holds typing that is not in the draft yet (it is synced before any decision that matters).
+    public bool HasChanges => Draft != _baseline || ContentsDirty;
 
     public string Title
     {
@@ -93,6 +94,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     // notice is shown and the draft stays exactly as the USER typed it.
     public bool TrySave()
     {
+        // The Contents typed so far enter the draft first, so Ctrl+S with the caret still in the editor saves what was typed.
+        SyncContents();
+
         // The text being typed is committed first, so a failed Save keeps it as a step and a successful one empties it with the rest.
         FlushTextEdit();
 
