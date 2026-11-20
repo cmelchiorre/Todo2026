@@ -83,6 +83,8 @@
   <!-- A card Description shows two lines of FontSize.Body at this line height (D-04). -->
   <sys:Double x:Key="Size.DescriptionLineHeight">20</sys:Double>
   <sys:Double x:Key="Size.DescriptionMaxHeight">40</sys:Double>
+  <!-- The Contents editor of the ITEM PAGE is at least this tall (a multiple of 8), so an empty one still invites typing. -->
+  <sys:Double x:Key="Size.ContentsMinHeight">160</sys:Double>
   <sys:Double x:Key="Stroke.Icon">1.5</sys:Double>
   <sys:Double x:Key="Stroke.Focus">2</sys:Double>
   <sys:Double x:Key="Opacity.Muted">0.5</sys:Double>

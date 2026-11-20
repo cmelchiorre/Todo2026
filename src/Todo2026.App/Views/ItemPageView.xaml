@@ -211,6 +211,9 @@
                MaxLines="1"
                Style="{StaticResource Style.Input.Text}"
                Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+
+      <!-- Contents (ITEM-06): the rich-text editor under the Description, same width as the fields above. -->
+      <views:ContentsEditorView />
     </StackPanel>
   </Grid>
 </UserControl>

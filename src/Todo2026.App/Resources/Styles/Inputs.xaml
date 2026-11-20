@@ -49,4 +49,44 @@
       </Setter.Value>
     </Setter>
   </Style>
+
+  <!-- The Contents editor (ITEM-06): the surface, radius, padding and reserved accent focus border of Style.Input.Text. The font,
+       size and color are set here so the FlowDocument, which stores none of them (XamlWriter writes local values only), inherits
+       them: saved text is Inter at body size in the primary text color, never the default serif or black. The prompt "Add
+       content…" is drawn by the view, not by the template. -->
+  <Style x:Key="Style.Input.RichText" TargetType="RichTextBox">
+    <Setter Property="Background" Value="{StaticResource Brush.PageBackground}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="FontFamily" Value="{StaticResource FontFamily.Base}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.ContentsMinHeight}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.StackItem}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RichTextBox">
+          <Border x:Name="Root"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{StaticResource Radius.Card}"
+                  BorderThickness="{StaticResource Border.Focus}"
+                  BorderBrush="{x:Static Brushes.Transparent}">
+            <ScrollViewer x:Name="PART_ContentHost"
+                          Padding="{TemplateBinding Padding}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <!-- The default style of a RichTextBox gives its paragraphs no margin; a replaced style must say so itself. -->
+    <Style.Resources>
+      <Style TargetType="Paragraph">
+        <Setter Property="Margin" Value="0" />
+      </Style>
+    </Style.Resources>
+  </Style>
 </ResourceDictionary>
