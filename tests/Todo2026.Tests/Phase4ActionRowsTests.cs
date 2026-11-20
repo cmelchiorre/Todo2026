@@ -1,4 +1,7 @@
+using System.IO;
+using System.Text.RegularExpressions;
 using Todo2026.Core.Actions;
+using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
 
@@ -62,6 +65,36 @@ public sealed class Phase4ActionRowsTests
         foreach (var (id, _, _, _) in Rows)
         {
             Assert.AreEqual(1, ActionRegistry.All.Count(a => a.Id == id), id);
+        }
+    }
+
+    // The toolbar and field icons of the phase: Icon key -> Heroicons name. Plans 04-06 to 04-14 bind them and edit neither
+    // Icons.xaml nor the README, so each must be defined here, documented, and traceable to a pinned source.
+    private static readonly (string Key, string Heroicon)[] Phase4Icons =
+    [
+        ("Icon.Pencil", "pencil"),
+        ("Icon.Search", "magnifying-glass"),
+        ("Icon.Link", "link"),
+        ("Icon.Bold", "bold"),
+        ("Icon.Italic", "italic"),
+        ("Icon.Underline", "underline"),
+        ("Icon.TextColor", "swatch"),
+        ("Icon.Highlight", "paint-brush"),
+    ];
+
+    [TestMethod, TestCategory("Unit")]
+    public void Phase4Icons_AreDefined_AndDocumentedWithTheirReleaseTagAndSourceHash()
+    {
+        var resources = XamlScan.ResourcesRoot();
+        var defined = XamlScan.DefinedKeys(XamlScan.Load(Path.Combine(resources, "Tokens", "Icons.xaml"))).ToHashSet(StringComparer.Ordinal);
+        var readme = File.ReadAllLines(Path.Combine(resources, "Icons.README.md"));
+
+        foreach (var (key, heroicon) in Phase4Icons)
+        {
+            CollectionAssert.Contains(defined.ToList(), key);
+            var row = readme.SingleOrDefault(line => line.StartsWith($"| {key} |", StringComparison.Ordinal));
+            Assert.IsNotNull(row, $"{key} has no README row");
+            StringAssert.Matches(row, new Regex($@"^\| {Regex.Escape(key)} \| {Regex.Escape(heroicon)} \| v2\.2\.0 \| [0-9a-f]{{64}} \|\s*$"), key);
         }
     }
 
