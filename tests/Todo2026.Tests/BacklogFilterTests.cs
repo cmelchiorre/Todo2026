@@ -1,0 +1,104 @@
+using Todo2026.Core.Domain;
+using Todo2026.Core.Search;
+using Todo2026.Tests.Support;
+
+namespace Todo2026.Tests;
+
+// The filter engine of BKLG-11 over ITEMs read from a real store (architectural-decisions 1.4a Ranking).
+[TestClass]
+public sealed class BacklogFilterTests
+{
+    private static readonly DateOnly Today = new(2026, 11, 10);
+    private static readonly string[] PayRentRanking = ["Pay rent", "Groceries"];
+    private static readonly string[] RentAndTitleFirst = ["Pay rent", "Groceries"];
+    private static readonly string[] PaymentOnly = ["Payment due"];
+    private static readonly string[] ZetaThenAlpha = ["Zeta task", "Alpha task"];
+    private static readonly string[] SeededOrder = ["Weekly report", "Pay rent", "Groceries"];
+
+    [TestMethod, TestCategory("Unit")]
+    public void TitleMatchRanksAboveContentsMatchAndNonMatchesAreDropped()
+    {
+        using var fixture = SeedRentScenario();
+
+        var titles = Titles(fixture, "pay rent");
+
+        CollectionAssert.AreEqual(PayRentRanking, titles, "Pay rent (Title) first, Groceries (Contents) second, Weekly report dropped");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TransposedLettersStillMatch()
+    {
+        using var fixture = SeedRentScenario();
+
+        var titles = Titles(fixture, "rnet");
+
+        CollectionAssert.AreEqual(RentAndTitleFirst, titles, "rnet finds rent by one transposition; the Description of Weekly report has nothing close");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void PartialWordMatchesAsPrefix()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("Payment due", "", Today), Item.Create("Groceries", "", Today));
+
+        var titles = Titles(fixture, "pay");
+
+        CollectionAssert.AreEqual(PaymentOnly, titles);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void WordOrderDoesNotMatter()
+    {
+        using var fixture = SeedRentScenario();
+
+        var forward = Titles(fixture, "pay rent");
+        var reversed = Titles(fixture, "rent pay");
+
+        CollectionAssert.AreEqual(PayRentRanking, forward);
+        CollectionAssert.AreEqual(forward, reversed);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EqualScoresKeepTheGivenOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Item.Create("Zeta task", "", Today), Item.Create("Alpha task", "", Today));
+
+        var titles = Titles(fixture, "task");
+
+        CollectionAssert.AreEqual(ZetaThenAlpha, titles, "ties keep the BACKLOG position, they are not sorted by name");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EmptyAndWhitespaceQueriesReturnEveryIdInOrder()
+    {
+        using var fixture = SeedRentScenario();
+
+        CollectionAssert.AreEqual(SeededOrder, Titles(fixture, ""));
+        CollectionAssert.AreEqual(SeededOrder, Titles(fixture, "   "));
+    }
+
+    private static BacklogFixture SeedRentScenario()
+    {
+        var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(
+            Item.Create("Weekly report", "pay attention", Today),
+            Item.Create("Pay rent", "", Today),
+            Item.Create("Groceries", "", Today));
+        return fixture;
+    }
+
+    // The titles of the ranked result, mapping the real BACKLOG ordering to SearchableItems.
+    private static string[] Titles(BacklogFixture fixture, string text)
+    {
+        var contents = new Dictionary<string, string> { ["Groceries"] = "pay the rent online" };
+        var ordered = fixture.Backlog.GetOrderedBacklog()
+            .Select(item => SearchableItem.From(item, contents.GetValueOrDefault(item.Title, "")))
+            .ToList();
+        var byId = ordered.ToDictionary(item => item.Id, item => item.Title);
+
+        var ids = BacklogFilter.Apply(ordered, FilterQuery.Parse(text));
+
+        return [.. ids.Select(id => byId[id])];
+    }
+}
