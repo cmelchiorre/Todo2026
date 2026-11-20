@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Rich Contents, TAGs & Filter
 status: executing
-stopped_at: Phase 04 wave 1 complete (04-01..04-04 merged); wave 2 (04-05, 04-12) next
+stopped_at: Phase 04 waves 1-2 complete (6/14 plans); session paused by the USER before wave 3 (04-06, 04-08)
 last_updated: "2026-11-20T12:52:09.243Z"
 last_activity: 2026-11-20
-last_activity_desc: Phase 04 wave 1 complete
+last_activity_desc: Phase 04 wave 2 complete
 state_head: 55671abad4a9c33b9dadc8623139334150338582
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 45
-  completed_plans: 35
-  percent: 77
+  completed_plans: 37
+  percent: 82
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
-Plan: 4 of 14 complete (wave 1 merged: 04-01..04-04; next wave 2 = 04-05, 04-12)
+Plan: 6 of 14 complete (waves 1-2 merged: 04-01..04-05, 04-12; next wave 3 = 04-06, 04-08)
 Status: Executing Phase 04
-Last activity: 2026-11-20 — Phase 04 wave 1 complete (post-merge VERIFY PASSED, 805 passed, 2 skipped)
+Last activity: 2026-11-20 — Phase 04 wave 2 complete (post-merge VERIFY PASSED, 924 passed, 2 skipped)
 
 Progress: [█████░░░░░] 50% (plans of phase 3)
 
@@ -70,6 +70,9 @@ Recent decisions affecting current work:
 - [Phase 1]: Startup creates a Data Path folder only in a first run or with unusable settings; a vanished configured folder is never recreated (DC-07)
 - [Phase 1]: Smart App Control is off on the development machine (USER decision, plan 01-01)
 - [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1 to 5 on 2026-11-17).
+
+- [Phase 4, gaps]: the wave-post UI safety gate (no UI-SPEC.md) was acknowledged for waves 1 and 2 on 2026-11-20 under the standing 2026-11-15 decision (specs are the UI contract; config unchanged). Phase 4 UI is described in ui-ux-specs.
+- [Phase 4, resume notes 2026-11-20]: wave 3 (04-06, 04-08) is next, then 04-14, 04-07, 04-13, 04-09, 04-10, 04-11 (04-11 has the USER hands-off smoke). Leftover: an orphaned testhost.exe (PID 38508, a hung test of plan 04-05) still locks .claude/worktrees/agent-a1afb2c7a333f926c; end the process, then delete that folder (git already merged and deregistered it). Each executor SUMMARY holds a "Decisions needing spec write-back" list to batch as a spec diff after the phase. Executor dispatch prompts read the workflow files by Read instead of pasting them (too large); .claude/settings.local.json shows dirty in worktrees only from line endings.
 
 ### Pending Todos
 
