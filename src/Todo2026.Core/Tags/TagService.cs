@@ -150,10 +150,46 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
         return true;
     }
 
-    // RED stubs: replaced by the implementation in the next commit.
-    public int CountActiveCarriers(Guid id) => throw new NotImplementedException();
+    // How many OPEN or SCHEDULED ITEMs carry the TAG, ignoring case: the delete confirmation names this number
+    // (Delete TAG 4). ARCHIVED ITEMs do not count, they keep the name.
+    public int CountActiveCarriers(Guid id)
+    {
+        var tag = tags.FindById(id);
+        return tag is null ? 0 : ActiveCarriers(Tag.KeyOf(tag.Name)).Count();
+    }
 
-    public void Delete(Guid id) => throw new NotImplementedException();
+    // Delete TAG (SETT-07): the TAG leaves the global set and every OPEN or SCHEDULED ITEM in ONE transaction;
+    // ARCHIVED ITEMs are left alone. One undoable step; its Redo removes a TAG again, so Redo asks the USER first
+    // (Redo Last Undone Change flow 1b(b)). Undo restores the TAG and each ITEM's Tags exactly, or fails and changes
+    // nothing when the data moved on, e.g. the same name was created again (D-OPEN-6).
+    public void Delete(Guid id)
+    {
+        var (before, after, name) = data.InTransaction(() =>
+        {
+            var existing = tags.FindById(id) ?? throw new InvalidOperationException("The TAG no longer exists.");
+            var key = Tag.KeyOf(existing.Name);
+
+            var beforeItems = new List<ItemTags>();
+            var afterItems = new List<ItemTags>();
+            foreach (var item in ActiveCarriers(key))
+            {
+                beforeItems.Add(new ItemTags(item.Id, [.. item.Tags]));
+                afterItems.Add(new ItemTags(item.Id, [.. item.Tags.Where(tag => Tag.KeyOf(tag) != key)]));
+            }
+
+            var beforeState = new TagState(existing.Clone(), beforeItems);
+            var afterState = new TagState(null, afterItems);
+            Restore(afterState, beforeState);
+            return (beforeState, afterState, existing.Name);
+        });
+
+        // Pushed only after the commit succeeded: a failed delete leaves the history untouched.
+        Record(
+            "Delete TAG " + StepNames.Quote(name),
+            before,
+            after,
+            redoRemoves: new RemovedEntity(RemovedEntityKind.Tag, StepNames.Shorten(name)));
+    }
 
     // The OPEN and SCHEDULED ITEMs that carry the TAG with this key; ARCHIVED ITEMs keep their TAGs as they were.
     private IEnumerable<Item> ActiveCarriers(string key) =>
@@ -195,7 +231,7 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
 
         if (current is null)
         {
-            // A TAG that exists again (created outside the history) must not be overwritten or duplicated.
+            // A TAG created again outside the history must not be overwritten or duplicated.
             if (tags.FindById(target!.Id) is not null || tags.FindByName(target.Name) is not null)
             {
                 throw new InvalidOperationException("A TAG named '" + target.Name + "' exists again.");
