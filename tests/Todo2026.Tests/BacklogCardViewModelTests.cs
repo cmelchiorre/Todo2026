@@ -103,9 +103,9 @@ public sealed class BacklogCardViewModelTests
         var cards = fixture.NewPage().Items;
 
         Assert.IsTrue(cards[0].HasTags);
-        CollectionAssert.AreEqual(HomeAndWork, cards[0].Tags.ToArray());
+        CollectionAssert.AreEqual(HomeAndWork, cards[0].Badges.Select(badge => badge.Name).ToArray());
         Assert.IsFalse(cards[1].HasTags);
-        Assert.AreEqual(0, cards[1].Tags.Count);
+        Assert.AreEqual(0, cards[1].Badges.Count);
     }
 
     [TestMethod, TestCategory("Unit")]

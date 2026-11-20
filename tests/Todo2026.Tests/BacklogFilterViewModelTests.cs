@@ -1,3 +1,5 @@
+using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
@@ -11,6 +13,15 @@ public sealed class BacklogFilterViewModelTests
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] PayRentThenGroceries = ["Pay rent", "Groceries"];
     private static readonly string[] AllThree = ["Pay rent", "Weekly report", "Groceries"];
+    private static readonly string[] WorkItems = ["Pay rent", "Plan sprint", "Rent the car"];
+    private static readonly string[] RentInWork = ["Pay rent", "Rent the car"];
+    private static readonly string[] OnlyPayRent = ["Pay rent"];
+    private static readonly string[] WorkWithoutTheMiddleOne = ["Pay rent", "Rent the car"];
+    private static readonly string[] HomeItems = ["Pay rent", "Walk dog"];
+    private static readonly string[] HomeItemsWithRead = ["Pay rent", "Walk dog", "Read"];
+    private static readonly string[] TaggedOrder = ["Pay rent", "Plan sprint", "Rent the car", "Walk dog", "Read"];
+    private const string Lavender = "#C9D6F5";
+    private const string Indigo = "#2E3A6E";
 
     // "pay the rent online" is the plain text; "rent portal" is the caption of an embedded link and is not searched.
     private static string GroceriesContents() =>
@@ -30,7 +41,7 @@ public sealed class BacklogFilterViewModelTests
         return fixture;
     }
 
-    private static string[] Titles(Todo2026.App.ViewModels.BacklogPageViewModel page) => [.. page.Items.Select(card => card.Title)];
+    private static string[] Titles(BacklogPageViewModel page) => [.. page.Items.Select(card => card.Title)];
 
     [TestMethod, TestCategory("Unit")]
     public void ApplyFilter_ShowsTheRankedMatches_AndMarksTheFilterActive()
@@ -133,5 +144,199 @@ public sealed class BacklogFilterViewModelTests
 
         Assert.AreEqual(before, fixture.StoreSnapshot());
         Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    // ----- TAGs on the BACKLOG (UI-05, BKLG-11) -----
+
+    private static Item Tagged(string title, params string[] tags)
+    {
+        var item = Item.Create(title, "", Today);
+        item.Tags = [.. tags];
+        return item;
+    }
+
+    private static BacklogFixture TaggedFixture()
+    {
+        var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", Lavender);
+        fixture.SeedTag("Home", Indigo);
+        fixture.Seed(
+            Tagged("Pay rent", "work", "home"),
+            Tagged("Plan sprint", "Work"),
+            Tagged("Rent the car", "work"),
+            Tagged("Walk dog", "home"),
+            Tagged("Read"));
+        return fixture;
+    }
+
+    private static void Apply(BacklogPageViewModel page, string text)
+    {
+        page.FilterText = text;
+        page.ApplyFilterCommand.Execute(null);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CardBadges_CarryTheTagColors_MatchedIgnoringCase_AndNeutralWhenThereIsNoTag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", Lavender);
+        fixture.SeedTag("Home", Indigo);
+        fixture.Seed(Tagged("Tagged", "work", "home", "ghost"));
+
+        var card = fixture.NewPage().Items.Single();
+
+        Assert.IsTrue(card.HasTags);
+        CollectionAssert.AreEqual(
+            new[] { new TagBadgeViewModel("work", Lavender), new TagBadgeViewModel("home", Indigo), new TagBadgeViewModel("ghost", null) },
+            card.Badges.ToArray());
+        Assert.AreEqual("neutral", card.Badges[2].AutomationStatus);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CardBadges_FollowATagRecolor_AfterARefresh()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var tag = fixture.SeedTag("work", Lavender);
+        fixture.Seed(Tagged("Tagged", "work"));
+        var page = fixture.NewPage();
+
+        fixture.TagService.Edit(tag.Id, "work", Indigo);
+        page.Refresh();
+
+        Assert.AreEqual(Indigo, page.Items.Single().Badges.Single().Color);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TagToken_FiltersByTag_IgnoringCase()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+
+        Apply(page, "#WORK");
+
+        CollectionAssert.AreEqual(WorkItems, Titles(page), "only TAG tokens keep the persisted ordering");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TwoTagTokens_NeedBothTags()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+
+        Apply(page, "#work #home");
+
+        CollectionAssert.AreEqual(OnlyPayRent, Titles(page));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TagToken_WithFreeText_NarrowsThenRanks()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+
+        Apply(page, "#work rent");
+
+        CollectionAssert.AreEquivalent(RentInWork, Titles(page));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UnknownTagToken_MatchesNothing_AndCreatesNothing()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        var before = fixture.StoreSnapshot();
+
+        Apply(page, "#nosuch");
+
+        Assert.AreEqual(0, page.Items.Count);
+        Assert.IsTrue(page.HasNoMatches);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(2, fixture.TagService.GetAllSorted().Count);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void WhileFiltered_OrderingActionsAreDisabled_AndTheGripIsHidden_AndClearRestoresThem()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        var request = new MoveRequest(page.Items[0].Id, 1);
+        Assert.IsTrue(page.ApplyDefaultOrderCommand.CanExecute(null));
+        Assert.IsTrue(page.MoveItemCommand.CanExecute(request));
+        Assert.IsTrue(page.Items.All(card => card.IsGripVisible));
+
+        Apply(page, "#work");
+
+        Assert.IsFalse(page.ApplyDefaultOrderCommand.CanExecute(null));
+        Assert.IsFalse(page.MoveItemCommand.CanExecute(request));
+        Assert.IsTrue(page.Items.All(card => !card.IsGripVisible));
+
+        page.ClearFilterCommand.Execute(null);
+
+        Assert.IsTrue(page.ApplyDefaultOrderCommand.CanExecute(null));
+        Assert.IsTrue(page.MoveItemCommand.CanExecute(request));
+        Assert.IsTrue(page.Items.All(card => card.IsGripVisible));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void WhileFiltered_AMoveOrDefaultOrderThatIsExecutedAnyway_WritesNothing()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        Apply(page, "#work");
+        var before = fixture.StoreSnapshot();
+
+        page.MoveItemCommand.Execute(new MoveRequest(page.Items[0].Id, 2));
+        page.ApplyDefaultOrderCommand.Execute(null);
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToggleStatus_OfAFilteredCard_KeepsItInTheResults_AtTheSameIndex()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        Apply(page, "#work");
+        var second = page.Items[1];
+
+        second.ToggleStatusCommand.Execute(null);
+
+        Assert.IsTrue(page.IsFiltered);
+        CollectionAssert.AreEqual(WorkItems, Titles(page));
+        Assert.AreSame(second, page.Items[1]);
+        Assert.IsTrue(second.IsScheduled);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Archive_OfAFilteredCard_RemovesItFromTheResults_AndTheFilterStaysActive()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        Apply(page, "#work");
+
+        page.Items[1].ArchiveOrDeleteCommand.Execute(null);
+        ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).ArchiveCommand.Execute(null);
+
+        CollectionAssert.AreEqual(WorkWithoutTheMiddleOne, Titles(page));
+        Assert.IsTrue(page.IsFiltered);
+        Assert.AreEqual(4, page.TotalCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EveryRefresh_ReAppliesTheStoredQuery_SoTheResultsFollowTheData()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        Apply(page, "#home");
+        CollectionAssert.AreEqual(HomeItems, Titles(page));
+
+        var read = fixture.Items.GetAll().Single(item => item.Title == "Read");
+        read.Tags = ["home"];
+        fixture.Items.Update(read);
+        page.Refresh();
+
+        CollectionAssert.AreEqual(HomeItemsWithRead, Titles(page));
+        CollectionAssert.AreEqual(TaggedOrder, fixture.Backlog.GetOrderedBacklog().Select(item => item.Title).ToArray());
     }
 }

@@ -204,6 +204,168 @@ public sealed class BacklogFilterViewTests
         });
     }
 
+    // ----- TAG badges on the cards (UI-05, P4-05) and the filtered-state grip -----
+
+    private const string Lavender = "#C9D6F5";
+    private const string Indigo = "#2E3A6E";
+    private static readonly string[] BadgeNames = ["work", "night", "ghost"];
+    private static readonly string[] BadgeStatuses = [Lavender, Indigo, "neutral"];
+
+    private static BacklogFixture TaggedFixture()
+    {
+        var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", Lavender);
+        fixture.SeedTag("night", Indigo);
+        var item = Item.Create("Tagged", "", Today);
+        item.Tags = ["work", "night", "ghost"];
+        fixture.Seed(item, Item.Create("Plain", "", Today));
+        return fixture;
+    }
+
+    private static List<TextBlock> Badges(DependencyObject root)
+    {
+        var found = new List<TextBlock>();
+        Collect(root, found);
+        return found;
+
+        static void Collect(DependencyObject node, List<TextBlock> into)
+        {
+            if (node is TextBlock block && System.Windows.Automation.AutomationProperties.GetAutomationId(block) == "Card.TagBadge")
+            {
+                into.Add(block);
+            }
+
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++)
+            {
+                Collect(System.Windows.Media.VisualTreeHelper.GetChild(node, i), into);
+            }
+        }
+    }
+
+    private static System.Windows.Media.Color ColorOf(System.Windows.Media.Brush brush) => ((System.Windows.Media.SolidColorBrush)brush).Color;
+
+    private static double Luminance(System.Windows.Media.Color color)
+    {
+        static double Channel(byte value)
+        {
+            var c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(color.R)) + (0.7152 * Channel(color.G)) + (0.0722 * Channel(color.B));
+    }
+
+    private static double Contrast(System.Windows.Media.Color a, System.Windows.Media.Color b)
+    {
+        var (hi, lo) = Luminance(a) >= Luminance(b) ? (Luminance(a), Luminance(b)) : (Luminance(b), Luminance(a));
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void CardBadges_ShowTheTagColor_WithReadableText_AndNeutralForAnUnknownName()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var badges = Badges(BacklogCardViewTests.Cards(view)[0]);
+                Assert.AreEqual(3, badges.Count);
+                CollectionAssert.AreEqual(BadgeNames, badges.Select(badge => System.Windows.Automation.AutomationProperties.GetName(badge)).ToArray());
+                CollectionAssert.AreEqual(BadgeStatuses, badges.Select(badge => System.Windows.Automation.AutomationProperties.GetItemStatus(badge)).ToArray());
+
+                foreach (var badge in badges.Take(2))
+                {
+                    var border = (Border)System.Windows.Media.VisualTreeHelper.GetParent(badge);
+                    var background = ColorOf(border.Background);
+                    Assert.AreEqual(
+                        System.Windows.Media.ColorConverter.ConvertFromString(System.Windows.Automation.AutomationProperties.GetItemStatus(badge)),
+                        background);
+                    Assert.IsGreaterThanOrEqualTo(4.5, Contrast(ColorOf(badge.Foreground), background), "readable text (UI-05)");
+                }
+
+                Assert.IsFalse(WpfTestHost.Exists(BacklogCardViewTests.Cards(view)[1], "Card.Tags"), "no TAG area without TAGs");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void DoubleClickOnATagBadge_DoesNotOpenTheItem()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+        var opened = new List<Guid>();
+        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var badge = Badges(BacklogCardViewTests.Cards(view)[0])[0];
+
+                var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = Mouse.MouseDownEvent,
+                    Source = badge,
+                };
+                typeof(MouseButtonEventArgs).GetProperty(nameof(MouseButtonEventArgs.ClickCount))!.SetValue(args, 2);
+                badge.RaiseEvent(args);
+                WpfTestHost.DoEvents();
+
+                Assert.AreEqual(0, opened.Count, "a card TAG badge has no action and never opens the ITEM PAGE");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void WhileFiltered_TheGripsAreHidden_AndDefaultOrderIsDisabled()
+    {
+        using var fixture = TaggedFixture();
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                Assert.IsTrue(WpfTestHost.Exists(BacklogCardViewTests.Cards(view)[0], "Card.Grip"));
+                Assert.IsTrue(WpfTestHost.Find<Button>(view, "Backlog.DefaultOrder").IsEnabled);
+
+                var box = WpfTestHost.Find<TextBox>(view, "Backlog.Filter");
+                box.Text = "#work";
+                WpfTestHost.PressKey(box, Key.Enter);
+
+                Assert.IsFalse(WpfTestHost.Exists(BacklogCardViewTests.Cards(view)[0], "Card.Grip"));
+                Assert.IsFalse(WpfTestHost.Find<Button>(view, "Backlog.DefaultOrder").IsEnabled);
+
+                WpfTestHost.PressKey(box, Key.Escape);
+
+                Assert.IsTrue(WpfTestHost.Exists(BacklogCardViewTests.Cards(view)[0], "Card.Grip"));
+                Assert.IsTrue(WpfTestHost.Find<Button>(view, "Backlog.DefaultOrder").IsEnabled);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void AnEmptyBacklog_ShowsItsOwnMessage_EvenWithAFilterApplied()
     {

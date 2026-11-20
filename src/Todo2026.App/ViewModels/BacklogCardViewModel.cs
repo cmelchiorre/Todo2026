@@ -47,6 +47,11 @@ public sealed partial class BacklogCardViewModel : ObservableObject
 
     public bool HasTags => Tags.Count > 0;
 
+    // API surface only for now (RED step of plan 04-06): the colored badges and the grip state follow in the GREEN step.
+    public IReadOnlyList<TagBadgeViewModel> Badges => Id == Guid.Empty ? [] : [];
+
+    public bool IsGripVisible => Id == Guid.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasExpiry))]
     public partial bool HasExpiredDeadline { get; private set; }
