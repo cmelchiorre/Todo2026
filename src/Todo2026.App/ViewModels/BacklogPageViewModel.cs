@@ -72,17 +72,28 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     // The day the list was last built or refreshed; expiry is judged against it, with no timer (D-24).
     public DateOnly Today { get; private set; }
 
-    public bool IsEmpty => Items.Count == 0;
+    // True when the BACKLOG itself holds no ITEM, whatever the filter shows (BKLG-02). A filter with no result is HasNoMatches.
+    public bool IsEmpty => TotalCount == 0;
 
     public bool HasItems => Items.Count > 0;
 
     // Reads the BACKLOG and reconciles the card list against it: cards are moved, inserted or removed, never rebuilt,
-    // so scroll position and containers survive. Reads only; nothing is written.
+    // so scroll position and containers survive. The target is the whole ordering or, while a filter is applied, the
+    // ITEMs it matches in rank order: every refresh re-applies the stored query, so the results follow the data
+    // (Filter BACKLOG, Additional Information). Reads only; nothing is written.
     public void Refresh()
     {
         Today = _service.Today();
-        var target = _backlog.GetOrderedBacklog();
+        var ordered = _backlog.GetOrderedBacklog();
+        var target = _appliedFilter is { } query ? Match(ordered, query) : ordered;
 
+        TotalCount = ordered.Count;
+        Reconcile(target);
+        NotifyListState();
+    }
+
+    private void Reconcile(IReadOnlyList<Item> target)
+    {
         var ids = target.Select(item => item.Id).ToHashSet();
         for (var i = Items.Count - 1; i >= 0; i--)
         {
@@ -315,9 +326,5 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         return -1;
     }
 
-    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(HasItems));
-    }
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => NotifyListState();
 }

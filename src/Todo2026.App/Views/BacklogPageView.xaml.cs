@@ -1,13 +1,18 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views.Reorder;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
 public partial class BacklogPageView : UserControl
 {
+    private readonly List<KeyBinding> _filterBindings = [];
+
     public BacklogPageView()
     {
         InitializeComponent();
@@ -41,9 +46,29 @@ public partial class BacklogPageView : UserControl
             old.RevealRequested -= OnRevealRequested;
         }
 
+        foreach (var binding in _filterBindings)
+        {
+            FilterBox.InputBindings.Remove(binding);
+        }
+
+        _filterBindings.Clear();
+
         if (e.NewValue is BacklogPageViewModel current)
         {
             current.RevealRequested += OnRevealRequested;
+
+            // Enter and Esc in the filter field come from the Backlog.Filter rows of the registry (DC-10), never from XAML.
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilter, current.ApplyFilterCommand));
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilterClear, current.ClearFilterCommand));
+        }
+    }
+
+    private void AddFilterBindings(IReadOnlyList<KeyBinding> bindings)
+    {
+        foreach (var binding in bindings)
+        {
+            FilterBox.InputBindings.Add(binding);
+            _filterBindings.Add(binding);
         }
     }
 
