@@ -8,6 +8,7 @@ using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
@@ -23,6 +24,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     private readonly DialogHost _dialogs;
     private readonly PageNavigator _navigator;
     private readonly NotificationCenter _notifications;
+    private readonly TagService _tags;
 
     public BacklogPageViewModel(
         BacklogService service,
@@ -30,13 +32,15 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         DialogHost dialogs,
         PageNavigator navigator,
         SessionHistoryCommands history,
-        NotificationCenter notifications)
+        NotificationCenter notifications,
+        TagService tags)
     {
         _service = service;
         _backlog = backlog;
         _dialogs = dialogs;
         _navigator = navigator;
         _notifications = notifications;
+        _tags = tags;
         History = history;
 
         Items.CollectionChanged += OnItemsChanged;

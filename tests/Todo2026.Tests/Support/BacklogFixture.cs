@@ -115,7 +115,7 @@ internal sealed class BacklogFixture : IDisposable
     public static BacklogFixture Over(LiteDatabase database, DateOnly today) =>
         new(database, today, null, null);
 
-    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications);
+    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications, TagService);
 
     // The one place that constructs the ITEM PAGE in tests.
     public ItemPageViewModel NewItemPage(Guid id) =>
