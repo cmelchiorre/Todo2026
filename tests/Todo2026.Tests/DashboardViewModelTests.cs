@@ -565,7 +565,10 @@ public sealed class DashboardViewModelTests
                         Status = StoreStatus.Ready,
                         Notices = [],
                     },
-                    fixture.SessionHistory)),
+                    fixture.SessionHistory,
+                    fixture.Dialogs,
+                    fixture.Notifications,
+                    fixture.TagService)),
             ];
             Dashboard = new DashboardViewModel(
                 Entries,

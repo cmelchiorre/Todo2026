@@ -54,12 +54,15 @@ public static class CompositionRoot
             Func<ObservableObject>? backlogPage = ready ? () => ActivatorUtilities.CreateInstance<BacklogPageViewModel>(provider) : null;
             Func<ObservableObject>? archivePage = ready ? () => provider.GetRequiredService<ArchivePageViewModel>() : null;
 
+            // The SETTINGS page is disposable too (it listens to the session history), so it is created the same way. Its
+            // TagService is optional: it is not registered while the store is unavailable.
+            Func<ObservableObject> settingsPage = () => ActivatorUtilities.CreateInstance<SettingsPageViewModel>(provider);
+
             var entries = new List<NavigationEntry>
             {
                 new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", ready, backlogPage),
                 new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", ready, archivePage),
-                new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true,
-                    () => provider.GetRequiredService<SettingsPageViewModel>()),
+                new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true, settingsPage),
             };
 
             Func<Guid, ObservableObject>? itemPage = ready
