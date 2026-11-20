@@ -19,6 +19,22 @@ public sealed partial class ItemPageViewModel
         }
     }
 
+    private bool _unreadableContentsReported;
+
+    // The stored Contents could not be shown with their formatting, so the editor shows their plain text (T-4-04). One notice
+    // per page, however often the editor reloads (Undo and Redo reload it). Nothing else changes: the draft keeps the stored
+    // string and the Contents are not dirty, so a Save writes the raw string back until the USER edits the Contents.
+    public void ReportUnreadableContents(string cause)
+    {
+        if (_unreadableContentsReported)
+        {
+            return;
+        }
+
+        _unreadableContentsReported = true;
+        _notifications.ShowError("The Contents could not be shown with their formatting", cause + " Your data is unchanged.");
+    }
+
     // The editor changed its document. Nothing is serialized here: the Save button lights up, the pending step is offered,
     // and the view's debounce (or any forced sync) brings the string into the draft later.
     public void MarkContentsDirty()

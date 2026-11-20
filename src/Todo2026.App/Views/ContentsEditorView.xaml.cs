@@ -128,13 +128,17 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _page = null;
     }
 
-    // Replaces the document by the stored string. Nothing in it is an edit of the USER, so the dirty flag stays as it is.
+    // Replaces the document by the stored string. Nothing in it is an edit of the USER, so the dirty flag stays as it is; that
+    // holds for the plain-text fallback too, which is why the draft keeps the stored string until the USER types (T-4-04).
     private void LoadDocument(string xaml)
     {
         _loading = true;
+        var readable = false;
+        string? cause = null;
         try
         {
-            Editor.Document = ContentsCodec.Load(xaml);
+            readable = ContentsCodec.TryLoad(xaml, out var document, out cause);
+            Editor.Document = document;
         }
         finally
         {
@@ -142,6 +146,10 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         }
 
         UpdatePrompt();
+        if (!readable)
+        {
+            _page?.ReportUnreadableContents(cause ?? "The stored Contents are not a document the editor accepts.");
+        }
     }
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)
