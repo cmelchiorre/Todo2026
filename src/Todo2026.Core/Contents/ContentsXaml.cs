@@ -27,6 +27,23 @@ public static class ContentsXaml
         "Hyperlink", "LineBreak", "List", "ListItem",
     };
 
+    // XamlWriter writes the underline of Ctrl+U and of the toolbar as <Run.TextDecorations><TextDecoration Location="Underline" />
+    // </Run.TextDecorations> (a TextDecorations property on an inline). Those inlines may carry it; nothing else is a property element.
+    private const string TextDecorationsSuffix = ".TextDecorations";
+    private const string TextDecorationElement = "TextDecoration";
+
+    private static readonly HashSet<string> TextDecorationOwners = new(StringComparer.Ordinal)
+    {
+        "Run", "Span", "Bold", "Italic", "Underline", "Hyperlink",
+    };
+
+    // "Run.TextDecorations" whose parent element is that very Run, and nothing else.
+    private static bool IsTextDecorationsOf(string name, string? parent) =>
+        name.EndsWith(TextDecorationsSuffix, StringComparison.Ordinal)
+        && name[..^TextDecorationsSuffix.Length] is var owner
+        && TextDecorationOwners.Contains(owner)
+        && parent == owner;
+
     // Attributes that wire a handler. XamlReader cannot bind one without code-behind, but none belongs in stored text.
     private static readonly HashSet<string> EventAttributes = new(StringComparer.Ordinal)
     {
@@ -139,17 +156,28 @@ public static class ContentsXaml
         {
             using var reader = XmlReader.Create(new StringReader(xaml), settings);
             var sawRoot = false;
+
+            // The names of the open elements: the one property element the editor writes is judged by its parent.
+            var open = new Stack<string>();
             while (reader.Read())
             {
                 switch (reader.NodeType)
                 {
                     case XmlNodeType.Element:
-                        if (!CheckElement(reader, sawRoot, out reason))
+                        if (!CheckElement(reader, sawRoot, open.Count > 0 ? open.Peek() : null, out reason))
                         {
                             return false;
                         }
 
                         sawRoot = true;
+                        if (!reader.IsEmptyElement)
+                        {
+                            open.Push(reader.LocalName);
+                        }
+
+                        break;
+                    case XmlNodeType.EndElement when open.Count > 0:
+                        open.Pop();
                         break;
                     case XmlNodeType.ProcessingInstruction:
                         reason = "A processing instruction is not allowed.";
@@ -167,7 +195,7 @@ public static class ContentsXaml
         }
     }
 
-    private static bool CheckElement(XmlReader reader, bool sawRoot, out string? reason)
+    private static bool CheckElement(XmlReader reader, bool sawRoot, string? parent, out string? reason)
     {
         var name = reader.LocalName;
         if (!sawRoot && name != "FlowDocument")
@@ -184,11 +212,29 @@ public static class ContentsXaml
 
         if (name.Contains('.', StringComparison.Ordinal))
         {
-            reason = $"The property element '{name}' is not allowed.";
+            // The editor's underline is the one property element that is stored: <Run.TextDecorations> holding TextDecoration
+            // children, directly inside the inline it belongs to.
+            if (!IsTextDecorationsOf(name, parent))
+            {
+                reason = $"The property element '{name}' is not allowed.";
+                return false;
+            }
+        }
+        else if (parent is not null && parent.EndsWith(TextDecorationsSuffix, StringComparison.Ordinal))
+        {
+            // Nothing but TextDecoration may sit inside the property element.
+            if (name != TextDecorationElement)
+            {
+                reason = $"The element '{name}' is not allowed inside '{parent}'.";
+                return false;
+            }
+        }
+        else if (name == TextDecorationElement)
+        {
+            reason = $"The element '{name}' is only allowed inside a TextDecorations property.";
             return false;
         }
-
-        if (!AllowedElements.Contains(name))
+        else if (!AllowedElements.Contains(name))
         {
             reason = $"The element '{name}' is not allowed.";
             return false;

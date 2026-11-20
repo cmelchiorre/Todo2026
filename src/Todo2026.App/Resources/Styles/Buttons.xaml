@@ -70,6 +70,71 @@
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
   </Style>
 
+  <!-- Circular toggle (§1.7) of the Contents toolbar: the circular icon button with a checked state. Checked is a pastel blue
+       disc with an accent ring (hover is the pastel tint alone, so the two read differently). The checked disc is its own
+       element above the animated one, so no frozen brush is ever animated. -->
+  <Style x:Key="Style.IconToggle.Circular" TargetType="ToggleButton">
+    <Setter Property="Width" Value="{StaticResource Size.IconButton}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconButton}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Grid x:Name="Root">
+            <Ellipse x:Name="Disc">
+              <Ellipse.Fill>
+                <SolidColorBrush Color="{StaticResource Color.SurfaceRaised}" />
+              </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse x:Name="CheckedDisc"
+                     Fill="{StaticResource Brush.Pastel.Blue}"
+                     Stroke="{StaticResource Brush.Accent}"
+                     StrokeThickness="{StaticResource Stroke.Icon}"
+                     Visibility="Hidden" />
+            <Ellipse x:Name="Ring"
+                     Stroke="{StaticResource Brush.Accent}"
+                     StrokeThickness="{StaticResource Stroke.Focus}"
+                     Visibility="Hidden" />
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="CheckedDisc" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
+            </Trigger>
+            <EventTrigger RoutedEvent="Mouse.MouseEnter">
+              <BeginStoryboard>
+                <Storyboard>
+                  <ColorAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
+                                  To="{StaticResource Color.Pastel.Blue}"
+                                  Duration="{StaticResource Duration.Fast}" />
+                </Storyboard>
+              </BeginStoryboard>
+            </EventTrigger>
+            <EventTrigger RoutedEvent="Mouse.MouseLeave">
+              <BeginStoryboard>
+                <Storyboard>
+                  <ColorAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
+                                  To="{StaticResource Color.SurfaceRaised}"
+                                  Duration="{StaticResource Duration.Fast}" />
+                </Storyboard>
+              </BeginStoryboard>
+            </EventTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Shared template of the rounded text buttons: hover overlay over Duration.Fast, accent focus ring, muted when disabled. -->
   <ControlTemplate x:Key="Template.Button.Rounded" TargetType="Button">
     <Grid x:Name="Root">

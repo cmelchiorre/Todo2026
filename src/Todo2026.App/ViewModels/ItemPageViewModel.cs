@@ -150,6 +150,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         if (args.PropertyName == nameof(DialogHost.IsOpen))
         {
             SaveCommand.NotifyCanExecuteChanged();
+            EditLinkCommand.NotifyCanExecuteChanged();
         }
     }
 }

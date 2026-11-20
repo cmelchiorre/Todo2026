@@ -1,31 +1,180 @@
 <UserControl x:Class="Todo2026.App.Views.ContentsEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:Todo2026.App.Views">
-  <!-- The Contents editor of the ITEM PAGE (ITEM-06). IsDocumentEnabled stays False: links are edited, not followed, in this
-       phase (D-OPEN-5). Tab keeps moving focus (AcceptsTab False). -->
+             xmlns:views="clr-namespace:Todo2026.App.Views"
+             xmlns:services="clr-namespace:Todo2026.App.Services">
+  <!-- The Contents editor of the ITEM PAGE (ITEM-06): a toolbar row above the RichTextBox. IsDocumentEnabled stays False: links
+       are edited, not followed, in this phase (D-OPEN-5). Tab keeps moving focus (AcceptsTab False). Every toolbar control is
+       not focusable, so the editor keeps the keyboard focus and its selection while a button is clicked (P4-07). -->
   <Grid>
-    <RichTextBox x:Name="Editor"
-                 AutomationProperties.AutomationId="ItemPage.Contents"
-                 AutomationProperties.Name="Contents"
-                 Style="{StaticResource Style.Input.RichText}"
-                 AcceptsReturn="True"
-                 AcceptsTab="False"
-                 IsDocumentEnabled="False"
-                 VerticalScrollBarVisibility="Auto" />
-    <!-- The spec label of EditItem.EditContent: shown only while the document is empty; never takes the mouse. The border
-         padding is the reserved focus border of the editor, so the prompt sits where the typed text starts. It is drawn text,
-         not a TextBlock, so the page's "no text but the fields" rule keeps holding. -->
-    <Border x:Name="PromptHost"
-            Padding="{StaticResource Border.Focus}"
-            VerticalAlignment="Top"
-            HorizontalAlignment="Left"
-            IsHitTestVisible="False">
-      <views:ContentsPrompt Text="Add content…"
-                            Margin="{StaticResource Inset.Control}"
-                            FontFamily="{StaticResource FontFamily.Base}"
-                            FontSize="{StaticResource FontSize.Body}"
-                            Foreground="{StaticResource Brush.TextSecondary}" />
-    </Border>
+    <Grid.Resources>
+      <!-- An embedded link reads as an underlined caption in the accent color. The style is a resource, never part of the stored
+           document (XamlWriter writes local values only). -->
+      <Style TargetType="Hyperlink">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
+        <Setter Property="TextDecorations" Value="Underline" />
+      </Style>
+    </Grid.Resources>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0"
+                Orientation="Horizontal"
+                Margin="{StaticResource Margin.StackItemSmall}"
+                Focusable="False">
+      <!-- Bold, italic, underline (the editor's own Ctrl+B, Ctrl+I, Ctrl+U do the same): toggles whose checked state follows the
+           selection. They are not focusable, so a click leaves the caret and the selection in the editor (P4-07). -->
+      <ToggleButton x:Name="BoldToggle"
+                    AutomationProperties.AutomationId="ItemPage.Contents.Bold"
+                    AutomationProperties.Name="Bold"
+                    ToolTip="Bold (Ctrl+B)"
+                    Focusable="False"
+                    Style="{StaticResource Style.IconToggle.Circular}"
+                    Checked="OnFormatToggled" Unchecked="OnFormatToggled">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Bold}" />
+      </ToggleButton>
+      <ToggleButton x:Name="ItalicToggle"
+                    Margin="{StaticResource Margin.IconGap}"
+                    AutomationProperties.AutomationId="ItemPage.Contents.Italic"
+                    AutomationProperties.Name="Italic"
+                    ToolTip="Italic (Ctrl+I)"
+                    Focusable="False"
+                    Style="{StaticResource Style.IconToggle.Circular}"
+                    Checked="OnFormatToggled" Unchecked="OnFormatToggled">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Italic}" />
+      </ToggleButton>
+      <ToggleButton x:Name="UnderlineToggle"
+                    Margin="{StaticResource Margin.IconGap}"
+                    AutomationProperties.AutomationId="ItemPage.Contents.Underline"
+                    AutomationProperties.Name="Underline"
+                    ToolTip="Underline (Ctrl+U)"
+                    Focusable="False"
+                    Style="{StaticResource Style.IconToggle.Circular}"
+                    Checked="OnFormatToggled" Unchecked="OnFormatToggled">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Underline}" />
+      </ToggleButton>
+
+      <!-- Text color and background color (D-OPEN-3): each opens a popup of round swatches from the fixed C# palettes, with a
+           "Default" / "None" choice. A swatch applies its color to the selection and closes the popup. The color popups are
+           mouse-driven: a swatch is not focusable (Phase 6 keyboard audit, UI-07). -->
+      <Button x:Name="TextColorButton"
+              Margin="{StaticResource Margin.IconGap}"
+              AutomationProperties.AutomationId="ItemPage.Contents.TextColor"
+              AutomationProperties.Name="Text color"
+              ToolTip="Text color"
+              Focusable="False"
+              Style="{StaticResource Style.IconButton.Circular}">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.TextColor}" />
+      </Button>
+      <Popup x:Name="TextColorPopup"
+             PlacementTarget="{Binding ElementName=TextColorButton}"
+             Placement="Bottom"
+             StaysOpen="False"
+             AllowsTransparency="True">
+        <Border Style="{StaticResource Style.Popup.Panel}"
+                Margin="{StaticResource Margin.PopupShadow}"
+                ToggleButton.Checked="OnTextColorChosen">
+          <ItemsControl Focusable="False"
+                        AutomationProperties.AutomationId="ItemPage.Contents.TextColors"
+                        ItemsSource="{x:Static services:ContentsPalette.TextColors}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <RadioButton AutomationProperties.AutomationId="{Binding AutomationId}"
+                             AutomationProperties.Name="{Binding Name}"
+                             ToolTip="{Binding Name}"
+                             Focusable="False"
+                             GroupName="TextColors"
+                             Style="{StaticResource Style.Swatch}"
+                             Background="{Binding Brush}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </Popup>
+
+      <Button x:Name="BackgroundButton"
+              Margin="{StaticResource Margin.IconGap}"
+              AutomationProperties.AutomationId="ItemPage.Contents.Background"
+              AutomationProperties.Name="Background color"
+              ToolTip="Background color"
+              Focusable="False"
+              Style="{StaticResource Style.IconButton.Circular}">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Highlight}" />
+      </Button>
+      <Popup x:Name="BackgroundPopup"
+             PlacementTarget="{Binding ElementName=BackgroundButton}"
+             Placement="Bottom"
+             StaysOpen="False"
+             AllowsTransparency="True">
+        <Border Style="{StaticResource Style.Popup.Panel}"
+                Margin="{StaticResource Margin.PopupShadow}"
+                ToggleButton.Checked="OnBackgroundChosen">
+          <ItemsControl Focusable="False"
+                        AutomationProperties.AutomationId="ItemPage.Contents.BackgroundColors"
+                        ItemsSource="{x:Static services:ContentsPalette.BackgroundColors}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <RadioButton AutomationProperties.AutomationId="{Binding AutomationId}"
+                             AutomationProperties.Name="{Binding Name}"
+                             ToolTip="{Binding Name}"
+                             Focusable="False"
+                             GroupName="BackgroundColors"
+                             Style="{StaticResource Style.Swatch}"
+                             Background="{Binding Brush}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </Popup>
+
+      <!-- EditItem.EditContent:EditLink (Ctrl+K): the circular link icon opens the link dialog for the selection or the embedded
+           link at it. -->
+      <Button Margin="{StaticResource Margin.IconGap}"
+              AutomationProperties.AutomationId="ItemPage.Contents.Link"
+              AutomationProperties.Name="Link"
+              ToolTip="Link (Ctrl+K)"
+              Focusable="False"
+              Style="{StaticResource Style.IconButton.Circular}"
+              Command="{Binding EditLinkCommand}">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Link}" />
+      </Button>
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <RichTextBox x:Name="Editor"
+                   AutomationProperties.AutomationId="ItemPage.Contents"
+                   AutomationProperties.Name="Contents"
+                   Style="{StaticResource Style.Input.RichText}"
+                   AcceptsReturn="True"
+                   AcceptsTab="False"
+                   IsDocumentEnabled="False"
+                   VerticalScrollBarVisibility="Auto" />
+      <!-- The spec label of EditItem.EditContent: shown only while the document is empty; never takes the mouse. The border
+           padding is the reserved focus border of the editor, so the prompt sits where the typed text starts. It is drawn text,
+           not a TextBlock, so the page's "no text but the fields" rule keeps holding. -->
+      <Border x:Name="PromptHost"
+              Padding="{StaticResource Border.Focus}"
+              VerticalAlignment="Top"
+              HorizontalAlignment="Left"
+              IsHitTestVisible="False">
+        <views:ContentsPrompt Text="Add content…"
+                              Margin="{StaticResource Inset.Control}"
+                              FontFamily="{StaticResource FontFamily.Base}"
+                              FontSize="{StaticResource FontSize.Body}"
+                              Foreground="{StaticResource Brush.TextSecondary}" />
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>

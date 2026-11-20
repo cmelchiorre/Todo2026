@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
@@ -57,6 +61,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     private static readonly TimeSpan SyncDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly DispatcherTimer _syncTimer = new() { Interval = SyncDelay };
+    private readonly List<KeyBinding> _linkBindings = [];
     private ItemPageViewModel? _page;
 
     // True while the document is being replaced from the draft: the TextChanged of the load is not an edit of the USER.
@@ -71,6 +76,9 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _syncTimer.Tick += (_, _) => RunSyncTick();
 
         Editor.TextChanged += OnTextChanged;
+        Editor.SelectionChanged += (_, _) => RefreshToggles();
+        _ = new PopupAnchorToggle(TextColorPopup, TextColorButton);
+        _ = new PopupAnchorToggle(BackgroundPopup, BackgroundButton);
         DataObject.AddPastingHandler(Editor, (_, e) => FilterToPlainText(e));
 
         // D-04: all the typing and formatting of one focus visit is one page-history step; native undo never reaches back
@@ -103,6 +111,180 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
+    // ----- The formatting toolbar (P4-07, D-OPEN-3) -----
+
+    // One of the three toggles changed. The change is either the USER's (a click, Space, UI Automation) or the refresh that sets the
+    // button from the selection; the refresh never differs from the selection, so only a real change runs the editor's own command.
+    private void OnFormatToggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton button)
+        {
+            return;
+        }
+
+        var (command, current) =
+            ReferenceEquals(button, BoldToggle) ? (EditingCommands.ToggleBold, IsBold())
+            : ReferenceEquals(button, ItalicToggle) ? (EditingCommands.ToggleItalic, IsItalic())
+            : (EditingCommands.ToggleUnderline, IsUnderlined());
+        if (button.IsChecked == current)
+        {
+            return;
+        }
+
+        command.Execute(null, Editor);
+        KeepTheEditorFocused();
+        RefreshToggles();
+    }
+
+    private void OnTextColorChosen(object sender, RoutedEventArgs e) =>
+        ApplyChosenColor(e, TextElement.ForegroundProperty, TextColorPopup);
+
+    private void OnBackgroundChosen(object sender, RoutedEventArgs e) =>
+        ApplyChosenColor(e, TextElement.BackgroundProperty, BackgroundPopup);
+
+    // A swatch was checked (a click, Space, UI Automation): its color goes to the selection with a frozen brush and the popup
+    // closes. The default entry takes the local value away instead of writing one: the text then follows the editor's own color
+    // and the stored document stays free of it. The swatch is unchecked again, so the same choice can be made twice.
+    private void ApplyChosenColor(RoutedEventArgs e, DependencyProperty property, Popup popup)
+    {
+        if (e.OriginalSource is not RadioButton { IsChecked: true, DataContext: ContentsColor color } swatch)
+        {
+            return;
+        }
+
+        if (color.IsDefault)
+        {
+            ClearColor(property);
+        }
+        else
+        {
+            Editor.Selection.ApplyPropertyValue(property, color.Brush);
+        }
+
+        swatch.IsChecked = false;
+        KeepTheEditorFocused();
+
+        // Closing inside the click that chose would swallow the rest of it (the same rule as the Priority popup).
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => popup.IsOpen = false);
+    }
+
+    // A brush that no Run keeps: it marks the Runs the selection was split into, so their local value can be taken away again.
+    private static readonly Brush ClearMarker = CreateClearMarker();
+
+    private static SolidColorBrush CreateClearMarker()
+    {
+        var brush = new SolidColorBrush(Colors.Transparent);
+        brush.Freeze();
+        return brush;
+    }
+
+    // TextRange.ApplyPropertyValue refuses DependencyProperty.UnsetValue, so "take the local color away" is done in two moves in
+    // one change block: the selection is marked with ClearMarker (which makes WPF split the Runs at its edges), and then the
+    // local value of every element that carries that very brush is cleared. The text follows the editor's own color again, or
+    // has no background, and the stored document gets no attribute for it.
+    private void ClearColor(DependencyProperty property)
+    {
+        Editor.BeginChange();
+        try
+        {
+            Editor.Selection.ApplyPropertyValue(property, ClearMarker);
+            ClearMarked(Editor.Document, property);
+        }
+        finally
+        {
+            Editor.EndChange();
+        }
+    }
+
+    private static void ClearMarked(object node, DependencyProperty property)
+    {
+        if (node is TextElement element && ReferenceEquals(element.ReadLocalValue(property), ClearMarker))
+        {
+            element.ClearValue(property);
+        }
+
+        if (node is DependencyObject parent)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(parent))
+            {
+                ClearMarked(child, property);
+            }
+        }
+    }
+
+    // The toolbar acts on the editor: when the selection was made while another field had the focus, the formatting still lands in
+    // the editor, which then takes the focus back so the change is part of its "Edit contents" visit and not a step without one.
+    private void KeepTheEditorFocused()
+    {
+        if (!Editor.IsKeyboardFocused)
+        {
+            Editor.Focus();
+        }
+    }
+
+    private bool IsBold() => Editor.Selection.GetPropertyValue(TextElement.FontWeightProperty) is FontWeight weight && weight == FontWeights.Bold;
+
+    private bool IsItalic() => Editor.Selection.GetPropertyValue(TextElement.FontStyleProperty) is FontStyle style && style == FontStyles.Italic;
+
+    private bool IsUnderlined() =>
+        Editor.Selection.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection decorations
+        && decorations.Any(decoration => decoration.Location == TextDecorationLocation.Underline);
+
+    // The toggles show the format of the selection (or of the caret): refreshed on a selection change and on every change of the
+    // document, because a shortcut such as Ctrl+B changes a format without moving the selection.
+    private void RefreshToggles()
+    {
+        BoldToggle.IsChecked = IsBold();
+        ItalicToggle.IsChecked = IsItalic();
+        UnderlineToggle.IsChecked = IsUnderlined();
+    }
+
+    // Edit ITEM Contents 3a / 3b: the embedded link at the selection, or the selected text as the caption of a new one. A new
+    // link remembers its selection as a tracked range, so it is replaced even if the selection moves while the dialog is open.
+    public LinkContext GetLinkContext()
+    {
+        var selection = Editor.Selection;
+        if (ContentsLinks.FindLink(selection) is { } link)
+        {
+            return new LinkContext(ContentsLinks.CaptionOf(link), ContentsLinks.TargetOf(link), true, link);
+        }
+
+        return new LinkContext(ContentsLinks.SelectedCaption(selection), "", false, new TextRange(selection.Start, selection.End));
+    }
+
+    // The link is not typing: the loading guard keeps the Contents from being marked dirty, because the page records the link as
+    // its own history step and takes the serialized document itself. The native undo is emptied afterwards, so a native Ctrl+Z
+    // cannot reach back across the page step (D-04 of Phase 3); this runs outside the change block of the edit, as it must.
+    public void ApplyLink(LinkContext context, string caption, string target)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _loading = true;
+        try
+        {
+            if (context.Handle is Hyperlink link)
+            {
+                ContentsLinks.Replace(Editor, link, caption, target);
+            }
+            else
+            {
+                if (context.Handle is TextRange range)
+                {
+                    Editor.Selection.Select(range.Start, range.End);
+                }
+
+                ContentsLinks.Insert(Editor, caption, target);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        _syncTimer.Stop();
+        UpdatePrompt();
+        ResetNativeUndo();
+    }
+
     // The debounce tick; public so a test can run it without waiting for the timer.
     public void RunSyncTick()
     {
@@ -124,6 +306,15 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         }
 
         _page = page;
+
+        // Ctrl+K on the editor view only (the registry row EditItem.EditContent:EditLink has this one surface): a KeyBinding made
+        // from the row, never written by hand (DC-10).
+        foreach (var binding in ActionKeyBindings.CreateScoped(ActionRegistry.EditItemEditLink, page.EditLinkCommand))
+        {
+            InputBindings.Add(binding);
+            _linkBindings.Add(binding);
+        }
+
         page.AttachContentsEditor(this);
         page.DraftRestored += OnDraftRestored;
         page.Saved += OnSaved;
@@ -137,6 +328,8 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     private void Release()
     {
         _syncTimer.Stop();
+        TextColorPopup.IsOpen = false;
+        BackgroundPopup.IsOpen = false;
         if (_page is not { } page)
         {
             return;
@@ -148,6 +341,12 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         page.NativeUndoRequested -= OnNativeUndoRequested;
         page.NativeRedoRequested -= OnNativeRedoRequested;
         page.AttachContentsEditor(null);
+        foreach (var binding in _linkBindings)
+        {
+            InputBindings.Remove(binding);
+        }
+
+        _linkBindings.Clear();
         _page = null;
     }
 
@@ -178,6 +377,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     private void OnTextChanged(object sender, TextChangedEventArgs e)
     {
         UpdatePrompt();
+        RefreshToggles();
         if (_loading || _page is null)
         {
             return;

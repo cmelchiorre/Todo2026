@@ -1,0 +1,48 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.LinkDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="LinkDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <TextBox x:Name="CaptionBox"
+             AutomationProperties.AutomationId="LinkDialog.Caption"
+             AutomationProperties.Name="Caption"
+             Tag="{Binding CaptionPrompt}"
+             AcceptsReturn="False"
+             MaxLines="1"
+             Style="{StaticResource Style.Input.Text}"
+             Margin="{StaticResource Margin.StackItemSmall}"
+             Text="{Binding Caption, UpdateSourceTrigger=PropertyChanged}" />
+
+    <TextBox x:Name="TargetBox"
+             AutomationProperties.AutomationId="LinkDialog.Target"
+             AutomationProperties.Name="File path or URL"
+             Tag="{Binding TargetPrompt}"
+             AcceptsReturn="False"
+             MaxLines="1"
+             Style="{StaticResource Style.Input.Text}"
+             Margin="{StaticResource Margin.StackItemSmall}"
+             Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" />
+
+    <TextBlock AutomationProperties.AutomationId="LinkDialog.Message"
+               Text="{Binding Message}"
+               Style="{StaticResource Style.Text.Secondary}"
+               Margin="{StaticResource Margin.StackItemSmall}"
+               Visibility="{Binding HasMessage, Converter={StaticResource Converter.BoolToVisibility}}" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{StaticResource Margin.Section}">
+      <Button AutomationProperties.AutomationId="LinkDialog.Cancel"
+              Content="Cancel"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding CancelCommand}" />
+      <Button AutomationProperties.AutomationId="LinkDialog.Confirm"
+              Content="{Binding ConfirmLabel}"
+              Style="{StaticResource Style.Button.Primary}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding ConfirmCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
