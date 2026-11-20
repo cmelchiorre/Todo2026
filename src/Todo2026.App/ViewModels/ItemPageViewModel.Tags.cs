@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Storage;
 
@@ -21,6 +22,25 @@ public sealed partial class ItemPageViewModel
 
     // The badges of the draft's TAGs in order, each with the color of its TAG (neutral when the TAG does not exist).
     public ObservableCollection<TagBadgeViewModel> TagBadges { get; } = [];
+
+    // RED skeletons (compile only): replaced by the implementation in the GREEN commit.
+    public TagSuggestionsViewModel Suggestions { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTagHint))]
+    public partial string TagHint { get; set; } = "";
+
+    public bool HasTagHint => TagHint.Length > 0;
+
+    public bool IsTagEntryFocused { get; set; }
+
+    [RelayCommand]
+    private void SelectSuggestionOrCommit() => _ = Draft;
+
+    [RelayCommand]
+    private void CancelTagEntry() => _ = Draft;
+
+    public void PasteTagText(string text) => _ = text.Length + Draft.Title.Length;
 
     // A terminator (Space, Tab, Enter) after the name. A name that is empty after the "#" adds nothing and the entry stays (4a).
     public void CommitTagEntry()

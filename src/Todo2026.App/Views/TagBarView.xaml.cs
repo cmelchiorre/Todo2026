@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Todo2026.App.ViewModels;
@@ -12,6 +13,9 @@ public partial class TagBarView : UserControl
         InitializeComponent();
         TagEntry.PreviewKeyDown += OnEntryPreviewKeyDown;
     }
+
+    // RED skeleton (compile only): replaced by the implementation in the GREEN commit.
+    public void HandlePaste(DataObjectPastingEventArgs e) => _ = e.IsDragDrop && TagEntry.IsEnabled;
 
     // A space never enters a name: it ends it (Add TAG 3).
     private void OnEntryPreviewKeyDown(object sender, KeyEventArgs e)
