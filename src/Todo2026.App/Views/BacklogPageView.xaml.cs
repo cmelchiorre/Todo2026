@@ -67,7 +67,8 @@ public partial class BacklogPageView : UserControl
             // Enter and Esc in the filter field come from the Backlog.Filter rows of the registry (DC-10), never from XAML.
             // Enter completes a highlighted suggestion before it filters (research Pitfall 11).
             AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilter, current.FilterOrCompleteCommand));
-            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilterClear, current.ClearFilterCommand));
+            // Esc closes an open suggestion list first, then clears the filter (P4-02).
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilterClear, current.CloseSuggestionsOrClearCommand));
         }
     }
 

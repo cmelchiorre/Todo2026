@@ -81,9 +81,19 @@ public sealed partial class BacklogPageViewModel
         }
     }
 
-    // RED-phase skeleton: Esc clears the filter at once.
+    // Esc in the field (Backlog.Filter:Clear, P4-02): an open suggestion list closes first, keeping the text and the filter
+    // state; with no open list Esc clears the filter.
     [RelayCommand]
-    private void CloseSuggestionsOrClear() => ClearFilter();
+    private void CloseSuggestionsOrClear()
+    {
+        if (Suggestions.IsOpen)
+        {
+            Suggestions.Dismiss();
+            return;
+        }
+
+        ClearFilter();
+    }
 
     // Replaces the token at the caret by "#name " and puts the caret behind it. The list closes: the caret left the token.
     private void OnSuggestionAccepted(object? sender, string name)
