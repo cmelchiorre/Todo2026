@@ -8,6 +8,7 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Domain;
+using Todo2026.Core.History;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
@@ -23,6 +24,8 @@ public sealed class SettingsTagListTests
     private static readonly DateOnly Today = new(2026, 11, 20);
     private static readonly string[] OnlyErrands = ["errands"];
     private static readonly string[] OnlyWork = ["work"];
+    private static readonly string[] OnlyHome = ["home"];
+    private static readonly string[] HomeThenWork = ["home", "work"];
     private static readonly string[] ErrandsBetween = ["admin", "errands", "work"];
     private static readonly string[] HomeThenJob = ["home", "job"];
     private static readonly string[] AlphabeticalNames = ["admin", "Home", "work"];
@@ -418,6 +421,203 @@ public sealed class SettingsTagListTests
                 Assert.AreEqual(before, fixture.StoreSnapshot());
                 CollectionAssert.AreEqual(OnlyWork, page.Tags.Select(tag => tag.Name).ToArray());
             });
+    }
+
+    // ---- Delete TAG and Undo/Redo of TAG steps (SETT-07) ----
+
+    // A TAG "work" carried by `open` OPEN ITEMs and one ARCHIVED ITEM, plus an unrelated TAG.
+    private static SettingsTagItem SeedWorkCarriedBy(BacklogFixture fixture, int open)
+    {
+        var work = fixture.SeedTag("work", "#E3EBFB");
+        fixture.SeedTag("home", "#FDE8DC");
+        var items = new List<Item>();
+        for (var i = 0; i < open; i++)
+        {
+            var carrier = Item.Create("Open " + i, "", Today);
+            carrier.Tags = ["home", "work"];
+            items.Add(carrier);
+        }
+
+        fixture.Seed(items.ToArray());
+        var archived = Item.Create("Done", "", Today);
+        archived.Tags = ["work"];
+        archived.Status = ItemStatus.Archived;
+        archived.ArchivedDate = Today;
+        fixture.Items.Insert(archived);
+        return new SettingsTagItem(work.Id, work.Name, work.Color);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteTag_NoActiveItemCarriesIt_RemovesItAtOnce_AndTheNextUndoIsNamed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var work = fixture.SeedTag("work", "#E3EBFB");
+        fixture.SeedTag("home", "#FDE8DC");
+        using var page = NewPage(fixture);
+
+        var run = page.DeleteTagCommand.ExecuteAsync(page.Tags.Single(tag => tag.Id == work.Id));
+
+        Assert.IsTrue(run.IsCompletedSuccessfully);
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "nothing to ask when no active ITEM carries it");
+        CollectionAssert.AreEqual(OnlyHome, page.Tags.Select(tag => tag.Name).ToArray());
+        Assert.AreEqual("Delete TAG 'work'", fixture.History.NextUndo!.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteTag_CarriedByActiveItems_AsksFirst_NamingHowManyItems()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var work = SeedWorkCarriedBy(fixture, open: 2);
+        using var page = NewPage(fixture);
+        var before = fixture.StoreSnapshot();
+
+        var run = page.DeleteTagCommand.ExecuteAsync(work);
+
+        var dialog = fixture.ConfirmationDialog!;
+        Assert.AreEqual("Delete TAG?", dialog.Heading);
+        Assert.AreEqual("The TAG 'work' will be removed from 2 ITEMs on the BACKLOG. Undo can bring it back until your next change.", dialog.Message);
+        Assert.AreEqual("Delete", dialog.ConfirmLabel);
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing changes while the question is open");
+
+        fixture.AnswerConfirmation(confirm: false);
+        Assert.IsTrue(run.IsCompletedSuccessfully);
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "Cancel changes nothing");
+        Assert.AreEqual(2, page.Tags.Count);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteTag_Confirmed_RemovesTheTagAndItsBadge_ButNotFromArchivedItems()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var work = SeedWorkCarriedBy(fixture, open: 2);
+        using var page = NewPage(fixture);
+
+        var run = page.DeleteTagCommand.ExecuteAsync(work);
+        fixture.AnswerConfirmation(confirm: true);
+
+        Assert.IsTrue(run.IsCompletedSuccessfully);
+        CollectionAssert.AreEqual(OnlyHome, page.Tags.Select(tag => tag.Name).ToArray());
+        Assert.IsTrue(fixture.Items.GetAll().Where(item => item.Status != ItemStatus.Archived).All(item => !item.Tags.Contains("work")));
+        Assert.IsTrue(fixture.Items.GetAll().Single(item => item.Status == ItemStatus.Archived).Tags.Contains("work"), "ARCHIVED ITEMs keep their TAGs");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteTag_CarriedByOneItem_SaysItemInTheSingular()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var work = SeedWorkCarriedBy(fixture, open: 1);
+        using var page = NewPage(fixture);
+
+        _ = page.DeleteTagCommand.ExecuteAsync(work);
+
+        Assert.AreEqual("The TAG 'work' will be removed from 1 ITEM on the BACKLOG. Undo can bring it back until your next change.", fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(confirm: false);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteTag_WhenTheStoreRefusesTheWrite_ShowsOneCalmNotice()
+    {
+        WithReadOnlyStore(
+            seeding => seeding.SeedTag("work", "#E3EBFB"),
+            fixture =>
+            {
+                using var page = NewPage(fixture);
+                var before = fixture.StoreSnapshot();
+
+                var run = page.DeleteTagCommand.ExecuteAsync(page.Tags.Single());
+
+                Assert.IsTrue(run.IsCompletedSuccessfully);
+                var notice = fixture.Notifications.Items.Single();
+                Assert.AreEqual("The TAG could not be deleted", notice.Title);
+                Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+                Assert.AreEqual(before, fixture.StoreSnapshot());
+                CollectionAssert.AreEqual(OnlyWork, page.Tags.Select(tag => tag.Name).ToArray());
+            });
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Undo_OfACreatedTag_AsksFirst_CancelKeepsIt_ConfirmRemovesItsBadge()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SessionHistory.ActivePage = SessionPage.Settings;
+        using var page = NewPage(fixture);
+        _ = page.NewTagCommand.ExecuteAsync(null);
+        var dialog = (TagEditorDialogViewModel)fixture.Dialogs.Current!;
+        dialog.Name = "errands";
+        dialog.ConfirmCommand.Execute(null);
+        Assert.AreEqual(1, page.Tags.Count);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.AreEqual("Undo \"Create TAG 'errands'\"? The TAG 'errands' will be removed. Redo can bring it back until your next change.", fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(confirm: false);
+        Assert.AreEqual(1, page.Tags.Count, "Cancel keeps the TAG");
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(confirm: true);
+        Assert.AreEqual(0, page.Tags.Count, "the badge disappears after the Undo");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Redo_OfADeletedTag_AsksFirst_AndTheListFollowsEveryUndoAndRedo()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SessionHistory.ActivePage = SessionPage.Settings;
+        var work = SeedWorkCarriedBy(fixture, open: 1);
+        using var page = NewPage(fixture);
+        _ = page.DeleteTagCommand.ExecuteAsync(work);
+        fixture.AnswerConfirmation(confirm: true);
+        CollectionAssert.AreEqual(OnlyHome, page.Tags.Select(tag => tag.Name).ToArray());
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.IsNull(fixture.ConfirmationDialog, "Undo of a deletion restores a TAG: nothing to ask");
+        CollectionAssert.AreEqual(HomeThenWork, page.Tags.Select(tag => tag.Name).ToArray());
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+        Assert.AreEqual("Redo \"Delete TAG 'work'\"? The TAG 'work' will be removed. Undo can bring it back until your next change.", fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(confirm: true);
+        CollectionAssert.AreEqual(OnlyHome, page.Tags.Select(tag => tag.Name).ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Undo_OfAnEdit_AsksNothing_AndTheBadgeShowsTheOldNameAndColor()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SessionHistory.ActivePage = SessionPage.Settings;
+        fixture.SeedTag("work", "#E3EBFB");
+        using var page = NewPage(fixture);
+        _ = page.EditTagCommand.ExecuteAsync(page.Tags.Single());
+        var dialog = (TagEditorDialogViewModel)fixture.Dialogs.Current!;
+        dialog.Name = "job";
+        dialog.SelectSwatchCommand.Execute("#2E3A6E");
+        dialog.ConfirmCommand.Execute(null);
+        Assert.AreEqual("job", page.Tags.Single().Name);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.IsNull(fixture.ConfirmationDialog, "an Edit TAG step removes nothing");
+        var restored = page.Tags.Single();
+        Assert.AreEqual("work", restored.Name);
+        Assert.AreEqual("#E3EBFB", restored.Color);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void AStepMadeOnTheSettingsPage_UndoneOnTheBacklog_NamesItsOriginPage()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SessionHistory.ActivePage = SessionPage.Settings;
+        using var page = NewPage(fixture);
+        _ = page.NewTagCommand.ExecuteAsync(null);
+        var dialog = (TagEditorDialogViewModel)fixture.Dialogs.Current!;
+        dialog.Name = "errands";
+        dialog.ConfirmCommand.Execute(null);
+
+        fixture.SessionHistory.ActivePage = SessionPage.Backlog;
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var message = fixture.ConfirmationDialog!.Message;
+        Assert.IsTrue(message.Contains("This change was made on the SETTINGS page.", StringComparison.Ordinal), message);
+        fixture.AnswerConfirmation(confirm: false);
     }
 
     // Opens the store of a seeding fixture again read-only, so every write of the page fails like a locked drive would.

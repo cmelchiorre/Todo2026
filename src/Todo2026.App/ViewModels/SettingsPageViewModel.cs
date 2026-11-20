@@ -162,6 +162,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         TryRefresh(dataChanged: true);
     }
 
+    // Compile-only stub of the RED step: the behavior arrives with the GREEN step.
+    [RelayCommand]
+    private Task DeleteTagAsync(SettingsTagItem? tag) => tag is null || _dialogs.IsOpen ? Task.CompletedTask : Task.CompletedTask;
+
     // The dialogs open only where there is a TAG set to change, and never behind another dialog.
     private bool CanOpenTagDialog() => HasTagList && !_dialogs.IsOpen;
 

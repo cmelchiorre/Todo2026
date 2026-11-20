@@ -5,10 +5,13 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 using Todo2026.Tests.Support;
 
@@ -21,6 +24,7 @@ public sealed class SettingsTagViewTests
 {
     private static readonly string[] OnlyIndigo = ["#2E3A6E"];
     private static readonly string[] OnlyErrands = ["errands"];
+    private static readonly string[] OnlyWork = ["work"];
 
     [TestMethod, TestCategory("Wpf")]
     public void NewTagButton_OpensTheDialog_WithItsControls_AndTheNameFieldFocused()
@@ -221,6 +225,72 @@ public sealed class SettingsTagViewTests
             dashboard.Dialogs.Current!.CancelCommand.Execute(null);
             WpfTestHost.DoIdle();
         });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TheCrossOnABadge_DeletesAnUncarriedTagAtOnce_AndTheHeaderUndoBringsItBack()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenSettings(window);
+            CreateTag(window, "work");
+
+            var cross = WpfTestHost.Find<Button>(window, "Settings.DeleteTag");
+            Assert.AreEqual("Delete TAG 'work'", AutomationProperties.GetName(cross));
+            WpfTestHost.Click(cross);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "no question when no active ITEM carries the TAG");
+            Assert.AreEqual(0, SettingsTagListTests.AllWithId(window, "Settings.TagName").Count);
+            Assert.IsTrue(WpfTestHost.Exists(window, "Settings.TagsEmpty"));
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "History.Undo"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "Undo of a deletion restores a TAG: nothing to ask");
+            var names = SettingsTagListTests.AllWithId(window, "Settings.TagName").OfType<TextBlock>().Select(text => text.Text).ToList();
+            CollectionAssert.AreEqual(OnlyWork, names);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TheCrossOnACarriedTag_AsksFirst_AndCancelChangesNothing()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            OpenSettings(window);
+            CreateTag(window, "work");
+            var carrier = Item.Create("Pay rent", "", new DateOnly(2026, 11, 20));
+            carrier.Tags = ["work"];
+            provider.GetRequiredService<ItemRepository>().Insert(carrier);
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.DeleteTag"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            Assert.AreEqual("Delete TAG?", WpfTestHost.Find<TextBlock>(window, "ConfirmDialog.Heading").Text);
+            StringAssert.Contains(WpfTestHost.Find<TextBlock>(window, "ConfirmDialog.Message").Text, "removed from 1 ITEM on the BACKLOG");
+            Assert.AreEqual("Delete", (string)WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm").Content);
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Cancel"));
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            var names = SettingsTagListTests.AllWithId(window, "Settings.TagName").OfType<TextBlock>().Select(text => text.Text).ToList();
+            CollectionAssert.AreEqual(OnlyWork, names, "Cancel changes nothing");
+            CollectionAssert.AreEqual(OnlyWork, provider.GetRequiredService<ItemRepository>().FindById(carrier.Id)!.Tags.ToArray());
+        });
+    }
+
+    private static void CreateTag(MainWindow window, string name)
+    {
+        var dashboard = (DashboardViewModel)window.DataContext;
+        var page = (SettingsPageViewModel)dashboard.ActivePage!;
+        _ = page.NewTagCommand.ExecuteAsync(null);
+        var dialog = (TagEditorDialogViewModel)dashboard.Dialogs.Current!;
+        dialog.Name = name;
+        dialog.ConfirmCommand.Execute(null);
+        WpfTestHost.DoIdle();
     }
 
     private static void OpenSettings(MainWindow window)
