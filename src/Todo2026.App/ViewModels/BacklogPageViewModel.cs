@@ -87,12 +87,19 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         var ordered = _backlog.GetOrderedBacklog();
         var target = _appliedFilter is { } query ? Match(ordered, query) : ordered;
 
+        var colors = _tags.GetAllSorted().ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
+
         TotalCount = ordered.Count;
-        Reconcile(target);
+        Reconcile(target, colors);
+        foreach (var card in Items)
+        {
+            card.NotifyFilteredChanged();
+        }
+
         NotifyListState();
     }
 
-    private void Reconcile(IReadOnlyList<Item> target)
+    private void Reconcile(IReadOnlyList<Item> target, IReadOnlyDictionary<string, string> colors)
     {
         var ids = target.Select(item => item.Id).ToHashSet();
         for (var i = Items.Count - 1; i >= 0; i--)
@@ -108,7 +115,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             var item = target[i];
             if (i < Items.Count && Items[i].Id == item.Id)
             {
-                Items[i].Update(item);
+                Items[i].Update(item, colors);
                 continue;
             }
 
@@ -116,11 +123,11 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             if (from >= 0)
             {
                 Items.Move(from, i);
-                Items[i].Update(item);
+                Items[i].Update(item, colors);
             }
             else
             {
-                Items.Insert(i, new BacklogCardViewModel(item, this));
+                Items.Insert(i, new BacklogCardViewModel(item, this, colors));
             }
         }
     }
@@ -179,11 +186,17 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     }
 
     // Order BACKLOG, Default Ordering (BKLG-09). The reconcile in Refresh moves the existing card view models, so their
-    // containers and the scroll position survive. Always enabled in Phase 2 (D-19); Phase 4 disables it while filtered
-    // results are shown. A failure shows one calm notice and leaves the ordering and the history as they were.
-    [RelayCommand]
+    // containers and the scroll position survive. Disabled while filtered results are shown (BKLG-13), and the body refuses
+    // too: the persisted ordering is never written from a filtered view. A failure shows one calm notice and leaves the
+    // ordering and the history as they were.
+    [RelayCommand(CanExecute = nameof(CanReorder))]
     private void ApplyDefaultOrder()
     {
+        if (IsFiltered)
+        {
+            return;
+        }
+
         var dataChanged = false;
         try
         {
@@ -199,12 +212,12 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
 
     // Order BACKLOG, Manual Ordering (BKLG-10): the grip drag reports the card and the zero-based index it should occupy.
     // The reconcile in Refresh moves the existing card view model. A failure shows one calm notice and changes nothing.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanReorder))]
     private void MoveItem(MoveRequest request)
     {
-        // Safety net: a drop that completes behind a modal dialog writes nothing (the dialog's capture release normally
-        // cancels the drag first). No notice and no refresh: nothing happened.
-        if (_dialogs.IsOpen)
+        // Safety net: a drop that completes behind a modal dialog, or while filtered results are shown, writes nothing
+        // (the dialog's capture release normally cancels the drag first). No notice and no refresh: nothing happened.
+        if (_dialogs.IsOpen || IsFiltered)
         {
             return;
         }

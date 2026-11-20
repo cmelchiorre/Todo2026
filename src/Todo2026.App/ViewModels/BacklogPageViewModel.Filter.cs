@@ -31,6 +31,9 @@ public sealed partial class BacklogPageViewModel
     // A filter that matches nothing on a BACKLOG that has ITEMs (BKLG-14): "No matching items." The filter stays active.
     public bool HasNoMatches => TotalCount > 0 && IsFiltered && Items.Count == 0;
 
+    // Both ordering actions are available only on the whole BACKLOG.
+    private bool CanReorder() => !IsFiltered;
+
     // Filter BACKLOG steps 2 to 5: parse and show the matches. An empty or blank field shows the whole BACKLOG and leaves
     // the text as it is (alternate flow 2a).
     [RelayCommand]
@@ -96,5 +99,7 @@ public sealed partial class BacklogPageViewModel
     {
         OnPropertyChanged(nameof(IsFiltered));
         OnPropertyChanged(nameof(HasNoMatches));
+        ApplyDefaultOrderCommand.NotifyCanExecuteChanged();
+        MoveItemCommand.NotifyCanExecuteChanged();
     }
 }

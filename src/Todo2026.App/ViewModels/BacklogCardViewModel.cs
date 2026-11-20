@@ -11,11 +11,11 @@ public sealed partial class BacklogCardViewModel : ObservableObject
 {
     private readonly BacklogPageViewModel _owner;
 
-    public BacklogCardViewModel(Item item, BacklogPageViewModel owner)
+    public BacklogCardViewModel(Item item, BacklogPageViewModel owner, IReadOnlyDictionary<string, string> tagColors)
     {
         _owner = owner;
         Id = item.Id;
-        Update(item);
+        Update(item, tagColors);
     }
 
     public Guid Id { get; }
@@ -41,16 +41,18 @@ public sealed partial class BacklogCardViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusToolTip { get; private set; } = "";
 
+    // The ITEM's TAGs as colored badges, in the ITEM's order. A name with no TAG gets no color and shows neutral (P4-08).
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTags))]
-    public partial IReadOnlyList<string> Tags { get; private set; } = [];
+    public partial IReadOnlyList<TagBadgeViewModel> Badges { get; private set; } = [];
 
-    public bool HasTags => Tags.Count > 0;
+    public bool HasTags => Badges.Count > 0;
 
-    // API surface only for now (RED step of plan 04-06): the colored badges and the grip state follow in the GREEN step.
-    public IReadOnlyList<TagBadgeViewModel> Badges => Id == Guid.Empty ? [] : [];
+    // The grip handle is hidden while filtered results are shown: no move is possible then (BKLG-13).
+    public bool IsGripVisible => !_owner.IsFiltered;
 
-    public bool IsGripVisible => Id == Guid.Empty;
+    // The page calls this when the filtered state changes.
+    public void NotifyFilteredChanged() => OnPropertyChanged(nameof(IsGripVisible));
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasExpiry))]
@@ -68,8 +70,9 @@ public sealed partial class BacklogCardViewModel : ObservableObject
 
     public bool HasExpiry => HasExpiredDeadline || HasExpiredReminder;
 
-    // Expiry is judged against the day the page was last built or refreshed, never against a timer (D-24).
-    public void Update(Item item)
+    // Expiry is judged against the day the page was last built or refreshed, never against a timer (D-24). The colors are
+    // the TAG colors keyed by Tag.KeyOf(name).
+    public void Update(Item item, IReadOnlyDictionary<string, string> tagColors)
     {
         Title = item.Title;
         Description = item.Description;
@@ -78,7 +81,13 @@ public sealed partial class BacklogCardViewModel : ObservableObject
         StatusToolTip = IsScheduled
             ? "Scheduled. Click to set it back to open."
             : "Open. Click to schedule it.";
-        Tags = [.. item.Tags];
+
+        // Replaced only when something differs, so an unchanged TAG list does not rebuild the badges on every refresh.
+        var badges = item.Tags.Select(name => new TagBadgeViewModel(name, tagColors.GetValueOrDefault(Tag.KeyOf(name)))).ToList();
+        if (!badges.SequenceEqual(Badges))
+        {
+            Badges = badges;
+        }
 
         HasExpiredDeadline = Expiry.IsExpired(item.Deadline, _owner.Today);
         DeadlineText = item.Deadline is { } deadline ? "Deadline " + DateText.Format(deadline) : "";
