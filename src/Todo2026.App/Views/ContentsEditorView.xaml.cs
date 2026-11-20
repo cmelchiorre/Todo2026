@@ -64,6 +64,9 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
+    // The debounce tick, public so tests can run it without waiting.
+    public void RunSyncTick() => _ = _page;
+
     private void Attach(ItemPageViewModel? page)
     {
         if (ReferenceEquals(page, _page))

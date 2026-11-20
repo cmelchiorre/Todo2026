@@ -9,6 +9,7 @@ public enum ItemTextField
 {
     Title,
     Description,
+    Contents,
 }
 
 // The page history of the ITEM PAGE (*Undo Last Change*, page history), a second ChangeHistory owned by the page.
