@@ -1,0 +1,38 @@
+<UserControl x:Class="Todo2026.App.Views.TagSuggestionPopup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Focusable="False"
+             IsTabStop="False">
+  <!-- The shared TAG suggestion list (Filter BACKLOG 1a, Add TAG to ITEM): a popup under the input it serves (Target), bound to a
+       TagSuggestionsViewModel. WHY the popup and its buttons are non-focusable and the popup stays open by itself: the input must
+       keep the keyboard focus so typing continues while the list is open (research Pattern 7). The code-behind opens it only
+       while the list has items AND the Target has keyboard focus. -->
+  <Popup x:Name="ListPopup"
+         PlacementTarget="{Binding Target, ElementName=Root}"
+         Placement="Bottom"
+         StaysOpen="True"
+         AllowsTransparency="True">
+    <Border Style="{StaticResource Style.Popup.Panel}" Margin="{StaticResource Margin.PopupShadow}">
+      <ItemsControl AutomationProperties.AutomationId="TagSuggestions.List"
+                    Focusable="False"
+                    ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Button AutomationProperties.AutomationId="TagSuggestions.Item"
+                    AutomationProperties.Name="{Binding Name}"
+                    AutomationProperties.ItemStatus="{Binding Status}"
+                    Content="{Binding Name}"
+                    Tag="{Binding IsHighlighted}"
+                    Focusable="False"
+                    IsTabStop="False"
+                    Margin="{StaticResource Margin.StackItemSmall}"
+                    Style="{StaticResource Style.Button.Option}"
+                    Command="{Binding DataContext.AcceptCommand, ElementName=Root}"
+                    CommandParameter="{Binding Name}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+  </Popup>
+</UserControl>
