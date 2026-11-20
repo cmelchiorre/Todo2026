@@ -108,6 +108,16 @@
                             CommandParameter="{Binding}">
                       <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
                     </Button>
+                    <Button AutomationProperties.AutomationId="Settings.DeleteTag"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Delete TAG \'{0}\''}"
+                            ToolTip="Delete TAG"
+                            Margin="{StaticResource Margin.IconGap}"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource Style.IconButton.CircularSmall}"
+                            Command="{Binding DataContext.DeleteTagCommand, ElementName=Root}"
+                            CommandParameter="{Binding}">
+                      <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+                    </Button>
                   </StackPanel>
                 </Border>
               </DataTemplate>

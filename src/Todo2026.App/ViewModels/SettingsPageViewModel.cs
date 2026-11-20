@@ -19,6 +19,8 @@ namespace Todo2026.App.ViewModels;
 // unsubscribes it so a page nobody sees no longer reacts to Undo or Redo.
 public sealed partial class SettingsPageViewModel : ObservableObject, IDisposable
 {
+    private const int StepNameLimit = 40;
+
     private readonly StartupResult _startup;
     private readonly DialogHost _dialogs;
     private readonly NotificationCenter _notifications;
@@ -162,9 +164,47 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         TryRefresh(dataChanged: true);
     }
 
-    // Compile-only stub of the RED step: the behavior arrives with the GREEN step.
-    [RelayCommand]
-    private Task DeleteTagAsync(SettingsTagItem? tag) => tag is null || _dialogs.IsOpen ? Task.CompletedTask : Task.CompletedTask;
+    // Delete TAG (SETT-07): at once when no OPEN or SCHEDULED ITEM carries it; otherwise the shared confirmation dialog (the
+    // one of Undo and Redo, ui-ux-specs 2.1) names how many ITEMs lose it and the TAG goes only on Delete. The dialog is
+    // awaited before the service runs, and Cancel changes nothing. The deletion is one undoable step.
+    [RelayCommand(CanExecute = nameof(CanOpenTagDialog))]
+    private async Task DeleteTagAsync(SettingsTagItem? tag)
+    {
+        if (_tags is null || tag is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var carriers = _tags.CountActiveCarriers(tag.Id);
+            if (carriers > 0)
+            {
+                var noun = carriers == 1 ? "ITEM" : "ITEMs";
+                var question = new ConfirmationDialogViewModel(
+                    "Delete TAG?",
+                    $"The TAG '{Shorten(tag.Name)}' will be removed from {carriers} {noun} on the BACKLOG. Undo can bring it back until your next change.",
+                    "Delete");
+                if (!await _dialogs.ShowAsync(question))
+                {
+                    return;
+                }
+            }
+
+            _tags.Delete(tag.Id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The TAG could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        TryRefresh(dataChanged: true);
+    }
+
+    // A long name is cut to 39 characters plus an ellipsis in a sentence, as in the step names of the history (P2-07).
+    private static string Shorten(string name) => name.Length > StepNameLimit ? name[..(StepNameLimit - 1)] + "…" : name;
 
     // The dialogs open only where there is a TAG set to change, and never behind another dialog.
     private bool CanOpenTagDialog() => HasTagList && !_dialogs.IsOpen;
@@ -189,6 +229,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         {
             NewTagCommand.NotifyCanExecuteChanged();
             EditTagCommand.NotifyCanExecuteChanged();
+            DeleteTagCommand.NotifyCanExecuteChanged();
         }
     }
 
