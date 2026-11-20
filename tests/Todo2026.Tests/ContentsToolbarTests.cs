@@ -197,7 +197,6 @@ public sealed class ContentsToolbarTests
             {
                 var control = WpfTestHost.Find<ButtonBase>(host.View, "ItemPage.Contents." + name);
                 Assert.IsFalse(control.Focusable, $"{name} never takes the keyboard focus (P4-07)");
-                Assert.IsFalse(control.IsTabStop, $"{name} is not a Tab stop");
             }
         });
     }

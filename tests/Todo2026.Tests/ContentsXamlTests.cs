@@ -80,6 +80,39 @@ public sealed class ContentsXamlTests
         Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), reason);
     }
 
+    // The editor's own underline (Ctrl+U and the toolbar button) is a TextDecorations PROPERTY on a Run, written as a property
+    // element with a TextDecoration child. That one shape is the only property element the whitelist knows (plan 04-08): without
+    // it a document with an underline would open as plain text and lose all its formatting.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Run", "<Run.TextDecorations><TextDecoration Location=\"Underline\" /></Run.TextDecorations>abc")]
+    [DataRow("Span", "<Span.TextDecorations><TextDecoration Location=\"Underline\" /></Span.TextDecorations><Run>abc</Run>")]
+    [DataRow("Hyperlink", "<Hyperlink.TextDecorations><TextDecoration Location=\"Underline\" /></Hyperlink.TextDecorations>abc")]
+    public void TryValidate_AcceptsTheTextDecorationsPropertyOfAnInline(string owner, string content)
+    {
+        var xaml = Doc($"<Paragraph><{owner} Foreground=\"#FFFF0000\">{content}</{owner}></Paragraph>");
+
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), $"{owner}: {reason}");
+        Assert.AreEqual("abc", ContentsXaml.ToPlainText(xaml).Trim(), "the decoration adds no text");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("an element other than TextDecoration inside it", "<Paragraph><Run><Run.TextDecorations><Run>x</Run></Run.TextDecorations></Run></Paragraph>")]
+    [DataRow("a Button inside it", "<Paragraph><Run><Run.TextDecorations><Button /></Run.TextDecorations></Run></Paragraph>")]
+    [DataRow("a TextDecoration outside it", "<Paragraph><TextDecoration Location=\"Underline\" /></Paragraph>")]
+    [DataRow("a TextDecoration directly in a Run", "<Paragraph><Run><TextDecoration Location=\"Underline\" /></Run></Paragraph>")]
+    [DataRow("a nested property element", "<Paragraph><Run><Run.TextDecorations><TextDecoration><TextDecoration.Pen><Pen /></TextDecoration.Pen></TextDecoration></Run.TextDecorations></Run></Paragraph>")]
+    [DataRow("TextDecorations of an element that is not its parent", "<Paragraph><Run><Span.TextDecorations><TextDecoration Location=\"Underline\" /></Span.TextDecorations></Run></Paragraph>")]
+    [DataRow("TextDecorations of a type outside the allowlist", "<Paragraph><Run><Button.TextDecorations><TextDecoration Location=\"Underline\" /></Button.TextDecorations></Run></Paragraph>")]
+    [DataRow("another property of a Run as an element", "<Paragraph><Run><Run.Foreground><SolidColorBrush Color=\"Red\" /></Run.Foreground></Run></Paragraph>")]
+    [DataRow("a markup extension in its attribute", "<Paragraph><Run><Run.TextDecorations><TextDecoration Location=\"{Binding X}\" /></Run.TextDecorations></Run></Paragraph>")]
+    public void TryValidate_StillRejectsEverythingAroundTheTextDecorationsProperty(string name, string body)
+    {
+        var xaml = Doc(body);
+
+        Assert.IsFalse(ContentsXaml.TryValidate(xaml, out var reason), name);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(reason), "a rejection carries a reason: " + name);
+    }
+
     // ----- ToPlainText (STORE-04, D-OPEN-1, T-4-29) -----
 
     [TestMethod, TestCategory("Unit")]
