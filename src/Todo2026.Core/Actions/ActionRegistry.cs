@@ -1,7 +1,8 @@
 namespace Todo2026.Core.Actions;
 
 // The declarative registry (ui-ux-specs §2). Phase 2 adds the BACKLOG capture and the ITEM PAGE Close rows (P-10);
-// Phase 3 adds the ITEM PAGE rows of §2.4 (Title, Description, Priority, Deadline, Reminder, Save, unsaved-changes dialog).
+// Phase 3 adds the ITEM PAGE rows of §2.4 (Title, Description, Priority, Deadline, Reminder, Save, unsaved-changes dialog);
+// Phase 4 adds the filter, TAG and Contents rows (P4-01).
 public static class ActionRegistry
 {
     public static readonly ActionDefinition DashboardShowBacklog = new(
@@ -215,6 +216,98 @@ public static class ActionRegistry
         ["Esc"],
         "Button \"Cancel\" in the unsaved-changes dialog; also Esc");
 
+    // Phase 4 rows (ui-ux-specs §2.3, §2.4, §2.6). A key written "in the field", "in the tag bar" or "in the editor" is bound by
+    // that element's own view with ActionKeyBindings.CreateScoped, so each such row has its own Surface (like the dialog
+    // surfaces of D-26): Esc in the tag bar or the filter field never clashes with the page-level EditItem.Close (Esc). None
+    // of these rows is window-level and none is added to WindowLevel.
+    public static readonly ActionDefinition BacklogFilter = new(
+        "Backlog.Filter",
+        "Backlog.FilterField",
+        "Filter by text or #tag",
+        ["Enter"],
+        "Text field in the filtering area; triggered by Enter in the field, or by the circular search button next to it");
+
+    public static readonly ActionDefinition BacklogFilterClear = new(
+        "Backlog.Filter:Clear",
+        "Backlog.FilterField",
+        "Clear filter",
+        ["Esc"],
+        "Circular \"×\" button shown inside the filter field while it is non-empty; also Esc while the field has focus");
+
+    public static readonly ActionDefinition EditItemAddTag = new(
+        "EditItem.AddTag",
+        "EditItem.TagBar",
+        "#tag",
+        [],
+        "Type # in the tag bar");
+
+    public static readonly ActionDefinition EditItemAddTagSelectExisting = new(
+        "EditItem.AddTag:SelectExisting",
+        "EditItem.TagBar",
+        "Tag suggestion",
+        ["Enter"],
+        "Click a suggested TAG, or type a terminator (space, tab, Enter) after the name; Enter on a highlighted suggestion");
+
+    public static readonly ActionDefinition EditItemAddTagCancel = new(
+        "EditItem.AddTag:Cancel",
+        "EditItem.TagBar",
+        "Cancel",
+        ["Esc"],
+        "Esc while typing in the tag bar");
+
+    public static readonly ActionDefinition EditItemRemoveTag = new(
+        "EditItem.RemoveTag",
+        "EditItem.TagBar",
+        "Remove tag",
+        [],
+        "Circular \"×\" on each TAG badge in the tag bar");
+
+    public static readonly ActionDefinition EditItemReorderTags = new(
+        "EditItem.ReorderTags",
+        "EditItem.TagBar",
+        "Tag (drag)",
+        [],
+        "Click on the body of a TAG badge in the tag bar and drag it to the target position");
+
+    public static readonly ActionDefinition EditItemEditContent = new(
+        "EditItem.EditContent",
+        "EditItem",
+        "Add content…",
+        [],
+        "Click in the Contents editor; focus goes into the editor");
+
+    // Ctrl+K belongs to the Contents editor view only (the key is bound on that element), so the row has its own surface.
+    public static readonly ActionDefinition EditItemEditLink = new(
+        "EditItem.EditContent:EditLink",
+        "EditItem.Contents",
+        "Link",
+        ["Ctrl+K"],
+        "Circular link icon in the Contents toolbar; opens the link dialog for the current selection or embedded link");
+
+    // Ctrl+N on the SETTINGS page reaches this row through the existing window binding of Backlog.CreateItem, which routes
+    // the gesture to the current page: two window bindings of one gesture would make the second unreachable. The two rows
+    // therefore sit on different surfaces and the unique-per-surface rule holds.
+    public static readonly ActionDefinition SettingsCreateNewTag = new(
+        "Settings.CreateNewTag",
+        "Settings",
+        "New TAG",
+        ["Ctrl+N"],
+        "Primary button \"New TAG\" in the header of the TAG list (Color.Accent)");
+
+    public static readonly ActionDefinition SettingsEditTag = new(
+        "Settings.EditTag",
+        "Settings",
+        "Edit TAG",
+        [],
+        "Circular pencil icon on each TAG badge in the TAG list");
+
+    public static readonly ActionDefinition SettingsDeleteTag = new(
+        "Settings.DeleteTag",
+        "Settings",
+        "Delete TAG",
+        [],
+        "Circular \"×\" on each TAG badge in the TAG list");
+
     // Undo and Redo have no surface prefix and are grouped under Application (ui-ux-specs §2.1).
     public static readonly ActionDefinition Undo = new(
         "Undo",
@@ -284,6 +377,18 @@ public static class ActionRegistry
         EditItemCloseSave,
         EditItemCloseDiscard,
         EditItemCloseCancel,
+        BacklogFilter,
+        BacklogFilterClear,
+        EditItemAddTag,
+        EditItemAddTagSelectExisting,
+        EditItemAddTagCancel,
+        EditItemRemoveTag,
+        EditItemReorderTags,
+        EditItemEditContent,
+        EditItemEditLink,
+        SettingsCreateNewTag,
+        SettingsEditTag,
+        SettingsDeleteTag,
         Undo,
         Redo,
     ];

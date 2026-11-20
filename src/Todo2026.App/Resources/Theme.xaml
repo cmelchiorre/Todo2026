@@ -14,6 +14,7 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Buttons.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Dialog.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Card.xaml" />
+    <ResourceDictionary Source="/Todo2026;component/Resources/Styles/TagBadge.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Inputs.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Popup.xaml" />
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Calendar.xaml" />
