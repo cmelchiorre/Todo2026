@@ -6,6 +6,7 @@ using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.Tests.Support;
 
@@ -32,6 +33,8 @@ internal sealed class BacklogFixture : IDisposable
         Notifications = new NotificationCenter();
         SessionHistory = new SessionHistoryCommands(History, Dialogs, Notifications);
         EditService = new ItemEditService(Data, Items, History, Time);
+        Tags = new TagRepository(database);
+        TagService = new TagService(Data, Tags, Items, History);
     }
 
     public LiteDatabase Database { get; }
@@ -51,6 +54,10 @@ internal sealed class BacklogFixture : IDisposable
     public BacklogService Service { get; }
 
     public ItemEditService EditService { get; }
+
+    public TagRepository Tags { get; }
+
+    public TagService TagService { get; }
 
     public DialogHost Dialogs { get; }
 
@@ -142,10 +149,19 @@ internal sealed class BacklogFixture : IDisposable
         return seeded;
     }
 
-    // Deterministic text of everything a BACKLOG mutation can touch.
+    // Inserts a TAG straight into the store (no history step) and returns it.
+    public Tag SeedTag(string name, string color)
+    {
+        var tag = Tag.Create(name, color);
+        Tags.Insert(tag);
+        return tag;
+    }
+
+    // Deterministic text of everything a BACKLOG or TAG mutation can touch.
     public string StoreSnapshot() =>
         StoreHelpers.Snapshot(Database, StoreCollections.Items) + "\n--\n"
-        + StoreHelpers.Snapshot(Database, StoreCollections.BacklogOrder);
+        + StoreHelpers.Snapshot(Database, StoreCollections.BacklogOrder) + "\n--\n"
+        + StoreHelpers.Snapshot(Database, StoreCollections.Tags);
 
     public void Dispose()
     {

@@ -8,6 +8,8 @@ using Todo2026.Core.Backlog;
 using Todo2026.Core.History;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -113,6 +115,45 @@ public sealed class CompositionRootTests
         {
             startup.Database?.Dispose();
         }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_ResolvesTagServiceAndTagRepository()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+
+            var service = provider.GetRequiredService<TagService>();
+
+            Assert.AreSame(service, provider.GetRequiredService<TagService>());
+            Assert.IsNotNull(provider.GetRequiredService<TagRepository>());
+            Assert.AreEqual(TagWriteResult.Created, service.CreateOrRecolor("work", "#E3EBFB"));
+            Assert.AreEqual(1, provider.GetRequiredService<ChangeHistory>().UndoCount);
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Unavailable_HasNoTagService()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        var missing = baseDirectory.Combine("gone");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, missing).Outcome);
+        var startup = new StartupCoordinator(locator, baseDirectory.Path).Run();
+
+        using var provider = CompositionRoot.Build(startup);
+
+        Assert.IsNull(provider.GetService<TagService>());
+        Assert.IsNull(provider.GetService<TagRepository>());
     }
 
     [TestMethod, TestCategory("Unit")]

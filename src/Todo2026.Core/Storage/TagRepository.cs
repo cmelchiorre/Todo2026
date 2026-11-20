@@ -14,6 +14,18 @@ public sealed class TagRepository(LiteDatabase database)
         Tags.Insert(tag);
     }
 
+    public Tag? FindById(Guid id) => Tags.FindById(id);
+
+    // Re-derives NameKey, so a rename can never leave a stale key behind; false when the TAG is gone.
+    public bool Update(Tag tag)
+    {
+        tag.NameKey = Tag.KeyOf(tag.Name);
+        return Tags.Update(tag);
+    }
+
+    // Named Remove, not Delete: only the ITEM deletion path may be called Delete (ArchitectureTests).
+    public bool Remove(Guid id) => Tags.Delete(id);
+
     public IReadOnlyList<Tag> GetAll() => Tags.FindAll().ToList();
 
     public Tag? FindByName(string name)
