@@ -44,6 +44,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         History = history;
 
         Items.CollectionChanged += OnItemsChanged;
+        Suggestions.Accepted += OnSuggestionAccepted;
         Refresh();
 
         // Subscribe only after the first read succeeded, so a constructor that throws leaves no handler on the singleton history.
@@ -87,7 +88,9 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         var ordered = _backlog.GetOrderedBacklog();
         var target = _appliedFilter is { } query ? Match(ordered, query) : ordered;
 
-        var colors = _tags.GetAllSorted().ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
+        var tags = _tags.GetAllSorted();
+        var colors = tags.ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
+        SetTagNames([.. tags.Select(tag => tag.Name)]);
 
         TotalCount = ordered.Count;
         Reconcile(target, colors);

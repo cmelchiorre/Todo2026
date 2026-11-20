@@ -1,6 +1,12 @@
+using Microsoft.Extensions.DependencyInjection;
+using Todo2026.App;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Actions;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Settings;
+using Todo2026.Core.Startup;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -338,5 +344,241 @@ public sealed class BacklogFilterViewModelTests
 
         CollectionAssert.AreEqual(HomeItemsWithRead, Titles(page));
         CollectionAssert.AreEqual(TaggedOrder, fixture.Backlog.GetOrderedBacklog().Select(item => item.Title).ToArray());
+    }
+
+    // ----- "#" suggestions (Filter BACKLOG 1a, BKLG-12, research Pitfall 11) -----
+
+    private static readonly string[] WorkAndWalk = ["Walk", "work"];
+    private static readonly int[] CaretAtTheEnd = [10];
+    private static readonly string[] WalkDogOnly = ["Walk dog"];
+    private static readonly string[] WorkOnlyName = ["work"];
+    private static readonly string[] WoodAndWork = ["wood", "work"];
+
+    private static BacklogFixture SuggestionFixture()
+    {
+        var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", Lavender);
+        fixture.SeedTag("Walk", Indigo);
+        fixture.SeedTag("home", Lavender);
+        fixture.Seed(Tagged("Pay rent", "work"), Tagged("Walk dog", "Walk"), Tagged("Read"));
+        return fixture;
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UpdateSuggestions_ListsTheTagsOfTheTokenAtTheCaret()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+
+        page.FilterText = "pay #w";
+        page.UpdateSuggestions(6);
+
+        Assert.IsTrue(page.Suggestions.IsOpen);
+        CollectionAssert.AreEqual(WorkAndWalk, page.Suggestions.Items.Select(item => item.Name).ToArray());
+
+        page.UpdateSuggestions(3);
+        Assert.IsFalse(page.Suggestions.IsOpen, "the caret is not in the token");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FilterOrComplete_WithAHighlightedSuggestion_CompletesTheToken_AndDoesNotFilter()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        var carets = new List<int>();
+        page.CaretRequested += (_, caret) => carets.Add(caret);
+        var before = fixture.StoreSnapshot();
+        page.FilterText = "pay #w";
+        page.UpdateSuggestions(6);
+        page.Suggestions.MoveHighlight(+1);
+
+        page.FilterOrCompleteCommand.Execute(null);
+
+        Assert.AreEqual("pay #Walk ", page.FilterText);
+        CollectionAssert.AreEqual(CaretAtTheEnd, carets);
+        Assert.IsFalse(page.IsFiltered, "completing is not filtering");
+        CollectionAssert.AreEqual(AllThreeSuggestionItems, Titles(page));
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    private static readonly string[] AllThreeSuggestionItems = ["Pay rent", "Walk dog", "Read"];
+
+    [TestMethod, TestCategory("Unit")]
+    public void FilterOrComplete_WithAnOpenListButNoHighlight_Filters()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        page.FilterText = "#work";
+        page.UpdateSuggestions(5);
+        Assert.IsTrue(page.Suggestions.IsOpen);
+
+        page.FilterOrCompleteCommand.Execute(null);
+
+        Assert.IsTrue(page.IsFiltered);
+        CollectionAssert.AreEqual(OnlyPayRent, Titles(page));
+        Assert.IsFalse(page.Suggestions.IsOpen, "applying the filter closes the list");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FilterOrComplete_WithAClosedList_Filters()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        page.FilterText = "dog";
+
+        page.FilterOrCompleteCommand.Execute(null);
+
+        CollectionAssert.AreEqual(WalkDogOnly, Titles(page));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Suggestions_UseTheTagNamesReadAtTheLastRefresh_NotOneStoreReadPerKeystroke()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        fixture.SeedTag("wood", Lavender);
+
+        page.FilterText = "#wo";
+        page.UpdateSuggestions(3);
+        CollectionAssert.AreEqual(WorkOnlyName, page.Suggestions.Items.Select(item => item.Name).ToArray(), "the new TAG is not read per keystroke");
+
+        page.Refresh();
+        page.UpdateSuggestions(3);
+        CollectionAssert.AreEqual(WoodAndWork, page.Suggestions.Items.Select(item => item.Name).ToArray());
+    }
+
+    // ----- Esc order, Undo/Redo, leaving the page (BKLG-13, BKLG-15, P4-02) -----
+
+    private static readonly string[] GroceriesOnlyTitle = ["Groceries"];
+
+    [TestMethod, TestCategory("Unit")]
+    public void CloseSuggestionsOrClear_WithTheListOpen_ClosesOnlyTheList_ThenClearsTheFilter()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        Apply(page, "pay");
+        CollectionAssert.AreEqual(OnlyPayRent, Titles(page));
+        page.FilterText = "pay #w";
+        page.UpdateSuggestions(6);
+        Assert.IsTrue(page.Suggestions.IsOpen);
+
+        page.CloseSuggestionsOrClearCommand.Execute(null);
+
+        Assert.IsFalse(page.Suggestions.IsOpen, "the first Esc closes the list");
+        Assert.AreEqual("pay #w", page.FilterText, "the text is kept");
+        Assert.IsTrue(page.IsFiltered, "the filter state is kept");
+        CollectionAssert.AreEqual(OnlyPayRent, Titles(page));
+
+        page.CloseSuggestionsOrClearCommand.Execute(null);
+
+        Assert.AreEqual("", page.FilterText, "the next Esc clears the filter");
+        Assert.IsFalse(page.IsFiltered);
+        CollectionAssert.AreEqual(AllThreeSuggestionItems, Titles(page), "every card in the persisted order");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CloseSuggestionsOrClear_WithoutAnOpenList_ClearsTheFilterAtOnce()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        Apply(page, "pay");
+
+        page.CloseSuggestionsOrClearCommand.Execute(null);
+
+        Assert.AreEqual("", page.FilterText);
+        Assert.IsFalse(page.IsFiltered);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UndoAndRedo_WhileFiltered_RecomputeTheResultsOnTheRestoredData()
+    {
+        using var fixture = SeededFixture();
+        var page = fixture.NewPage();
+        Apply(page, "pay rent");
+        CollectionAssert.AreEqual(PayRentThenGroceries, Titles(page));
+
+        page.Items[0].ArchiveOrDeleteCommand.Execute(null);
+        ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).ArchiveCommand.Execute(null);
+        CollectionAssert.AreEqual(GroceriesOnlyTitle, Titles(page));
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        if (fixture.ConfirmationDialog is not null)
+        {
+            // Only a step that destroys data asks first; the restore of an Archive may not.
+            fixture.AnswerConfirmation(true);
+        }
+
+        Assert.IsTrue(page.IsFiltered, "the filter survives the Undo");
+        CollectionAssert.AreEqual(PayRentThenGroceries, Titles(page), "the restored ITEM matches again and is back in the results");
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+        Assert.IsTrue(page.IsFiltered);
+        CollectionAssert.AreEqual(GroceriesOnlyTitle, Titles(page), "Redo removes it again");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void LeavingTheBacklogPage_ForTheItemPageAndBack_ShowsTheFullBacklogWithAnEmptyField()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+            var service = provider.GetRequiredService<BacklogService>();
+            var rent = service.Create("Pay rent", "");
+            service.Create("Walk dog", "");
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+            var filtered = (BacklogPageViewModel)dashboard.ActivePage!;
+            Apply(filtered, "pay");
+            Assert.AreEqual(1, filtered.Items.Count);
+
+            filtered.OpenItem(rent.Id);
+            Assert.IsTrue(dashboard.IsItemPageOpen);
+            dashboard.CloseItemPage();
+
+            var back = (BacklogPageViewModel)dashboard.ActivePage!;
+            Assert.AreNotSame(filtered, back, "the BACKLOG PAGE is a new instance");
+            Assert.AreEqual("", back.FilterText);
+            Assert.IsFalse(back.IsFiltered);
+            Assert.AreEqual(2, back.Items.Count);
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void LeavingTheBacklogPage_ForSettingsAndBack_ShowsTheFullBacklogWithAnEmptyField()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+            var service = provider.GetRequiredService<BacklogService>();
+            service.Create("Pay rent", "");
+            service.Create("Walk dog", "");
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+            var filtered = (BacklogPageViewModel)dashboard.ActivePage!;
+            Apply(filtered, "pay");
+            Assert.AreEqual(1, filtered.Items.Count);
+
+            dashboard.CommandsByActionId[ActionRegistry.DashboardShowSetting.Id].Execute(null);
+            Assert.IsNotInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage);
+            dashboard.CommandsByActionId[ActionRegistry.DashboardShowBacklog.Id].Execute(null);
+
+            var back = (BacklogPageViewModel)dashboard.ActivePage!;
+            Assert.AreNotSame(filtered, back);
+            Assert.AreEqual("", back.FilterText);
+            Assert.IsFalse(back.IsFiltered);
+            Assert.AreEqual(2, back.Items.Count);
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
     }
 }

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Todo2026.Core.Contents;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Search;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
@@ -39,10 +40,73 @@ public sealed partial class BacklogPageViewModel
     [RelayCommand]
     private void ApplyFilter()
     {
+        Suggestions.Dismiss();
         var previous = _appliedFilter;
         var query = FilterQuery.Parse(FilterText);
         _appliedFilter = query.IsEmpty ? null : query;
         RefreshFiltered(previous);
+    }
+
+    // The shared "#" suggestion list of the filter field (Filter BACKLOG 1a). The view shows it in a popup that never takes the
+    // keyboard focus, and feeds it the caret through UpdateSuggestions.
+    public TagSuggestionsViewModel Suggestions { get; } = new();
+
+    // Asks the field to move its caret (after a completion the caret goes behind the inserted "#name ").
+    public event EventHandler<int>? CaretRequested;
+
+    // The TAG names as of the last refresh: read once there, matched in memory per keystroke (T-4-33).
+    private IReadOnlyList<string> _tagNames = [];
+
+    // The caret of the last UpdateSuggestions, where the token to complete was found.
+    private int _suggestionCaret;
+
+    private void SetTagNames(IReadOnlyList<string> names) => _tagNames = names;
+
+    // Called by the view on every text and caret change: the "#" token at the caret opens the list, anything else closes it.
+    public void UpdateSuggestions(int caret)
+    {
+        _suggestionCaret = caret;
+        var prefix = TagSuggestions.TryGetTagToken(FilterText, caret, out var token) ? token.Prefix : null;
+        Suggestions.Update(_tagNames, prefix);
+    }
+
+    // FilterOrCompleteCommand: Enter in the field (Backlog.Filter): a highlighted suggestion is completed into the text and nothing is filtered
+    // (research Pitfall 11); otherwise the text is applied as a filter. Completing only edits the field text.
+    [RelayCommand]
+    private void FilterOrComplete()
+    {
+        if (!Suggestions.AcceptHighlighted())
+        {
+            ApplyFilter();
+        }
+    }
+
+    // CloseSuggestionsOrClearCommand: Esc in the field (Backlog.Filter:Clear, P4-02): an open suggestion list closes first, keeping the text and the filter
+    // state; with no open list Esc clears the filter.
+    [RelayCommand]
+    private void CloseSuggestionsOrClear()
+    {
+        if (Suggestions.IsOpen)
+        {
+            Suggestions.Dismiss();
+            return;
+        }
+
+        ClearFilter();
+    }
+
+    // Replaces the token at the caret by "#name " and puts the caret behind it. The list closes: the caret left the token.
+    private void OnSuggestionAccepted(object? sender, string name)
+    {
+        if (!TagSuggestions.TryGetTagToken(FilterText, _suggestionCaret, out var token))
+        {
+            return;
+        }
+
+        var (text, caret) = TagSuggestions.Complete(FilterText, token, name);
+        FilterText = text;
+        UpdateSuggestions(caret);
+        CaretRequested?.Invoke(this, caret);
     }
 
     // BKLG-13: empties the field and shows the whole BACKLOG in the current ordering.

@@ -19,6 +19,11 @@ public partial class BacklogPageView : UserControl
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+
+        // The "#" suggestions follow the text and the caret of the field; Up and Down move the highlight only while the list is open.
+        FilterBox.TextChanged += (_, _) => UpdateSuggestions();
+        FilterBox.SelectionChanged += (_, _) => UpdateSuggestions();
+        FilterBox.PreviewKeyDown += OnFilterPreviewKeyDown;
     }
 
     // The drag controller of this page (BKLG-10); it exists while the view is loaded.
@@ -44,6 +49,7 @@ public partial class BacklogPageView : UserControl
         if (e.OldValue is BacklogPageViewModel old)
         {
             old.RevealRequested -= OnRevealRequested;
+            old.CaretRequested -= OnCaretRequested;
         }
 
         foreach (var binding in _filterBindings)
@@ -56,10 +62,13 @@ public partial class BacklogPageView : UserControl
         if (e.NewValue is BacklogPageViewModel current)
         {
             current.RevealRequested += OnRevealRequested;
+            current.CaretRequested += OnCaretRequested;
 
             // Enter and Esc in the filter field come from the Backlog.Filter rows of the registry (DC-10), never from XAML.
-            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilter, current.ApplyFilterCommand));
-            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilterClear, current.ClearFilterCommand));
+            // Enter completes a highlighted suggestion before it filters (research Pitfall 11).
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilter, current.FilterOrCompleteCommand));
+            // Esc closes an open suggestion list first, then clears the filter (P4-02).
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.BacklogFilterClear, current.CloseSuggestionsOrClearCommand));
         }
     }
 
@@ -70,6 +79,21 @@ public partial class BacklogPageView : UserControl
             FilterBox.InputBindings.Add(binding);
             _filterBindings.Add(binding);
         }
+    }
+
+    private void UpdateSuggestions() => (DataContext as BacklogPageViewModel)?.UpdateSuggestions(FilterBox.CaretIndex);
+
+    private void OnCaretRequested(object? sender, int caret) => FilterBox.CaretIndex = caret;
+
+    private void OnFilterPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not BacklogPageViewModel { Suggestions.IsOpen: true } page || e.Key is not (Key.Up or Key.Down))
+        {
+            return;
+        }
+
+        page.Suggestions.MoveHighlight(e.Key == Key.Down ? 1 : -1);
+        e.Handled = true;
     }
 
     private void OnRevealRequested(object? sender, Guid itemId)

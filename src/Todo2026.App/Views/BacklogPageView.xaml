@@ -54,6 +54,10 @@
                  Margin="0"
                  Style="{StaticResource Style.Input.Text}"
                  Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" />
+        <!-- The "#" TAG suggestions: the shared popup under the field (it never takes the keyboard focus). -->
+        <views:TagSuggestionPopup Grid.Column="0"
+                                  Target="{Binding ElementName=FilterBox}"
+                                  DataContext="{Binding Suggestions}" />
         <!-- The small "x" sits inside the field's right edge and shows only while the field has text. -->
         <Button Grid.Column="0"
                 AutomationProperties.AutomationId="Backlog.FilterClear"
