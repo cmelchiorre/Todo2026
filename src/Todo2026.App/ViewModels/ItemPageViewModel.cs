@@ -39,6 +39,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         History = new SessionHistoryCommands(_pageHistory, dialogs, notifications) { PendingEdit = this };
 
         Id = item.Id;
+        LoadTagColors();
         _baseline = ItemDraft.From(item);
         Draft = _baseline;
 
@@ -147,6 +148,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         OnPropertyChanged(nameof(SaveToolTip));
         SaveCommand.NotifyCanExecuteChanged();
         RaisePropertiesChanged();
+        RefreshTagBadges();
     }
 
     private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)

@@ -212,6 +212,9 @@
                Style="{StaticResource Style.Input.Text}"
                Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
 
+      <!-- The tag bar (ITEM-03): between the Description and the Contents (§1.11 column order). -->
+      <views:TagBarView />
+
       <!-- Contents (ITEM-06): the rich-text editor under the Description, same width as the fields above. -->
       <views:ContentsEditorView />
     </StackPanel>

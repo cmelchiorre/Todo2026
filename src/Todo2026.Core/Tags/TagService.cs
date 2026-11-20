@@ -93,8 +93,31 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
         return outcome.Result;
     }
 
-    // RED skeleton, replaced by the implementation in the GREEN commit.
-    public Tag EnsureForItem(string name) => throw new NotImplementedException();
+    // Add TAG to ITEM (ITEM-03): the TAG with this name, ignoring case, or a new one with a random color no TAG uses. The TAG
+    // enters the global set at once, in one transaction, even if the ITEM PAGE draft is later discarded, and it is NOT a history
+    // step: the step of the page is the add to the draft (Add TAG Additional Information, P4-11, research Pitfall 8). The name is
+    // validated here before anything is written (T-4-20).
+    public Tag EnsureForItem(string name)
+    {
+        var nameError = TagRules.NameError(name);
+        if (nameError is not null)
+        {
+            throw new ArgumentException(nameError, nameof(name));
+        }
+
+        return data.InTransaction(() =>
+        {
+            var existing = tags.FindByName(name);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            var created = Tag.Create(name, TagColors.PickUnused(tags.GetAll().Select(tag => tag.Color), _random));
+            tags.Insert(created);
+            return created;
+        });
+    }
 
     // Edit TAG (SETT-06): renames and/or recolors in ONE transaction. A rename reaches every OPEN or SCHEDULED ITEM that
     // carries the old name, at the same index of its Tags; ARCHIVED ITEMs, every LastModifiedDate and the BACKLOG ordering
