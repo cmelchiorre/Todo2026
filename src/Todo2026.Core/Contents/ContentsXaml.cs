@@ -33,6 +33,9 @@ public static class ContentsXaml
         "MouseLeave", "KeyDown", "KeyUp", "GotFocus", "LostFocus",
     };
 
+    // RED stub: replaced by the XmlReader walk in the GREEN commit.
+    public static string ToPlainText(string xaml) => "";
+
     // Throws FormatException with the reason when the stored XAML is not allowed.
     public static void EnsureAllowed(string xaml)
     {
