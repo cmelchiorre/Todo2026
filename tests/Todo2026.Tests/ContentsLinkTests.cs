@@ -262,4 +262,268 @@ public sealed class ContentsLinkTests
             Assert.IsTrue(host.Page.EditLinkCommand.CanExecute(null), "on again after the dialog closed");
         });
     }
+
+    // ----- Edit an existing link, Cancel, the caret after a link (Edit ITEM Contents 3a, 3b) -----
+
+    private const string OldTarget = @"C:\Old Docs\rent.docx";
+
+    // "Pay at <link>rent portal</link> today", the link built with the editor's own APIs.
+    private static Guid SeedWithLink(BacklogFixture fixture)
+    {
+        var document = new FlowDocument(new Paragraph());
+        var paragraph = (Paragraph)document.Blocks.FirstBlock;
+        paragraph.Inlines.Add(new Run("Pay at "));
+        paragraph.Inlines.Add(new Hyperlink(new Run("rent portal")) { NavigateUri = new Uri(OldTarget, UriKind.RelativeOrAbsolute) });
+        paragraph.Inlines.Add(new Run(" today"));
+        var item = Item.Create("Pay rent", "", Today.AddDays(-1));
+        item.Contents = ContentsCodec.Serialize(document);
+        return fixture.Seed(item)[0].Id;
+    }
+
+    private static string PlainText(FlowDocument document) =>
+        new TextRange(document.ContentStart, document.ContentEnd).Text.TrimEnd('\r', '\n');
+
+    // A real text input to the editor, the way the keyboard produces it (not an API that bypasses the typing rules).
+    private static void TypeText(RichTextBox editor, string text)
+    {
+        var composition = new TextComposition(InputManager.Current, editor, text);
+        editor.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, composition) { RoutedEvent = TextCompositionManager.TextInputEvent });
+        WpfTestHost.DoEvents();
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TheCaretInsideAnExistingLink_OpensEditLinkPrefilled_AndConfirmingReplacesItInPlaceAsOneStepEditLink()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithLink(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.CaretPosition = FindText(host.Editor.Document, "portal").Start;
+            Assert.IsTrue(host.Editor.Selection.IsEmpty, "no selection, only the caret");
+
+            host.Page.EditLinkCommand.Execute(null);
+
+            var dialog = host.Dialog;
+            Assert.AreEqual("Edit link", dialog.Heading);
+            Assert.AreEqual("rent portal", dialog.Caption);
+            Assert.AreEqual(OldTarget, dialog.Target, "the target is read verbatim");
+
+            dialog.Caption = "the portal";
+            dialog.Target = @"D:\New Docs\portal.pdf";
+            dialog.ConfirmCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            var link = LinksOf(host.Editor.Document).Single();
+            Assert.AreEqual("the portal", CaptionOf(link));
+            Assert.AreEqual(@"D:\New Docs\portal.pdf", link.NavigateUri.OriginalString);
+            Assert.AreEqual("Pay at the portal today", PlainText(host.Editor.Document), "replaced in place, the text around it untouched");
+            Assert.AreEqual(1, host.Page.PageUndoCount);
+            Assert.AreEqual("Undo: Edit link", host.Page.History.UndoToolTip);
+            Assert.IsFalse(host.Page.ContentsDirty);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ASelectionThatSpansTheStartOfALink_CountsAsThatLink()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithLink(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            var start = FindText(host.Editor.Document, "at ").Start;
+            var end = FindText(host.Editor.Document, "rent").End;
+            host.Editor.Selection.Select(start, end);
+
+            host.Page.EditLinkCommand.Execute(null);
+
+            Assert.AreEqual("Edit link", host.Dialog.Heading);
+            Assert.AreEqual(OldTarget, host.Dialog.Target);
+            host.Dialog.CancelCommand.Execute(null);
+        });
+    }
+
+    // Edit ITEM Contents 3b: Cancel, Esc or dismissal changes nothing and records nothing.
+    [TestMethod, TestCategory("Wpf")]
+    public void Cancel_ChangesNothing_NoStep_NoDraftChange()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithLink(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.CaretPosition = FindText(host.Editor.Document, "portal").Start;
+            var draftBefore = host.Page.Draft;
+            var textBefore = PlainText(host.Editor.Document);
+
+            host.Page.EditLinkCommand.Execute(null);
+            host.Dialog.Caption = "changed";
+            host.Dialog.Target = "https://example.com";
+            host.Dialog.CancelCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual(draftBefore, host.Page.Draft);
+            Assert.AreEqual(textBefore, PlainText(host.Editor.Document));
+            Assert.AreEqual(OldTarget, LinksOf(host.Editor.Document).Single().NavigateUri.OriginalString);
+            Assert.AreEqual(0, host.Page.PageUndoCount, "no step");
+            Assert.IsFalse(host.Page.HasChanges);
+            Assert.IsFalse(fixture.Dialogs.IsOpen);
+        });
+    }
+
+    // 3a with no selection: the caption is empty and the new link goes where the caret is.
+    [TestMethod, TestCategory("Wpf")]
+    public void WithNoSelectionAndNoLinkAtTheCaret_TheCaptionIsEmpty_AndTheNewLinkIsInsertedAtTheCaret()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithContents(fixture, "Pay at today");
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.CaretPosition = FindText(host.Editor.Document, "today").Start;
+
+            host.Page.EditLinkCommand.Execute(null);
+
+            Assert.AreEqual("Link", host.Dialog.Heading);
+            Assert.AreEqual("", host.Dialog.Caption);
+            Assert.IsFalse(host.Dialog.FocusTargetFirst);
+            host.Dialog.Caption = "portal ";
+            host.Dialog.Target = "https://example.com";
+            host.Dialog.ConfirmCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual("Pay at portaltoday", PlainText(host.Editor.Document), "inserted before 'today', where the caret was");
+            Assert.AreEqual("portal", CaptionOf(LinksOf(host.Editor.Document).Single()), "the caption is trimmed");
+            Assert.AreEqual("Undo: Set link", host.Page.History.UndoToolTip);
+        });
+    }
+
+    // Edit ITEM Contents 3a: line breaks in the selection become single spaces in the caption.
+    [TestMethod, TestCategory("Wpf")]
+    public void ASelectionAcrossParagraphs_GivesACaptionWithSingleSpaces()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Item.Create("Pay rent", "", Today.AddDays(-1));
+        item.Contents = ContentsCodec.Serialize(new FlowDocument(new Paragraph(new Run("rent"))) { Blocks = { new Paragraph(new Run("portal")) } });
+        var id = fixture.Seed(item)[0].Id;
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.Selection.Select(FindText(host.Editor.Document, "rent").Start, FindText(host.Editor.Document, "portal").End);
+
+            host.Page.EditLinkCommand.Execute(null);
+
+            Assert.AreEqual("rent portal", host.Dialog.Caption);
+            host.Dialog.CancelCommand.Execute(null);
+        });
+    }
+
+    // Pitfall 6 / assumption A3: typing right after a new link continues outside the link.
+    [TestMethod, TestCategory("Wpf")]
+    public void TypingRightAfterANewLink_ContinuesOutsideTheLink()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithContents(fixture, "Pay at rent portal today");
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Select("rent portal");
+            host.Page.EditLinkCommand.Execute(null);
+            host.Dialog.Target = "https://example.com";
+            host.Dialog.ConfirmCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            TypeText(host.Editor, "x");
+
+            var link = LinksOf(host.Editor.Document).Single();
+            Assert.AreEqual("rent portal", CaptionOf(link), "the typed character did not extend the link");
+            Assert.AreEqual("Pay at rent portalx today", PlainText(host.Editor.Document), "the character sits right after the link");
+        });
+    }
+
+    // The same after editing an existing link in place.
+    [TestMethod, TestCategory("Wpf")]
+    public void TypingRightAfterAnEditedLink_ContinuesOutsideTheLink()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithLink(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.CaretPosition = FindText(host.Editor.Document, "portal").Start;
+            host.Page.EditLinkCommand.Execute(null);
+            host.Dialog.Caption = "portal";
+            host.Dialog.ConfirmCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            TypeText(host.Editor, "x");
+
+            Assert.AreEqual("portal", CaptionOf(LinksOf(host.Editor.Document).Single()));
+        });
+    }
+
+    // P4-12: the link is its own step, after the typing that was open when it was made; a page Undo takes the link back first.
+    [TestMethod, TestCategory("Wpf")]
+    public void ALinkEdit_CommitsThePendingTypingAsItsOwnStepFirst_SoUndoTakesTheLinkBackBeforeTheTyping()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithContents(fixture, "Pay at rent portal today");
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.AppendText("!");
+            Assert.IsTrue(host.Page.ContentsDirty);
+            host.Select("rent portal");
+
+            host.Page.EditLinkCommand.Execute(null);
+            host.Dialog.Target = "https://example.com";
+            host.Dialog.ConfirmCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual(2, host.Page.PageUndoCount, "the typing and the link are two steps");
+            Assert.AreEqual("Undo: Set link", host.Page.History.UndoToolTip);
+            Assert.IsFalse(host.Editor.CanUndo, "the editor's native undo does not reach back across the link edit");
+
+            host.Page.History.UndoCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual(0, LinksOf(host.Editor.Document).Count, "Undo removed the link");
+            StringAssert.Contains(PlainText(host.Editor.Document), "rent portal");
+            StringAssert.Contains(PlainText(host.Editor.Document), "!", "the typing is still there");
+            Assert.AreEqual("Undo: Edit contents", host.Page.History.UndoToolTip);
+        });
+    }
+
+    // D-OPEN-5: nothing is opened in this phase.
+    [TestMethod, TestCategory("Wpf")]
+    public void TheEditorKeepsIsDocumentEnabledOff_SoNoLinkIsFollowed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithLink(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = LinkHost.Open(fixture, id);
+
+            Assert.IsFalse(host.Editor.IsDocumentEnabled, "IsDocumentEnabled stays off: Phase 5 owns opening (ITEM-18)");
+            Assert.AreEqual(1, LinksOf(host.Editor.Document).Count);
+        });
+    }
 }
