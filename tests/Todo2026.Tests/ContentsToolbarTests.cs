@@ -285,6 +285,7 @@ public sealed class ContentsToolbarTests
 
             host.ChooseColor("TextColor", "Default");
             Assert.AreEqual(BrushColor(host.Editor.Foreground), BrushColor(word.GetPropertyValue(TextElement.ForegroundProperty)), "Default is the editor's own text color");
+            Assert.IsFalse(ContentsCodec.Serialize(host.Editor.Document).Contains("Foreground", StringComparison.Ordinal), "Default stores no color at all");
         });
     }
 
@@ -307,6 +308,7 @@ public sealed class ContentsToolbarTests
 
             host.ChooseColor("Background", "None");
             Assert.IsFalse(BrushColor(word.GetPropertyValue(TextElement.BackgroundProperty)) is { A: > 0 }, "None leaves no visible background");
+            Assert.IsFalse(ContentsCodec.Serialize(host.Editor.Document).Contains("Background", StringComparison.Ordinal), "None stores no background at all");
         });
     }
 

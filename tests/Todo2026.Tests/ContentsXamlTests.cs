@@ -92,7 +92,7 @@ public sealed class ContentsXamlTests
         var xaml = Doc($"<Paragraph><{owner} Foreground=\"#FFFF0000\">{content}</{owner}></Paragraph>");
 
         Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), $"{owner}: {reason}");
-        Assert.AreEqual("abc", ContentsXaml.ToPlainText(xaml).Trim(), "the decoration adds no text");
+        Assert.AreEqual(owner == "Hyperlink" ? "" : "abc", ContentsXaml.ToPlainText(xaml).Trim(), "the decoration adds no text (a link caption is never searchable)");
     }
 
     [TestMethod, TestCategory("Unit")]
