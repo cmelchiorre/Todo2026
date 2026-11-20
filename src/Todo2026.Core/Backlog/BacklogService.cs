@@ -15,8 +15,6 @@ public sealed class BacklogService(
     ChangeHistory history,
     TimeProvider time)
 {
-    private const int TitleLimit = 40;
-
     public DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
     // Create New ITEM (steps 4-6): the new ITEM is OPEN, Medium, dated today and inserted first.
@@ -40,7 +38,7 @@ public sealed class BacklogService(
 
         // Pushed only after the commit succeeded: a failed write leaves the history untouched.
         // Its Undo removes the ITEM, so Undo asks the USER first (Undo Last Change flow 1b(b)).
-        Record("Create " + Quote(title), before, after, item.Id, new RemovedEntity(RemovedEntityKind.Item, Shorten(title)));
+        Record("Create " + StepNames.Quote(title), before, after, item.Id, new RemovedEntity(RemovedEntityKind.Item, StepNames.Shorten(title)));
         return item;
     }
 
@@ -67,7 +65,7 @@ public sealed class BacklogService(
         });
 
         // Pushed only after the commit succeeded: a failed toggle leaves the history untouched.
-        Record((updated.Status == ItemStatus.Scheduled ? "Schedule " : "Unschedule ") + Quote(updated.Title), before, after, id);
+        Record((updated.Status == ItemStatus.Scheduled ? "Schedule " : "Unschedule ") + StepNames.Quote(updated.Title), before, after, id);
         return updated;
     }
 
@@ -96,7 +94,7 @@ public sealed class BacklogService(
         });
 
         // Pushed only after the commit succeeded: a failed Archive leaves the history untouched.
-        Record("Archive " + Quote(title), before, after, id);
+        Record("Archive " + StepNames.Quote(title), before, after, id);
     }
 
     // Delete ITEM permanently (BKLG-07, use case 3a.1: an ITEM without managed files; the managed-files choice is Phase 5).
@@ -212,7 +210,7 @@ public sealed class BacklogService(
         }
 
         // Pushed only after the commit succeeded: a failed move leaves the history untouched.
-        Record("Move " + Quote(title), before, after, id);
+        Record("Move " + StepNames.Quote(title), before, after, id);
         return true;
     }
 
@@ -260,10 +258,4 @@ public sealed class BacklogService(
             OriginPage = SessionPage.Backlog,
             UndoRemoves = undoRemoves,
         });
-
-    // 'Title' for step descriptions.
-    private static string Quote(string title) => "'" + Shorten(title) + "'";
-
-    // A Title longer than 40 characters is cut to 39 plus an ellipsis (P2-07).
-    private static string Shorten(string title) => title.Length > TitleLimit ? title[..(TitleLimit - 1)] + "…" : title;
 }

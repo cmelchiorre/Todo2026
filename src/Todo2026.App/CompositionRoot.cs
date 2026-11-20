@@ -9,6 +9,7 @@ using Todo2026.Core.Backlog;
 using Todo2026.Core.History;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App;
 
@@ -26,7 +27,9 @@ public static class CompositionRoot
             services.AddSingleton<LiteDatabase>(startup.Database!);
             services.AddSingleton<BacklogRepository>();
             services.AddSingleton<ItemRepository>();
+            services.AddSingleton<TagRepository>();
             services.AddSingleton<DataStore>();
+            services.AddSingleton<TagService>();
             services.AddSingleton<BacklogService>();
             services.AddSingleton<ItemEditService>();
             services.AddTransient<BacklogPageViewModel>();

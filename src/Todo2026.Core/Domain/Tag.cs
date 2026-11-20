@@ -13,6 +13,15 @@ public sealed class Tag
 
     public static string KeyOf(string name) => name.Trim().ToLowerInvariant();
 
+    // A copy for history snapshots: the store and the session history never share one instance.
+    public Tag Clone() => new()
+    {
+        Id = Id,
+        Name = Name,
+        NameKey = NameKey,
+        Color = Color,
+    };
+
     public static Tag Create(string name, string color) => new()
     {
         Id = Guid.CreateVersion7(),
