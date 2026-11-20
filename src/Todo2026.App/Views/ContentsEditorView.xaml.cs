@@ -103,6 +103,10 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
+    public LinkContext GetLinkContext() => throw new NotImplementedException();
+
+    public void ApplyLink(LinkContext context, string caption, string target) => throw new NotImplementedException();
+
     // The debounce tick; public so a test can run it without waiting for the timer.
     public void RunSyncTick()
     {

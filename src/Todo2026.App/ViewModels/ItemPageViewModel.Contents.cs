@@ -1,3 +1,5 @@
+using CommunityToolkit.Mvvm.Input;
+
 namespace Todo2026.App.ViewModels;
 
 // The Contents of the draft (ITEM-06, STORE-04). The editor is a RichTextBox whose document is only serialized on demand:
@@ -34,6 +36,10 @@ public sealed partial class ItemPageViewModel
         _unreadableContentsReported = true;
         _notifications.ShowError("The Contents could not be shown with their formatting", cause + " Your data is unchanged.");
     }
+
+    // RED skeleton.
+    [RelayCommand]
+    private async Task EditLinkAsync() => await Task.FromResult(_contentsEditor);
 
     // The editor changed its document. Nothing is serialized here: the Save button lights up, the pending step is offered,
     // and the view's debounce (or any forced sync) brings the string into the draft later.

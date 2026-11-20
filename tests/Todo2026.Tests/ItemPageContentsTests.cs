@@ -368,6 +368,12 @@ public sealed class ItemPageContentsTests
             SerializeCalls++;
             return Xaml;
         }
+
+        public LinkContext GetLinkContext() => new("", "", false, null);
+
+        public void ApplyLink(LinkContext context, string caption, string target)
+        {
+        }
     }
 
     // ----- The Contents in the page history (D-OPEN-5, research Pattern 3) -----
