@@ -14,6 +14,10 @@ public sealed class BacklogFilterTests
     private static readonly string[] PaymentOnly = ["Payment due"];
     private static readonly string[] ZetaThenAlpha = ["Zeta task", "Alpha task"];
     private static readonly string[] SeededOrder = ["Weekly report", "Pay rent", "Groceries"];
+    private static readonly string[] OnlyBoth = ["Both"];
+    private static readonly string[] WorkCarriers = ["Both", "WorkOnly"];
+    private static readonly string[] ZetaThenAlphaTitles = ["Zeta", "Alpha"];
+    private static readonly string[] TitleThenDescription = ["Pay rent", "Rent notes"];
 
     [TestMethod, TestCategory("Unit")]
     public void TitleMatchRanksAboveContentsMatchAndNonMatchesAreDropped()
@@ -76,6 +80,69 @@ public sealed class BacklogFilterTests
 
         CollectionAssert.AreEqual(SeededOrder, Titles(fixture, ""));
         CollectionAssert.AreEqual(SeededOrder, Titles(fixture, "   "));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TagTokensAreAndedIgnoringCase()
+    {
+        using var fixture = SeedTagged();
+
+        CollectionAssert.AreEqual(OnlyBoth, Titles(fixture, "#work #HOME"), "only the ITEM carrying both TAGs");
+        CollectionAssert.AreEqual(WorkCarriers, Titles(fixture, "#WORK"), "#WORK finds the TAG Work");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ATokenNamingNoCarriedTagMatchesNothing()
+    {
+        using var fixture = SeedTagged();
+
+        Assert.IsEmpty(Titles(fixture, "#nope"));
+        Assert.IsEmpty(Titles(fixture, "#work #nope"));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void OnlyTagTokensKeepTheGivenOrdering()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Tagged("Zeta", "work"), Tagged("Alpha", "work"), Tagged("Mid"));
+
+        CollectionAssert.AreEqual(ZetaThenAlphaTitles, Titles(fixture, "#work"));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TagTokensWithFreeTextRankTheTagCarriers()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var inDescription = Tagged("Rent notes", "work");
+        inDescription.Description = "pay rent today";
+        fixture.Seed(inDescription, Tagged("Pay rent", "work"), Tagged("Pay rent"));
+
+        var titles = Titles(fixture, "#work pay rent");
+
+        CollectionAssert.AreEqual(TitleThenDescription, titles, "the untagged Pay rent is excluded; Title ranks above Description");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void AQueryOfOnlyPunctuationDoesNotFilter()
+    {
+        using var fixture = SeedRentScenario();
+
+        CollectionAssert.AreEqual(SeededOrder, Titles(fixture, "#"));
+        CollectionAssert.AreEqual(SeededOrder, Titles(fixture, "?!"));
+    }
+
+    private static BacklogFixture SeedTagged()
+    {
+        var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(Tagged("Both", "Work", "Home"), Tagged("WorkOnly", "Work"), Tagged("Untagged"));
+        return fixture;
+    }
+
+    private static Item Tagged(string title, params string[] tags)
+    {
+        var item = Item.Create(title, "", Today);
+        item.Tags.AddRange(tags);
+        return item;
     }
 
     private static BacklogFixture SeedRentScenario()
