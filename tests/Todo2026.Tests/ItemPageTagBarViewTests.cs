@@ -231,6 +231,7 @@ public sealed class ItemPageTagBarViewTests
             Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the page is still open");
 
             WpfTestHost.PressKey(entry, Key.Escape);
+            WpfTestHost.DoIdle();
             Assert.IsFalse(WpfTestHost.Exists(window, "Page.Item"), "Esc on an empty entry closes the page");
         });
     }

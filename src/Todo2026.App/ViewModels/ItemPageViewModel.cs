@@ -38,6 +38,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         // The page history and its Undo/Redo commands (ItemPageViewModel.History.cs); built before the draft is first set.
         History = new SessionHistoryCommands(_pageHistory, dialogs, notifications) { PendingEdit = this };
 
+        Suggestions.Accepted += OnSuggestionAccepted;
+        Suggestions.PropertyChanged += OnSuggestionsChanged;
+
         Id = item.Id;
         LoadTagColors();
         _baseline = ItemDraft.From(item);

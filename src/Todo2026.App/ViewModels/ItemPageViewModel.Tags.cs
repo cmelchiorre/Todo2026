@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
@@ -13,8 +14,9 @@ public sealed partial class ItemPageViewModel
 {
     private const int StepNameLimit = 40;
 
-    // The color of each TAG by Tag.KeyOf(name), read at page open and after each creation; a name with no TAG has no color.
+    // The color of each TAG by Tag.KeyOf(name), and the TAG names for the suggestions: read at page open and after each creation.
     private Dictionary<string, string> _tagColors = new(StringComparer.Ordinal);
+    private IReadOnlyList<string> _tagNames = [];
 
     // What the USER is typing in the tag bar: "#name" or just "name" (P4-06).
     [ObservableProperty]
@@ -23,51 +25,136 @@ public sealed partial class ItemPageViewModel
     // The badges of the draft's TAGs in order, each with the color of its TAG (neutral when the TAG does not exist).
     public ObservableCollection<TagBadgeViewModel> TagBadges { get; } = [];
 
-    // RED skeletons (compile only): replaced by the implementation in the GREEN commit.
+    // The shared suggestion list under the entry (the popup never takes the keyboard focus).
     public TagSuggestionsViewModel Suggestions { get; } = new();
 
+    // The TagRules message of the last name that was not added; empty until then and again as soon as the entry changes.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTagHint))]
     public partial string TagHint { get; set; } = "";
 
     public bool HasTagHint => TagHint.Length > 0;
 
+    // Set by the view while the entry holds the keyboard focus: the undo shortcuts then act on the entry only.
     public bool IsTagEntryFocused { get; set; }
 
-    [RelayCommand]
-    private void SelectSuggestionOrCommit() => _ = Draft;
-
-    [RelayCommand]
-    private void CancelTagEntry() => _ = Draft;
-
-    public void PasteTagText(string text) => _ = text.Length + Draft.Title.Length;
-
-    // A terminator (Space, Tab, Enter) after the name. A name that is empty after the "#" adds nothing and the entry stays (4a).
-    public void CommitTagEntry()
+    partial void OnTagEntryTextChanged(string value)
     {
-        var name = TagNameOf(TagEntryText);
-        if (name.Length == 0)
-        {
-            return;
-        }
+        TagHint = "";
+        UpdateTagSuggestions(value);
+        CancelTagEntryCommand.NotifyCanExecuteChanged();
+    }
 
-        if (AddTag(name))
+    // The prefix is the entry minus one leading "#"; an empty entry, or one with whitespace in it (a paste), has no list.
+    private void UpdateTagSuggestions(string text)
+    {
+        var prefix = text.Length == 0 || text.Any(char.IsWhiteSpace) ? null : text.StartsWith('#') ? text[1..] : text;
+        Suggestions.Update(_tagNames, prefix);
+    }
+
+    private void OnSuggestionsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TagSuggestionsViewModel.IsOpen))
         {
-            TagEntryText = "";
+            CancelTagEntryCommand.NotifyCanExecuteChanged();
         }
     }
 
-    // The entry minus one leading "#", trimmed.
+    // Enter in the entry (EditItem.AddTag:SelectExisting): a highlighted suggestion is added; otherwise the typed name.
+    [RelayCommand]
+    private void SelectSuggestionOrCommit()
+    {
+        if (!Suggestions.AcceptHighlighted())
+        {
+            CommitTagEntry();
+        }
+    }
+
+    // Esc in the entry (EditItem.AddTag:Cancel, P4-02): an open list closes first, then the entry is cleared and nothing is added.
+    // With nothing to cancel the command is unavailable, so the key reaches the page's Close (Esc).
+    [RelayCommand(CanExecute = nameof(CanCancelTagEntry))]
+    private void CancelTagEntry()
+    {
+        if (Suggestions.IsOpen)
+        {
+            Suggestions.Dismiss();
+            return;
+        }
+
+        TagEntryText = "";
+    }
+
+    private bool CanCancelTagEntry() => Suggestions.IsOpen || TagEntryText.Length > 0;
+
+    // A suggestion was accepted (Enter on the highlight, or a click): it goes through the same add path as a typed name.
+    private void OnSuggestionAccepted(object? sender, string name)
+    {
+        var error = AddTag(name);
+        if (error is null)
+        {
+            TagEntryText = "";
+        }
+        else
+        {
+            TagHint = error;
+        }
+    }
+
+    // A terminator (Space, Tab, Enter) after the name. Whitespace inside the text ends each name in turn. A name that is empty
+    // after the "#" adds nothing and the entry stays (4a).
+    public void CommitTagEntry() => CommitTagText(TagEntryText, commitLast: true);
+
+    // Pasted text with whitespace in it (the view cancels the paste and hands over the resulting entry text): every piece that
+    // whitespace ended is added in order, and an unfinished last piece stays in the entry to be completed.
+    public void PasteTagText(string text) => CommitTagText(text, commitLast: false);
+
+    private void CommitTagText(string text, bool commitLast)
+    {
+        var pieces = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var unfinished = !commitLast && pieces.Length > 0 && !char.IsWhiteSpace(text[^1]);
+        var complete = unfinished ? pieces.Length - 1 : pieces.Length;
+
+        var added = false;
+        for (var i = 0; i < complete; i++)
+        {
+            var name = TagNameOf(pieces[i]);
+            if (name.Length == 0)
+            {
+                continue;
+            }
+
+            if (AddTag(name) is { } error)
+            {
+                // The names before it are in; this one and the rest stay in the entry, with the reason below it.
+                TagEntryText = string.Join(' ', pieces[i..]);
+                TagHint = error;
+                return;
+            }
+
+            added = true;
+        }
+
+        TagEntryText = added ? (unfinished ? pieces[^1] : "") : text;
+    }
+
+    // One piece minus one leading "#", trimmed.
     private static string TagNameOf(string text)
     {
         var trimmed = text.Trim();
         return (trimmed.StartsWith('#') ? trimmed[1..] : trimmed).Trim();
     }
 
-    // The one way a name enters the draft: the TAG is ensured in the store first (existing, or created with an unused color), then
-    // the draft gains the TAG's own spelling as ONE page step. A name already on the ITEM is no change and no step.
-    private bool AddTag(string name)
+    // The one way a name enters the draft: the name is checked against TagRules, the TAG is ensured in the store (existing, or
+    // created with an unused color), then the draft gains the TAG's own spelling as ONE page step. A name already on the ITEM is
+    // no change and no step. Returns null when the name is in, otherwise the text to show under the bar ("" when a notice already
+    // told the USER, T-4-21: the draft stays exactly as it was).
+    private string? AddTag(string name)
     {
+        if (TagRules.NameError(name) is { } rule)
+        {
+            return rule;
+        }
+
         Tag tag;
         try
         {
@@ -75,33 +162,34 @@ public sealed partial class ItemPageViewModel
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // T-4-21: the draft stays exactly as it was.
             _notifications.ShowError("The TAG could not be created", StoreFailure.Describe(ex) + " Your data is unchanged.");
-            return false;
+            return "";
         }
 
         LoadTagColors();
         var shown = tag.Name.Length > StepNameLimit ? tag.Name[..(StepNameLimit - 1)] + "…" : tag.Name;
         Edit($"Add tag '{shown}'", draft => draft with { Tags = draft.Tags.Add(tag.Name) });
-        return true;
+        return null;
     }
 
-    // Reads the TAG colors once; a failed read keeps the colors known so far (the badges then show what they showed).
+    // Reads the TAGs once; a failed read keeps what is known so far (the badges then show what they showed).
     private void LoadTagColors()
     {
         try
         {
+            var all = _tagService.GetAllSorted();
             var colors = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var tag in _tagService.GetAllSorted())
+            foreach (var tag in all)
             {
                 colors[Tag.KeyOf(tag.Name)] = tag.Color;
             }
 
             _tagColors = colors;
+            _tagNames = [.. all.Select(tag => tag.Name)];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Not shown: the badges are decoration, the draft and its Tags are unaffected.
+            // Not shown: the badges and suggestions are decoration, the draft and its Tags are unaffected.
         }
     }
 
