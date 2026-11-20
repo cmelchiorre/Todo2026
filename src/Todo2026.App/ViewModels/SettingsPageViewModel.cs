@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.Core.History;
 using Todo2026.Core.Startup;
@@ -70,6 +71,13 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
     public bool HasTags => Tags.Count > 0;
 
     public void Dispose() => History.Applied -= OnHistoryApplied;
+
+    // Compile-only stubs of the RED step: the behavior arrives with the GREEN step.
+    [RelayCommand]
+    private Task NewTagAsync() => _dialogs.IsOpen ? Task.CompletedTask : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task EditTagAsync(SettingsTagItem tag) => _dialogs.IsOpen ? Task.CompletedTask : Task.CompletedTask;
 
     // Reads the TAG set and rebuilds the list. Reads only; nothing is written.
     public void Refresh()
