@@ -652,6 +652,49 @@ public sealed class BacklogFilterViewTests
         });
     }
 
+    [TestMethod, TestCategory("Wpf")]
+    public void Esc_WithTheListOpen_ClosesOnlyThePopup_AndTheNextEscClearsTheFilter()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new BacklogPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var box = FocusedFilterBox(view, window);
+                TypeInto(box, "pay rent");
+                WpfTestHost.PressKey(box, Key.Enter);
+                CollectionAssert.AreEqual(PayRentOnly, CardTitles(view));
+
+                TypeInto(box, "pay rent #w");
+                Assert.IsTrue(WpfTestHost.Exists(view, "TagSuggestions.List"));
+
+                WpfTestHost.PressKey(box, Key.Escape);
+
+                Assert.IsFalse(WpfTestHost.Exists(view, "TagSuggestions.List"), "the first Esc closes the list");
+                Assert.AreEqual("pay rent #w", box.Text, "the text is kept");
+                CollectionAssert.AreEqual(PayRentOnly, CardTitles(view), "the filter state is kept");
+                Assert.IsTrue(box.IsKeyboardFocused);
+
+                TypeInto(box, "pay rent #wo");
+                Assert.IsTrue(WpfTestHost.Exists(view, "TagSuggestions.List"), "typing on reopens it");
+
+                WpfTestHost.PressKey(box, Key.Escape);
+                WpfTestHost.PressKey(box, Key.Escape);
+
+                Assert.AreEqual("", box.Text, "the next Esc clears the filter");
+                CollectionAssert.AreEqual(Everything, CardTitles(view));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // True when a PreviewKeyDown of the key on the target is handled (what the USER's key press would do before the field sees it).
     private static bool PreviewKeyHandled(TextBox target, Key key)
     {

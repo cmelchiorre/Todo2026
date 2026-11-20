@@ -81,6 +81,10 @@ public sealed partial class BacklogPageViewModel
         }
     }
 
+    // RED-phase skeleton: Esc clears the filter at once.
+    [RelayCommand]
+    private void CloseSuggestionsOrClear() => ClearFilter();
+
     // Replaces the token at the caret by "#name " and puts the caret behind it. The list closes: the caret left the token.
     private void OnSuggestionAccepted(object? sender, string name)
     {
