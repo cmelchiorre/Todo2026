@@ -90,8 +90,69 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
         return outcome.Result;
     }
 
-    // RED stub: replaced by the implementation in the next commit.
-    public bool Edit(Guid id, string name, string color) => throw new NotImplementedException();
+    // Edit TAG (SETT-06): renames and/or recolors in ONE transaction. A rename reaches every OPEN or SCHEDULED ITEM that
+    // carries the old name, at the same index of its Tags; ARCHIVED ITEMs, every LastModifiedDate and the BACKLOG ordering
+    // stay as they are (entity-model §2.1). Returns false when neither name nor color differs: nothing is written and no
+    // step is pushed (Edit TAG 3b). A name used by another TAG is rejected; a case-only rename is allowed.
+    public bool Edit(Guid id, string name, string color)
+    {
+        var nameError = TagRules.NameError(name);
+        if (nameError is not null)
+        {
+            throw new ArgumentException(nameError, nameof(name));
+        }
+
+        var normalizedColor = TagRules.NormalizeColor(color) ?? throw new ArgumentException(TagRules.ColorFormat, nameof(color));
+        if (IsNameTaken(name, id))
+        {
+            throw new ArgumentException(TagRules.NameTaken, nameof(name));
+        }
+
+        var change = data.InTransaction<(TagState Before, TagState After)?>(() =>
+        {
+            var existing = tags.FindById(id) ?? throw new InvalidOperationException("The TAG no longer exists.");
+            var renamed = !string.Equals(existing.Name, name, StringComparison.Ordinal);
+            if (!renamed && string.Equals(existing.Color, normalizedColor, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var edited = existing.Clone();
+            edited.Name = name;
+            edited.Color = normalizedColor;
+
+            // The carriers are found in memory: the store collation is ordinal, the TAG match ignores case (research Pattern 5).
+            var beforeItems = new List<ItemTags>();
+            var afterItems = new List<ItemTags>();
+            if (renamed)
+            {
+                var oldKey = Tag.KeyOf(existing.Name);
+                foreach (var item in ActiveCarriers(oldKey))
+                {
+                    beforeItems.Add(new ItemTags(item.Id, [.. item.Tags]));
+                    afterItems.Add(new ItemTags(item.Id, [.. item.Tags.Select(tag => Tag.KeyOf(tag) == oldKey ? name : tag)]));
+                }
+            }
+
+            var beforeState = new TagState(existing.Clone(), beforeItems);
+            var afterState = new TagState(edited, afterItems);
+            Restore(afterState, beforeState);
+            return (Before: beforeState, After: afterState);
+        });
+
+        if (change is null)
+        {
+            return false;
+        }
+
+        // Pushed only after the commit succeeded: a failed edit leaves the history untouched.
+        Record("Edit TAG " + StepNames.Quote(name), change.Value.Before, change.Value.After);
+        return true;
+    }
+
+    // The OPEN and SCHEDULED ITEMs that carry the TAG with this key; ARCHIVED ITEMs keep their TAGs as they were.
+    private IEnumerable<Item> ActiveCarriers(string key) =>
+        items.GetAll().Where(item => item.Status != ItemStatus.Archived && item.Tags.Any(tag => Tag.KeyOf(tag) == key));
 
     // Writes the target state in ONE transaction: the TAG and the Tags of every ITEM the snapshots list, or nothing.
     // A step whose data no longer looks the way the step expects (changed outside the history) throws and rolls back,
