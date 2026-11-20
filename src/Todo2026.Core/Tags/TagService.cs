@@ -14,8 +14,11 @@ public enum TagWriteResult
 // Owns the TAG mutations of the SETTINGS PAGE. Every write runs inside one DataStore.InTransaction (STORE-02), so a TAG
 // and the ITEMs that carry it change together or not at all. Every change is a whole-state snapshot step on the session
 // history, the BacklogService pattern: Undo and Redo run the same Restore function that wrote the change.
-public sealed class TagService(DataStore data, TagRepository tags, ItemRepository items, ChangeHistory history)
+public sealed class TagService(DataStore data, TagRepository tags, ItemRepository items, ChangeHistory history, Random? random = null)
 {
+    // The source of the random TAG colors; tests pass a seeded one, the application the shared one.
+    private readonly Random _random = random ?? Random.Shared;
+
     // The TAGs ordered alphabetically ignoring case (Show SETTINGS PAGE), ties broken ordinally so the order is stable.
     public IReadOnlyList<Tag> GetAllSorted() =>
         [.. tags.GetAll().OrderBy(tag => tag.Name, StringComparer.InvariantCultureIgnoreCase).ThenBy(tag => tag.Name, StringComparer.Ordinal)];
@@ -89,6 +92,9 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
 
         return outcome.Result;
     }
+
+    // RED skeleton, replaced by the implementation in the GREEN commit.
+    public Tag EnsureForItem(string name) => throw new NotImplementedException();
 
     // Edit TAG (SETT-06): renames and/or recolors in ONE transaction. A rename reaches every OPEN or SCHEDULED ITEM that
     // carries the old name, at the same index of its Tags; ARCHIVED ITEMs, every LastModifiedDate and the BACKLOG ordering

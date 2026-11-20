@@ -5,6 +5,7 @@ using Todo2026.App.Services;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
@@ -17,6 +18,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     private readonly DialogHost _dialogs;
     private readonly NotificationCenter _notifications;
     private readonly PageNavigator _navigator;
+    private readonly TagService _tagService;
     private ItemDraft _baseline;
 
     public ItemPageViewModel(
@@ -24,8 +26,10 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         ItemEditService editService,
         DialogHost dialogs,
         NotificationCenter notifications,
-        PageNavigator navigator)
+        PageNavigator navigator,
+        TagService tagService)
     {
+        _tagService = tagService;
         _editService = editService;
         _dialogs = dialogs;
         _notifications = notifications;
