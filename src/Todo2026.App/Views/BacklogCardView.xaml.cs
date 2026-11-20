@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media.Animation;
 
 namespace Todo2026.App.Views;
@@ -12,6 +13,10 @@ public partial class BacklogCardView : UserControl
     {
         InitializeComponent();
     }
+
+    // A card TAG badge has no action (P4-05): marking the left button handled keeps the card's double-click binding from
+    // opening the ITEM PAGE when a badge is clicked or double-clicked.
+    private void OnTagsMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
 
     // Brief and soft (§1.10): up to Opacity.Highlight over Duration.Fast, hold, back to nothing over Duration.Normal.
     // A second call restarts the glow instead of stacking animations.

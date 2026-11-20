@@ -61,9 +61,20 @@
              the left button itself, so a double-click on it never reaches the card's double-click binding. Always shown in
              Phase 2 (D-12); Phase 4 hides it while a filter is active. -->
         <Thumb Grid.Column="0"
-               AutomationProperties.AutomationId="Card.Grip" Style="{StaticResource Style.Card.Grip}"
+               AutomationProperties.AutomationId="Card.Grip"
                AutomationProperties.Name="Grip handle"
-               ToolTip="Drag to reorder" />
+               ToolTip="Drag to reorder">
+          <Thumb.Style>
+            <!-- Hidden, not collapsed, while filtered results are shown: the card keeps its layout (BKLG-13). -->
+            <Style TargetType="Thumb" BasedOn="{StaticResource Style.Card.Grip}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGripVisible}" Value="False">
+                  <Setter Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Thumb.Style>
+        </Thumb>
 
         <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}">
           <TextBlock AutomationProperties.AutomationId="Card.Title"
@@ -78,12 +89,15 @@
                      Style="{StaticResource Style.Card.Description}"
                      Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
 
-          <!-- TAG area (D-05): no space while the ITEM has no TAGs. -->
+          <!-- TAG area (D-05): no space while the ITEM has no TAGs. A badge shows the TAG color with readable text (UI-05)
+               and has no action (P4-05): the left button is handled here, so a click or double-click on it never reaches the
+               card's double-click binding. -->
           <ItemsControl AutomationProperties.AutomationId="Card.Tags"
                         Focusable="False"
-                        ItemsSource="{Binding Tags}"
+                        ItemsSource="{Binding Badges}"
                         Margin="{StaticResource Margin.Section}"
-                        Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}">
+                        Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}"
+                        MouseLeftButtonDown="OnTagsMouseLeftButtonDown">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel />
@@ -91,8 +105,13 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Style="{StaticResource Style.Card.TagBadge}">
-                  <TextBlock Text="{Binding}" Style="{StaticResource Style.Text.Secondary}" Foreground="{StaticResource Brush.TextPrimary}" />
+                <Border Style="{StaticResource Style.TagBadge}">
+                  <!-- No text style here: the badge sets the foreground and the name inherits it. -->
+                  <TextBlock AutomationProperties.AutomationId="Card.TagBadge"
+                             AutomationProperties.Name="{Binding Name}"
+                             AutomationProperties.ItemStatus="{Binding AutomationStatus}"
+                             Text="{Binding Name}"
+                             FontSize="{StaticResource FontSize.Secondary}" />
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

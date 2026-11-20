@@ -8,6 +8,7 @@ using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
@@ -23,6 +24,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     private readonly DialogHost _dialogs;
     private readonly PageNavigator _navigator;
     private readonly NotificationCenter _notifications;
+    private readonly TagService _tags;
 
     public BacklogPageViewModel(
         BacklogService service,
@@ -30,13 +32,15 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         DialogHost dialogs,
         PageNavigator navigator,
         SessionHistoryCommands history,
-        NotificationCenter notifications)
+        NotificationCenter notifications,
+        TagService tags)
     {
         _service = service;
         _backlog = backlog;
         _dialogs = dialogs;
         _navigator = navigator;
         _notifications = notifications;
+        _tags = tags;
         History = history;
 
         Items.CollectionChanged += OnItemsChanged;
@@ -68,17 +72,35 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     // The day the list was last built or refreshed; expiry is judged against it, with no timer (D-24).
     public DateOnly Today { get; private set; }
 
-    public bool IsEmpty => Items.Count == 0;
+    // True when the BACKLOG itself holds no ITEM, whatever the filter shows (BKLG-02). A filter with no result is HasNoMatches.
+    public bool IsEmpty => TotalCount == 0;
 
     public bool HasItems => Items.Count > 0;
 
     // Reads the BACKLOG and reconciles the card list against it: cards are moved, inserted or removed, never rebuilt,
-    // so scroll position and containers survive. Reads only; nothing is written.
+    // so scroll position and containers survive. The target is the whole ordering or, while a filter is applied, the
+    // ITEMs it matches in rank order: every refresh re-applies the stored query, so the results follow the data
+    // (Filter BACKLOG, Additional Information). Reads only; nothing is written.
     public void Refresh()
     {
         Today = _service.Today();
-        var target = _backlog.GetOrderedBacklog();
+        var ordered = _backlog.GetOrderedBacklog();
+        var target = _appliedFilter is { } query ? Match(ordered, query) : ordered;
 
+        var colors = _tags.GetAllSorted().ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
+
+        TotalCount = ordered.Count;
+        Reconcile(target, colors);
+        foreach (var card in Items)
+        {
+            card.NotifyFilteredChanged();
+        }
+
+        NotifyListState();
+    }
+
+    private void Reconcile(IReadOnlyList<Item> target, IReadOnlyDictionary<string, string> colors)
+    {
         var ids = target.Select(item => item.Id).ToHashSet();
         for (var i = Items.Count - 1; i >= 0; i--)
         {
@@ -93,7 +115,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             var item = target[i];
             if (i < Items.Count && Items[i].Id == item.Id)
             {
-                Items[i].Update(item);
+                Items[i].Update(item, colors);
                 continue;
             }
 
@@ -101,11 +123,11 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             if (from >= 0)
             {
                 Items.Move(from, i);
-                Items[i].Update(item);
+                Items[i].Update(item, colors);
             }
             else
             {
-                Items.Insert(i, new BacklogCardViewModel(item, this));
+                Items.Insert(i, new BacklogCardViewModel(item, this, colors));
             }
         }
     }
@@ -164,11 +186,17 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     }
 
     // Order BACKLOG, Default Ordering (BKLG-09). The reconcile in Refresh moves the existing card view models, so their
-    // containers and the scroll position survive. Always enabled in Phase 2 (D-19); Phase 4 disables it while filtered
-    // results are shown. A failure shows one calm notice and leaves the ordering and the history as they were.
-    [RelayCommand]
+    // containers and the scroll position survive. Disabled while filtered results are shown (BKLG-13), and the body refuses
+    // too: the persisted ordering is never written from a filtered view. A failure shows one calm notice and leaves the
+    // ordering and the history as they were.
+    [RelayCommand(CanExecute = nameof(CanReorder))]
     private void ApplyDefaultOrder()
     {
+        if (IsFiltered)
+        {
+            return;
+        }
+
         var dataChanged = false;
         try
         {
@@ -184,12 +212,12 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
 
     // Order BACKLOG, Manual Ordering (BKLG-10): the grip drag reports the card and the zero-based index it should occupy.
     // The reconcile in Refresh moves the existing card view model. A failure shows one calm notice and changes nothing.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanReorder))]
     private void MoveItem(MoveRequest request)
     {
-        // Safety net: a drop that completes behind a modal dialog writes nothing (the dialog's capture release normally
-        // cancels the drag first). No notice and no refresh: nothing happened.
-        if (_dialogs.IsOpen)
+        // Safety net: a drop that completes behind a modal dialog, or while filtered results are shown, writes nothing
+        // (the dialog's capture release normally cancels the drag first). No notice and no refresh: nothing happened.
+        if (_dialogs.IsOpen || IsFiltered)
         {
             return;
         }
@@ -311,9 +339,5 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         return -1;
     }
 
-    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(HasItems));
-    }
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => NotifyListState();
 }

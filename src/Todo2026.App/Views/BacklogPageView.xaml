@@ -33,12 +33,51 @@
       </StackPanel>
     </Grid>
 
-    <!-- Toolbar row beneath the header (D-19): the left side stays free for Phase 4's filter field, the sort action is on the right. -->
+    <!-- Toolbar row beneath the header (D-19): the filter field on the left (Backlog.Filter), the sort action on the right.
+         The filter is not live: Enter or the search button applies it, the "x" or Esc clears it. Enter and Esc are bound in
+         the code-behind from the Backlog.Filter rows of the Action Registry. -->
     <Grid Grid.Row="1" Margin="{StaticResource Margin.StackItem}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
+      <Grid Grid.Column="0" VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox x:Name="FilterBox"
+                 Grid.Column="0"
+                 AutomationProperties.AutomationId="Backlog.Filter"
+                 AutomationProperties.Name="Filter by text or #tag"
+                 Tag="Filter by text or #tag"
+                 Margin="0"
+                 Style="{StaticResource Style.Input.Text}"
+                 Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" />
+        <!-- The small "x" sits inside the field's right edge and shows only while the field has text. -->
+        <Button Grid.Column="0"
+                AutomationProperties.AutomationId="Backlog.FilterClear"
+                AutomationProperties.Name="Clear filter"
+                ToolTip="Clear filter"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Margin="{StaticResource Margin.Badge}"
+                Style="{StaticResource Style.IconButton.CircularSmall}"
+                Command="{Binding ClearFilterCommand}"
+                Visibility="{Binding HasFilterText, Converter={StaticResource Converter.BoolToVisibility}}">
+          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+        </Button>
+        <Button Grid.Column="1"
+                AutomationProperties.AutomationId="Backlog.FilterSearch"
+                AutomationProperties.Name="Filter"
+                ToolTip="Filter (Enter)"
+                Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Style="{StaticResource Style.IconButton.Circular}"
+                Command="{Binding ApplyFilterCommand}">
+          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Search}" />
+        </Button>
+      </Grid>
       <Button Grid.Column="1"
               AutomationProperties.AutomationId="Backlog.DefaultOrder"
               AutomationProperties.Name="Default order"
@@ -68,6 +107,15 @@
                    Text="The BACKLOG is empty."
                    Style="{StaticResource Style.Text.Subtitle}" />
         <TextBlock Text="ITEMs you create will appear here."
+                   Style="{StaticResource Style.Text.Secondary}" />
+      </StackPanel>
+
+      <!-- A filter with no result (BKLG-14): distinct from the empty BACKLOG; the filter stays active. -->
+      <StackPanel Visibility="{Binding HasNoMatches, Converter={StaticResource Converter.BoolToVisibility}}">
+        <TextBlock AutomationProperties.AutomationId="Backlog.NoMatches"
+                   Text="No matching items."
+                   Style="{StaticResource Style.Text.Subtitle}" />
+        <TextBlock Text="Change the filter or clear it to see the whole BACKLOG."
                    Style="{StaticResource Style.Text.Secondary}" />
       </StackPanel>
 

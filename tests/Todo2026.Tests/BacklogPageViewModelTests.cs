@@ -622,7 +622,7 @@ public sealed class BacklogPageViewModelTests
     // A page over `fixture`'s service and history but reading through `other`'s repository: once `other`'s database is
     // disposed the page can still write (through the fixture) but its list refresh throws.
     private static BacklogPageViewModel PageWithFailingReads(BacklogFixture fixture, BacklogFixture other) =>
-        new(fixture.Service, other.Backlog, fixture.Dialogs, fixture.Navigator, fixture.SessionHistory, fixture.Notifications);
+        new(fixture.Service, other.Backlog, fixture.Dialogs, fixture.Navigator, fixture.SessionHistory, fixture.Notifications, fixture.TagService);
 
     private static void AssertPlainNotice(Todo2026.App.Services.Notification notice)
     {
