@@ -16,12 +16,12 @@
     {
       "number": "3",
       "name": "ITEM Page Core",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "4",
       "name": "Rich Contents, TAGs & Filter",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "5",
@@ -37,7 +37,7 @@
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 3 of 6 · 33% · executing"
+    "reason": "Phase 4 of 6 · 50% · executing"
   },
-  "updated_at": "2026-11-17T14:00:20.960Z"
+  "updated_at": "2026-11-20T12:52:09.278Z"
 }
