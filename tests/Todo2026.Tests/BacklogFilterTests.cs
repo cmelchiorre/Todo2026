@@ -39,7 +39,7 @@ public sealed class BacklogFilterTests
     public void PartialWordMatchesAsPrefix()
     {
         using var fixture = BacklogFixture.Create(Today);
-        fixture.Seed(Item.Create("Payment due", "", Today), Item.Create("Groceries", "", Today));
+        fixture.Seed(Item.Create("Payment due", "", Today), Item.Create("Errands", "", Today));
 
         var titles = Titles(fixture, "pay");
 
