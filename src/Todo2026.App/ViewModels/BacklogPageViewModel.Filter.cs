@@ -70,7 +70,7 @@ public sealed partial class BacklogPageViewModel
         Suggestions.Update(_tagNames, prefix);
     }
 
-    // Enter in the field (Backlog.Filter): a highlighted suggestion is completed into the text and nothing is filtered
+    // FilterOrCompleteCommand: Enter in the field (Backlog.Filter): a highlighted suggestion is completed into the text and nothing is filtered
     // (research Pitfall 11); otherwise the text is applied as a filter. Completing only edits the field text.
     [RelayCommand]
     private void FilterOrComplete()
@@ -81,7 +81,7 @@ public sealed partial class BacklogPageViewModel
         }
     }
 
-    // Esc in the field (Backlog.Filter:Clear, P4-02): an open suggestion list closes first, keeping the text and the filter
+    // CloseSuggestionsOrClearCommand: Esc in the field (Backlog.Filter:Clear, P4-02): an open suggestion list closes first, keeping the text and the filter
     // state; with no open list Esc clears the filter.
     [RelayCommand]
     private void CloseSuggestionsOrClear()
