@@ -71,6 +71,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _syncTimer.Tick += (_, _) => RunSyncTick();
 
         Editor.TextChanged += OnTextChanged;
+        DataObject.AddPastingHandler(Editor, (_, e) => FilterToPlainText(e));
 
         // D-04: all the typing and formatting of one focus visit is one page-history step; native undo never reaches back
         // across a visit.
@@ -78,9 +79,26 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         Editor.LostKeyboardFocus += OnLostKeyboardFocus;
     }
 
-    // RED stub: the real filter comes with the GREEN commit.
+    // Paste and drop keep the text and nothing else (D-OPEN-4, T-4-03). Formatting from Word or a web page bloats the stored
+    // document, and an image (InlineUIContainer) or a file neither passes the whitelist nor survives serialization, so the data
+    // object is replaced by a text-only one and applied as UnicodeText; with no text at all the command is cancelled. The same
+    // handler sees a drag-drop insertion. Public and static so the tests call it with a constructed DataObjectPastingEventArgs
+    // and never touch the system clipboard.
     public static void FilterToPlainText(DataObjectPastingEventArgs e)
     {
+        ArgumentNullException.ThrowIfNull(e);
+        var source = e.SourceDataObject;
+        var text = source.GetDataPresent(DataFormats.UnicodeText, true)
+            ? source.GetData(DataFormats.UnicodeText, true) as string
+            : source.GetDataPresent(DataFormats.Text, true) ? source.GetData(DataFormats.Text, true) as string : null;
+        if (string.IsNullOrEmpty(text))
+        {
+            e.CancelCommand();
+            return;
+        }
+
+        e.DataObject = new DataObject(DataFormats.UnicodeText, text);
+        e.FormatToApply = DataFormats.UnicodeText;
     }
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);

@@ -67,7 +67,8 @@ public sealed class ContentsPasteTests
 
         foreach (var (data, isDragDrop) in new[] { (files, false), (files, true), (image, false), (image, true), (htmlOnly, false) })
         {
-            var args = new DataObjectPastingEventArgs(data, isDragDrop, DataFormats.FileDrop);
+            // The format to apply must be one the data object holds; the editor would pick the richest one it knows.
+            var args = new DataObjectPastingEventArgs(data, isDragDrop, data.GetFormats(autoConvert: false)[0]);
 
             ContentsEditorView.FilterToPlainText(args);
 
