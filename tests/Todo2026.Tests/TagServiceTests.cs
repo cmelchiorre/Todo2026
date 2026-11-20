@@ -1,5 +1,6 @@
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
+using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 using Todo2026.Tests.Support;
 
@@ -10,6 +11,12 @@ public sealed class TagServiceTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] SortedNames = ["alpha", "Beta", "zeta"];
+    private static readonly string[] HomeJobUrgent = ["home", "job", "urgent"];
+    private static readonly string[] HomeWorkUrgent = ["home", "work", "urgent"];
+    private static readonly string[] HomeCapWorkUrgent = ["home", "Work", "urgent"];
+    private static readonly string[] JobOnly = ["job"];
+    private static readonly string[] WorkOnly = ["work"];
+    private static readonly string[] CapWorkOnly = ["Work"];
 
     // ---- Create or recolor (SETT-05) ----
 
@@ -171,5 +178,220 @@ public sealed class TagServiceTests
         Assert.IsTrue(fixture.TagService.IsNameTaken("Work", null));
         Assert.IsFalse(fixture.TagService.IsNameTaken("Work", work.Id));
         Assert.IsFalse(fixture.TagService.IsNameTaken("home", null));
+    }
+
+    // ---- Edit TAG (SETT-06) ----
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_RenameAndRecolor_ReachesOpenAndScheduledItemsAtTheSamePosition_NothingElseChanges()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+
+        var changed = fixture.TagService.Edit(scenario.Work.Id, "job", "#E1F3E6");
+
+        Assert.IsTrue(changed);
+        var tag = fixture.Tags.GetAll().Single(candidate => candidate.Id == scenario.Work.Id);
+        Assert.AreEqual("job", tag.Name);
+        Assert.AreEqual("job", tag.NameKey);
+        Assert.AreEqual("#E1F3E6", tag.Color);
+        CollectionAssert.AreEqual(HomeJobUrgent, fixture.Items.FindById(scenario.P.Id)!.Tags.ToArray());
+        CollectionAssert.AreEqual(JobOnly, fixture.Items.FindById(scenario.Q.Id)!.Tags.ToArray());
+        CollectionAssert.AreEqual(WorkOnly, fixture.Items.FindById(scenario.R.Id)!.Tags.ToArray());
+        Assert.AreEqual(0, fixture.Items.FindById(scenario.S.Id)!.Tags.Count);
+        scenario.AssertDatesAndOrderingUnchanged(fixture);
+
+        var step = fixture.History.NextUndo!;
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual("Edit TAG 'job'", step.Description);
+        Assert.AreEqual(SessionPage.Settings, step.OriginPage);
+        Assert.IsNull(step.UndoRemoves);
+        Assert.IsNull(step.RedoRemoves);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_UndoAndRedo_RestoreAndReapplyExactly_AndNeverTouchArchivedItems()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        var before = fixture.StoreSnapshot();
+        fixture.TagService.Edit(scenario.Work.Id, "job", "#E1F3E6");
+        var after = fixture.StoreSnapshot();
+
+        Assert.IsTrue(fixture.History.Undo());
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        CollectionAssert.AreEqual(HomeWorkUrgent, fixture.Items.FindById(scenario.P.Id)!.Tags.ToArray());
+        CollectionAssert.AreEqual(CapWorkOnly, fixture.Items.FindById(scenario.Q.Id)!.Tags.ToArray());
+        scenario.AssertDatesAndOrderingUnchanged(fixture);
+
+        Assert.IsTrue(fixture.History.Redo());
+
+        Assert.AreEqual(after, fixture.StoreSnapshot());
+        CollectionAssert.AreEqual(WorkOnly, fixture.Items.FindById(scenario.R.Id)!.Tags.ToArray());
+        scenario.AssertDatesAndOrderingUnchanged(fixture);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_RecolorOnly_LeavesEveryItemAlone()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        var itemsBefore = StoreHelpers.Snapshot(fixture.Database, StoreCollections.Items);
+
+        Assert.IsTrue(fixture.TagService.Edit(scenario.Work.Id, "work", "#E1F3E6"));
+
+        Assert.AreEqual("#E1F3E6", fixture.Tags.FindById(scenario.Work.Id)!.Color);
+        Assert.AreEqual(itemsBefore, StoreHelpers.Snapshot(fixture.Database, StoreCollections.Items));
+        Assert.AreEqual("Edit TAG 'work'", fixture.History.NextUndo!.Description);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_CaseOnlyRename_IsAllowedAndPropagates()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+
+        Assert.IsTrue(fixture.TagService.Edit(scenario.Work.Id, "Work", scenario.Work.Color));
+
+        Assert.AreEqual("Work", fixture.Tags.FindById(scenario.Work.Id)!.Name);
+        CollectionAssert.AreEqual(HomeCapWorkUrgent, fixture.Items.FindById(scenario.P.Id)!.Tags.ToArray());
+        CollectionAssert.AreEqual(CapWorkOnly, fixture.Items.FindById(scenario.Q.Id)!.Tags.ToArray());
+        CollectionAssert.AreEqual(WorkOnly, fixture.Items.FindById(scenario.R.Id)!.Tags.ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_NameUsedByAnotherTag_IsRejectedAndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        var before = fixture.StoreSnapshot();
+
+        var error = Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.Edit(scenario.Work.Id, "HOME", "#E1F3E6"));
+
+        StringAssert.Contains(error.Message, TagRules.NameTaken);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_SameNameAndColor_WritesNothingAndPushesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        var before = fixture.StoreSnapshot();
+
+        Assert.IsFalse(fixture.TagService.Edit(scenario.Work.Id, "work", " #e3ebfb "));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("a b", "#E1F3E6")]
+    [DataRow("", "#E1F3E6")]
+    [DataRow("job", "E1F3E6")]
+    public void Edit_InvalidInput_IsRejectedBeforeAnyWrite(string name, string color)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.Edit(scenario.Work.Id, name, color));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_MissingTag_Throws_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.TagService.Edit(Guid.CreateVersion7(), "job", "#E1F3E6"));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_UndoAfterAnItemWasChangedOutsideTheHistory_FailsAndRollsBack()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        fixture.TagService.Edit(scenario.Work.Id, "job", "#E1F3E6");
+        var stored = fixture.Items.FindById(scenario.P.Id)!;
+        stored.Tags.Add("extra");
+        fixture.Items.Update(stored);
+        var beforeUndo = fixture.StoreSnapshot();
+        var step = fixture.History.NextUndo;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.History.Undo());
+
+        Assert.AreEqual(beforeUndo, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreSame(step, fixture.History.NextUndo);
+    }
+
+    // P (OPEN) and Q (SCHEDULED) carry "work", R (ARCHIVED) too, S (OPEN) carries nothing; home and urgent exist too.
+    private sealed class Scenario
+    {
+        private readonly Dictionary<Guid, DateOnly> _modified = [];
+        private Guid[] _ordering = [];
+
+        public Tag Work { get; private init; } = null!;
+
+        public Item P { get; private init; } = null!;
+
+        public Item Q { get; private init; } = null!;
+
+        public Item R { get; private init; } = null!;
+
+        public Item S { get; private init; } = null!;
+
+        public static Scenario Seed(BacklogFixture fixture)
+        {
+            var work = fixture.SeedTag("work", "#E3EBFB");
+            fixture.SeedTag("home", "#FDE8DC");
+            fixture.SeedTag("urgent", "#FBE3E3");
+
+            var p = Item.Create("P", "", Today.AddDays(-9));
+            p.Tags = ["home", "work", "urgent"];
+            p.LastModifiedDate = Today.AddDays(-5);
+            var q = Item.Create("Q", "", Today.AddDays(-8));
+            q.Tags = ["Work"];
+            q.Status = ItemStatus.Scheduled;
+            q.LastModifiedDate = Today.AddDays(-4);
+            var r = Item.Create("R", "", Today.AddDays(-7));
+            r.Tags = ["work"];
+            r.Status = ItemStatus.Archived;
+            r.ArchivedDate = Today.AddDays(-1);
+            r.LastModifiedDate = Today.AddDays(-3);
+            var s = Item.Create("S", "", Today.AddDays(-6));
+            s.LastModifiedDate = Today.AddDays(-2);
+
+            fixture.Seed(s, p, q);
+            fixture.Items.Insert(r);
+
+            var scenario = new Scenario { Work = work, P = p, Q = q, R = r, S = s };
+            foreach (var item in new[] { p, q, r, s })
+            {
+                scenario._modified[item.Id] = item.LastModifiedDate;
+            }
+
+            scenario._ordering = [.. fixture.Backlog.GetCurrentOrdering()];
+            return scenario;
+        }
+
+        public void AssertDatesAndOrderingUnchanged(BacklogFixture fixture)
+        {
+            foreach (var (id, date) in _modified)
+            {
+                Assert.AreEqual(date, fixture.Items.FindById(id)!.LastModifiedDate);
+            }
+
+            CollectionAssert.AreEqual(_ordering, fixture.Backlog.GetCurrentOrdering().ToArray());
+        }
     }
 }

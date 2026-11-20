@@ -90,6 +90,9 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
         return outcome.Result;
     }
 
+    // RED stub: replaced by the implementation in the next commit.
+    public bool Edit(Guid id, string name, string color) => throw new NotImplementedException();
+
     // Writes the target state in ONE transaction: the TAG and the Tags of every ITEM the snapshots list, or nothing.
     // A step whose data no longer looks the way the step expects (changed outside the history) throws and rolls back,
     // and the history keeps the step (D-OPEN-6).
