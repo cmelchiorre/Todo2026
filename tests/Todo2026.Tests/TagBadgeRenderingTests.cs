@@ -19,10 +19,11 @@ public sealed class TagBadgeRenderingTests
     {
         WpfTestHost.Run(() =>
         {
-            var badge = NewBadge(new TagBadgeViewModel("work", "#2E3A6E"));
-
-            Assert.AreEqual(Color.FromRgb(0x2E, 0x3A, 0x6E), ColorOf(badge.Background));
-            Assert.AreEqual(TokenColor("Brush.SurfaceRaised"), ColorOf(TextElement.GetForeground(badge)));
+            Render(new TagBadgeViewModel("work", "#2E3A6E"), badge =>
+            {
+                Assert.AreEqual(Color.FromRgb(0x2E, 0x3A, 0x6E), ColorOf(badge.Background));
+                Assert.AreEqual(TokenColor("Brush.SurfaceRaised"), ColorOf(TextElement.GetForeground(badge)));
+            });
         });
     }
 
@@ -31,10 +32,11 @@ public sealed class TagBadgeRenderingTests
     {
         WpfTestHost.Run(() =>
         {
-            var badge = NewBadge(new TagBadgeViewModel("home", "#E1F3E6"));
-
-            Assert.AreEqual(Color.FromRgb(0xE1, 0xF3, 0xE6), ColorOf(badge.Background));
-            Assert.AreEqual(TokenColor("Brush.TextPrimary"), ColorOf(TextElement.GetForeground(badge)));
+            Render(new TagBadgeViewModel("home", "#E1F3E6"), badge =>
+            {
+                Assert.AreEqual(Color.FromRgb(0xE1, 0xF3, 0xE6), ColorOf(badge.Background));
+                Assert.AreEqual(TokenColor("Brush.TextPrimary"), ColorOf(TextElement.GetForeground(badge)));
+            });
         });
     }
 
@@ -45,10 +47,11 @@ public sealed class TagBadgeRenderingTests
         {
             foreach (var color in new string?[] { null, "red", "#12", string.Empty })
             {
-                var badge = NewBadge(new TagBadgeViewModel("ghost", color));
-
-                Assert.AreEqual(TokenColor("Brush.Pastel.Lavender"), ColorOf(badge.Background), $"background for '{color}'");
-                Assert.AreEqual(TokenColor("Brush.TextPrimary"), ColorOf(TextElement.GetForeground(badge)), $"text for '{color}'");
+                Render(new TagBadgeViewModel("ghost", color), badge =>
+                {
+                    Assert.AreEqual(TokenColor("Brush.Pastel.Lavender"), ColorOf(badge.Background), $"background for '{color}'");
+                    Assert.AreEqual(TokenColor("Brush.TextPrimary"), ColorOf(TextElement.GetForeground(badge)), $"text for '{color}'");
+                });
             }
         });
     }
@@ -93,14 +96,29 @@ public sealed class TagBadgeRenderingTests
         return resource;
     }
 
-    private static Border NewBadge(TagBadgeViewModel viewModel)
+    // Shows one badge in a real window (a style is only applied to an element that is part of a tree), runs the checks, closes.
+    private static void Render(TagBadgeViewModel viewModel, Action<Border> check)
     {
         var style = Application.Current.TryFindResource("Style.TagBadge") as Style;
         Assert.IsNotNull(style, "Style.TagBadge is not defined");
 
-        var badge = new Border { Style = style, DataContext = viewModel, Child = new TextBlock { Text = viewModel.Name } };
-        badge.Measure(new Size(200, 100));
-        return badge;
+        var badge = new Border
+        {
+            Style = style,
+            DataContext = viewModel,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock { Text = viewModel.Name },
+        };
+        var window = WpfTestHost.Show(badge, 300, 200);
+        try
+        {
+            check(badge);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static Color TokenColor(string brushKey) => ColorOf((Brush)Application.Current.FindResource(brushKey));
