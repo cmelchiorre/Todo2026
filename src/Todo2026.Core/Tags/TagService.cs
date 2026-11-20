@@ -150,6 +150,11 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
         return true;
     }
 
+    // RED stubs: replaced by the implementation in the next commit.
+    public int CountActiveCarriers(Guid id) => throw new NotImplementedException();
+
+    public void Delete(Guid id) => throw new NotImplementedException();
+
     // The OPEN and SCHEDULED ITEMs that carry the TAG with this key; ARCHIVED ITEMs keep their TAGs as they were.
     private IEnumerable<Item> ActiveCarriers(string key) =>
         items.GetAll().Where(item => item.Status != ItemStatus.Archived && item.Tags.Any(tag => Tag.KeyOf(tag) == key));

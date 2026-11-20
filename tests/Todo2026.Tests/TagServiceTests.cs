@@ -17,6 +17,7 @@ public sealed class TagServiceTests
     private static readonly string[] JobOnly = ["job"];
     private static readonly string[] WorkOnly = ["work"];
     private static readonly string[] CapWorkOnly = ["Work"];
+    private static readonly string[] HomeUrgent = ["home", "urgent"];
 
     // ---- Create or recolor (SETT-05) ----
 
@@ -332,6 +333,115 @@ public sealed class TagServiceTests
         Assert.AreEqual(beforeUndo, fixture.StoreSnapshot());
         Assert.AreEqual(1, fixture.History.UndoCount);
         Assert.AreSame(step, fixture.History.NextUndo);
+    }
+
+    // ---- Delete TAG (SETT-07) ----
+
+    [TestMethod, TestCategory("Unit")]
+    public void CountActiveCarriers_CountsOpenAndScheduledItemsIgnoringCase_NotArchived()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+
+        Assert.AreEqual(2, fixture.TagService.CountActiveCarriers(scenario.Work.Id));
+        Assert.AreEqual(1, fixture.TagService.CountActiveCarriers(fixture.TagService.Find("home")!.Id));
+        Assert.AreEqual(0, fixture.TagService.CountActiveCarriers(Guid.CreateVersion7()));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_RemovesTheTagFromTheSetAndFromActiveItems_ArchivedAndDatesStay()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+
+        fixture.TagService.Delete(scenario.Work.Id);
+
+        Assert.IsNull(fixture.Tags.FindById(scenario.Work.Id));
+        Assert.AreEqual(2, fixture.Tags.GetAll().Count);
+        CollectionAssert.AreEqual(HomeUrgent, fixture.Items.FindById(scenario.P.Id)!.Tags.ToArray());
+        Assert.AreEqual(0, fixture.Items.FindById(scenario.Q.Id)!.Tags.Count);
+        CollectionAssert.AreEqual(WorkOnly, fixture.Items.FindById(scenario.R.Id)!.Tags.ToArray());
+        scenario.AssertDatesAndOrderingUnchanged(fixture);
+
+        var step = fixture.History.NextUndo!;
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual("Delete TAG 'work'", step.Description);
+        Assert.AreEqual(SessionPage.Settings, step.OriginPage);
+        Assert.AreEqual(new RemovedEntity(RemovedEntityKind.Tag, "work"), step.RedoRemoves);
+        Assert.IsNull(step.UndoRemoves);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_UndoRestoresTheTagAndEachItemsTagsExactly_RedoDeletesAgain()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        var before = fixture.StoreSnapshot();
+        fixture.TagService.Delete(scenario.Work.Id);
+        var after = fixture.StoreSnapshot();
+
+        Assert.IsTrue(fixture.History.Undo());
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        var restored = fixture.Tags.FindById(scenario.Work.Id)!;
+        Assert.AreEqual("work", restored.Name);
+        Assert.AreEqual("#E3EBFB", restored.Color);
+        CollectionAssert.AreEqual(HomeWorkUrgent, fixture.Items.FindById(scenario.P.Id)!.Tags.ToArray());
+        CollectionAssert.AreEqual(CapWorkOnly, fixture.Items.FindById(scenario.Q.Id)!.Tags.ToArray());
+        scenario.AssertDatesAndOrderingUnchanged(fixture);
+
+        Assert.IsTrue(fixture.History.Redo());
+
+        Assert.AreEqual(after, fixture.StoreSnapshot());
+        Assert.IsNull(fixture.Tags.FindById(scenario.Work.Id));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_UndoAfterTheNameWasCreatedAgain_FailsGracefully_AndKeepsDataAndHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scenario = Scenario.Seed(fixture);
+        fixture.TagService.Delete(scenario.Work.Id);
+        fixture.SeedTag("WORK", "#FDE8DC");
+        var beforeUndo = fixture.StoreSnapshot();
+        var step = fixture.History.NextUndo;
+
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => fixture.History.Undo());
+
+        Assert.AreEqual("A TAG named 'work' exists again.", error.Message);
+        Assert.AreEqual(beforeUndo, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+        Assert.AreSame(step, fixture.History.NextUndo);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_OfATagNobodyCarries_WorksWithAnEmptyItemList()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var lonely = fixture.SeedTag("lonely", "#E3EBFB");
+        var before = fixture.StoreSnapshot();
+
+        fixture.TagService.Delete(lonely.Id);
+
+        Assert.AreEqual(0, fixture.Tags.GetAll().Count);
+        Assert.AreEqual("Delete TAG 'lonely'", fixture.History.NextUndo!.Description);
+
+        fixture.History.Undo();
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Delete_MissingTag_Throws_AndPushesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var before = fixture.StoreSnapshot();
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => fixture.TagService.Delete(Guid.CreateVersion7()));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
     }
 
     // P (OPEN) and Q (SCHEDULED) carry "work", R (ARCHIVED) too, S (OPEN) carries nothing; home and urgent exist too.
