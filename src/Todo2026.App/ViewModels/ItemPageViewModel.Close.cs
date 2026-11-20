@@ -21,6 +21,8 @@ public sealed partial class ItemPageViewModel
     // False for Cancel (also every dismissal) and for a Save that failed (its notice is TrySave's, the draft is kept).
     public async Task<bool> ConfirmLeaveAsync()
     {
+        // The Contents typed so far enter the draft first: type-then-delete leaves nothing to lose, an unsynced edit does.
+        SyncContents();
         if (!HasChanges)
         {
             return true;

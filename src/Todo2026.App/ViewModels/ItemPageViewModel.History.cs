@@ -20,6 +20,7 @@ public sealed partial class ItemPageViewModel
 {
     private const string EditTitleStep = "Edit title";
     private const string EditDescriptionStep = "Edit description";
+    private const string EditContentsStep = "Edit contents";
 
     private readonly ChangeHistory _pageHistory = new();
     private TextVisit? _visit;
@@ -56,13 +57,22 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
-        // D-09: a run of line breaks in the visited field becomes one space when the visit is committed.
-        var single = visit.Field == ItemTextField.Title
-            ? Draft with { Title = ItemDraft.SingleLine(Draft.Title) }
-            : Draft with { Description = ItemDraft.SingleLine(Draft.Description) };
-        if (single != Draft)
+        if (visit.Field == ItemTextField.Contents)
         {
-            Draft = single;
+            // The typing of the Contents enters the draft now. Line breaks belong to rich text: no single-line rule (D-09
+            // is for Title and Description only).
+            SyncContents();
+        }
+        else
+        {
+            // D-09: a run of line breaks in the visited field becomes one space when the visit is committed.
+            var single = visit.Field == ItemTextField.Title
+                ? Draft with { Title = ItemDraft.SingleLine(Draft.Title) }
+                : Draft with { Description = ItemDraft.SingleLine(Draft.Description) };
+            if (single != Draft)
+            {
+                Draft = single;
+            }
         }
 
         if (Draft != visit.Before)
@@ -73,7 +83,12 @@ public sealed partial class ItemPageViewModel
         _visit = visit with { Before = Draft };
     }
 
-    private static string StepName(ItemTextField field) => field == ItemTextField.Title ? EditTitleStep : EditDescriptionStep;
+    private static string StepName(ItemTextField field) => field switch
+    {
+        ItemTextField.Title => EditTitleStep,
+        ItemTextField.Description => EditDescriptionStep,
+        _ => EditContentsStep,
+    };
 
     private void PushStep(string name, ItemDraft before, ItemDraft after) =>
         _pageHistory.Push(new HistoryStep(name, () => Restore(before), () => Restore(after)));
@@ -81,6 +96,8 @@ public sealed partial class ItemPageViewModel
     // Undo and Redo of a step: the draft becomes the snapshot. It never pushes a step and cannot fail (nothing persists).
     private void Restore(ItemDraft snapshot)
     {
+        // The restored string is the truth: whatever the editor still holds unsynced is replaced by it (the view reloads it).
+        ContentsDirty = false;
         RebaseTextEdit(snapshot);
         Draft = snapshot;
         DraftRestored?.Invoke(this, EventArgs.Empty);
@@ -100,7 +117,9 @@ public sealed partial class ItemPageViewModel
 
     // IPendingEdit: the typing of the open visit that is not yet a step. The Undo button offers it and names it.
     public string? PendingDescription =>
-        _visit is { } visit && Draft != visit.Before ? StepName(visit.Field) : null;
+        _visit is { } visit && (Draft != visit.Before || (visit.Field == ItemTextField.Contents && ContentsDirty))
+            ? StepName(visit.Field)
+            : null;
 
     // IPendingEdit: commits the typing as a step before an Undo or Redo runs.
     public void Flush() => FlushTextEdit();
