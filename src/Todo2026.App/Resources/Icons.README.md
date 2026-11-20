@@ -29,6 +29,23 @@ Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml
 
 The grip icon is the one icon that is not a Heroicons glyph: six dots in two columns (x 9 and 15) and three rows (y 6, 12, 18), each a closed circle of radius 0.75 drawn with two arcs and stroked by `Style.Icon`.
 
+## Icons added in Phase 4 (pinned source)
+
+Same source, same rules as above, copied from the release tag only (never from an unpinned branch). The SHA-256 is the lower-case hex `sha256sum` of the unchanged SVG as downloaded from `https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/src/24/outline/<Heroicons name>.svg`, so anyone can download the same file again and compare.
+
+| Key | Heroicons name | Tag | SHA-256 of the source SVG |
+|-----|----------------|-----|---------------------------|
+| Icon.Pencil | pencil | v2.2.0 | 2fe3746d0eee541f4427a7450eec2fe7ef9e9eebf3efccd4c151931cf3a931f4 |
+| Icon.Search | magnifying-glass | v2.2.0 | c6b696e3d86bc51d7d6009c172314ec57e03abacc7712f064c0efc4aebfb31e6 |
+| Icon.Link | link | v2.2.0 | 4d81517d6737faac0f8e309598020710500de1575209f32cf69764bf78f290e0 |
+| Icon.Bold | bold | v2.2.0 | d084e3402e770a7d24eadd0cc66553cd8b76c01a14c1f2f3972e478e4c3fde3a |
+| Icon.Italic | italic | v2.2.0 | e6d0ff2112dd9dd63f0ff6f007a821321bc7715cf0b73e99f02785d29ebcb545 |
+| Icon.Underline | underline | v2.2.0 | 78c3d74ba0a9e4a65c51fddd512b1f3c7ebf4b495b7e2359e9d4075c119aac0c |
+| Icon.TextColor | swatch | v2.2.0 | 6eb75b404e11adf4e0a69f142fe820f773ae108d1a63069c93958e893046e7d7 |
+| Icon.Highlight | paint-brush | v2.2.0 | 8f9bb33451de00096fce80ce3f0950a40c511ee442cc9802d51ff8f017b89199 |
+
+Their use: `Icon.Pencil` edits a TAG, `Icon.Search` is the filter button, `Icon.Link`, `Icon.Bold`, `Icon.Italic` and `Icon.Underline` are Contents toolbar buttons, `Icon.TextColor` (swatch) sets the text color and `Icon.Highlight` (paint-brush) the background color. The source SVG of `bold` strokes at width 2 and the others at 1.5; the geometry is copied unchanged and `Style.Icon` strokes every icon at `Stroke.Icon`.
+
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 
 ```
