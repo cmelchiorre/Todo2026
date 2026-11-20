@@ -1,0 +1,148 @@
+using Todo2026.Core.Contents;
+
+namespace Todo2026.Tests;
+
+// The whitelist and the plain text of the stored Contents (STORE-04, T-4-01, T-4-29), on hand-written XAML only: no WPF here.
+// The documents XamlWriter really writes are in ContentsCodecTests (the corpus).
+[TestClass]
+public sealed class ContentsXamlTests
+{
+    private const string P = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private const string X = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    private static string Doc(string body, string rootAttributes = "") =>
+        $"<FlowDocument xmlns=\"{P}\" xmlns:x=\"{X}\" {rootAttributes}>{body}</FlowDocument>";
+
+    // ----- the reject list (T-4-01, T-4-30) -----
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("a Button element", "<Paragraph><Button Content=\"x\" /></Paragraph>", "")]
+    [DataRow("a Button in a BlockUIContainer", "<BlockUIContainer><Button Content=\"x\" /></BlockUIContainer>", "")]
+    [DataRow("an InlineUIContainer", "<Paragraph><InlineUIContainer><Button Content=\"x\" /></InlineUIContainer></Paragraph>", "")]
+    [DataRow("a clr-namespace element", "<Paragraph><local:Thing /></Paragraph>", "xmlns:local=\"clr-namespace:System.Diagnostics;assembly=System.Diagnostics.Process\"")]
+    [DataRow("a clr-namespace declaration alone", "<Paragraph />", "xmlns:local=\"clr-namespace:System.Diagnostics;assembly=System.Diagnostics.Process\"")]
+    [DataRow("ObjectDataProvider", "<Paragraph><ObjectDataProvider ObjectType=\"{x:Type local:Process}\" MethodName=\"Start\" /></Paragraph>", "")]
+    [DataRow("x:Name on an element", "<Paragraph x:Name=\"p\" />", "")]
+    [DataRow("x:Class on the root", "<Paragraph />", "x:Class=\"Evil.Code\"")]
+    [DataRow("an {x:Static} value", "<Paragraph Foreground=\"{x:Static SystemColors.ControlBrush}\" />", "")]
+    [DataRow("a {Binding} value", "<Paragraph><Run Text=\"{Binding Path=Secret}\" /></Paragraph>", "")]
+    [DataRow("a Click attribute", "<Paragraph><Hyperlink Click=\"Go\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("a property element", "<Paragraph><Paragraph.Resources /></Paragraph>", "")]
+    [DataRow("a property element with a value", "<FlowDocument.Resources><ResourceDictionary /></FlowDocument.Resources>", "")]
+    [DataRow("a processing instruction", "<?evil run?><Paragraph />", "")]
+    [DataRow("a foreign-namespace element", "<Paragraph><Run xmlns=\"urn:other\" /></Paragraph>", "")]
+    public void TryValidate_RejectsHostileConstructs_WithAReason(string name, string body, string rootAttributes)
+    {
+        var xaml = Doc(body, rootAttributes);
+
+        Assert.IsFalse(ContentsXaml.TryValidate(xaml, out var reason), name);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(reason), "a rejection carries a reason: " + name);
+        Assert.ThrowsExactly<FormatException>(() => ContentsXaml.EnsureAllowed(xaml), name);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TryValidate_RejectsADoctype_AndNeverExpandsItsEntities()
+    {
+        var xaml = $"<!DOCTYPE FlowDocument [<!ENTITY boom \"boom\">]><FlowDocument xmlns=\"{P}\"><Paragraph>&boom;</Paragraph></FlowDocument>";
+
+        Assert.IsFalse(ContentsXaml.TryValidate(xaml, out var reason));
+        StringAssert.Contains(reason, "well-formed");
+        Assert.AreEqual("", ContentsXaml.ToPlainText(xaml), "the plain text of a DTD document is empty, never expanded");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("")]
+    [DataRow("   ")]
+    [DataRow("<FlowDocument")]
+    [DataRow("not xml at all")]
+    [DataRow("<Paragraph xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" />")]
+    public void TryValidate_RejectsEmptyMalformedAndWrongRootDocuments(string xaml) =>
+        Assert.IsFalse(ContentsXaml.TryValidate(xaml, out _));
+
+    // A literal brace is written with the {} escape; it is not a markup extension.
+    [TestMethod, TestCategory("Unit")]
+    public void TryValidate_AcceptsAValueThatStartsWithTheBraceEscape()
+    {
+        var xaml = Doc("<Paragraph><Run Text=\"{}{Binding} is just text\" /></Paragraph>");
+
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), reason);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TryValidate_AcceptsTheTextElementsAndColorAttributesOfTheEditor()
+    {
+        var xaml = Doc(
+            "<Paragraph>plain <Bold>b</Bold><Italic>i</Italic><Underline>u</Underline><Span>s</Span><LineBreak />"
+            + "<Run Foreground=\"#FFFF0000\" Background=\"#FFFFFF00\">c</Run>"
+            + "<Hyperlink NavigateUri=\"C:\\My Docs\\a b.docx\">link</Hyperlink></Paragraph>"
+            + "<Section><List><ListItem><Paragraph>item</Paragraph></ListItem></List></Section>");
+
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), reason);
+    }
+
+    // ----- ToPlainText (STORE-04, D-OPEN-1, T-4-29) -----
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("")]
+    [DataRow("<FlowDocument")]
+    [DataRow("not xml")]
+    public void ToPlainText_GivesAnEmptyStringForEmptyOrMalformedInput_InsteadOfThrowing(string xaml) =>
+        Assert.AreEqual("", ContentsXaml.ToPlainText(xaml));
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_SkipsTheHyperlinkCaptionAndTarget()
+    {
+        var xaml = Doc("<Paragraph>See <Hyperlink NavigateUri=\"https://example.org/secret\"><Run>the secret caption</Run></Hyperlink> now</Paragraph>");
+
+        var text = ContentsXaml.ToPlainText(xaml);
+
+        Assert.AreEqual("See now", text);
+        Assert.IsFalse(text.Contains("secret", StringComparison.Ordinal));
+        Assert.IsFalse(text.Contains("example", StringComparison.Ordinal));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_SkipsANestedHyperlinkSubtree_AndAnEmptyHyperlinkSkipsNothingAfterIt()
+    {
+        var nested = Doc("<Paragraph>a <Hyperlink NavigateUri=\"x\"><Bold>bold <Italic>caption</Italic></Bold></Hyperlink> b</Paragraph>");
+        var empty = Doc("<Paragraph>a <Hyperlink NavigateUri=\"x\" /> b</Paragraph><Paragraph>c</Paragraph>");
+
+        Assert.AreEqual("a b", ContentsXaml.ToPlainText(nested));
+        Assert.AreEqual("a b c", ContentsXaml.ToPlainText(empty), "an empty Hyperlink has no end element; the text after it is kept");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_DecodesEntities()
+    {
+        var xaml = Doc("<Paragraph>1 &lt; 2 &amp;&amp; 3 &gt; 2 &#169; &quot;q&quot;</Paragraph>");
+
+        Assert.AreEqual("1 < 2 && 3 > 2 © \"q\"", ContentsXaml.ToPlainText(xaml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_SeparatesParagraphsLineBreaksAndListItemsWithASpace()
+    {
+        var xaml = Doc(
+            "<Paragraph>one<LineBreak />two</Paragraph><Paragraph>three</Paragraph>"
+            + "<List><ListItem><Paragraph>four</Paragraph></ListItem><ListItem><Paragraph>five</Paragraph></ListItem></List>");
+
+        Assert.AreEqual("one two three four five", ContentsXaml.ToPlainText(xaml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_JoinsFormattedRunsWithoutInventingSpaces_AndTrimsTheEnds()
+    {
+        var xaml = Doc("<Paragraph>  Hel<Bold>lo</Bold> <Run Foreground=\"#FFFF0000\">world</Run>  </Paragraph>");
+
+        Assert.AreEqual("Hello world", ContentsXaml.ToPlainText(xaml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_ReadsTheTextOfAnyDocumentWithoutRunningTheWhitelist()
+    {
+        // The filter must not depend on the whitelist: a refused document still has searchable text (04-12 fallback).
+        var xaml = Doc("<Paragraph>Before</Paragraph><BlockUIContainer><Button Content=\"x\" /></BlockUIContainer>");
+
+        Assert.AreEqual("Before", ContentsXaml.ToPlainText(xaml));
+    }
+}

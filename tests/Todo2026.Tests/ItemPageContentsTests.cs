@@ -247,6 +247,115 @@ public sealed class ItemPageContentsTests
         });
     }
 
+    // ----- Stored Contents that cannot be shown (research Pitfall 3, T-4-01, T-4-04, T-4-30) -----
+
+    // A hostile document: a Button inside a BlockUIContainer, as a replaced database could hold.
+    private static readonly string HostileContents =
+        $"<FlowDocument xmlns=\"{Presentation}\"><Paragraph>Before</Paragraph>"
+        + "<BlockUIContainer><Button Content=\"Hostile\" /></BlockUIContainer></FlowDocument>";
+
+    private static bool ContainsButton(object node)
+    {
+        if (node is Button)
+        {
+            return true;
+        }
+
+        if (node is not DependencyObject element)
+        {
+            return false;
+        }
+
+        foreach (var child in LogicalTreeHelper.GetChildren(element))
+        {
+            if (ContainsButton(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static BacklogFixture FixtureWithHostileItem(out Guid id)
+    {
+        var fixture = BacklogFixture.Create(Today);
+        var item = Item.Create("Pay rent", "", Today.AddDays(-1));
+        item.Contents = HostileContents;
+        id = fixture.Seed(item)[0].Id;
+        return fixture;
+    }
+
+    // Tracer (04-12): the hostile Contents open as plain text, with one calm notice, and are not marked as edited.
+    [TestMethod, TestCategory("Wpf")]
+    public void HostileStoredContents_OpenAsPlainText_WithOneNotice_AndNothingInstantiated()
+    {
+        using var fixture = FixtureWithHostileItem(out var id);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = PageHost.Open(fixture, id);
+
+            Assert.IsFalse(ContainsButton(host.Editor.Document), "the Button of the stored XAML was never instantiated");
+            Assert.AreEqual(ContentsXaml.ToPlainText(HostileContents), Describe(host.Editor.Document).Text, "the editor shows the plain text");
+            StringAssert.Contains(Describe(host.Editor.Document).Text, "Before");
+
+            Assert.AreEqual(1, fixture.Notifications.Items.Count, "one notice");
+            StringAssert.EndsWith(fixture.Notifications.Items[0].Detail, "Your data is unchanged.");
+            Assert.AreEqual(HostileContents, host.Page.Draft.Contents, "the draft keeps the stored string");
+            Assert.IsFalse(host.Page.ContentsDirty, "showing the fallback is not an edit");
+            Assert.IsFalse(host.Page.HasChanges);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void HostileStoredContents_AreWrittenBackUnchanged_WhenOnlyTheTitleChanges()
+    {
+        using var fixture = FixtureWithHostileItem(out var id);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = PageHost.Open(fixture, id);
+            host.Page.Title = "Pay the rent";
+
+            Assert.IsTrue(host.Page.TrySave());
+        });
+
+        var stored = fixture.Items.FindById(id)!;
+        Assert.AreEqual("Pay the rent", stored.Title);
+        Assert.AreEqual(HostileContents, stored.Contents, "the raw string is written back until the USER edits the Contents");
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void HostileStoredContents_AreReplaced_WhenTheUserTypesInTheEditor()
+    {
+        using var fixture = FixtureWithHostileItem(out var id);
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = PageHost.Open(fixture, id);
+            host.FocusEditor();
+            host.Editor.AppendText("typed");
+            WpfTestHost.DoEvents();
+
+            Assert.IsTrue(host.Page.TrySave());
+        });
+
+        var stored = StoredContents(fixture, id);
+        Assert.AreNotEqual(HostileContents, stored);
+        Assert.IsTrue(ContentsXaml.TryValidate(stored, out var reason), "what the editor wrote passes the whitelist: " + reason);
+        StringAssert.Contains(stored, "typed");
+        StringAssert.Contains(stored, "Before");
+        Assert.IsFalse(stored.Contains("Button", StringComparison.Ordinal));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToPlainText_IsEmptyForEmpty_AndTheTextOfAParagraph()
+    {
+        Assert.AreEqual("", ContentsXaml.ToPlainText(""));
+        Assert.AreEqual("Hello", ContentsXaml.ToPlainText($"<FlowDocument xmlns=\"{Presentation}\"><Paragraph>Hello</Paragraph></FlowDocument>"));
+    }
+
     // A stand-in for the RichTextBox: counts how often the page asks for the (costly) serialization.
     private sealed class FakeEditor : IContentsEditor
     {

@@ -33,6 +33,25 @@ public sealed class ItemDraftTests
         Assert.AreNotEqual(Baseline(), Baseline() with { Reminder = new ReminderDraft(new DateOnly(2026, 11, 26), 7) });
     }
 
+    // ITEM-06: the Contents are part of the draft, so a Contents edit is an unsaved change and is written by ApplyTo.
+    [TestMethod, TestCategory("Unit")]
+    public void Contents_AreWhatSeparatesTwoDrafts_AndApplyToWritesThem()
+    {
+        const string Stored = "<FlowDocument xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Paragraph>x</Paragraph></FlowDocument>";
+        var withContents = Baseline() with { Contents = Stored };
+
+        Assert.AreNotEqual(Baseline(), withContents);
+        Assert.AreEqual(Baseline() with { Contents = Stored }, withContents);
+        var same = Baseline() with { Contents = Stored };
+        Assert.AreEqual(same.GetHashCode(), withContents.GetHashCode());
+        Assert.AreNotEqual(withContents, Baseline() with { Contents = Stored + " " }, "Contents are compared ordinally");
+
+        var item = Item.Create("Pay rent", "Monthly", Created);
+        withContents.ApplyTo(item);
+
+        Assert.AreEqual(Stored, item.Contents);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Equality_IsOrdinal()
     {

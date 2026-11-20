@@ -71,11 +71,34 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _syncTimer.Tick += (_, _) => RunSyncTick();
 
         Editor.TextChanged += OnTextChanged;
+        DataObject.AddPastingHandler(Editor, (_, e) => FilterToPlainText(e));
 
         // D-04: all the typing and formatting of one focus visit is one page-history step; native undo never reaches back
         // across a visit.
         Editor.GotKeyboardFocus += (_, _) => _page?.BeginTextEdit(ItemTextField.Contents);
         Editor.LostKeyboardFocus += OnLostKeyboardFocus;
+    }
+
+    // Paste and drop keep the text and nothing else (D-OPEN-4, T-4-03). Formatting from Word or a web page bloats the stored
+    // document, and an image (InlineUIContainer) or a file neither passes the whitelist nor survives serialization, so the data
+    // object is replaced by a text-only one and applied as UnicodeText; with no text at all the command is cancelled. The same
+    // handler sees a drag-drop insertion. Public and static so the tests call it with a constructed DataObjectPastingEventArgs
+    // and never touch the system clipboard.
+    public static void FilterToPlainText(DataObjectPastingEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var source = e.SourceDataObject;
+        var text = source.GetDataPresent(DataFormats.UnicodeText, true)
+            ? source.GetData(DataFormats.UnicodeText, true) as string
+            : source.GetDataPresent(DataFormats.Text, true) ? source.GetData(DataFormats.Text, true) as string : null;
+        if (string.IsNullOrEmpty(text))
+        {
+            e.CancelCommand();
+            return;
+        }
+
+        e.DataObject = new DataObject(DataFormats.UnicodeText, text);
+        e.FormatToApply = DataFormats.UnicodeText;
     }
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
@@ -128,13 +151,17 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _page = null;
     }
 
-    // Replaces the document by the stored string. Nothing in it is an edit of the USER, so the dirty flag stays as it is.
+    // Replaces the document by the stored string. Nothing in it is an edit of the USER, so the dirty flag stays as it is; that
+    // holds for the plain-text fallback too, which is why the draft keeps the stored string until the USER types (T-4-04).
     private void LoadDocument(string xaml)
     {
         _loading = true;
+        var readable = false;
+        string? cause = null;
         try
         {
-            Editor.Document = ContentsCodec.Load(xaml);
+            readable = ContentsCodec.TryLoad(xaml, out var document, out cause);
+            Editor.Document = document;
         }
         finally
         {
@@ -142,6 +169,10 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         }
 
         UpdatePrompt();
+        if (!readable)
+        {
+            _page?.ReportUnreadableContents(cause ?? "The stored Contents are not a document the editor accepts.");
+        }
     }
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)

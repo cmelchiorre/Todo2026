@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml;
 
 namespace Todo2026.Core.Contents;
@@ -32,6 +33,82 @@ public static class ContentsXaml
         "Click", "RequestNavigate", "Loaded", "Unloaded", "Initialized", "MouseDown", "MouseUp", "MouseEnter",
         "MouseLeave", "KeyDown", "KeyUp", "GotFocus", "LostFocus",
     };
+
+    // The searchable plain text of the stored Contents (STORE-04, D-OPEN-1). Stored XAML is XML, so the text comes from an
+    // XmlReader walk and never from a FlowDocument: 0.02 ms per document against 3.2 ms for a parse (research spike), and no
+    // STA thread is needed, so the BACKLOG filter can call it for every ITEM on every keystroke. A Hyperlink subtree is skipped
+    // whole (its caption and its target are not searchable, architectural-decisions 1.4). Paragraphs, line breaks and list items
+    // are separated by a space and runs of white space collapse to one. It never throws: a document that is not well-formed
+    // (or carries a DTD) gives "", so one damaged ITEM cannot break the filter (T-4-29).
+    public static string ToPlainText(string xaml)
+    {
+        if (string.IsNullOrEmpty(xaml))
+        {
+            return "";
+        }
+
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true };
+        var text = new StringBuilder();
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(xaml), settings);
+            var skipDepth = -1;
+            while (reader.Read())
+            {
+                switch (reader.NodeType)
+                {
+                    case XmlNodeType.Element when skipDepth < 0:
+                        if (reader.LocalName == "Hyperlink")
+                        {
+                            // An empty Hyperlink has no end element and nothing to skip.
+                            skipDepth = reader.IsEmptyElement ? -1 : reader.Depth;
+                        }
+                        else if (reader.LocalName is "Paragraph" or "LineBreak" or "ListItem")
+                        {
+                            text.Append(' ');
+                        }
+
+                        break;
+                    case XmlNodeType.EndElement when reader.Depth == skipDepth:
+                        skipDepth = -1;
+                        break;
+                    case XmlNodeType.Text or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace when skipDepth < 0:
+                        text.Append(reader.Value);
+                        break;
+                }
+            }
+        }
+        catch (XmlException)
+        {
+            return "";
+        }
+
+        return CollapseWhiteSpace(text);
+    }
+
+    private static string CollapseWhiteSpace(StringBuilder text)
+    {
+        var result = new StringBuilder(text.Length);
+        var pendingSpace = false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsWhiteSpace(text[i]))
+            {
+                pendingSpace = result.Length > 0;
+                continue;
+            }
+
+            if (pendingSpace)
+            {
+                result.Append(' ');
+                pendingSpace = false;
+            }
+
+            result.Append(text[i]);
+        }
+
+        return result.ToString();
+    }
 
     // Throws FormatException with the reason when the stored XAML is not allowed.
     public static void EnsureAllowed(string xaml)
