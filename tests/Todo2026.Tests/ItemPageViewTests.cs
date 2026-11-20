@@ -502,7 +502,8 @@ public sealed class ItemPageViewTests
         });
     }
 
-    private static readonly string[] OnlyTheTitleRequiredMessage = ["ItemPage.TitleRequired"];
+    // The Title-required message and the hint of the tag bar (ui-ux-specs 2.4 Rules, plan 04-07): both are collapsed until there is something to say.
+    private static readonly string[] OnlyTheTitleRequiredMessage = ["ItemPage.TitleRequired", "ItemPage.TagHint"];
 
     private static readonly string[] TopBarOrder =
     [
@@ -621,7 +622,7 @@ public sealed class ItemPageViewTests
             CollectionAssert.AreEqual(
                 OnlyTheTitleRequiredMessage,
                 texts.Select(text => AutomationProperties.GetAutomationId(text)).ToList(),
-                "the only text besides the fields is the Title-required message");
+                "the only text besides the fields is the Title-required message and the tag-bar hint");
         });
     }
 

@@ -1,0 +1,213 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Todo2026.App.Services;
+using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
+
+namespace Todo2026.App.Views;
+
+// The tag bar of the ITEM PAGE (Add TAG to ITEM). The entry takes "#name" and ends the name with Space, Tab or Enter. Enter and Esc
+// come from the registry rows EditItem.AddTag:SelectExisting and EditItem.AddTag:Cancel (DC-10); Space, Tab and the arrow keys
+// of the open suggestion list are the rules of the tag bar itself.
+public partial class TagBarView : UserControl
+{
+    private readonly List<KeyBinding> _bindings = [];
+    private readonly List<KeyBinding> _cancelBindings = [];
+    private ItemPageViewModel? _page;
+
+    public TagBarView()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) => Attach(DataContext as ItemPageViewModel);
+        Loaded += (_, _) => Attach(DataContext as ItemPageViewModel);
+        Unloaded += (_, _) => Release();
+
+        TagEntry.PreviewKeyDown += OnEntryPreviewKeyDown;
+        TagEntry.GotKeyboardFocus += (_, _) => SetFocused(true);
+        TagEntry.LostKeyboardFocus += (_, _) => LeaveEntry();
+        DataObject.AddPastingHandler(TagEntry, (_, e) => HandlePaste(e));
+    }
+
+    // Pasted text with whitespace in it is not one name: the paste is cancelled and each name the whitespace ended is added in order
+    // (P4-06). Text without whitespace pastes natively. Public so a test can call it without the system clipboard.
+    public void HandlePaste(DataObjectPastingEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var source = e.SourceDataObject;
+        var text = source.GetDataPresent(DataFormats.UnicodeText, true)
+            ? source.GetData(DataFormats.UnicodeText, true) as string
+            : source.GetDataPresent(DataFormats.Text, true) ? source.GetData(DataFormats.Text, true) as string : null;
+        if (_page is null || text is null || !text.Any(char.IsWhiteSpace))
+        {
+            return;
+        }
+
+        var current = TagEntry.Text;
+        var start = Math.Min(TagEntry.SelectionStart, current.Length);
+        var length = Math.Min(TagEntry.SelectionLength, current.Length - start);
+        e.CancelCommand();
+        _page.PasteTagText(current.Remove(start, length).Insert(start, text));
+        TagEntry.CaretIndex = TagEntry.Text.Length;
+    }
+
+    private void Attach(ItemPageViewModel? page)
+    {
+        if (ReferenceEquals(page, _page))
+        {
+            return;
+        }
+
+        Release();
+        if (page is null)
+        {
+            return;
+        }
+
+        _page = page;
+        foreach (var binding in ActionKeyBindings.CreateScoped(ActionRegistry.EditItemAddTagSelectExisting, page.SelectSuggestionOrCommitCommand))
+        {
+            Add(binding);
+        }
+
+        // WPF treats a key whose ICommand cannot execute as handled all the same, so the Esc binding is on the entry only while there
+        // is something to cancel (an open list or text): an Esc on an empty entry then bubbles to the page's Close (P4-02).
+        _cancelBindings.AddRange(ActionKeyBindings.CreateScoped(ActionRegistry.EditItemAddTagCancel, page.CancelTagEntryCommand));
+        page.CancelTagEntryCommand.CanExecuteChanged += OnCancelAvailabilityChanged;
+        SyncCancelBindings();
+
+        page.NativeUndoRequested += OnNativeUndoRequested;
+        page.NativeRedoRequested += OnNativeRedoRequested;
+        page.DraftRestored += OnNativeUndoShouldReset;
+        page.Saved += OnNativeUndoShouldReset;
+        ScheduleNativeUndoReset();
+    }
+
+    private void Add(KeyBinding binding)
+    {
+        TagEntry.InputBindings.Add(binding);
+        _bindings.Add(binding);
+    }
+
+    private void OnCancelAvailabilityChanged(object? sender, EventArgs e) => SyncCancelBindings();
+
+    private void SyncCancelBindings()
+    {
+        var wanted = _page?.CancelTagEntryCommand.CanExecute(null) == true;
+        foreach (var binding in _cancelBindings)
+        {
+            if (wanted && !TagEntry.InputBindings.Contains(binding))
+            {
+                TagEntry.InputBindings.Add(binding);
+            }
+            else if (!wanted)
+            {
+                TagEntry.InputBindings.Remove(binding);
+            }
+        }
+    }
+
+    private void Release()
+    {
+        if (_page is not { } page)
+        {
+            return;
+        }
+
+        page.IsTagEntryFocused = false;
+        page.CancelTagEntryCommand.CanExecuteChanged -= OnCancelAvailabilityChanged;
+        foreach (var binding in _cancelBindings)
+        {
+            TagEntry.InputBindings.Remove(binding);
+        }
+
+        _cancelBindings.Clear();
+        page.NativeUndoRequested -= OnNativeUndoRequested;
+        page.NativeRedoRequested -= OnNativeRedoRequested;
+        page.DraftRestored -= OnNativeUndoShouldReset;
+        page.Saved -= OnNativeUndoShouldReset;
+        foreach (var binding in _bindings)
+        {
+            TagEntry.InputBindings.Remove(binding);
+        }
+
+        _bindings.Clear();
+        _page = null;
+    }
+
+    private void OnEntryPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_page is not { } page)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Space:
+                // A space never enters a name: it ends it (Add TAG 3).
+                page.CommitTagEntry();
+                e.Handled = true;
+                break;
+
+            case Key.Tab when Keyboard.Modifiers == ModifierKeys.None && TagEntry.Text.Length > 0:
+                // Tab ends the name and the entry keeps the focus; on an empty entry it moves the focus as usual.
+                page.CommitTagEntry();
+                e.Handled = true;
+                break;
+
+            case Key.Up or Key.Down when page.Suggestions.IsOpen:
+                page.Suggestions.MoveHighlight(e.Key == Key.Down ? 1 : -1);
+                e.Handled = true;
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    // While the entry has the focus the undo shortcuts are its own (D-04 of Phase 3); the page asks through these two events.
+    private void SetFocused(bool focused)
+    {
+        if (_page is not null)
+        {
+            _page.IsTagEntryFocused = focused;
+        }
+    }
+
+    // The native undo is emptied when the entry loses the focus, so a later visit starts with nothing to undo (not inside a text
+    // change: the toggle is not safe there).
+    private void LeaveEntry()
+    {
+        SetFocused(false);
+        ResetNativeUndo();
+    }
+
+    private void OnNativeUndoRequested(object? sender, EventArgs e)
+    {
+        if (TagEntry.IsKeyboardFocused && TagEntry.CanUndo)
+        {
+            TagEntry.Undo();
+        }
+    }
+
+    private void OnNativeRedoRequested(object? sender, EventArgs e)
+    {
+        if (TagEntry.IsKeyboardFocused && TagEntry.CanRedo)
+        {
+            TagEntry.Redo();
+        }
+    }
+
+    private void OnNativeUndoShouldReset(object? sender, EventArgs e) => ScheduleNativeUndoReset();
+
+    private void ScheduleNativeUndoReset() =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ResetNativeUndo));
+
+    private void ResetNativeUndo()
+    {
+        TagEntry.IsUndoEnabled = false;
+        TagEntry.IsUndoEnabled = true;
+    }
+}

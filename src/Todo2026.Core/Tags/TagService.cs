@@ -14,8 +14,11 @@ public enum TagWriteResult
 // Owns the TAG mutations of the SETTINGS PAGE. Every write runs inside one DataStore.InTransaction (STORE-02), so a TAG
 // and the ITEMs that carry it change together or not at all. Every change is a whole-state snapshot step on the session
 // history, the BacklogService pattern: Undo and Redo run the same Restore function that wrote the change.
-public sealed class TagService(DataStore data, TagRepository tags, ItemRepository items, ChangeHistory history)
+public sealed class TagService(DataStore data, TagRepository tags, ItemRepository items, ChangeHistory history, Random? random = null)
 {
+    // The source of the random TAG colors; tests pass a seeded one, the application the shared one.
+    private readonly Random _random = random ?? Random.Shared;
+
     // The TAGs ordered alphabetically ignoring case (Show SETTINGS PAGE), ties broken ordinally so the order is stable.
     public IReadOnlyList<Tag> GetAllSorted() =>
         [.. tags.GetAll().OrderBy(tag => tag.Name, StringComparer.InvariantCultureIgnoreCase).ThenBy(tag => tag.Name, StringComparer.Ordinal)];
@@ -88,6 +91,32 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
         }
 
         return outcome.Result;
+    }
+
+    // Add TAG to ITEM (ITEM-03): the TAG with this name, ignoring case, or a new one with a random color no TAG uses. The TAG
+    // enters the global set at once, in one transaction, even if the ITEM PAGE draft is later discarded, and it is NOT a history
+    // step: the step of the page is the add to the draft (Add TAG Additional Information, P4-11, research Pitfall 8). The name is
+    // validated here before anything is written (T-4-20).
+    public Tag EnsureForItem(string name)
+    {
+        var nameError = TagRules.NameError(name);
+        if (nameError is not null)
+        {
+            throw new ArgumentException(nameError, nameof(name));
+        }
+
+        return data.InTransaction(() =>
+        {
+            var existing = tags.FindByName(name);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            var created = Tag.Create(name, TagColors.PickUnused(tags.GetAll().Select(tag => tag.Color), _random));
+            tags.Insert(created);
+            return created;
+        });
     }
 
     // Edit TAG (SETT-06): renames and/or recolors in ONE transaction. A rename reaches every OPEN or SCHEDULED ITEM that

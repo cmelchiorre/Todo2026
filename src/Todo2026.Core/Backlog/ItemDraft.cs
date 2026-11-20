@@ -23,6 +23,10 @@ public sealed partial record ItemDraft(
     // record value equality includes it.
     public string Contents { get; init; } = "";
 
+    // The TAG names of the ITEM in their order (ITEM-03). An init property for the same reason as Contents; compared by value
+    // (same names, same order).
+    public TagList Tags { get; init; } = TagList.Empty;
+
     // D-01: the one sentence shown by the ITEM PAGE, the Save tooltip and the unsaved-changes dialog.
     public const string TitleRequiredMessage = "A title is required to save.";
 
@@ -37,14 +41,16 @@ public sealed partial record ItemDraft(
         item.Reminder is null ? null : new ReminderDraft(item.Reminder.Date, item.Reminder.IntervalDays))
     {
         Contents = item.Contents,
+        Tags = TagList.From(item.Tags),
     };
 
-    // Writes exactly the draft fields and nothing else: Status, dates, Tags and Links stay as they are.
+    // Writes exactly the draft fields and nothing else: Status, dates and Links stay as they are.
     public void ApplyTo(Item item)
     {
         item.Title = Title;
         item.Description = Description;
         item.Contents = Contents;
+        item.Tags = [.. Tags.Names];
         item.Priority = Priority;
         item.Deadline = Deadline;
         item.Reminder = Reminder is null ? null : new Reminder { Date = Reminder.Date, IntervalDays = Reminder.IntervalDays };

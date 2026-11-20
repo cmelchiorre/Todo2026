@@ -17,7 +17,7 @@ internal sealed class BacklogFixture : IDisposable
     private readonly TempFolder? _folder;
     private readonly StoreOpenResult? _store;
 
-    private BacklogFixture(LiteDatabase database, DateOnly today, TempFolder? folder, StoreOpenResult? store)
+    private BacklogFixture(LiteDatabase database, DateOnly today, TempFolder? folder, StoreOpenResult? store, Random? tagRandom = null)
     {
         _folder = folder;
         _store = store;
@@ -34,7 +34,7 @@ internal sealed class BacklogFixture : IDisposable
         SessionHistory = new SessionHistoryCommands(History, Dialogs, Notifications);
         EditService = new ItemEditService(Data, Items, History, Time);
         Tags = new TagRepository(database);
-        TagService = new TagService(Data, Tags, Items, History);
+        TagService = new TagService(Data, Tags, Items, History, tagRandom);
     }
 
     public LiteDatabase Database { get; }
@@ -104,11 +104,12 @@ internal sealed class BacklogFixture : IDisposable
     }
 
     // A fresh store in its own temp folder; the fixture owns and disposes both.
-    public static BacklogFixture Create(DateOnly today)
+    // tagRandom seeds the colors of TAGs created through the ITEM PAGE tag bar (null: Random.Shared).
+    public static BacklogFixture Create(DateOnly today, Random? tagRandom = null)
     {
         var folder = new TempFolder();
         var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false);
-        return new BacklogFixture(store.Database!, today, folder, store);
+        return new BacklogFixture(store.Database!, today, folder, store, tagRandom);
     }
 
     // Over a database somebody else owns (it is not disposed here).
@@ -121,7 +122,7 @@ internal sealed class BacklogFixture : IDisposable
     public ItemPageViewModel NewItemPage(Guid id) =>
         NewItemPage(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."));
 
-    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator);
+    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator, TagService);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)

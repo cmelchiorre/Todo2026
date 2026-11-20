@@ -72,7 +72,8 @@ public static class CompositionRoot
                     provider.GetRequiredService<ItemEditService>(),
                     provider.GetRequiredService<DialogHost>(),
                     provider.GetRequiredService<NotificationCenter>(),
-                    provider.GetRequiredService<PageNavigator>())
+                    provider.GetRequiredService<PageNavigator>(),
+                    provider.GetRequiredService<TagService>())
                 : null;
 
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;

@@ -112,8 +112,9 @@ public sealed partial class ItemPageViewModel
         }
     }
 
-    // True while a text field of the page has the keyboard focus (a visit is open): the undo shortcuts then act on the field.
-    public bool IsTextFieldFocused => _visit is not null;
+    // True while a text field of the page has the keyboard focus (a visit is open, or the entry of the tag bar has it): the undo
+    // shortcuts then act on the field. The tag entry has no visit: what it holds is not in the draft until a terminator adds it.
+    public bool IsTextFieldFocused => _visit is not null || IsTagEntryFocused;
 
     // IPendingEdit: the typing of the open visit that is not yet a step. The Undo button offers it and names it.
     public string? PendingDescription =>

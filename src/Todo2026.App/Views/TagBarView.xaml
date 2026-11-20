@@ -1,0 +1,55 @@
+<UserControl x:Class="Todo2026.App.Views.TagBarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Todo2026.App.Views"
+             Focusable="False"
+             IsTabStop="False"
+             AutomationProperties.AutomationId="ItemPage.TagBar">
+  <!-- The tag bar between the Description and the Contents (ui-ux-specs 1.11): the badges of the draft's TAGs, wrapping, then the
+       entry that takes "#name" and a terminator. The DataContext is the ITEM PAGE view model. The badges are not focusable: the
+       entry is the one Tab stop of the bar. -->
+  <StackPanel>
+    <ItemsControl AutomationProperties.AutomationId="ItemPage.Tags"
+                  Focusable="False"
+                  ItemsSource="{Binding TagBadges}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource Style.TagBadge}">
+            <!-- No text style here: the badge sets the foreground and the name inherits it. -->
+            <TextBlock AutomationProperties.AutomationId="ItemPage.TagBadge"
+                       AutomationProperties.Name="{Binding Name}"
+                       AutomationProperties.ItemStatus="{Binding AutomationStatus}"
+                       Text="{Binding Name}"
+                       FontSize="{StaticResource FontSize.Secondary}" />
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Grid>
+      <TextBox x:Name="TagEntry"
+               AutomationProperties.AutomationId="ItemPage.TagEntry"
+               AutomationProperties.Name="Tags"
+               Tag="#tag"
+               AcceptsReturn="False"
+               MaxLines="1"
+               Style="{StaticResource Style.Input.Text}"
+               Text="{Binding TagEntryText, UpdateSourceTrigger=PropertyChanged}" />
+      <!-- The shared TAG suggestion popup under the entry; it never takes the keyboard focus, so typing continues. -->
+      <views:TagSuggestionPopup Target="{Binding ElementName=TagEntry}"
+                                DataContext="{Binding Suggestions}" />
+    </Grid>
+
+    <!-- The TagRules message of a name that was not added (ui-ux-specs 2.4 Rules); it goes with the next change of the entry. -->
+    <TextBlock AutomationProperties.AutomationId="ItemPage.TagHint"
+               Style="{StaticResource Style.Text.Secondary}"
+               Margin="{StaticResource Margin.StackItem}"
+               Text="{Binding TagHint}"
+               Visibility="{Binding HasTagHint, Converter={StaticResource Converter.BoolToVisibility}}" />
+  </StackPanel>
+</UserControl>
