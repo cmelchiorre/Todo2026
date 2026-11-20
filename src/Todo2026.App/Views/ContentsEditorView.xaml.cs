@@ -78,6 +78,11 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         Editor.LostKeyboardFocus += OnLostKeyboardFocus;
     }
 
+    // RED stub: the real filter comes with the GREEN commit.
+    public static void FilterToPlainText(DataObjectPastingEventArgs e)
+    {
+    }
+
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
     // The debounce tick; public so a test can run it without waiting for the timer.
