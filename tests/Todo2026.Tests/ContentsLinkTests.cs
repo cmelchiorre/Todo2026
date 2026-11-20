@@ -258,7 +258,8 @@ public sealed class ContentsLinkTests
             Assert.IsInstanceOfType<LinkDialogViewModel>(fixture.Dialogs.Current, "the button opens the same dialog");
             Assert.IsFalse(host.Page.EditLinkCommand.CanExecute(null), "off while a dialog is open");
             host.Dialog.CancelCommand.Execute(null);
-            Assert.IsTrue(host.Page.EditLinkCommand.CanExecute(null));
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(host.Page.EditLinkCommand.CanExecute(null), "on again after the dialog closed");
         });
     }
 }

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.ViewModels.Dialogs;
 
 namespace Todo2026.App.ViewModels;
 
@@ -19,6 +20,8 @@ public sealed partial class ItemPageViewModel
         {
             ContentsDirty = false;
         }
+
+        EditLinkCommand.NotifyCanExecuteChanged();
     }
 
     private bool _unreadableContentsReported;
@@ -37,9 +40,37 @@ public sealed partial class ItemPageViewModel
         _notifications.ShowError("The Contents could not be shown with their formatting", cause + " Your data is unchanged.");
     }
 
-    // RED skeleton.
-    [RelayCommand]
-    private async Task EditLinkAsync() => await Task.FromResult(_contentsEditor);
+    // Ctrl+K and the link button of the Contents toolbar (Edit ITEM Contents 3, 3a, 3b): the link dialog opens on the selection or
+    // on the embedded link at it, and a confirmed result is put in the document. The answer is awaited BEFORE anything changes,
+    // so no edit spans an await; Cancel (null) changes nothing and records nothing (3b).
+    //
+    // A link edit is its own page step ("Set link", "Edit link"; P4-12, D-OPEN-5): the typing of the open Contents visit is
+    // committed first as its own "Edit contents" step, so a page Undo takes the link back before the typing. The editor applies
+    // the link without marking the Contents dirty (IContentsEditor.ApplyLink), so the draft takes the serialized document here.
+    [RelayCommand(CanExecute = nameof(CanEditLink))]
+    private async Task EditLinkAsync()
+    {
+        if (_contentsEditor is not { } editor || _dialogs.IsOpen)
+        {
+            return;
+        }
+
+        FlushTextEdit();
+        var context = editor.GetLinkContext();
+        var result = await _dialogs.ShowAsync(new LinkDialogViewModel(context));
+        if (result is null || !ReferenceEquals(editor, _contentsEditor))
+        {
+            return;
+        }
+
+        editor.ApplyLink(context, result.Caption, result.Target);
+        var xaml = editor.Serialize();
+        ContentsDirty = false;
+        Edit(context.IsExisting ? "Edit link" : "Set link", draft => draft with { Contents = xaml });
+    }
+
+    // An editor is attached and no dialog is open (the command is re-evaluated when either changes).
+    private bool CanEditLink() => _contentsEditor is not null && !_dialogs.IsOpen;
 
     // The editor changed its document. Nothing is serialized here: the Save button lights up, the pending step is offered,
     // and the view's debounce (or any forced sync) brings the string into the draft later.

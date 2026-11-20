@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
@@ -57,6 +60,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     private static readonly TimeSpan SyncDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly DispatcherTimer _syncTimer = new() { Interval = SyncDelay };
+    private readonly List<KeyBinding> _linkBindings = [];
     private ItemPageViewModel? _page;
 
     // True while the document is being replaced from the draft: the TextChanged of the load is not an edit of the USER.
@@ -103,9 +107,51 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
-    public LinkContext GetLinkContext() => throw new NotImplementedException();
+    // Edit ITEM Contents 3a / 3b: the embedded link at the selection, or the selected text as the caption of a new one. A new
+    // link remembers its selection as a tracked range, so it is replaced even if the selection moves while the dialog is open.
+    public LinkContext GetLinkContext()
+    {
+        var selection = Editor.Selection;
+        if (ContentsLinks.FindLink(selection) is { } link)
+        {
+            return new LinkContext(ContentsLinks.CaptionOf(link), ContentsLinks.TargetOf(link), true, link);
+        }
 
-    public void ApplyLink(LinkContext context, string caption, string target) => throw new NotImplementedException();
+        return new LinkContext(ContentsLinks.SelectedCaption(selection), "", false, new TextRange(selection.Start, selection.End));
+    }
+
+    // The link is not typing: the loading guard keeps the Contents from being marked dirty, because the page records the link as
+    // its own history step and takes the serialized document itself. The native undo is emptied afterwards, so a native Ctrl+Z
+    // cannot reach back across the page step (D-04 of Phase 3); this runs outside the change block of the edit, as it must.
+    public void ApplyLink(LinkContext context, string caption, string target)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _loading = true;
+        try
+        {
+            if (context.Handle is Hyperlink link)
+            {
+                ContentsLinks.Replace(Editor, link, caption, target);
+            }
+            else
+            {
+                if (context.Handle is TextRange range)
+                {
+                    Editor.Selection.Select(range.Start, range.End);
+                }
+
+                ContentsLinks.Insert(Editor, caption, target);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        _syncTimer.Stop();
+        UpdatePrompt();
+        ResetNativeUndo();
+    }
 
     // The debounce tick; public so a test can run it without waiting for the timer.
     public void RunSyncTick()
@@ -128,6 +174,15 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         }
 
         _page = page;
+
+        // Ctrl+K on the editor view only (the registry row EditItem.EditContent:EditLink has this one surface): a KeyBinding made
+        // from the row, never written by hand (DC-10).
+        foreach (var binding in ActionKeyBindings.CreateScoped(ActionRegistry.EditItemEditLink, page.EditLinkCommand))
+        {
+            InputBindings.Add(binding);
+            _linkBindings.Add(binding);
+        }
+
         page.AttachContentsEditor(this);
         page.DraftRestored += OnDraftRestored;
         page.Saved += OnSaved;
@@ -152,6 +207,12 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         page.NativeUndoRequested -= OnNativeUndoRequested;
         page.NativeRedoRequested -= OnNativeRedoRequested;
         page.AttachContentsEditor(null);
+        foreach (var binding in _linkBindings)
+        {
+            InputBindings.Remove(binding);
+        }
+
+        _linkBindings.Clear();
         _page = null;
     }
 
