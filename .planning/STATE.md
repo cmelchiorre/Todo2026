@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Rich Contents, TAGs & Filter
 status: executing
-stopped_at: Phase 04 waves 1-3 complete (8/14 plans); next wave 4 = 04-14
+stopped_at: Phase 04 waves 1-4 complete (9/14 plans); next wave 5 = 04-07
 last_updated: "2026-11-20T18:30:00.000Z"
 last_activity: 2026-11-20
-last_activity_desc: Phase 04 wave 3 complete
+last_activity_desc: Phase 04 wave 4 complete
 state_head: 55671abad4a9c33b9dadc8623139334150338582
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 45
-  completed_plans: 39
-  percent: 87
+  completed_plans: 40
+  percent: 88
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
-Plan: 8 of 14 complete (waves 1-3 merged: 04-01..04-06, 04-08, 04-12; next wave 4 = 04-14)
+Plan: 9 of 14 complete (waves 1-4 merged: 04-01..04-06, 04-08, 04-12, 04-14; next wave 5 = 04-07)
 Status: Executing Phase 04
-Last activity: 2026-11-20 — Phase 04 wave 3 complete (post-merge VERIFY PASSED, 1004 passed, 2 skipped)
+Last activity: 2026-11-20 — Phase 04 wave 4 complete (post-merge VERIFY PASSED, 1033 passed, 2 skipped)
 
-Progress: [██████░░░░] 57% (8/14 plans of phase 4)
+Progress: [██████░░░░] 64% (9/14 plans of phase 4)
 
 ## Performance Metrics
 
@@ -72,7 +72,7 @@ Recent decisions affecting current work:
 - [Phase 2, gaps]: The wave-post UI safety gate (`workflow.ui_safety_gate`) blocks because Phase 02 has no UI-SPEC.md; decided 2026-11-15 (delegated to the assistant by the USER) to acknowledge it per run and NOT change the config: `.specs/ui-ux-specs.md` is the normative UI contract and a second UI-SPEC.md would duplicate it. Revisit if a phase introduces UI the specs do not describe. Phase 3 (ITEM PAGE, dialogs: ui-ux-specs 1.11, 1.19, 2.4) is described by the specs, so the same acknowledgement applies per wave (acknowledged for waves 1 to 5 on 2026-11-17).
 
 - [Phase 4, gaps]: the wave-post UI safety gate (no UI-SPEC.md) was acknowledged for waves 1 and 2 on 2026-11-20 under the standing 2026-11-15 decision (specs are the UI contract; config unchanged). Phase 4 UI is described in ui-ux-specs.
-- [Phase 4, resume notes 2026-11-20]: wave 3 (04-06, 04-08) DONE 2026-11-20 (UI safety gate acknowledged again, standing decision); next 04-14, then 04-07, 04-13, 04-09, 04-10, 04-11 (04-11 has the USER hands-off smoke). Leftover: the testhost.exe is gone, but the empty untracked folder .claude/worktrees/agent-a1afb2c7a333f926c remains (the auto-mode classifier denied rm -rf; the USER can delete it by hand, git already deregistered it). Wave-merge tip: cleanup-wave blocks on a line-ending-only .claude/settings.local.json in each worktree; verify the diff is whitespace-only, then `git checkout -- .claude/settings.local.json` in that worktree and rerun. Each executor SUMMARY holds a "Decisions needing spec write-back" list to batch as a spec diff after the phase. Executor dispatch prompts read the workflow files by Read instead of pasting them (too large); .claude/settings.local.json shows dirty in worktrees only from line endings.
+- [Phase 4, resume notes 2026-11-20]: wave 3 (04-06, 04-08) DONE 2026-11-20 (UI safety gate acknowledged again, standing decision); wave 4 (04-14) DONE 2026-11-20; next 04-07, then 04-13, 04-09, 04-10, 04-11 (04-11 has the USER hands-off smoke). Leftover: the testhost.exe is gone, but the empty untracked folder .claude/worktrees/agent-a1afb2c7a333f926c remains (the auto-mode classifier denied rm -rf; the USER can delete it by hand, git already deregistered it). Wave-merge tip: cleanup-wave blocks on a line-ending-only .claude/settings.local.json in each worktree; verify the diff is whitespace-only, then `git checkout -- .claude/settings.local.json` in that worktree and rerun. Each executor SUMMARY holds a "Decisions needing spec write-back" list to batch as a spec diff after the phase. Executor dispatch prompts read the workflow files by Read instead of pasting them (too large); .claude/settings.local.json shows dirty in worktrees only from line endings.
 
 ### Pending Todos
 

@@ -116,7 +116,7 @@ Plans:
   2. The USER edits Contents as rich text (bold, italic, underline, text color, background color), inserts or edits an embedded link with `Ctrl+K` (caption and target both required), and finds text, formatting and embedded links intact after Save and after relaunching the app; Up and Down move focus between Title, Description, Tags and Contents as specified.
   3. The SETTINGS PAGE shows the Data Path and the alphabetically sorted TAG set as colored badges (or an empty-state message); the USER creates a TAG (no spaces, unique case-insensitively; an existing name just recolors it), renames or recolors it (all OPEN and SCHEDULED ITEMs update without changing their LastModifiedDate or position), and deletes it (confirmation when active ITEMs carry it; archived ITEMs untouched); each of these is undoable with the session history.
   4. The USER filters the BACKLOG with free text (typos, partial words and any word order still match) and `#tag` tokens (all must match), results ranked by relevance with Title above Description and Contents and embedded link text not searched; typing `#` suggests TAGs; "Clear" or `Esc` restores the full BACKLOG; "Default order" and dragging are disabled while results are shown; an unmatched filter shows a "no matching items" message distinct from the empty-BACKLOG message; leaving the BACKLOG PAGE, including to the ITEM PAGE, resets the filter.
-**Plans**: 8/14 plans executed
+**Plans**: 9/14 plans executed
 
 Plans:
 - [x] 04-01-PLAN.md — Spike as production code: RichTextBox Contents editor, FlowDocument XAML storage behind a Core whitelist, one page step per visit (wave 1)
@@ -127,7 +127,7 @@ Plans:
 - [x] 04-12-PLAN.md — Contents hardening: whitelist reject corpus, XmlReader plain text, unreadable stored Contents, plain-text paste (wave 2)
 - [x] 04-06-PLAN.md — BACKLOG filter: fuzzy text and #tag, gating while filtered, no-match message, colored card badges (wave 3)
 - [x] 04-08-PLAN.md — Contents toolbar and embedded links: Ctrl+K link dialog, bold/italic/underline, text and background colors (wave 3)
-- [ ] 04-14-PLAN.md — Filter #tag suggestions in the shared popup, Esc order, re-evaluation after Undo/Redo, reset on leaving the page (wave 4)
+- [x] 04-14-PLAN.md — Filter #tag suggestions in the shared popup, Esc order, re-evaluation after Undo/Redo, reset on leaving the page (wave 4)
 - [ ] 04-07-PLAN.md — ITEM PAGE tag bar: #name entry, implicit TAG creation, suggestions, add page step (wave 5)
 - [ ] 04-13-PLAN.md — Remove TAG with the badge "×", implicit TAGs survive Discard, Save validation of Tags (wave 6)
 - [ ] 04-09-PLAN.md — TAG badge drag reorder and the Up/Down focus map with the Contents caret rules (wave 7)
@@ -186,6 +186,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Walking Skeleton | 7/7 | Complete    | 2026-11-11 |
 | 2. Backlog Core | 15/15 | Complete    | 2026-11-15 |
 | 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
-| 4. Rich Contents, TAGs & Filter | 8/14 | In Progress | - |
+| 4. Rich Contents, TAGs & Filter | 9/14 | In Progress | - |
 | 5. LINKs & Windows Integration | 0/TBD | Not started | - |
 | 6. Archive & Settings Completion | 0/TBD | Not started | - |
