@@ -74,11 +74,29 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         // Window-level proxies: the keyboard binds one command per registry action, whichever page is active.
         // Each can execute only where its action applies and never behind an open dialog (D-08).
+        // Ctrl+N is a router: Settings.CreateNewTag and Backlog.CreateItem share it on different pages, and one window
+        // gesture can only reach one binding. On the BACKLOG it creates an ITEM, on the SETTINGS PAGE a TAG; elsewhere nothing.
         AddProxy(
             commands,
             ActionRegistry.BacklogCreateItem,
-            () => (ActivePage as BacklogPageViewModel)?.NewItemCommand.Execute(null),
-            () => ActivePage is BacklogPageViewModel page && !Dialogs.IsOpen && page.NewItemCommand.CanExecute(null));
+            () =>
+            {
+                switch (ActivePage)
+                {
+                    case BacklogPageViewModel backlog:
+                        backlog.NewItemCommand.Execute(null);
+                        break;
+                    case SettingsPageViewModel settings:
+                        settings.NewTagCommand.Execute(null);
+                        break;
+                }
+            },
+            () => !Dialogs.IsOpen && ActivePage switch
+            {
+                BacklogPageViewModel backlog => backlog.NewItemCommand.CanExecute(null),
+                SettingsPageViewModel settings => settings.NewTagCommand.CanExecute(null),
+                _ => false,
+            });
         // Close runs the page's own command: the page decides whether and how to close (plan 03-05 adds the
         // unsaved-changes flow there). CloseItemPage stays the unconditional close the navigator triggers.
         AddProxy(

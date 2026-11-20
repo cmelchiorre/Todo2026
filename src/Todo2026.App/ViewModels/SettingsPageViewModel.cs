@@ -1,10 +1,13 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.History;
 using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
@@ -41,6 +44,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
         // Subscribe after the first read, so a page that never came to be leaves no handler on the singleton history.
         History.Applied += OnHistoryApplied;
+        _dialogs.PropertyChanged += OnDialogsChanged;
     }
 
     // The shared Undo/Redo pair of the page header.
@@ -70,14 +74,119 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
     public bool HasTags => Tags.Count > 0;
 
-    public void Dispose() => History.Applied -= OnHistoryApplied;
+    public void Dispose()
+    {
+        History.Applied -= OnHistoryApplied;
+        _dialogs.PropertyChanged -= OnDialogsChanged;
+    }
 
-    // Compile-only stubs of the RED step: the behavior arrives with the GREEN step.
-    [RelayCommand]
-    private Task NewTagAsync() => _dialogs.IsOpen ? Task.CompletedTask : Task.CompletedTask;
+    // Create new TAG (SETT-05): the dialog is awaited before any service call, so no transaction spans the await and the
+    // store is untouched while the dialog is open. Cancel and every dismissal change nothing. A name that exists only
+    // recolors that TAG (the service decides). A failure shows one calm notice and leaves the list as the store holds it.
+    [RelayCommand(CanExecute = nameof(CanOpenTagDialog))]
+    private async Task NewTagAsync()
+    {
+        if (_tags is null)
+        {
+            return;
+        }
 
-    [RelayCommand]
-    private Task EditTagAsync(SettingsTagItem tag) => _dialogs.IsOpen ? Task.CompletedTask : Task.CompletedTask;
+        TagEditorDialogViewModel dialog;
+        try
+        {
+            var usedColors = _tags.GetAllSorted().Select(tag => tag.Color).ToList();
+            dialog = new TagEditorDialogViewModel(
+                TagEditorMode.Create,
+                "",
+                TagColors.PickUnused(usedColors, Random.Shared),
+                TagColors.Palette,
+                name => OtherTagName(name, exceptId: null));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowRefreshFailed(ex);
+            return;
+        }
+
+        if (await _dialogs.ShowAsync(dialog) is not { } result)
+        {
+            return;
+        }
+
+        try
+        {
+            _tags.CreateOrRecolor(result.Name, result.Color);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The TAG could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        TryRefresh(dataChanged: true);
+    }
+
+    // Edit TAG (SETT-06): the same dialog, prefilled. A rename reaches every OPEN or SCHEDULED ITEM that carries the TAG
+    // (the service does that in one transaction).
+    [RelayCommand(CanExecute = nameof(CanOpenTagDialog))]
+    private async Task EditTagAsync(SettingsTagItem? tag)
+    {
+        if (_tags is null || tag is null)
+        {
+            return;
+        }
+
+        var dialog = new TagEditorDialogViewModel(
+            TagEditorMode.Edit,
+            tag.Name,
+            tag.Color,
+            TagColors.Palette,
+            name => OtherTagName(name, tag.Id));
+        if (await _dialogs.ShowAsync(dialog) is not { } result)
+        {
+            return;
+        }
+
+        try
+        {
+            _tags.Edit(tag.Id, result.Name, result.Color);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The TAG could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        TryRefresh(dataChanged: true);
+    }
+
+    // The dialogs open only where there is a TAG set to change, and never behind another dialog.
+    private bool CanOpenTagDialog() => HasTagList && !_dialogs.IsOpen;
+
+    // The stored name of another TAG that matches the typed name, ignoring case, or null. The dialog calls this on every
+    // keystroke for display only; a failed read simply means "no other TAG", and the service checks again before it writes.
+    private string? OtherTagName(string name, Guid? exceptId)
+    {
+        try
+        {
+            return _tags?.Find(name) is { } found && found.Id != exceptId ? found.Name : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(DialogHost.IsOpen))
+        {
+            NewTagCommand.NotifyCanExecuteChanged();
+            EditTagCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     // Reads the TAG set and rebuilds the list. Reads only; nothing is written.
     public void Refresh()
