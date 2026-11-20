@@ -339,4 +339,105 @@ public sealed class BacklogFilterViewModelTests
         CollectionAssert.AreEqual(HomeItemsWithRead, Titles(page));
         CollectionAssert.AreEqual(TaggedOrder, fixture.Backlog.GetOrderedBacklog().Select(item => item.Title).ToArray());
     }
+
+    // ----- "#" suggestions (Filter BACKLOG 1a, BKLG-12, research Pitfall 11) -----
+
+    private static readonly string[] WorkAndWalk = ["Walk", "work"];
+    private static readonly int[] CaretAtTheEnd = [10];
+    private static readonly string[] WalkDogOnly = ["Walk dog"];
+    private static readonly string[] WorkOnlyName = ["work"];
+    private static readonly string[] WoodAndWork = ["wood", "work"];
+
+    private static BacklogFixture SuggestionFixture()
+    {
+        var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", Lavender);
+        fixture.SeedTag("Walk", Indigo);
+        fixture.SeedTag("home", Lavender);
+        fixture.Seed(Tagged("Pay rent", "work"), Tagged("Walk dog", "Walk"), Tagged("Read"));
+        return fixture;
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void UpdateSuggestions_ListsTheTagsOfTheTokenAtTheCaret()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+
+        page.FilterText = "pay #w";
+        page.UpdateSuggestions(6);
+
+        Assert.IsTrue(page.Suggestions.IsOpen);
+        CollectionAssert.AreEqual(WorkAndWalk, page.Suggestions.Items.Select(item => item.Name).ToArray());
+
+        page.UpdateSuggestions(3);
+        Assert.IsFalse(page.Suggestions.IsOpen, "the caret is not in the token");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FilterOrComplete_WithAHighlightedSuggestion_CompletesTheToken_AndDoesNotFilter()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        var carets = new List<int>();
+        page.CaretRequested += (_, caret) => carets.Add(caret);
+        var before = fixture.StoreSnapshot();
+        page.FilterText = "pay #w";
+        page.UpdateSuggestions(6);
+        page.Suggestions.MoveHighlight(+1);
+
+        page.FilterOrCompleteCommand.Execute(null);
+
+        Assert.AreEqual("pay #Walk ", page.FilterText);
+        CollectionAssert.AreEqual(CaretAtTheEnd, carets);
+        Assert.IsFalse(page.IsFiltered, "completing is not filtering");
+        CollectionAssert.AreEqual(AllThreeSuggestionItems, Titles(page));
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    private static readonly string[] AllThreeSuggestionItems = ["Pay rent", "Walk dog", "Read"];
+
+    [TestMethod, TestCategory("Unit")]
+    public void FilterOrComplete_WithAnOpenListButNoHighlight_Filters()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        page.FilterText = "#work";
+        page.UpdateSuggestions(5);
+        Assert.IsTrue(page.Suggestions.IsOpen);
+
+        page.FilterOrCompleteCommand.Execute(null);
+
+        Assert.IsTrue(page.IsFiltered);
+        CollectionAssert.AreEqual(OnlyPayRent, Titles(page));
+        Assert.IsFalse(page.Suggestions.IsOpen, "applying the filter closes the list");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void FilterOrComplete_WithAClosedList_Filters()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        page.FilterText = "dog";
+
+        page.FilterOrCompleteCommand.Execute(null);
+
+        CollectionAssert.AreEqual(WalkDogOnly, Titles(page));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Suggestions_UseTheTagNamesReadAtTheLastRefresh_NotOneStoreReadPerKeystroke()
+    {
+        using var fixture = SuggestionFixture();
+        var page = fixture.NewPage();
+        fixture.SeedTag("wood", Lavender);
+
+        page.FilterText = "#wo";
+        page.UpdateSuggestions(3);
+        CollectionAssert.AreEqual(WorkOnlyName, page.Suggestions.Items.Select(item => item.Name).ToArray(), "the new TAG is not read per keystroke");
+
+        page.Refresh();
+        page.UpdateSuggestions(3);
+        CollectionAssert.AreEqual(WoodAndWork, page.Suggestions.Items.Select(item => item.Name).ToArray());
+    }
 }

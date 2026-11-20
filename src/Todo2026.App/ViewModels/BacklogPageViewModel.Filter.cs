@@ -45,6 +45,16 @@ public sealed partial class BacklogPageViewModel
         RefreshFiltered(previous);
     }
 
+    // RED-phase skeleton: the API surface only, so the tests compile and fail on their assertions.
+    public TagSuggestionsViewModel Suggestions { get; } = new();
+
+    public event EventHandler<int>? CaretRequested;
+
+    public void UpdateSuggestions(int caret) => CaretRequested?.Invoke(this, caret * 0 - 1);
+
+    [RelayCommand]
+    private void FilterOrComplete() => Suggestions.MoveHighlight(0);
+
     // BKLG-13: empties the field and shows the whole BACKLOG in the current ordering.
     [RelayCommand]
     private void ClearFilter()
