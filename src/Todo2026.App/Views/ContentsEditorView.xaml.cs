@@ -111,6 +111,14 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
+    // RED skeletons: the caret rules of the ITEM PAGE keyboard map; implemented in the GREEN step.
+    public bool IsCaretOnFirstLine() => Editor is null;
+
+    public bool IsCaretOnLastLine() => Editor is null;
+
+    public static bool ShouldMoveCaretToStart(bool leftButtonPressed, bool cameFromDialog, bool cameFromAnotherElement) =>
+        leftButtonPressed && cameFromDialog && cameFromAnotherElement && false;
+
     // ----- The formatting toolbar (P4-07, D-OPEN-3) -----
 
     // One of the three toggles changed. The change is either the USER's (a click, Space, UI Automation) or the refresh that sets the
