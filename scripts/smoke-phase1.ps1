@@ -1,7 +1,7 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2, 3 and 4 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags) send real keyboard and mouse input to the
+# The Phase 2, 3 and 4 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents) send real keyboard and mouse input to the
 # Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse alone
 # while they run.
 param(
@@ -2122,6 +2122,177 @@ $Scenarios['Tags'] = {
         Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
         Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('travel', 'visa')
         Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+function Get-DocumentText {
+    # The text of the document of a rich-text element, read through UI Automation's TextPattern.
+    param($Element)
+    $pattern = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+    return [string]$pattern.DocumentRange.GetText(-1)
+}
+
+function Get-RangeAttribute {
+    # The value of a text attribute (TextPattern.FontWeightAttribute, ForegroundColorAttribute, ...) over the first occurrence of the text.
+    param($Element, [string]$Text, $Attribute)
+    $pattern = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+    $range = $pattern.DocumentRange.FindText($Text, $false, $false)
+    if ($null -eq $range) { throw "the text '$Text' is not in the document of '$($Element.Current.AutomationId)'" }
+    return $range.GetAttributeValue($Attribute)
+}
+
+function Find-Hyperlink {
+    # The Hyperlink element named the caption inside an element: first in the UI Automation tree (raw view), then, if the tree does
+    # not list it, among the children of the text range of the caption. Waits up to the timeout.
+    param($Element, [string]$Caption, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $stack = New-Object System.Collections.Generic.Stack[object]
+            $stack.Push($Element)
+            $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+            $listed = New-Object System.Collections.Generic.List[string]
+            while ($stack.Count -gt 0) {
+                $parent = $stack.Pop()
+                $child = $walker.GetFirstChild($parent)
+                while ($null -ne $child) {
+                    if ($child.Current.ControlType -eq [System.Windows.Automation.ControlType]::Hyperlink) {
+                        $listed.Add([string]$child.Current.Name)
+                        if ($child.Current.Name -ceq $Caption) { return $child }
+                    }
+                    $stack.Push($child)
+                    $child = $walker.GetNextSibling($child)
+                }
+            }
+            $pattern = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+            $range = $pattern.DocumentRange.FindText($Caption, $false, $false)
+            if ($null -ne $range) {
+                foreach ($candidate in $range.GetChildren()) {
+                    if ($candidate.Current.ControlType -eq [System.Windows.Automation.ControlType]::Hyperlink -and $candidate.Current.Name -ceq $Caption) {
+                        return $candidate
+                    }
+                }
+            }
+            $seen = '[' + ($listed -join ', ') + ']'
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "no Hyperlink named '$Caption' under '$($Element.Current.AutomationId)' (hyperlinks in the tree: $seen)"
+}
+
+$Scenarios['Contents'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # A new ITEM; Ctrl+T and three Downs: Title, Description, tag entry, Contents.
+        New-ItemViaKeys -Process $process -Title 'Write notes'
+        Send-Keys -Process $process -Keys '^t'
+        Wait-Focus -AutomationId 'ItemPage.Title'
+        foreach ($stop in @('ItemPage.Description', 'ItemPage.TagEntry', 'ItemPage.Contents')) {
+            Send-Keys -Process $process -Keys '{DOWN}'
+            Wait-Focus -AutomationId $stop
+        }
+
+        # Two lines. Up on the second line stays in the editor; Up on the first line leaves it for the tag entry; Down from the entry
+        # enters the editor with the caret at its start (ITEM-23, P4-04).
+        Send-Text -Process $process -Text 'Hello world'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Send-Text -Process $process -Text 'Second line'
+        Send-Keys -Process $process -Keys '{UP}'
+        Wait-Focus -AutomationId 'ItemPage.Contents'
+        Send-Keys -Process $process -Keys '{UP}'
+        Wait-Focus -AutomationId 'ItemPage.TagEntry'
+        Send-Keys -Process $process -Keys '{DOWN}'
+        Wait-Focus -AutomationId 'ItemPage.Contents'
+
+        # Ctrl+Shift+Right selects the first word, Ctrl+B makes it bold (ITEM-06).
+        Send-Keys -Process $process -Keys '+^{RIGHT}'
+        Send-Keys -Process $process -Keys '^b'
+        $editor = Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents'
+        $deadline = (Get-Date).AddSeconds(5)
+        while ((Get-RangeAttribute -Element $editor -Text 'Hello' -Attribute ([System.Windows.Automation.TextPattern]::FontWeightAttribute)) -ne 700) {
+            if ((Get-Date) -ge $deadline) { throw 'Ctrl+B did not make "Hello" bold' }
+            Start-Sleep -Milliseconds 100
+        }
+
+        # Ctrl+K over the selected word "world" opens the Link dialog with the caption filled; a path and Enter embed the link.
+        Send-Keys -Process $process -Keys '{RIGHT}'
+        Send-Keys -Process $process -Keys '+{END}'
+        Send-Keys -Process $process -Keys '^k'
+        [void](Wait-NameText -Process $process -AutomationId 'LinkDialog.Heading' -Text 'Link')
+        Wait-ElementValue -Process $process -AutomationId 'LinkDialog.Caption' -Expected 'world'
+        Wait-Focus -AutomationId 'LinkDialog.Target'
+        Send-Text -Process $process -Text 'C:\My Docs\a b.docx'
+        Wait-ElementValue -Process $process -AutomationId 'LinkDialog.Target' -Expected 'C:\My Docs\a b.docx'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        [void](Find-Hyperlink -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents') -Caption 'world')
+
+        # Ctrl+T inside the editor focuses the Title.
+        Send-Keys -Process $process -Keys '^t'
+        Wait-Focus -AutomationId 'ItemPage.Title'
+
+        # Back in the editor, select the second line and color it with the mouse: the toolbar keeps the focus in the editor.
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents')
+        Send-Keys -Process $process -Keys '^{END}'
+        Send-Keys -Process $process -Keys '+{HOME}'
+        Invoke-MouseClick -Process $process -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents.TextColor')
+        $swatch = Find-InProcess -Process $process -AutomationId 'ItemPage.Contents.Color.Indigo'
+        Invoke-MouseClick -Process $process -Element $swatch
+        Wait-AbsentInProcess -Process $process -AutomationId 'ItemPage.Contents.Color.Indigo'
+        Wait-Focus -AutomationId 'ItemPage.Contents'
+        Save-AndCloseItemPage -Process $process
+
+        # STORE-04: the BACKLOG filter finds the ITEM by a word of its Contents, and not by the caption of the link.
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'Backlog.Filter')
+        Send-Text -Process $process -Text 'second'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-CardTitles -Process $process -Expected @('Write notes')
+        Send-Keys -Process $process -Keys '^a'
+        Send-Text -Process $process -Text 'world'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ShownCount -Process $process -AutomationId 'Backlog.NoMatches' -Count 1
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-FilterField -Process $process -Expected ''
+        Wait-CardTitles -Process $process -Expected @('Write notes')
+
+        # A restart: the reopened ITEM shows the text, the bold run, the link and the colored run (ITEM-06).
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Set-Foreground -Process $process
+        Open-CardByDoubleClick -Process $process -Title 'Write notes'
+        $editor = Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents'
+        $text = Get-DocumentText -Element $editor
+        if (-not $text.Contains('Hello world') -or -not $text.Contains('Second line')) {
+            throw "the reopened Contents read '$text', expected both 'Hello world' and 'Second line'"
+        }
+        $weight = [System.Windows.Automation.TextPattern]::FontWeightAttribute
+        $color = [System.Windows.Automation.TextPattern]::ForegroundColorAttribute
+        $helloWeight = Get-RangeAttribute -Element $editor -Text 'Hello' -Attribute $weight
+        $secondWeight = Get-RangeAttribute -Element $editor -Text 'Second' -Attribute $weight
+        if ($helloWeight -ne 700) { throw "the weight of 'Hello' is '$helloWeight', expected 700 (bold)" }
+        if ($secondWeight -eq 700) { throw "the weight of 'Second' is '$secondWeight', expected a normal weight" }
+        [void](Find-Hyperlink -Element $editor -Caption 'world')
+        $helloColor = Get-RangeAttribute -Element $editor -Text 'Hello' -Attribute $color
+        $secondColor = Get-RangeAttribute -Element $editor -Text 'Second' -Attribute $color
+        if ($secondColor -isnot [int] -or $helloColor -isnot [int]) { throw "the text colors read '$helloColor' and '$secondColor', expected two colors" }
+        if ($helloColor -eq $secondColor) { throw "'Second' has the color of 'Hello' ($secondColor), expected the color chosen on the toolbar" }
+        Send-Keys -Process $process -Keys '{ESC}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-Gone -Process $process -AutomationId 'Page.Item'
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
         $passed = $true
     }
     finally {
