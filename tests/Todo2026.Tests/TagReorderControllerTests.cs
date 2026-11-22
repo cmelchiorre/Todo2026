@@ -221,7 +221,8 @@ public sealed class TagReorderControllerTests
             }
         }
 
-        // The left button goes down on the body (the name) of badge `index`.
+        // The left button goes down on the body (the name) of badge `index`. The general tunnelling event is raised, as the mouse
+        // does: it is what makes WPF raise the direct PreviewMouseLeftButtonDown on every element of the route.
         public void Press(int index) => PressOn(Inside<TextBlock>(index), Center(index));
 
         public void PressOn(UIElement source, Point at)
@@ -229,7 +230,7 @@ public sealed class TagReorderControllerTests
             Pointer = at;
             source.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
             {
-                RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent,
+                RoutedEvent = Mouse.PreviewMouseDownEvent,
                 Source = source,
             });
             WpfTestHost.DoEvents();
@@ -250,7 +251,7 @@ public sealed class TagReorderControllerTests
         {
             Bar.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
             {
-                RoutedEvent = UIElement.MouseLeftButtonUpEvent,
+                RoutedEvent = Mouse.MouseUpEvent,
                 Source = Bar,
             });
             WpfTestHost.DoEvents();

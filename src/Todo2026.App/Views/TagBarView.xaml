@@ -9,7 +9,8 @@
        entry that takes "#name" and a terminator. The DataContext is the ITEM PAGE view model. The badges are not focusable: the
        entry is the one Tab stop of the bar. -->
   <StackPanel>
-    <ItemsControl AutomationProperties.AutomationId="ItemPage.Tags"
+    <ItemsControl x:Name="Badges"
+                  AutomationProperties.AutomationId="ItemPage.Tags"
                   Focusable="False"
                   ItemsSource="{Binding TagBadges}">
       <ItemsControl.ItemsPanel>

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Todo2026.App.Services;
+using Todo2026.App.Views.Reorder;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 
@@ -21,8 +22,16 @@ public partial class TagBarView : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as ItemPageViewModel);
-        Loaded += (_, _) => Attach(DataContext as ItemPageViewModel);
-        Unloaded += (_, _) => Release();
+        Loaded += (_, _) =>
+        {
+            StartReorder();
+            Attach(DataContext as ItemPageViewModel);
+        };
+        Unloaded += (_, _) =>
+        {
+            StopReorder();
+            Release();
+        };
 
         TagEntry.PreviewKeyDown += OnEntryPreviewKeyDown;
         TagEntry.GotKeyboardFocus += (_, _) => SetFocused(true);
@@ -30,8 +39,17 @@ public partial class TagBarView : UserControl
         DataObject.AddPastingHandler(TagEntry, (_, e) => HandlePaste(e));
     }
 
-    // RED skeleton: the badge drag controller of this bar.
-    public Reorder.TagReorderController? Reorder { get; private set; }
+    // The drag controller of the badges (ITEM-05); it exists while the bar is loaded. A completed drop is the page's MoveTag.
+    public TagReorderController? Reorder { get; private set; }
+
+    private void StartReorder() =>
+        Reorder ??= new TagReorderController(this, Badges, (name, target) => _page?.MoveTag(name, target));
+
+    private void StopReorder()
+    {
+        Reorder?.Detach();
+        Reorder = null;
+    }
 
     // Pasted text with whitespace in it is not one name: the paste is cancelled and each name the whitespace ended is added in order
     // (P4-06). Text without whitespace pastes natively. Public so a test can call it without the system clipboard.
