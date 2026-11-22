@@ -172,6 +172,10 @@ public sealed partial class ItemPageViewModel
         return null;
     }
 
+    // RED stub (plan 04-13): replaced in the GREEN step.
+    [RelayCommand]
+    private void RemoveTag(string name) => _ = Draft.Tags.Contains(name);
+
     // Reads the TAGs once; a failed read keeps what is known so far (the badges then show what they showed).
     private void LoadTagColors()
     {

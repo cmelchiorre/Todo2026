@@ -1,8 +1,11 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
+using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -313,6 +316,214 @@ public sealed class ItemPageTagBarTests
             page.UndoFromShortcut();
 
             Assert.AreEqual(0, DraftTags(page).Length, "without the entry focus the shortcut is the page Undo");
+        }
+    }
+
+    // ---- Remove TAG from ITEM (ITEM-04, D-OPEN-5) ----
+
+    private static readonly string[] HomeWorkUrgent = ["home", "work", "urgent"];
+    private static readonly string[] HomeUrgent = ["home", "urgent"];
+    private static readonly string[] RemoveNames = ["Remove tag 'home'", "Remove tag 'work'", "Remove tag 'urgent'"];
+    private static readonly string[] TabOrder = ["Remove tag 'home'", "Remove tag 'work'", "Remove tag 'urgent'", "Tags"];
+
+    // A store with the TAGs home, work and urgent and one ITEM that carries all three, the page open on it.
+    private static (BacklogFixture Fixture, ItemPageViewModel Page, Item Item) OpenPageWithThreeTags()
+    {
+        var fixture = BacklogFixture.Create(Today, new Random(7));
+        fixture.SeedTag("home", "#FBF0B2");
+        fixture.SeedTag("work", "#E3EBFB");
+        fixture.SeedTag("urgent", "#C5EBE6");
+        var item = Item.Create("Pay rent", "", Today);
+        item.Tags = [.. HomeWorkUrgent];
+        fixture.Seed(item);
+        return (fixture, fixture.NewItemPage(item.Id), item);
+    }
+
+    // ITEM-04 tracer: the "x" removes the TAG from the draft only, with no dialog; the step is "Remove tag"; Undo and Redo move
+    // it back and forth; Ctrl+S stores the shorter list and the TAG stays in the global set.
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveTag_TakesTheTagOutOfTheDraftOnly_UndoRestoresItAtItsPosition_RedoRemovesAgain_AndSaveStoresTheShorterList()
+    {
+        var (fixture, page, item) = OpenPageWithThreeTags();
+        using (fixture)
+        using (page)
+        {
+            var sessionSteps = fixture.History.UndoCount;
+
+            page.RemoveTagCommand.Execute("work");
+
+            AssertDraft(page, "home", "urgent");
+            CollectionAssert.AreEqual(HomeUrgent, page.TagBadges.Select(badge => badge.Name).ToArray());
+            Assert.IsFalse(fixture.Dialogs.IsOpen, "removing a TAG from the ITEM asks nothing");
+            Assert.IsNotNull(fixture.Tags.FindByName("work"), "the TAG stays in the global set");
+            Assert.AreEqual("Undo: Remove tag 'work'", page.History.UndoToolTip);
+            Assert.AreEqual(sessionSteps, fixture.History.UndoCount, "the page step is not a session step");
+            CollectionAssert.AreEqual(HomeWorkUrgent, fixture.Items.FindById(item.Id)!.Tags, "nothing is stored before Save");
+
+            page.History.UndoCommand.Execute(null);
+
+            AssertDraft(page, "home", "work", "urgent");
+            Assert.AreEqual(3, page.TagBadges.Count);
+            Assert.IsFalse(page.HasChanges);
+            Assert.AreEqual("Redo: Remove tag 'work'", page.History.RedoToolTip);
+
+            page.History.RedoCommand.Execute(null);
+
+            AssertDraft(page, "home", "urgent");
+            Assert.IsTrue(page.TrySave());
+            CollectionAssert.AreEqual(HomeUrgent, fixture.Items.FindById(item.Id)!.Tags);
+            Assert.AreEqual(3, fixture.Tags.GetAll().Count, "the TAG is still in the global set after Save");
+        }
+    }
+
+    // Remove TAG 5 and Save ITEM: removing every TAG is valid for saving; the global set is not touched.
+    [TestMethod, TestCategory("Unit")]
+    public void RemovingEveryTag_SavesAnEmptyList_AndTheGlobalSetIsUnchanged()
+    {
+        var (fixture, page, item) = OpenPageWithThreeTags();
+        using (fixture)
+        using (page)
+        {
+            page.RemoveTagCommand.Execute("home");
+            page.RemoveTagCommand.Execute("work");
+            page.RemoveTagCommand.Execute("urgent");
+
+            Assert.AreEqual(0, page.TagBadges.Count);
+            Assert.AreEqual(3, page.PageUndoCount);
+            Assert.IsTrue(page.TrySave());
+
+            Assert.AreEqual(0, fixture.Items.FindById(item.Id)!.Tags.Count);
+            Assert.AreEqual(3, fixture.Tags.GetAll().Count);
+        }
+    }
+
+    // A name that is not on the ITEM is no change and no step (the Edit rule of Phase 3).
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveTag_OfANameThatIsNotOnTheItem_IsNoChangeAndNoStep()
+    {
+        var (fixture, page, _) = OpenPageWithThreeTags();
+        using (fixture)
+        using (page)
+        {
+            page.RemoveTagCommand.Execute("missing");
+
+            AssertDraft(page, "home", "work", "urgent");
+            Assert.AreEqual(0, page.PageUndoCount);
+        }
+    }
+
+    // The step name keeps the page-history tooltip short for a long TAG name, like the add.
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveTag_ShortensALongNameInTheStepName()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(7));
+        var longName = new string('n', 60);
+        fixture.SeedTag(longName, "#E3EBFB");
+        var item = Item.Create("Pay rent", "", Today);
+        item.Tags = [longName];
+        fixture.Seed(item);
+        using var page = fixture.NewItemPage(item.Id);
+
+        page.RemoveTagCommand.Execute(longName);
+
+        Assert.AreEqual("Undo: Remove tag '" + new string('n', 39) + "…'", page.History.UndoToolTip);
+    }
+
+    private static List<Button> RemoveButtons(DependencyObject root)
+    {
+        var found = new List<Button>();
+        void Walk(DependencyObject node)
+        {
+            if (node is Button button && AutomationProperties.GetAutomationId(button) == "ItemPage.RemoveTag")
+            {
+                found.Add(button);
+            }
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                Walk(VisualTreeHelper.GetChild(node, i));
+            }
+        }
+
+        Walk(root);
+        return found;
+    }
+
+    // The real view: each badge has its own "x" named after the TAG; invoking one removes that badge and the keyboard focus moves
+    // to the entry (the "x" disappears with its badge).
+    [TestMethod, TestCategory("Wpf")]
+    public void EachBadgeHasARemoveButton_InvokingItRemovesTheBadge_AndTheFocusGoesToTheEntry()
+    {
+        var (fixture, page, _) = OpenPageWithThreeTags();
+        using (fixture)
+        using (page)
+        {
+            WpfTestHost.Run(() =>
+            {
+                var view = new ItemPageView { DataContext = page };
+                var window = WpfTestHost.Show(view);
+                try
+                {
+                    var entry = WpfTestHost.Find<TextBox>(view, "ItemPage.TagEntry");
+                    var buttons = RemoveButtons(view);
+                    CollectionAssert.AreEqual(RemoveNames, buttons.Select(AutomationProperties.GetName).ToArray());
+                    Assert.IsTrue(buttons.All(button => button.IsTabStop && button.Focusable), "each x is a Tab stop");
+
+                    window.Activate();
+                    buttons[1].Focus();
+                    Keyboard.Focus(buttons[1]);
+                    WpfTestHost.DoEvents();
+                    Assert.IsTrue(buttons[1].IsKeyboardFocused, "precondition: the x of 'work' has the keyboard focus");
+
+                    WpfTestHost.Click(buttons[1]);
+                    WpfTestHost.DoIdle();
+
+                    AssertDraft(page, "home", "urgent");
+                    Assert.AreEqual(2, RemoveButtons(view).Count, "the x went with its badge");
+                    Assert.IsTrue(entry.IsKeyboardFocused, "the focus goes to the tag entry");
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+    }
+
+    // Tab from the Description passes the badges' "x" buttons in badge order, then reaches the entry.
+    [TestMethod, TestCategory("Wpf")]
+    public void TabFromTheDescription_PassesTheRemoveButtons_ThenTheEntry()
+    {
+        var (fixture, page, _) = OpenPageWithThreeTags();
+        using (fixture)
+        using (page)
+        {
+            WpfTestHost.Run(() =>
+            {
+                var view = new ItemPageView { DataContext = page };
+                var window = WpfTestHost.Show(view);
+                try
+                {
+                    var description = WpfTestHost.Find<TextBox>(view, "ItemPage.Description");
+                    window.Activate();
+                    description.Focus();
+                    Keyboard.Focus(description);
+                    WpfTestHost.DoEvents();
+
+                    var order = new List<string>();
+                    for (var step = 0; step < 4; step++)
+                    {
+                        ((UIElement)Keyboard.FocusedElement).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                        order.Add(AutomationProperties.GetName((DependencyObject)Keyboard.FocusedElement));
+                    }
+
+                    CollectionAssert.AreEqual(TabOrder, order);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
         }
     }
 }
