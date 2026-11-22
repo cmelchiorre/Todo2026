@@ -1,7 +1,7 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2 and 3 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit) send real keyboard and mouse input to the
+# The Phase 2, 3 and 4 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter) send real keyboard and mouse input to the
 # Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse alone
 # while they run.
 param(
@@ -1449,6 +1449,343 @@ $Scenarios['ItemEdit'] = {
             $process.Kill()
             [void]$process.WaitForExit(5000)
         }
+    }
+}
+
+# --- Phase 4 helpers: TAGs and the filter ------------------------------------------
+
+function Add-MatchingDescendants {
+    # Depth-first, pre-order walk with the raw-view tree walker that collects the elements with the id. FindAll is not used:
+    # after a badge is inserted into a list, FindAll (Descendants or Children) returns no children for some of the item
+    # containers (here: 0, while the walker finds all 3), so a search by id misses the badges that were already there. The
+    # walker reads the live tree, as a screen reader does (a finding, see the 04-10 SUMMARY).
+    param($Element, [string]$AutomationId, $Into, [int]$Depth = 0)
+    if ($Depth -gt 40) { return }
+    $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    $child = $walker.GetFirstChild($Element)
+    while ($null -ne $child) {
+        if ($child.Current.AutomationId -ceq $AutomationId) { $Into.Add($child) }
+        Add-MatchingDescendants -Element $child -AutomationId $AutomationId -Into $Into -Depth ($Depth + 1)
+        $child = $walker.GetNextSibling($child)
+    }
+}
+function Get-ElementsInTreeOrder {
+    # All elements with the id under the main window in UI Automation tree (document) order. Elements that share a row (the
+    # badges of a wrapping list, the swatches of a palette) have the same Top, so a sort by position cannot order them.
+    param($Process, [string]$AutomationId)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Process.MainWindowHandle)
+    $list = New-Object System.Collections.Generic.List[object]
+    Add-MatchingDescendants -Element $root -AutomationId $AutomationId -Into $list
+    return , $list.ToArray()
+}
+function Get-TagNames {
+    # The Names of all elements with the id inside the main window, in tree order (badges, in the order they are listed).
+    param($Process, [string]$AutomationId)
+    $names = New-Object System.Collections.Generic.List[string]
+    foreach ($element in (Get-ElementsInTreeOrder -Process $Process -AutomationId $AutomationId)) {
+        $names.Add([string]$element.Current.Name)
+    }
+    return , @($names)
+}
+
+function Wait-TagNames {
+    # Polls until the elements with the id read exactly as expected, in tree order; the failure names expected and seen.
+    param($Process, [string]$AutomationId, [string[]]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $names = Get-TagNames -Process $Process -AutomationId $AutomationId
+            $seen = '[' + ($names -join ', ') + ']'
+            if (($names -join "`n") -ceq ($Expected -join "`n")) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the '$AutomationId' elements read $seen, expected [$($Expected -join ', ')]"
+}
+
+function Find-ByIdAndName {
+    # The element with the id whose Name is exactly the text (the Edit and Delete buttons of a badge carry the TAG in their Name).
+    param($Process, [string]$AutomationId, [string]$Name, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ($true) {
+        try {
+            foreach ($element in (Get-ElementsInTreeOrder -Process $Process -AutomationId $AutomationId)) {
+                if ($element.Current.Name -ceq $Name) { return $element }
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "no '$AutomationId' named '$Name' within $TimeoutSeconds seconds"
+}
+
+function Wait-NameText {
+    # Polls the Name (the text) of an element until it equals the text, or with -Contains until it contains it.
+    param($Process, [string]$AutomationId, [string]$Text, [switch]$Contains, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $seen = [string](Find-ByAutomationId -Process $Process -AutomationId $AutomationId -TimeoutSeconds 2).Current.Name
+            if ($Contains) { if ($seen.Contains($Text)) { return $seen } }
+            elseif ($seen -ceq $Text) { return $seen }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    $relation = if ($Contains) { 'to contain' } else { 'to read' }
+    throw "the text of '$AutomationId' is '$seen', expected it $relation '$Text'"
+}
+
+function Wait-ElementValue {
+    # Polls the value of a text field (ValuePattern) until it equals the text; the failure names what it holds.
+    param($Process, [string]$AutomationId, [string]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $element = Find-ByAutomationId -Process $Process -AutomationId $AutomationId -TimeoutSeconds 2
+            $seen = [string]$element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+            if ($seen -ceq $Expected) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "'$AutomationId' holds '$seen', expected '$Expected'"
+}
+
+function Wait-TagStatus {
+    # Polls the ItemStatus (the TAG color, #RRGGBB) of the badge with the Name until it matches the pattern; returns it.
+    param($Process, [string]$AutomationId, [string]$Name, [string]$Pattern, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $seen = Get-ItemStatus (Find-ByIdAndName -Process $Process -AutomationId $AutomationId -Name $Name -TimeoutSeconds 2)
+            if ($seen -clike $Pattern) { return $seen }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the status of the '$AutomationId' badge '$Name' is '$seen', expected it to match '$Pattern'"
+}
+
+function Open-PageByKeys {
+    # Ctrl+1 / Ctrl+2 / Ctrl+3 (the keys are passed in): sends them and waits for the page, then for the page change to settle.
+    param($Process, [string]$Keys, [string]$PageId)
+    Send-Keys -Process $Process -Keys $Keys
+    [void](Find-ByAutomationId -Process $Process -AutomationId $PageId)
+    Start-Sleep -Milliseconds 400
+}
+
+function Add-TagsViaTagBar {
+    # Focuses the tag entry of the open ITEM PAGE, types each name as '#name' plus a space (the real keys), and waits for its badge.
+    param($Process, [string[]]$Names)
+    Set-ElementFocus (Find-ByAutomationId -Process $Process -AutomationId 'ItemPage.TagEntry')
+    $expected = New-Object System.Collections.Generic.List[string]
+    foreach ($name in $Names) {
+        Send-Text -Process $Process -Text "#$name "
+        $expected.Add($name)
+        Wait-TagNames -Process $Process -AutomationId 'ItemPage.TagBadge' -Expected @($expected)
+    }
+}
+
+function New-ItemViaKeys {
+    # Ctrl+N from the BACKLOG, a Title (and a Description reached with Tab), Enter in the Title: the new ITEM PAGE is open.
+    param($Process, [string]$Title, [string]$Description = '')
+    Send-Keys -Process $Process -Keys '^n'
+    Wait-Focus -AutomationId 'Capture.Title'
+    Send-Text -Process $Process -Text $Title
+    if ($Description -ne '') {
+        Send-Keys -Process $Process -Keys '{TAB}'
+        Wait-Focus -AutomationId 'Capture.Description'
+        Send-Text -Process $Process -Text $Description
+        Send-Keys -Process $Process -Keys '+{TAB}'
+        Wait-Focus -AutomationId 'Capture.Title'
+    }
+    Send-Keys -Process $Process -Keys '{ENTER}'
+    [void](Find-ByAutomationId -Process $Process -AutomationId 'Page.Item')
+    Wait-Gone -Process $Process -AutomationId 'Dialog.Overlay'
+    Start-Sleep -Milliseconds 500
+}
+
+function Save-AndCloseItemPage {
+    # Ctrl+S (Save is disabled again once it ran), then Esc: back on the BACKLOG.
+    param($Process)
+    Send-Keys -Process $Process -Keys '^s'
+    Wait-Enabled -Process $Process -AutomationId 'ItemPage.Save' -Enabled $false
+    Send-Keys -Process $Process -Keys '{ESC}'
+    [void](Find-ByAutomationId -Process $Process -AutomationId 'Page.Backlog')
+    Wait-Gone -Process $Process -AutomationId 'Page.Item'
+}
+
+function Stop-ScenarioProcess {
+    # The end of a scenario: a clean close on success; on a failure the process may hold a dialog open, so it is ended and the first error is kept.
+    param($Process, [bool]$Passed)
+    if ($Passed) {
+        Stop-Todo2026 -Process $Process
+    }
+    elseif (-not $Process.HasExited) {
+        $Process.Kill()
+        [void]$Process.WaitForExit(5000)
+    }
+}
+
+# --- Scenarios of Phase 4 -----------------------------------------------------------
+
+$Scenarios['SettingsTags'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # Ctrl+3: the SETTINGS PAGE shows the empty TAG list (SETT-01).
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Wait-Shown -Process $process -AutomationId 'Settings.TagsEmpty'
+
+        # Ctrl+N opens the TAG dialog on this page (SETT-05): the name field has the focus; "work" with the second swatch.
+        Send-Keys -Process $process -Keys '^n'
+        [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Heading' -Text 'New TAG')
+        Wait-Focus -AutomationId 'TagDialog.Name'
+        Send-Text -Process $process -Text 'work'
+        $swatches = Get-ElementsInTreeOrder -Process $process -AutomationId 'TagDialog.Swatch'
+        if ($swatches.Count -lt 3) { throw "the TAG dialog lists $($swatches.Count) swatches, expected at least 3" }
+        Select-Element $swatches[1]
+        # Choosing a swatch gives the swatch the keyboard focus, and Enter confirms only in the name and color fields: Tab moves on to
+        # the color field, whose Enter confirms.
+        Send-Keys -Process $process -Keys '{TAB}'
+        Wait-Focus -AutomationId 'TagDialog.Hex'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-Gone -Process $process -AutomationId 'Settings.TagsEmpty'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('work')
+        $workColor = Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'work' -Pattern '#*'
+
+        # The New TAG button does the same; the names are listed alphabetically, ignoring case (UI-05: each badge carries its color).
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Settings.NewTag')
+        [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Heading' -Text 'New TAG')
+        Wait-Focus -AutomationId 'TagDialog.Name'
+        Send-Text -Process $process -Text 'Home'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'work')
+        [void](Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'Home' -Pattern '#*')
+
+        # A name with a space cannot be confirmed; Esc leaves the list as it was.
+        Send-Keys -Process $process -Keys '^n'
+        Wait-Focus -AutomationId 'TagDialog.Name'
+        Send-Text -Process $process -Text 'a b'
+        [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Message' -Text 'Spaces are not allowed.')
+        Wait-Enabled -Process $process -AutomationId 'TagDialog.Confirm' -Enabled $false
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'work')
+
+        # An existing name (any case) only recolors it: the message says so, and no second badge appears.
+        Send-Keys -Process $process -Keys '^n'
+        Wait-Focus -AutomationId 'TagDialog.Name'
+        Send-Text -Process $process -Text 'WORK'
+        $swatches = Get-ElementsInTreeOrder -Process $process -AutomationId 'TagDialog.Swatch'
+        Select-Element $swatches[2]
+        [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Message' -Text 'color will change' -Contains)
+        Send-Keys -Process $process -Keys '{TAB}'
+        Wait-Focus -AutomationId 'TagDialog.Hex'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'work')
+        $recolored = Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'work' -Pattern '#*'
+        if ($recolored -ceq $workColor) { throw "recoloring 'work' left its color at $workColor, expected a different one" }
+
+        # A carrier ITEM: "Pay rent" with the TAG work, saved; its card shows the badge.
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        New-ItemViaKeys -Process $process -Title 'Pay rent'
+        Add-TagsViaTagBar -Process $process -Names @('work')
+        Save-AndCloseItemPage -Process $process
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('work')
+        [void](Wait-TagStatus -Process $process -AutomationId 'Card.TagBadge' -Name 'work' -Pattern '#*')
+
+        # Rename with the pencil (SETT-06): the list and the card show the new name; Ctrl+Z and Ctrl+Y undo and redo it, no question asked.
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'Settings.EditTag' -Name "Edit TAG 'work'")
+        [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Heading' -Text 'Edit TAG')
+        Wait-Focus -AutomationId 'TagDialog.Name'
+        Send-Keys -Process $process -Keys '^a'
+        Send-Text -Process $process -Text 'job'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job')
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('job')
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Send-Keys -Process $process -Keys '^z'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'work')
+        Send-Keys -Process $process -Keys '^y'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job')
+
+        # Delete of a TAG that an ITEM carries asks first (SETT-07); Cancel keeps it, Delete removes it from the list and the card.
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'Settings.DeleteTag' -Name "Delete TAG 'job'")
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Delete TAG?')
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text '1 ITEM' -Contains)
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Cancel')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job')
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'Settings.DeleteTag' -Name "Delete TAG 'job'")
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Delete TAG?')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Confirm')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home')
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @()
+
+        # Undo of the delete restores it at once, on the list and on the card; Redo of the delete asks first, and Cancel keeps the TAG.
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Send-Keys -Process $process -Keys '^z'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job')
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('job')
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Send-Keys -Process $process -Keys '^y'
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text "The TAG 'job' will be removed." -Contains)
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Cancel')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job')
+
+        # Undo of a creation asks first; Cancel keeps the TAG.
+        Send-Keys -Process $process -Keys '^n'
+        Wait-Focus -AutomationId 'TagDialog.Name'
+        Send-Text -Process $process -Text 'temp'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job', 'temp')
+        Send-Keys -Process $process -Keys '^z'
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text "The TAG 'temp' will be removed." -Contains)
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Cancel')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job', 'temp')
+
+        # The TAGs survive a restart on the same store (SETT-01).
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Set-Foreground -Process $process
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('Home', 'job', 'temp')
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
     }
 }
 
