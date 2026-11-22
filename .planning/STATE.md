@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Rich Contents, TAGs & Filter
 status: executing
-stopped_at: Completed 04-10-PLAN.md
+stopped_at: 04-11 tasks 1-2 done (Tags and Contents smoke, 18 scenarios PASS); awaiting the USER run (task 3, checkpoint)
 last_updated: "2026-11-22T12:31:33.552Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 04 plan 04-10 complete (smoke SettingsTags and Filter)
@@ -76,6 +76,7 @@ Recent decisions affecting current work:
 - [Phase 4, wave 6 2026-11-22]: wave 6 (04-13) DONE, merged bf6dfa7, UI safety gate acknowledged (standing decision). Next: wave 7 = 04-09, wave 8 = 04-10, wave 9 = 04-11 (USER hands-off smoke). 04-13 spec write-backs (in 04-13-SUMMARY): badge x look in 2.4 EditItem.RemoveTag (transparent, badge text color, tag-bar badge 28 DIP high), focus to tag entry after removal, TagList.Move clamps out-of-range. Resume with /gsd-execute-phase 4.
 - [Phase 4, wave 7 2026-11-22]: wave 7 (04-09) DONE, merged 359b4b4, UI safety gate acknowledged (standing decision). Next: wave 8 = 04-10 (smoke scripts), wave 9 = 04-11 (USER hands-off smoke). 04-09 spec write-backs (in 04-09-SUMMARY): P4-04 caret-to-start rule, SW-3 Move tag step name, 1.10 badge drag feedback, 2.4 Up/Down clarifications, EditItem.EditTitle Ctrl+T inside Contents.
 - [Phase 4, wave 8 2026-11-22]: wave 8 (04-10) DONE on main (sequential, real input). Open for USER decision/spec batch: Enter on a color swatch in the TAG dialog does nothing (confirms only from name/color fields; spec silent). Phase 6 hardening: UIA exposure is lazy for dynamic lists/popups (FindAll misses badges after insert; raw-view walk needed). 24 Todo2026.Smoke.* folders remain in %TEMP% (delete by hand). Helpers reusable by 04-11: Add-TagsViaTagBar, New-ItemViaKeys, Save-AndCloseItemPage. state.advance-plan/update-progress miscount again: check STATE after tool calls.
+- [Phase 4, wave 9 2026-11-22]: 04-11 tasks 1-2 DONE on main (a72fdaa Tags, 0ce50ce Contents; 18 scenarios PASS on Debug and the published exe, run by the executor on an observed-idle desktop). 04-11 is NOT complete: task 3 (USER runs verify.ps1, publish.ps1 and smoke All hands-off) is open. The phase spec write-back list (A1-A3, E1-E2, S1-S14, U1-U28, plus questions) is in 04-11-SUMMARY.md, for the USER's confirmation; .specs/ untouched. New finding: TAG badge list items are announced with the view model ToString (Phase 6 UI-07).
 
 ### Pending Todos
 
@@ -107,7 +108,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-22T12:31:33.173Z
-Stopped at: Completed 04-10-PLAN.md
+Stopped at: 04-11 tasks 1-2 done; awaiting the USER hands-off run of verify, publish and smoke All (task 3, blocking-human). Spec write-back list is in 04-11-SUMMARY.md.
 Resume file: none. Plans are in .planning/phases/04-rich-contents-tags-filter/ (04-VALIDATION.md and 04-RESEARCH.md alongside).
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
