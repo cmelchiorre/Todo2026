@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -68,7 +69,8 @@ public sealed class TagDragAdorner : Adorner
 //
 // While the drag lasts it dims the source badge, draws a translucent copy and an accent line at the slot on the adorner layer and
 // shows the move cursor. A drag ends in one place, EndDrag, whatever ends it: a drop, a release outside the bar, Esc, a lost mouse
-// capture, the bar unloading, a change of the badge list (an Undo, a Redo, a removal) or an explicit Cancel (a dialog opened).
+// capture, the bar unloading, a change of the badge list (a removal, an Undo), a restored draft (an Undo or Redo that leaves the
+// badges as they are) or a dialog that opens.
 // EndDrag removes every piece of the feedback, also when building or moving it throws: each piece is recorded on the drag as it is
 // applied. The "x" of a badge is a button and never starts a drag.
 public sealed class TagReorderController
@@ -85,6 +87,9 @@ public sealed class TagReorderController
     private readonly RoutedEventHandler _unloaded;
     private readonly KeyEventHandler _keyDown;
     private readonly NotifyCollectionChangedEventHandler _listChanged;
+    private readonly ItemPageViewModel? _page;
+    private readonly EventHandler _draftRestored;
+    private readonly PropertyChangedEventHandler _pageChanged;
 
     private Drag? _drag;
 
@@ -92,7 +97,7 @@ public sealed class TagReorderController
     public TagReorderController(
         FrameworkElement bar, ItemsControl badges, Action<string, int> onMove, Func<Point>? readPointer = null, ItemPageViewModel? page = null)
     {
-        _ = page;
+        _page = page;
         _bar = bar;
         _badges = badges;
         _onMove = onMove;
@@ -105,6 +110,8 @@ public sealed class TagReorderController
         _unloaded = OnUnloaded;
         _keyDown = OnPreviewKeyDown;
         _listChanged = OnListChanged;
+        _draftRestored = OnDraftRestored;
+        _pageChanged = OnPageChanged;
         _badges.PreviewMouseLeftButtonDown += _pressed;
         _bar.MouseMove += _moved;
         _bar.MouseLeftButtonUp += _released;
@@ -149,6 +156,14 @@ public sealed class TagReorderController
             {
                 drag.Items = items;
                 items.CollectionChanged += _listChanged;
+            }
+
+            // The page is watched for the whole press and drag: an Undo or Redo (the draft is replaced) or a dialog that opens ends it.
+            if (_page is not null)
+            {
+                drag.Page = _page;
+                _page.DraftRestored += _draftRestored;
+                _page.PropertyChanged += _pageChanged;
             }
 
             drag.Captured = _bar.CaptureMouse();
@@ -217,6 +232,18 @@ public sealed class TagReorderController
     // The badge list changed while a badge is dragged (an Undo or Redo, a removal): the drag ends without moving anything.
     private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e) => EndDrag();
 
+    // A page Undo or Redo replaced the draft under the drag, even if the badges look the same: the drag ends without moving anything.
+    private void OnDraftRestored(object? sender, EventArgs e) => EndDrag();
+
+    // A dialog opened (a shortcut works during a drag): the drag ends without moving anything (ui-ux-specs 1.10).
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ItemPageViewModel.IsDialogOpen) && _page is { IsDialogOpen: true })
+        {
+            EndDrag();
+        }
+    }
+
     // Esc cancels the drag with no change and no history step; the key is consumed, so the ITEM PAGE does not close
     // (ui-ux-specs 1.10: that first Esc is consumed by the drag).
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -270,6 +297,12 @@ public sealed class TagReorderController
         if (drag.Items is not null)
         {
             drag.Items.CollectionChanged -= _listChanged;
+        }
+
+        if (drag.Page is not null)
+        {
+            drag.Page.DraftRestored -= _draftRestored;
+            drag.Page.PropertyChanged -= _pageChanged;
         }
 
         if (drag.Adorner is not null)
@@ -398,6 +431,8 @@ public sealed class TagReorderController
         public bool Captured { get; set; }
 
         public INotifyCollectionChanged? Items { get; set; }
+
+        public ItemPageViewModel? Page { get; set; }
 
         public bool CursorOverridden { get; set; }
 

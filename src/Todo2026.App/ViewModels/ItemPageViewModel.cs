@@ -154,10 +154,14 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         RefreshTagBadges();
     }
 
+    // True while a dialog is open; the tag bar ends a badge drag when it opens (ui-ux-specs 1.10).
+    public bool IsDialogOpen => _dialogs.IsOpen;
+
     private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(DialogHost.IsOpen))
         {
+            OnPropertyChanged(nameof(IsDialogOpen));
             SaveCommand.NotifyCanExecuteChanged();
             EditLinkCommand.NotifyCanExecuteChanged();
         }

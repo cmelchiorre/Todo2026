@@ -22,16 +22,8 @@ public partial class TagBarView : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as ItemPageViewModel);
-        Loaded += (_, _) =>
-        {
-            StartReorder();
-            Attach(DataContext as ItemPageViewModel);
-        };
-        Unloaded += (_, _) =>
-        {
-            StopReorder();
-            Release();
-        };
+        Loaded += (_, _) => Attach(DataContext as ItemPageViewModel);
+        Unloaded += (_, _) => Release();
 
         TagEntry.PreviewKeyDown += OnEntryPreviewKeyDown;
         TagEntry.GotKeyboardFocus += (_, _) => SetFocused(true);
@@ -39,17 +31,8 @@ public partial class TagBarView : UserControl
         DataObject.AddPastingHandler(TagEntry, (_, e) => HandlePaste(e));
     }
 
-    // The drag controller of the badges (ITEM-05); it exists while the bar is loaded. A completed drop is the page's MoveTag.
+    // The drag controller of the badges (ITEM-05); it exists while the bar has a page. A completed drop is the page's MoveTag.
     public TagReorderController? Reorder { get; private set; }
-
-    private void StartReorder() =>
-        Reorder ??= new TagReorderController(this, Badges, (name, target) => _page?.MoveTag(name, target));
-
-    private void StopReorder()
-    {
-        Reorder?.Detach();
-        Reorder = null;
-    }
 
     // Pasted text with whitespace in it is not one name: the paste is cancelled and each name the whitespace ended is added in order
     // (P4-06). Text without whitespace pastes natively. Public so a test can call it without the system clipboard.
@@ -95,6 +78,7 @@ public partial class TagBarView : UserControl
         }
 
         _page = page;
+        Reorder = new TagReorderController(this, Badges, page.MoveTag, page: page);
         foreach (var binding in ActionKeyBindings.CreateScoped(ActionRegistry.EditItemAddTagSelectExisting, page.SelectSuggestionOrCommitCommand))
         {
             Add(binding);
@@ -139,6 +123,8 @@ public partial class TagBarView : UserControl
 
     private void Release()
     {
+        Reorder?.Detach();
+        Reorder = null;
         if (_page is not { } page)
         {
             return;
