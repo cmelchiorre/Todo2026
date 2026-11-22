@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Rich Contents, TAGs & Filter
 status: executing
-stopped_at: Phase 04 waves 1-6 complete (11/14 plans); next wave 7 = 04-09
+stopped_at: Phase 04 waves 1-7 complete (12/14 plans); next wave 8 = 04-10
 last_updated: "2026-11-22T12:00:00.000Z"
 last_activity: 2026-11-22
-last_activity_desc: Phase 04 wave 6 complete
+last_activity_desc: Phase 04 wave 7 complete
 state_head: 55671abad4a9c33b9dadc8623139334150338582
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 45
-  completed_plans: 42
-  percent: 91
+  completed_plans: 43
+  percent: 93
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
-Plan: 11 of 14 complete (waves 1-6 merged: 04-01..04-08, 04-12, 04-13, 04-14; next wave 7 = 04-09)
+Plan: 12 of 14 complete (waves 1-7 merged: 04-01..04-09, 04-12, 04-13, 04-14; next wave 8 = 04-10)
 Status: Executing Phase 04
-Last activity: 2026-11-22 — Phase 04 wave 6 complete (04-13; post-merge VERIFY PASSED, 1082 passed, 2 skipped)
+Last activity: 2026-11-22 — Phase 04 wave 7 complete (04-09; post-merge VERIFY PASSED, 1118 passed, 2 skipped)
 
-Progress: [████████░░] 79% (11/14 plans of phase 4)
+Progress: [████████░░] 86% (12/14 plans of phase 4)
 
 ## Performance Metrics
 
@@ -74,6 +74,7 @@ Recent decisions affecting current work:
 - [Phase 4, gaps]: the wave-post UI safety gate (no UI-SPEC.md) was acknowledged for waves 1 and 2 on 2026-11-20 under the standing 2026-11-15 decision (specs are the UI contract; config unchanged). Phase 4 UI is described in ui-ux-specs.
 - [Phase 4, resume notes 2026-11-20]: wave 3 (04-06, 04-08) DONE 2026-11-20 (UI safety gate acknowledged again, standing decision); wave 4 (04-14) DONE 2026-11-20; wave 5 (04-07) DONE 2026-11-20, session paused by the USER; resume with /gsd-execute-phase 4: next 04-13, then 04-09, 04-10, 04-11 (04-11 has the USER hands-off smoke). Leftover: the testhost.exe is gone, but the empty untracked folder .claude/worktrees/agent-a1afb2c7a333f926c remains (the auto-mode classifier denied rm -rf; the USER can delete it by hand, git already deregistered it). Wave-merge tip: cleanup-wave blocks on a line-ending-only .claude/settings.local.json in each worktree; verify the diff is whitespace-only, then `git checkout -- .claude/settings.local.json` in that worktree and rerun. Each executor SUMMARY holds a "Decisions needing spec write-back" list to batch as a spec diff after the phase. Executor dispatch prompts read the workflow files by Read instead of pasting them (too large); .claude/settings.local.json shows dirty in worktrees only from line endings.
 - [Phase 4, wave 6 2026-11-22]: wave 6 (04-13) DONE, merged bf6dfa7, UI safety gate acknowledged (standing decision). Next: wave 7 = 04-09, wave 8 = 04-10, wave 9 = 04-11 (USER hands-off smoke). 04-13 spec write-backs (in 04-13-SUMMARY): badge x look in 2.4 EditItem.RemoveTag (transparent, badge text color, tag-bar badge 28 DIP high), focus to tag entry after removal, TagList.Move clamps out-of-range. Resume with /gsd-execute-phase 4.
+- [Phase 4, wave 7 2026-11-22]: wave 7 (04-09) DONE, merged 359b4b4, UI safety gate acknowledged (standing decision). Next: wave 8 = 04-10 (smoke scripts), wave 9 = 04-11 (USER hands-off smoke). 04-09 spec write-backs (in 04-09-SUMMARY): P4-04 caret-to-start rule, SW-3 Move tag step name, 1.10 badge drag feedback, 2.4 Up/Down clarifications, EditItem.EditTitle Ctrl+T inside Contents.
 
 ### Pending Todos
 
