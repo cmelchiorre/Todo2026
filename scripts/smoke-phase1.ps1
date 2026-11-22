@@ -1,7 +1,7 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2, 3 and 4 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter) send real keyboard and mouse input to the
+# The Phase 2, 3 and 4 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags) send real keyboard and mouse input to the
 # Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse alone
 # while they run.
 param(
@@ -790,9 +790,10 @@ function Invoke-MouseDrag {
     # A real left-button drag from the centre of an element to a screen point. Several intermediate moves (each
     # SetCursorPos plus a zero-delta MOVE so WPF sees a mouse move) and short sleeps let the Thumb capture the mouse.
     # WhileHeld runs with the button still down (used to press keys in the middle of a drag).
-    param($Process, $From, [int]$ToX, [int]$ToY, [scriptblock]$WhileHeld = $null, [int]$Steps = 12)
+    # FromPoint (an object with X and Y) replaces the centre of From as the point where the button goes down.
+    param($Process, $From = $null, [int]$ToX, [int]$ToY, [scriptblock]$WhileHeld = $null, [int]$Steps = 12, $FromPoint = $null)
     Assert-Foreground -Process $Process
-    $start = Get-ScreenCenter -Element $From
+    $start = if ($null -ne $FromPoint) { $FromPoint } else { Get-ScreenCenter -Element $From }
     Assert-PointInWindow -Process $Process -X $start.X -Y $start.Y
     Assert-PointInWindow -Process $Process -X $ToX -Y $ToY
     Assert-PointReachable -Process $Process -X $start.X -Y $start.Y
@@ -1967,6 +1968,167 @@ $Scenarios['Filter'] = {
     }
 }
 
+function Wait-NameInProcess {
+    # Polls until a popup element with the id carries the name (other names may be listed too); the failure names what is listed.
+    param($Process, [string]$AutomationId, [string]$Name, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $names = Get-NamesInProcess -Process $Process -AutomationId $AutomationId
+            $seen = '[' + ($names -join ', ') + ']'
+            if (@($names) -ccontains $Name) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the popup '$AutomationId' elements read $seen, expected one named '$Name'"
+}
+
+function Get-BadgeBox {
+    # The on-screen rectangle of the badge with the TAG name: the rectangle of the badge's list item (its parent in the UI Automation
+    # tree). After the badges of a list were rebuilt, the name and the "x" of an earlier badge can still report no rectangle (a stale
+    # child peer, see the 04-10 and 04-11 SUMMARY), while the list item itself is current.
+    param($Process, [string]$Name, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $badge = Find-ByIdAndName -Process $Process -AutomationId 'ItemPage.TagBadge' -Name $Name -TimeoutSeconds 2
+            $parent = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($badge)
+            $rect = $parent.Current.BoundingRectangle
+            $seen = "off=$($parent.Current.IsOffscreen) rect=$rect"
+            if (-not $parent.Current.IsOffscreen -and -not $rect.IsEmpty) { return $rect }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the badge '$Name' is not on screen after $TimeoutSeconds seconds ($seen)"
+}
+
+function Get-BadgePoint {
+    # A screen point on a badge, Fraction of the way across its box (0.3: on the TAG name, before the "x"; 0.15: left of the midpoint,
+    # where a drop puts the dragged badge before this one), on the middle of its row.
+    param($Process, [string]$Name, [double]$Fraction)
+    $box = Get-BadgeBox -Process $Process -Name $Name
+    return [pscustomobject]@{
+        X = [int]($box.Left + $box.Width * $Fraction)
+        Y = [int]($box.Top + $box.Height / 2)
+    }
+}
+
+$Scenarios['Tags'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # A new ITEM; Ctrl+T, Down, Down reaches the tag entry (ITEM-23): Title, Description, tag entry.
+        New-ItemViaKeys -Process $process -Title 'Plan trip'
+        Send-Keys -Process $process -Keys '^t'
+        Wait-Focus -AutomationId 'ItemPage.Title'
+        Send-Keys -Process $process -Keys '{DOWN}'
+        Wait-Focus -AutomationId 'ItemPage.Description'
+        Send-Keys -Process $process -Keys '{DOWN}'
+        Wait-Focus -AutomationId 'ItemPage.TagEntry'
+
+        # "#travel" and Space add the TAG (ITEM-03; the badge carries the TAG color); "visa" and Tab add another and the entry keeps the focus.
+        Send-Text -Process $process -Text '#travel'
+        Send-Keys -Process $process -Keys ' '
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel')
+        [void](Wait-TagStatus -Process $process -AutomationId 'ItemPage.TagBadge' -Name 'travel' -Pattern '#*')
+        Send-Text -Process $process -Text 'visa'
+        Send-Keys -Process $process -Keys '{TAB}'
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel', 'visa')
+        Wait-Focus -AutomationId 'ItemPage.TagEntry'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected ''
+
+        # The same name in another case is not a second TAG: Enter ends the name, nothing is added.
+        Send-Text -Process $process -Text '#TRAVEL'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected ''
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel', 'visa')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+
+        # "#tr" lists "travel"; Down then Enter completes it: the TAG is already there, so still two badges, and the entry is empty (P4-06).
+        Send-Text -Process $process -Text '#tr'
+        Wait-NameInProcess -Process $process -AutomationId 'TagSuggestions.Item' -Name 'travel'
+        Send-Keys -Process $process -Keys '{DOWN}'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected ''
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel', 'visa')
+        Wait-AbsentInProcess -Process $process -AutomationId 'TagSuggestions.Item'
+
+        # Esc order (P4-02): with no TAG starting with "bo" no list opens, so the first Esc cancels the entry; with "#tr" the first Esc
+        # closes the list and keeps the text, the second cancels the entry. The page stays open and asks nothing (ITEM-03).
+        Send-Text -Process $process -Text '#bo'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected '#bo'
+        Assert-StaysAbsent -Process $process -AutomationId 'TagSuggestions.Item' -Seconds 1
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected ''
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        Send-Text -Process $process -Text '#tr'
+        Wait-NameInProcess -Process $process -AutomationId 'TagSuggestions.Item' -Name 'travel'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-AbsentInProcess -Process $process -AutomationId 'TagSuggestions.Item'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected '#tr'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.TagEntry' -Expected ''
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel', 'visa')
+
+        # The badge "x" removes "visa" (ITEM-04); outside a text field Ctrl+Z is the page history and brings it back.
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'ItemPage.RemoveTag' -Name "Remove tag 'visa'")
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel')
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Close')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Remove tag 'visa'"
+        Send-Keys -Process $process -Keys '^z'
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('travel', 'visa')
+
+        # A real-mouse drag puts "visa" before "travel" as one step (ITEM-05).
+        $grab = Get-BadgePoint -Process $process -Name 'visa' -Fraction 0.3
+        $drop = Get-BadgePoint -Process $process -Name 'travel' -Fraction 0.15
+        Invoke-MouseDrag -Process $process -FromPoint $grab -ToX $drop.X -ToY $drop.Y
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('visa', 'travel')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Move tag 'visa'"
+
+        # An Esc in the middle of a second drag cancels it: the order stays, the page stays open and asks nothing.
+        $grab = Get-BadgePoint -Process $process -Name 'travel' -Fraction 0.3
+        $drop = Get-BadgePoint -Process $process -Name 'visa' -Fraction 0.15
+        Invoke-MouseDrag -Process $process -FromPoint $grab -ToX $drop.X -ToY $drop.Y -WhileHeld {
+            Send-Keys -Process $process -Keys '{ESC}'
+        }
+        Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('visa', 'travel')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Move tag 'visa'"
+
+        # Up from the tag entry goes back to the Description.
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.TagEntry')
+        Send-Keys -Process $process -Keys '{UP}'
+        Wait-Focus -AutomationId 'ItemPage.Description'
+
+        # Save and close: the card shows the badges in the new order, and the SETTINGS PAGE lists the TAGs the ITEM created.
+        Save-AndCloseItemPage -Process $process
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('visa', 'travel')
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('travel', 'visa')
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
 # --- Runner -----------------------------------------------------------------
 
 if ($Scenario -eq 'All') {
@@ -2001,6 +2163,9 @@ foreach ($name in $names) {
     }
     catch {
         Write-Host "FAIL ${name}: $($_.Exception.Message) (sandbox kept at $($sandbox.Root))"
+        # Where the script stopped (the scenario step), for the one who reads the failure.
+        Write-Host "  at script line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())"
+        Write-Host "  stack: $(($_.ScriptStackTrace -split "`n" | Select-Object -First 4) -join ' <- ')"
         Get-Process -Name 'Todo2026' -ErrorAction SilentlyContinue |
             Where-Object { $_.Path -like "$($sandbox.Root)*" } |
             ForEach-Object { $_.Kill() }
