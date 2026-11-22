@@ -89,8 +89,10 @@ public sealed class TagReorderController
     private Drag? _drag;
 
     // readPointer defaults to the mouse position relative to the bar; a test passes a scripted position (in the bar's coordinates).
-    public TagReorderController(FrameworkElement bar, ItemsControl badges, Action<string, int> onMove, Func<Point>? readPointer = null)
+    public TagReorderController(
+        FrameworkElement bar, ItemsControl badges, Action<string, int> onMove, Func<Point>? readPointer = null, ItemPageViewModel? page = null)
     {
+        _ = page;
         _bar = bar;
         _badges = badges;
         _onMove = onMove;
@@ -123,9 +125,6 @@ public sealed class TagReorderController
         _bar.Unloaded -= _unloaded;
         EndDrag();
     }
-
-    // Ends a drag in progress with no change (a dialog opened, the draft was restored).
-    public void Cancel() => EndDrag();
 
     private void OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

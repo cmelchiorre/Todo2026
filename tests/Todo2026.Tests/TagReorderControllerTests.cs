@@ -20,6 +20,7 @@ public sealed class TagReorderControllerTests
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] HomeWorkUrgent = ["home", "work", "urgent"];
     private static readonly string[] UrgentHomeWork = ["urgent", "home", "work"];
+    private static readonly string[] HomeUrgent = ["home", "urgent"];
     private static readonly string[] WorkUrgentHome = ["work", "urgent", "home"];
     private static readonly (string, int)[] UrgentToFirst = [("urgent", 0)];
 
@@ -136,6 +137,214 @@ public sealed class TagReorderControllerTests
         });
     }
 
+    // ----- Every way a drag can end (Order TAGs 1a, 1b; ui-ux-specs 1.10) -----
+
+    // Raises PreviewKeyDown only on the window and tells whether something handled it.
+    private static bool EscapeHandled(Window window)
+    {
+        var source = PresentationSource.FromVisual(window) ?? throw new InvalidOperationException("Not connected to a source.");
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        window.RaiseEvent(args);
+        return args.Handled;
+    }
+
+    private static void AssertNothingLeft(Rig rig)
+    {
+        Assert.IsFalse(rig.Controller.IsDragging, "the drag has ended");
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.AreEqual(1.0, rig.Container(i).Opacity, "no badge is left dimmed");
+        }
+
+        Assert.AreEqual(0, rig.Adorners().OfType<TagDragAdorner>().Count(), "no ghost or line is left");
+        Assert.IsNull(Mouse.OverrideCursor, "the cursor is back");
+        Assert.AreEqual(0, rig.Moves.Count, "nothing was moved");
+        Assert.AreEqual(0, rig.Page.PageUndoCount, "no page step was recorded");
+        CollectionAssert.AreEqual(HomeWorkUrgent, Names(rig.Page));
+    }
+
+    private static void StartDraggingUrgent(Rig rig)
+    {
+        rig.Press(2);
+        rig.MoveTo(rig.Rect(0).Left + 2, rig.Rect(0).Top + 3);
+        Assert.IsTrue(rig.Controller.IsDragging, "precondition: the drag is running");
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void Esc_DuringADrag_CancelsIt_IsConsumed_AndChangesNothing()
+    {
+        WithThreeTags(rig =>
+        {
+            StartDraggingUrgent(rig);
+
+            Assert.IsTrue(EscapeHandled(rig.Window), "the first Esc is consumed by the drag, so the ITEM PAGE does not close");
+            AssertNothingLeft(rig);
+
+            rig.Release();
+            AssertNothingLeft(rig);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void Esc_WithoutADrag_IsNotHandledByTheController()
+    {
+        WithThreeTags(rig =>
+        {
+            Assert.IsFalse(EscapeHandled(rig.Window), "Esc keeps its other meanings when nothing is dragged");
+
+            rig.Press(2);
+            Assert.IsFalse(EscapeHandled(rig.Window), "a press that has not become a drag does not take Esc either");
+            rig.Release();
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReleaseOutsideTheTagBar_ChangesNothing_AndTheLineIsHiddenWhileOutside()
+    {
+        WithThreeTags(rig =>
+        {
+            StartDraggingUrgent(rig);
+
+            rig.MoveTo(rig.Bar.ActualWidth + 80, rig.Rect(0).Top + 3);
+            Assert.IsTrue(rig.Adorners().OfType<TagDragAdorner>().Single().Line.IsEmpty, "no slot is offered outside the bar");
+            rig.Release();
+
+            AssertNothingLeft(rig);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ReleaseOnTheSourceSlot_ChangesNothing_AndSaveStaysDisabled()
+    {
+        WithThreeTags(rig =>
+        {
+            rig.Press(1);
+            rig.MoveTo(rig.Rect(1).Left + 20, rig.Rect(1).Top + 3);
+            Assert.IsTrue(rig.Controller.IsDragging);
+            rig.MoveTo(rig.Rect(2).Left + 2, rig.Rect(2).Top + 3);
+            rig.Release();
+
+            AssertNothingLeft(rig);
+            Assert.IsFalse(rig.Page.HasChanges);
+            Assert.IsFalse(rig.Page.SaveCommand.CanExecute(null));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ADialogOpeningDuringADrag_EndsItWithNoChange()
+    {
+        WithThreeTags(rig =>
+        {
+            StartDraggingUrgent(rig);
+
+            rig.Page.EditReminderCommand.Execute(null);
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(rig.Fixture.Dialogs.IsOpen, "precondition: a dialog is open");
+
+            AssertNothingLeft(rig);
+            rig.Release();
+            AssertNothingLeft(rig);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ALostMouseCapture_EndsTheDrag_WithNoChange()
+    {
+        WithThreeTags(rig =>
+        {
+            StartDraggingUrgent(rig);
+
+            rig.Bar.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+            {
+                RoutedEvent = Mouse.LostMouseCaptureEvent,
+                Source = rig.Bar,
+            });
+            WpfTestHost.DoEvents();
+
+            AssertNothingLeft(rig);
+        });
+    }
+
+    // A page Undo that leaves the badges as they are still replaces the draft under the drag: the drag ends.
+    [TestMethod, TestCategory("Wpf")]
+    public void APageUndoDuringADrag_EndsTheDrag_EvenWhenTheBadgesDoNotChange()
+    {
+        WithThreeTags(rig =>
+        {
+            rig.Page.SetPriorityCommand.Execute(Priority.Highest);
+            Assert.AreEqual(1, rig.Page.PageUndoCount);
+            StartDraggingUrgent(rig);
+
+            rig.Page.History.UndoCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.IsFalse(rig.Controller.IsDragging, "the drag has ended");
+            Assert.AreEqual(1.0, rig.Container(2).Opacity);
+            Assert.AreEqual(0, rig.Adorners().OfType<TagDragAdorner>().Count());
+            Assert.IsNull(Mouse.OverrideCursor);
+            rig.Release();
+            Assert.AreEqual(0, rig.Moves.Count);
+            CollectionAssert.AreEqual(HomeWorkUrgent, Names(rig.Page));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void ABadgeRemovedDuringADrag_EndsTheDrag_WithNoMove()
+    {
+        WithThreeTags(rig =>
+        {
+            StartDraggingUrgent(rig);
+
+            rig.Page.RemoveTagCommand.Execute("work");
+            WpfTestHost.DoEvents();
+
+            Assert.IsFalse(rig.Controller.IsDragging);
+            Assert.AreEqual(0, rig.Adorners().OfType<TagDragAdorner>().Count());
+            Assert.IsNull(Mouse.OverrideCursor);
+            rig.Release();
+            Assert.AreEqual(0, rig.Moves.Count);
+            CollectionAssert.AreEqual(HomeUrgent, Names(rig.Page));
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void TheBarUnloading_DuringADrag_CleansUp()
+    {
+        WithThreeTags(rig =>
+        {
+            var layer = AdornerLayer.GetAdornerLayer(rig.Bar)!;
+            StartDraggingUrgent(rig);
+
+            rig.Window.Content = null;
+            WpfTestHost.DoEvents();
+
+            Assert.IsFalse(rig.Controller.IsDragging, "the page unloading ends the drag");
+            Assert.IsNull(Mouse.OverrideCursor);
+            Assert.AreEqual(0, layer.GetAdorners(rig.Bar)?.OfType<TagDragAdorner>().Count() ?? 0);
+            Assert.AreEqual(0, rig.Moves.Count);
+        });
+    }
+
+    // Remove TAG from ITEM: the "x" is a button inside the badge; a press on it never starts a drag, and its click still removes.
+    [TestMethod, TestCategory("Wpf")]
+    public void APressOnTheRemoveButton_NeverStartsADrag_AndItsClickStillRemovesTheTag()
+    {
+        WithThreeTags(rig =>
+        {
+            var remove = rig.Inside<Button>(1);
+            var at = remove.TranslatePoint(new Point(remove.ActualWidth / 2, remove.ActualHeight / 2), rig.Bar);
+
+            rig.PressOn(remove, at);
+            rig.MoveTo(at.X + 60, at.Y);
+            Assert.IsFalse(rig.Controller.IsDragging, "the x starts no drag");
+            rig.Release();
+
+            Assert.AreEqual(0, rig.Moves.Count);
+            WpfTestHost.Click(remove);
+            CollectionAssert.AreEqual(HomeUrgent, Names(rig.Page));
+        });
+    }
+
     // Test support: the scripted pointer and the raising of the mouse events a real drag produces.
     private sealed class Rig
     {
@@ -183,7 +392,8 @@ public sealed class TagReorderControllerTests
                     rig.Moves.Add((name, target));
                     page.MoveTag(name, target);
                 },
-                () => rig.Pointer);
+                () => rig.Pointer,
+                page);
             return rig;
         }
 
