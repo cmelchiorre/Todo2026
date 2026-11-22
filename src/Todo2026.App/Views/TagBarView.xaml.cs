@@ -30,6 +30,9 @@ public partial class TagBarView : UserControl
         DataObject.AddPastingHandler(TagEntry, (_, e) => HandlePaste(e));
     }
 
+    // RED skeleton: the badge drag controller of this bar.
+    public Reorder.TagReorderController? Reorder { get; private set; }
+
     // Pasted text with whitespace in it is not one name: the paste is cancelled and each name the whitespace ended is added in order
     // (P4-06). Text without whitespace pastes natively. Public so a test can call it without the system clipboard.
     public void HandlePaste(DataObjectPastingEventArgs e)

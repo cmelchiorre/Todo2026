@@ -181,6 +181,9 @@ public sealed partial class ItemPageViewModel
         Edit($"Remove tag '{ShortTagName(name)}'", draft => draft with { Tags = draft.Tags.Remove(name) });
     }
 
+    // RED skeleton: dragging a badge (EditItem.ReorderTags); implemented in the GREEN step.
+    public void MoveTag(string name, int targetIndex) => _ = (Draft, name, targetIndex);
+
     private static string ShortTagName(string name) =>
         name.Length > StepNameLimit ? name[..(StepNameLimit - 1)] + "…" : name;
 
