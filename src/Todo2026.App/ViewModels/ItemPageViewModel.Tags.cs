@@ -167,10 +167,22 @@ public sealed partial class ItemPageViewModel
         }
 
         LoadTagColors();
-        var shown = tag.Name.Length > StepNameLimit ? tag.Name[..(StepNameLimit - 1)] + "…" : tag.Name;
-        Edit($"Add tag '{shown}'", draft => draft with { Tags = draft.Tags.Add(tag.Name) });
+        Edit($"Add tag '{ShortTagName(tag.Name)}'", draft => draft with { Tags = draft.Tags.Add(tag.Name) });
         return null;
     }
+
+    // The "x" of a badge (EditItem.RemoveTag, Remove TAG from ITEM): the TAG leaves the DRAFT only, as one page step, with no
+    // confirmation. The TAG itself stays in the global set, and Undo puts it back at its position (D-OPEN-5). A name that is not
+    // on the ITEM is no change and no step.
+    [RelayCommand]
+    private void RemoveTag(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        Edit($"Remove tag '{ShortTagName(name)}'", draft => draft with { Tags = draft.Tags.Remove(name) });
+    }
+
+    private static string ShortTagName(string name) =>
+        name.Length > StepNameLimit ? name[..(StepNameLimit - 1)] + "…" : name;
 
     // Reads the TAGs once; a failed read keeps what is known so far (the badges then show what they showed).
     private void LoadTagColors()

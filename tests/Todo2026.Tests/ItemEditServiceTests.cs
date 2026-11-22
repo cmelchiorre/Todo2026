@@ -9,6 +9,7 @@ namespace Todo2026.Tests;
 public sealed class ItemEditServiceTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
+    private static readonly string[] WorkHomeUrgent = ["work", "Home", "urgent"];
 
     private static string Ordering(BacklogFixture fixture) =>
         StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
@@ -190,6 +191,69 @@ public sealed class ItemEditServiceTests
 
         Assert.AreEqual(before, fixture.StoreSnapshot());
         Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    // entity-model 2.1 Tags "No duplicates" and TagRules (ASVS V5, T-4-31): checked in Core before the transaction, so a view bug
+    // cannot persist them; nothing is written and the session history is kept.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("work", "WORK")]
+    [DataRow("Work", "work")]
+    public void TagsThatRepeatATagIgnoringCase_AreRejected_AndNothingIsWritten(string first, string second)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        var draft = ItemDraft.From(seeded[0]) with { Tags = TagList.From([first, second]) };
+
+        var failure = Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
+
+        StringAssert.Contains(failure.Message, "An ITEM cannot carry the same TAG twice.");
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("has space")]
+    [DataRow("")]
+    [DataRow("ab\u0001c")]
+    public void ATagNameThatFailsTagRules_IsRejected_AndNothingIsWritten(string name)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var before = fixture.StoreSnapshot();
+        var draft = ItemDraft.From(seeded[0]) with { Tags = TagList.From(["fine", name]) };
+
+        var failure = Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
+
+        StringAssert.Contains(failure.Message, Todo2026.Core.Tags.TagRules.NameError(name)!);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ATagNameOverTheLimit_IsRejected_AndNothingIsWritten()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var before = fixture.StoreSnapshot();
+        var draft = ItemDraft.From(seeded[0]) with { Tags = TagList.From([new string('a', Todo2026.Core.Tags.TagRules.MaxNameLength + 1)]) };
+
+        Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
+
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void DistinctValidTags_AreStoredInOrder_AndAnEmptyListIsValid()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Tags = TagList.From(["work", "Home", "urgent"]) });
+        CollectionAssert.AreEqual(WorkHomeUrgent, fixture.Items.FindById(seeded[0].Id)!.Tags);
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Tags = TagList.Empty });
+        Assert.AreEqual(0, fixture.Items.FindById(seeded[0].Id)!.Tags.Count);
     }
 
     [TestMethod, TestCategory("Unit")]

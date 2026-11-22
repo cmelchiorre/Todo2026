@@ -52,6 +52,14 @@ public partial class TagBarView : UserControl
         TagEntry.CaretIndex = TagEntry.Text.Length;
     }
 
+    // The "x" of a badge goes away with its badge, and with it the keyboard focus: it is handed to the entry first (the Click event
+    // is raised before the button's command runs). The removal itself is the button's command.
+    private void OnRemoveTagClick(object sender, RoutedEventArgs e)
+    {
+        TagEntry.Focus();
+        Keyboard.Focus(TagEntry);
+    }
+
     private void Attach(ItemPageViewModel? page)
     {
         if (ReferenceEquals(page, _page))

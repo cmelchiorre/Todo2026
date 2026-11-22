@@ -192,6 +192,13 @@ public sealed class TabStopTests
         // D-11: the page with a Deadline set (the "x" appears), and with the date selector open in its popup.
         WpfTestHost.DoIdle();
         var page = (ItemPageViewModel)dashboard.ActivePage!;
+
+        // ITEM-04: a TAG on the page brings its "x", a Tab stop that is a real button.
+        page.TagEntryText = "errands";
+        page.CommitTagEntry();
+        WpfTestHost.DoEvents();
+        states.Add(("ITEM PAGE, TAG added", TabStopsIn(window)));
+
         page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
         WpfTestHost.DoEvents();
         states.Add(("ITEM PAGE, Deadline set", TabStopsIn(window)));
@@ -287,6 +294,9 @@ public sealed class TabStopTests
         Assert.IsTrue(
             states.Single(entry => entry.Item1 == "PRIORITY popup open").Item2.Count(stop => AutomationProperties.GetAutomationId(stop).StartsWith("ItemPage.Priority.", StringComparison.Ordinal)) == 4,
             "PRIORITY popup open: the four choices are among the audited Tab stops");
+        Assert.IsTrue(
+            states.Single(entry => entry.Item1 == "ITEM PAGE, TAG added").Item2.Any(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.RemoveTag"),
+            "ITEM PAGE, TAG added: the badge's x is among the audited Tab stops");
         Assert.IsTrue(
             states.Single(entry => entry.Item1 == "ITEM PAGE, Deadline set").Item2.Any(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Deadline.Clear"),
             "ITEM PAGE, Deadline set: the small x is among the audited Tab stops");

@@ -19,13 +19,28 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate>
-          <Border Style="{StaticResource Style.TagBadge}">
-            <!-- No text style here: the badge sets the foreground and the name inherits it. -->
-            <TextBlock AutomationProperties.AutomationId="ItemPage.TagBadge"
-                       AutomationProperties.Name="{Binding Name}"
-                       AutomationProperties.ItemStatus="{Binding AutomationStatus}"
-                       Text="{Binding Name}"
-                       FontSize="{StaticResource FontSize.Secondary}" />
+          <Border Style="{StaticResource Style.TagBadge}"
+                  Padding="{StaticResource Inset.PillRemovable}">
+            <StackPanel Orientation="Horizontal">
+              <!-- No text style here: the badge sets the foreground and the name inherits it. -->
+              <TextBlock AutomationProperties.AutomationId="ItemPage.TagBadge"
+                         AutomationProperties.Name="{Binding Name}"
+                         AutomationProperties.ItemStatus="{Binding AutomationStatus}"
+                         Text="{Binding Name}"
+                         VerticalAlignment="Center"
+                         FontSize="{StaticResource FontSize.Secondary}" />
+              <!-- EditItem.RemoveTag: removes the TAG from the draft only, no confirmation. A Tab stop with the focus ring; the
+                   Click handler moves the focus to the entry, because the button goes with its badge. -->
+              <Button AutomationProperties.AutomationId="ItemPage.RemoveTag"
+                      AutomationProperties.Name="{Binding RemoveAutomationName}"
+                      ToolTip="Remove tag"
+                      Style="{StaticResource Style.TagBadge.RemoveButton}"
+                      Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                      CommandParameter="{Binding Name}"
+                      Click="OnRemoveTagClick">
+                <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+              </Button>
+            </StackPanel>
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

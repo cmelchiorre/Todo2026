@@ -181,6 +181,88 @@ public sealed class TagServiceTests
         Assert.IsFalse(fixture.TagService.IsNameTaken("home", null));
     }
 
+    // ---- Ensure a TAG for an ITEM (Add TAG to ITEM, ITEM-03) ----
+
+    [TestMethod, TestCategory("Unit")]
+    public void EnsureForItem_OfAnExistingName_ReturnsThatTag_IgnoringCase_AndInsertsNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(3));
+        var work = fixture.SeedTag("Work", "#E3EBFB");
+        var before = fixture.StoreSnapshot();
+
+        var found = fixture.TagService.EnsureForItem("work");
+
+        Assert.AreEqual(work.Id, found.Id);
+        Assert.AreEqual("Work", found.Name, "the TAG keeps its own spelling");
+        Assert.AreEqual("#E3EBFB", found.Color);
+        Assert.AreEqual(1, fixture.Tags.GetAll().Count);
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing is written");
+        Assert.AreEqual(0, fixture.History.UndoCount, "no session step");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EnsureForItem_OfANewName_InsertsOneTagWithAnUnusedPaletteColor()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(3));
+        var used = TagColors.Palette.Take(3).ToList();
+        for (var i = 0; i < used.Count; i++)
+        {
+            fixture.SeedTag("seed" + i, used[i]);
+        }
+
+        var created = fixture.TagService.EnsureForItem("errands");
+
+        Assert.AreEqual("errands", created.Name);
+        CollectionAssert.Contains(TagColors.Palette.ToList(), created.Color, "a palette color");
+        CollectionAssert.DoesNotContain(used, created.Color, "no other TAG uses it");
+        Assert.AreEqual(4, fixture.Tags.GetAll().Count);
+        var stored = fixture.Tags.FindByName("errands") ?? throw new AssertFailedException("The TAG was not stored.");
+        Assert.AreEqual(created.Id, stored.Id);
+        Assert.AreEqual(created.Color, stored.Color);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EnsureForItem_PushesNoSessionStep_EvenWhenItCreatesTheTag()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(3));
+        fixture.Service.ToggleStatus(fixture.Seed("one")[0].Id);
+        var steps = fixture.History.UndoCount;
+
+        fixture.TagService.EnsureForItem("errands");
+        fixture.TagService.EnsureForItem("errands");
+
+        Assert.AreEqual(steps, fixture.History.UndoCount);
+        Assert.IsFalse(fixture.History.CanRedo);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("")]
+    [DataRow("   ")]
+    [DataRow("two words")]
+    [DataRow("ab\u0001c")]
+    public void EnsureForItem_OfAnInvalidName_Throws_AndWritesNothing(string name)
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(3));
+        fixture.SeedTag("Work", "#E3EBFB");
+        var before = fixture.StoreSnapshot();
+
+        var failure = Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.EnsureForItem(name));
+
+        StringAssert.Contains(failure.Message, TagRules.NameError(name)!);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EnsureForItem_OfANameOverTheLimit_Throws()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(3));
+
+        Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.EnsureForItem(new string('a', TagRules.MaxNameLength + 1)));
+
+        Assert.AreEqual(0, fixture.Tags.GetAll().Count);
+    }
+
     // ---- Edit TAG (SETT-06) ----
 
     [TestMethod, TestCategory("Unit")]

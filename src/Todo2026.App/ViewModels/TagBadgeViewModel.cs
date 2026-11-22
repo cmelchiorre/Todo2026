@@ -5,4 +5,7 @@ namespace Todo2026.App.ViewModels;
 public sealed record TagBadgeViewModel(string Name, string? Color)
 {
     public string AutomationStatus => Color ?? "neutral";
+
+    // The name of the "x" on the ITEM PAGE tag bar (EditItem.RemoveTag), so a screen reader says which TAG it removes.
+    public string RemoveAutomationName => $"Remove tag '{Name}'";
 }
