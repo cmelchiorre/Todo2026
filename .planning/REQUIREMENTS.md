@@ -37,11 +37,11 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [ ] **BKLG-08**: When deleting an ITEM with managed files, user chooses between deleting ITEM and files, ITEM only, or cancel; undeletable files are reported (UC *Delete or Archive ITEM* 3a.2-3a.5, 3a.3a)
 - [x] **BKLG-09**: User can reset the order with *Default order* (SCHEDULED, expired Deadline, expired Reminder, Priority, then current order) (UC *Order BACKLOG, Default Ordering*)
 - [x] **BKLG-10**: User can drag a card by its grip handle to a new position, persisted as the current ordering (UC *Order BACKLOG, Manual Ordering*)
-- [ ] **BKLG-11**: User can filter the BACKLOG with free text (fuzzy: typos, partial words, any word order) and `#tag` tokens (all must match), ranked by relevance with Title above Description/Contents (UC *Filter BACKLOG*; `architectural-decisions.md` §1.4a)
-- [ ] **BKLG-12**: User gets TAG suggestions while typing `#` in the filter field (UC *Filter BACKLOG* 1a)
-- [ ] **BKLG-13**: User can clear the filter; move and default-order actions are disabled while filtered results are shown (UC *Filter BACKLOG* 5, 5a)
-- [ ] **BKLG-14**: User sees a "no matching items" message distinct from the empty-BACKLOG message (UC *Filter BACKLOG* 4a)
-- [ ] **BKLG-15**: Leaving the BACKLOG PAGE (including to the ITEM PAGE) resets the filter to empty with the full BACKLOG shown on return (UC BACKLOG PAGE shared behavior)
+- [x] **BKLG-11**: User can filter the BACKLOG with free text (fuzzy: typos, partial words, any word order) and `#tag` tokens (all must match), ranked by relevance with Title above Description/Contents (UC *Filter BACKLOG*; `architectural-decisions.md` §1.4a)
+- [x] **BKLG-12**: User gets TAG suggestions while typing `#` in the filter field (UC *Filter BACKLOG* 1a)
+- [x] **BKLG-13**: User can clear the filter; move and default-order actions are disabled while filtered results are shown (UC *Filter BACKLOG* 5, 5a)
+- [x] **BKLG-14**: User sees a "no matching items" message distinct from the empty-BACKLOG message (UC *Filter BACKLOG* 4a)
+- [x] **BKLG-15**: Leaving the BACKLOG PAGE (including to the ITEM PAGE) resets the filter to empty with the full BACKLOG shown on return (UC BACKLOG PAGE shared behavior)
 - [x] **BKLG-16**: User opens an ITEM for editing by double-clicking the card body; clicks on the card's own controls do not open it (UC *Open ITEM for Editing*)
 - [x] **BKLG-17**: User triggers New item with `Ctrl+N`, Create with `Enter`, and Cancel with `Esc` in the capture dialog (`ui-ux-specs.md` §2.3)
 
@@ -84,13 +84,13 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### Settings (SETT)
 
-- [ ] **SETT-01**: User sees the current Data Path and the alphabetically sorted global TAG set as colored badges, with an empty-state message when none (UC *Show SETTINGS PAGE*)
+- [x] **SETT-01**: User sees the current Data Path and the alphabetically sorted global TAG set as colored badges, with an empty-state message when none (UC *Show SETTINGS PAGE*)
 - [ ] **SETT-02**: User changes the Data Path; all data and managed files are moved all-or-nothing after a Move/Cancel confirmation, and `settings.yaml` is updated (UC *Change Data Path*)
 - [ ] **SETT-03**: Invalid, nested, same or already-populated target folders are rejected with an error and nothing changes (UC *Change Data Path* 2a-2c)
 - [ ] **SETT-04**: When the current Data Path is unavailable the user can switch to a folder (even one with existing data) without moving anything, and the app reloads (UC *Change Data Path* 3b, 7a)
-- [ ] **SETT-05**: User creates a TAG with a name (no spaces, unique case-insensitively) and a color; an existing name just recolors it (UC *Create new TAG*)
-- [ ] **SETT-06**: User renames or recolors a TAG; the rename updates all OPEN and SCHEDULED ITEMs without changing their LastModifiedDate or position (UC *Edit TAG*)
-- [ ] **SETT-07**: User deletes a TAG, confirming first when active ITEMs carry it; it is removed from those ITEMs and archived ITEMs are untouched (UC *Delete TAG*)
+- [x] **SETT-05**: User creates a TAG with a name (no spaces, unique case-insensitively) and a color; an existing name just recolors it (UC *Create new TAG*)
+- [x] **SETT-06**: User renames or recolors a TAG; the rename updates all OPEN and SCHEDULED ITEMs without changing their LastModifiedDate or position (UC *Edit TAG*)
+- [x] **SETT-07**: User deletes a TAG, confirming first when active ITEMs carry it; it is removed from those ITEMs and archived ITEMs are untouched (UC *Delete TAG*)
 
 ### Storage and reliability (STORE)
 
@@ -106,7 +106,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **UI-02**: The interface follows the soft-modern look: pastel semantic colors, spacing in multiples of 8 DIPs, soft elevation, no heavy borders, 150-200 ms transitions (`ui-ux-specs.md` §1.2-1.4, §1.10)
 - [x] **UI-03**: Inter is embedded as a resource with Segoe UI Variable / Segoe UI fallback; the type scale is 20/16/14/12 (`ui-ux-specs.md` §1.5)
 - [x] **UI-04**: Icons are embedded outline vector geometry (Lucide, Phosphor or Heroicons) that takes the text or accent color (`ui-ux-specs.md` §1.6)
-- [ ] **UI-05**: TAG badge text uses whichever of `TextPrimary` / `SurfaceRaised` has the higher contrast against the TAG color (`ui-ux-specs.md` §1.2)
+- [x] **UI-05**: TAG badge text uses whichever of `TextPrimary` / `SurfaceRaised` has the higher contrast against the TAG color (`ui-ux-specs.md` §1.2)
 - [ ] **UI-06**: Every `<Action:…>` has the trigger, shortcut and label defined in the Action Registry (`ui-ux-specs.md` §2)
 - [ ] **UI-07**: Every operation is reachable from the keyboard where practical (`requirements.md` §1.4)
 
@@ -161,11 +161,11 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | BKLG-08 | Phase 5 | Pending |
 | BKLG-09 | Phase 2 | Complete |
 | BKLG-10 | Phase 2 | Complete |
-| BKLG-11 | Phase 4 | Pending |
-| BKLG-12 | Phase 4 | Pending |
-| BKLG-13 | Phase 4 | Pending |
-| BKLG-14 | Phase 4 | Pending |
-| BKLG-15 | Phase 4 | Pending |
+| BKLG-11 | Phase 4 | Complete |
+| BKLG-12 | Phase 4 | Complete |
+| BKLG-13 | Phase 4 | Complete |
+| BKLG-14 | Phase 4 | Complete |
+| BKLG-15 | Phase 4 | Complete |
 | BKLG-16 | Phase 2 | Complete |
 | BKLG-17 | Phase 2 | Complete |
 | ITEM-01 | Phase 3 | Complete |
@@ -199,13 +199,13 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | ARCH-06 | Phase 6 | Pending |
 | ARCH-07 | Phase 6 | Pending |
 | ARCH-08 | Phase 6 | Pending |
-| SETT-01 | Phase 4 | Pending |
+| SETT-01 | Phase 4 | Complete |
 | SETT-02 | Phase 6 | Pending |
 | SETT-03 | Phase 6 | Pending |
 | SETT-04 | Phase 6 | Pending |
-| SETT-05 | Phase 4 | Pending |
-| SETT-06 | Phase 4 | Pending |
-| SETT-07 | Phase 4 | Pending |
+| SETT-05 | Phase 4 | Complete |
+| SETT-06 | Phase 4 | Complete |
+| SETT-07 | Phase 4 | Complete |
 | STORE-01 | Phase 1 | Complete |
 | STORE-02 | Phase 1 | Complete |
 | STORE-03 | Phase 1 | Complete |
@@ -215,7 +215,7 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | UI-02 | Phase 1 | Complete |
 | UI-03 | Phase 1 | Complete |
 | UI-04 | Phase 1 | Complete |
-| UI-05 | Phase 4 | Pending |
+| UI-05 | Phase 4 | Complete |
 | UI-06 | Phase 6 | Pending |
 | UI-07 | Phase 6 | Pending |
 | INTEG-01 | Phase 5 | Pending |

@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Rich Contents, TAGs & Filter
 status: executing
-stopped_at: Phase 04 waves 1-7 complete (12/14 plans); next wave 8 = 04-10
-last_updated: "2026-11-22T12:00:00.000Z"
+stopped_at: Completed 04-10-PLAN.md
+last_updated: "2026-11-22T12:31:33.552Z"
 last_activity: 2026-11-22
-last_activity_desc: Phase 04 wave 7 complete
-state_head: 55671abad4a9c33b9dadc8623139334150338582
+last_activity_desc: Phase 04 plan 04-10 complete (smoke SettingsTags and Filter)
+state_head: a776b13083da1f67226c6cec8834b8daecb94b0d
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 45
-  completed_plans: 43
-  percent: 93
+  completed_plans: 44
+  percent: 98
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
-Plan: 12 of 14 complete (waves 1-7 merged: 04-01..04-09, 04-12, 04-13, 04-14; next wave 8 = 04-10)
+Plan: 13 of 14 complete (04-10 done on main, scripts/smoke-phase1.ps1 has 16 scenarios; next wave 9 = 04-11)
 Status: Executing Phase 04
 Last activity: 2026-11-22 — Phase 04 wave 7 complete (04-09; post-merge VERIFY PASSED, 1118 passed, 2 skipped)
 
-Progress: [████████░░] 86% (12/14 plans of phase 4)
+Progress: [█████████░] 93% (13/14 plans of phase 4)
 
 ## Performance Metrics
 
@@ -105,8 +105,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-18
-Stopped at: Phase 03 complete and merged to main. Phase 04 researched and planned (14 plans, 9 waves); the plan check is at iteration 2 of 3 (blocker B1 fixed, warnings W1 to W5 triaged). Next: execute Phase 04 (/gsd-execute-phase 4). Spec proposals SW-1..SW-3 and P4-xx await the USER confirmation.
+Last session: 2026-11-22T12:31:33.173Z
+Stopped at: Completed 04-10-PLAN.md
 Resume file: none. Plans are in .planning/phases/04-rich-contents-tags-filter/ (04-VALIDATION.md and 04-RESEARCH.md alongside).
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
