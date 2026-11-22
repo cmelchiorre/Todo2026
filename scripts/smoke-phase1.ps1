@@ -1789,6 +1789,181 @@ $Scenarios['SettingsTags'] = {
     }
 }
 
+function Get-ShownCount {
+    # How many elements with the id are on screen under the main window (a Collapsed or Hidden element does not count).
+    param($Process, [string]$AutomationId)
+    $shown = 0
+    foreach ($element in (Get-ElementsInTreeOrder -Process $Process -AutomationId $AutomationId)) {
+        try {
+            if (-not $element.Current.IsOffscreen) { $shown++ }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+    }
+    return $shown
+}
+
+function Wait-ShownCount {
+    # Polls until exactly Count elements with the id are on screen; the failure names the count it saw.
+    param($Process, [string]$AutomationId, [int]$Count, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = -1
+    while ($true) {
+        $seen = Get-ShownCount -Process $Process -AutomationId $AutomationId
+        if ($seen -eq $Count) { return }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "$seen '$AutomationId' elements are shown, expected $Count"
+}
+
+function Get-NamesInProcess {
+    # The Names of the elements with the id in every top-level window of the app, in tree order (a popup is under the main window or a window of its own).
+    param($Process, [string]$AutomationId)
+    $names = New-Object System.Collections.Generic.List[string]
+    $processCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id)
+    $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Children, $processCondition)
+    foreach ($window in $windows) {
+        $found = New-Object System.Collections.Generic.List[object]
+        Add-MatchingDescendants -Element $window -AutomationId $AutomationId -Into $found
+        foreach ($element in $found) { $names.Add([string]$element.Current.Name) }
+    }
+    return , @($names)
+}
+
+function Wait-NamesInProcess {
+    # Polls until the popup elements with the id carry exactly the expected names (in any order); the failure names both.
+    param($Process, [string]$AutomationId, [string[]]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    $want = (@($Expected) | Sort-Object) -join "`n"
+    while ($true) {
+        try {
+            $names = Get-NamesInProcess -Process $Process -AutomationId $AutomationId
+            $seen = '[' + ($names -join ', ') + ']'
+            if ((((@($names) | Sort-Object) -join "`n")) -ceq $want) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the popup '$AutomationId' elements read $seen, expected [$($Expected -join ', ')]"
+}
+
+function Wait-FilterField {
+    # Polls the Backlog.Filter field until it holds the text exactly (a trailing space counts).
+    param($Process, [string]$Expected)
+    Wait-ElementValue -Process $Process -AutomationId 'Backlog.Filter' -Expected $Expected
+}
+
+function Assert-FilterGating {
+    # While filtered "Default order" is disabled and no grip is shown; unfiltered it is enabled and every card shows its grip.
+    param($Process, [bool]$Filtered, [int]$Cards)
+    Wait-Enabled -Process $Process -AutomationId 'Backlog.DefaultOrder' -Enabled (-not $Filtered)
+    $grips = if ($Filtered) { 0 } else { $Cards }
+    Wait-ShownCount -Process $Process -AutomationId 'Card.Grip' -Count $grips
+}
+
+$Scenarios['Filter'] = {
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # The data, built through the UI with the real keyboard: three ITEMs with TAGs, one with a Description, one with Contents.
+        New-ItemViaKeys -Process $process -Title 'Pay rent'
+        Add-TagsViaTagBar -Process $process -Names @('home')
+        Save-AndCloseItemPage -Process $process
+        New-ItemViaKeys -Process $process -Title 'Weekly report' -Description 'send numbers'
+        Add-TagsViaTagBar -Process $process -Names @('work')
+        Save-AndCloseItemPage -Process $process
+        New-ItemViaKeys -Process $process -Title 'Groceries'
+        Add-TagsViaTagBar -Process $process -Names @('home')
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents')
+        Send-Text -Process $process -Text 'buy milk and pay online'
+        Save-AndCloseItemPage -Process $process
+        $all = @('Groceries', 'Weekly report', 'Pay rent')
+        Wait-CardTitles -Process $process -Expected $all
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home', 'work', 'home')
+        foreach ($badge in (Get-ElementsInTreeOrder -Process $process -AutomationId 'Card.TagBadge')) {
+            $status = Get-ItemStatus $badge
+            if ($status -cnotlike '#*') { throw "the badge '$($badge.Current.Name)' reports the color '$status', expected one starting with #" }
+        }
+        Assert-FilterGating -Process $process -Filtered $false -Cards 3
+
+        # A typo finds the ITEM (BKLG-11); the filter is applied with Enter; sorting is off while filtered; Esc restores everything.
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'Backlog.Filter')
+        Send-Text -Process $process -Text 'rnet'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+        Assert-FilterGating -Process $process -Filtered $true -Cards 1
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-FilterField -Process $process -Expected ''
+        Wait-CardTitles -Process $process -Expected $all
+        Assert-FilterGating -Process $process -Filtered $false -Cards 3
+
+        # A TAG alone keeps the persisted order of the ITEMs that carry it (BKLG-12).
+        Send-Text -Process $process -Text '#home'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-CardTitles -Process $process -Expected @('Groceries', 'Pay rent')
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-FilterField -Process $process -Expected ''
+        Wait-CardTitles -Process $process -Expected $all
+
+        # "#" opens the suggestion list; Down then Enter completes the token without filtering; "pay" after it filters, and the
+        # Title match ranks above the Contents match (BKLG-13).
+        Send-Text -Process $process -Text '#'
+        Wait-NamesInProcess -Process $process -AutomationId 'TagSuggestions.Item' -Expected @('home', 'work')
+        Send-Keys -Process $process -Keys '{DOWN}'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-FilterField -Process $process -Expected '#home '
+        Assert-StaysAbsent -Process $process -AutomationId 'Backlog.NoMatches' -Seconds 1
+        Wait-CardTitles -Process $process -Expected $all
+        Send-Text -Process $process -Text 'pay'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-CardTitles -Process $process -Expected @('Pay rent', 'Groceries')
+
+        # A query nothing matches shows "No matching items." and not the empty BACKLOG message (BKLG-14).
+        Send-Keys -Process $process -Keys '^a'
+        Send-Text -Process $process -Text 'zzzzqq'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ShownCount -Process $process -AutomationId 'Backlog.NoMatches' -Count 1
+        Wait-ShownCount -Process $process -AutomationId 'Backlog.EmptyState' -Count 0
+
+        # Esc order (P4-02): the first Esc closes an open list and keeps the text, the next clears the field.
+        Send-Keys -Process $process -Keys '^a'
+        Send-Text -Process $process -Text '#w'
+        Wait-NamesInProcess -Process $process -AutomationId 'TagSuggestions.Item' -Expected @('work')
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-AbsentInProcess -Process $process -AutomationId 'TagSuggestions.Item'
+        Wait-FilterField -Process $process -Expected '#w'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-FilterField -Process $process -Expected ''
+        Wait-CardTitles -Process $process -Expected $all
+        Wait-ShownCount -Process $process -AutomationId 'Backlog.NoMatches' -Count 0
+
+        # Leaving the page resets the filter (BKLG-15): filter, open the ITEM by a real double click, close it with Esc.
+        Send-Text -Process $process -Text 'report'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-CardTitles -Process $process -Expected @('Weekly report')
+        Open-CardByDoubleClick -Process $process -Title 'Weekly report'
+        Send-Keys -Process $process -Keys '{ESC}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-Gone -Process $process -AutomationId 'Page.Item'
+        Wait-FilterField -Process $process -Expected ''
+        Wait-CardTitles -Process $process -Expected $all
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
 # --- Runner -----------------------------------------------------------------
 
 if ($Scenario -eq 'All') {
