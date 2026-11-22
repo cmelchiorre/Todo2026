@@ -1225,7 +1225,10 @@ function Wait-ItemStatus {
 function Wait-FocusOnDay {
     # Polls until the keyboard focus is on a calendar day button (the popup calendar opens with the focus on its day) and
     # returns that element.
-    param([int]$TimeoutSeconds = 5)
+    param($Process, [int]$TimeoutSeconds = 5)
+    # The calendar is searched first: until UI Automation has walked the popup, FocusedElement answers with the window
+    # (the day has the focus on screen, seen on a screenshot); the check that the focus is on a day stays as it was.
+    [void](Find-InProcess -Process $Process -AutomationId 'DateSelector.Calendar' -TimeoutSeconds $TimeoutSeconds -Optional)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $seen = '<none>'
     while ($true) {
@@ -1353,7 +1356,7 @@ $Scenarios['ItemEdit'] = {
 
         # Deadline with one real mouse click on a day of the popup calendar (ITEM-08, Pitfall 4).
         Invoke-MouseClick -Process $process -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Deadline')
-        $day = Wait-FocusOnDay
+        $day = Wait-FocusOnDay -Process $process
         Invoke-MouseClick -Process $process -Element $day
         try { Wait-AbsentInProcess -Process $process -AutomationId 'DateSelector.Calendar' }
         catch { throw "one real mouse click on the calendar day did not choose it and close the popup ($($_.Exception.Message))" }
@@ -1367,7 +1370,7 @@ $Scenarios['ItemEdit'] = {
         $heading = (Find-ByAutomationId -Process $process -AutomationId 'ReminderDialog.Heading').Current.Name
         if ($heading -cne 'Reminder') { throw "the Reminder editor heading is '$heading', expected 'Reminder'" }
         Start-Sleep -Milliseconds 500
-        $reminderDay = Wait-FocusOnDay
+        $reminderDay = Wait-FocusOnDay -Process $process
         Invoke-MouseClick -Process $process -Element $reminderDay
         Set-ElementText (Find-ByAutomationId -Process $process -AutomationId 'ReminderDialog.Interval') '7'
         Wait-Enabled -Process $process -AutomationId 'ReminderDialog.Confirm' -Enabled $true
