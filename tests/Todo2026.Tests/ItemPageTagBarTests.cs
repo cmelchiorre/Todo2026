@@ -429,6 +429,60 @@ public sealed class ItemPageTagBarTests
         Assert.AreEqual("Undo: Remove tag '" + new string('n', 39) + "…'", page.History.UndoToolTip);
     }
 
+    // Add TAG Additional Information, Close ITEM PAGE, P4-11: the TAG created by the add is in the global set at once, so Discard
+    // leaves the ITEM as it was and the TAG where it is.
+    [TestMethod, TestCategory("Unit")]
+    public void AnImplicitTag_StaysInTheGlobalSet_WhenThePageIsClosedWithDiscard()
+    {
+        var (fixture, page) = OpenPage();
+        using (fixture)
+        using (page)
+        {
+            var item = fixture.Items.GetAll().Single();
+            var closes = 0;
+            fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+            page.TagEntryText = "errands";
+            page.CommitTagEntry();
+            Assert.IsTrue(page.HasChanges);
+            var created = fixture.Tags.FindByName("errands") ?? throw new AssertFailedException("The TAG was not created.");
+            var storeBefore = fixture.StoreSnapshot();
+            var sessionSteps = fixture.History.UndoCount;
+
+            page.CloseCommand.Execute(null);
+            Assert.IsNotNull(fixture.UnsavedChangesDialog, "the draft has a change to decide about");
+            fixture.AnswerUnsavedChanges(Todo2026.App.ViewModels.Dialogs.UnsavedChangesChoice.Discard);
+
+            Assert.AreEqual(1, closes);
+            Assert.AreEqual(0, fixture.Items.FindById(item.Id)!.Tags.Count, "the stored ITEM is unchanged");
+            Assert.AreEqual(created.Id, fixture.Tags.FindByName("errands")!.Id, "the TAG is still in the set");
+            Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "Discard writes nothing");
+            Assert.AreEqual(sessionSteps, fixture.History.UndoCount);
+        }
+    }
+
+    // P4-11: undoing the add and then closing leaves the TAG too; the page has no change left, so it closes without a question.
+    [TestMethod, TestCategory("Unit")]
+    public void AnImplicitTag_StaysInTheGlobalSet_WhenTheAddIsUndoneAndThePageClosed()
+    {
+        var (fixture, page) = OpenPage();
+        using (fixture)
+        using (page)
+        {
+            var closes = 0;
+            fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+            page.TagEntryText = "errands";
+            page.CommitTagEntry();
+            page.History.UndoCommand.Execute(null);
+
+            page.CloseCommand.Execute(null);
+
+            Assert.IsFalse(fixture.Dialogs.IsOpen, "nothing to lose");
+            Assert.AreEqual(1, closes);
+            Assert.IsNotNull(fixture.Tags.FindByName("errands"), "the TAG is still in the set");
+            Assert.AreEqual(0, fixture.Items.GetAll().Single().Tags.Count);
+        }
+    }
+
     private static List<Button> RemoveButtons(DependencyObject root)
     {
         var found = new List<Button>();
