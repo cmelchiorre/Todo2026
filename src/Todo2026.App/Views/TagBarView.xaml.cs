@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Todo2026.App.Services;
+using Todo2026.App.Views.Reorder;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 
@@ -29,6 +30,14 @@ public partial class TagBarView : UserControl
         TagEntry.LostKeyboardFocus += (_, _) => LeaveEntry();
         DataObject.AddPastingHandler(TagEntry, (_, e) => HandlePaste(e));
     }
+
+    // The entry as the target of the page's Up/Down map (ITEM-23): the map asks whether a key came from it, and puts the focus in it.
+    internal bool IsEntry(object? source) => ReferenceEquals(source, TagEntry);
+
+    internal void FocusEntry() => TagEntry.Focus();
+
+    // The drag controller of the badges (ITEM-05); it exists while the bar has a page. A completed drop is the page's MoveTag.
+    public TagReorderController? Reorder { get; private set; }
 
     // Pasted text with whitespace in it is not one name: the paste is cancelled and each name the whitespace ended is added in order
     // (P4-06). Text without whitespace pastes natively. Public so a test can call it without the system clipboard.
@@ -74,6 +83,7 @@ public partial class TagBarView : UserControl
         }
 
         _page = page;
+        Reorder = new TagReorderController(this, Badges, page.MoveTag, page: page);
         foreach (var binding in ActionKeyBindings.CreateScoped(ActionRegistry.EditItemAddTagSelectExisting, page.SelectSuggestionOrCommitCommand))
         {
             Add(binding);
@@ -118,6 +128,8 @@ public partial class TagBarView : UserControl
 
     private void Release()
     {
+        Reorder?.Detach();
+        Reorder = null;
         if (_page is not { } page)
         {
             return;

@@ -181,6 +181,15 @@ public sealed partial class ItemPageViewModel
         Edit($"Remove tag '{ShortTagName(name)}'", draft => draft with { Tags = draft.Tags.Remove(name) });
     }
 
+    // Dragging a badge to a new position (EditItem.ReorderTags, Order TAGs): the TAG ends at targetIndex of the resulting list (zero-
+    // based) as one page step, named with the TAG (D-OPEN-5). A target that leaves the order as it was is no change and no step
+    // (1a), and so is a name that is not on the ITEM. The view calls this once, when the badge is dropped.
+    public void MoveTag(string name, int targetIndex)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        Edit($"Move tag '{ShortTagName(name)}'", draft => draft with { Tags = draft.Tags.Move(name, targetIndex) });
+    }
+
     private static string ShortTagName(string name) =>
         name.Length > StepNameLimit ? name[..(StepNameLimit - 1)] + "…" : name;
 
