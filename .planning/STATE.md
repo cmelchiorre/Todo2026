@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
 Plan: 13 of 14 complete (04-10 done on main, scripts/smoke-phase1.ps1 has 16 scenarios; next wave 9 = 04-11)
 Status: Executing Phase 04
-Last activity: 2026-11-22 — Phase 04 wave 7 complete (04-09; post-merge VERIFY PASSED, 1118 passed, 2 skipped)
+Last activity: 2026-11-22 — Phase 04 wave 8 complete (04-10 smoke SettingsTags + Filter, all 16 scenarios PASS on the published exe)
 
 Progress: [█████████░] 93% (13/14 plans of phase 4)
 
@@ -75,6 +75,7 @@ Recent decisions affecting current work:
 - [Phase 4, resume notes 2026-11-20]: wave 3 (04-06, 04-08) DONE 2026-11-20 (UI safety gate acknowledged again, standing decision); wave 4 (04-14) DONE 2026-11-20; wave 5 (04-07) DONE 2026-11-20, session paused by the USER; resume with /gsd-execute-phase 4: next 04-13, then 04-09, 04-10, 04-11 (04-11 has the USER hands-off smoke). Leftover: the testhost.exe is gone, but the empty untracked folder .claude/worktrees/agent-a1afb2c7a333f926c remains (the auto-mode classifier denied rm -rf; the USER can delete it by hand, git already deregistered it). Wave-merge tip: cleanup-wave blocks on a line-ending-only .claude/settings.local.json in each worktree; verify the diff is whitespace-only, then `git checkout -- .claude/settings.local.json` in that worktree and rerun. Each executor SUMMARY holds a "Decisions needing spec write-back" list to batch as a spec diff after the phase. Executor dispatch prompts read the workflow files by Read instead of pasting them (too large); .claude/settings.local.json shows dirty in worktrees only from line endings.
 - [Phase 4, wave 6 2026-11-22]: wave 6 (04-13) DONE, merged bf6dfa7, UI safety gate acknowledged (standing decision). Next: wave 7 = 04-09, wave 8 = 04-10, wave 9 = 04-11 (USER hands-off smoke). 04-13 spec write-backs (in 04-13-SUMMARY): badge x look in 2.4 EditItem.RemoveTag (transparent, badge text color, tag-bar badge 28 DIP high), focus to tag entry after removal, TagList.Move clamps out-of-range. Resume with /gsd-execute-phase 4.
 - [Phase 4, wave 7 2026-11-22]: wave 7 (04-09) DONE, merged 359b4b4, UI safety gate acknowledged (standing decision). Next: wave 8 = 04-10 (smoke scripts), wave 9 = 04-11 (USER hands-off smoke). 04-09 spec write-backs (in 04-09-SUMMARY): P4-04 caret-to-start rule, SW-3 Move tag step name, 1.10 badge drag feedback, 2.4 Up/Down clarifications, EditItem.EditTitle Ctrl+T inside Contents.
+- [Phase 4, wave 8 2026-11-22]: wave 8 (04-10) DONE on main (sequential, real input). Open for USER decision/spec batch: Enter on a color swatch in the TAG dialog does nothing (confirms only from name/color fields; spec silent). Phase 6 hardening: UIA exposure is lazy for dynamic lists/popups (FindAll misses badges after insert; raw-view walk needed). 24 Todo2026.Smoke.* folders remain in %TEMP% (delete by hand). Helpers reusable by 04-11: Add-TagsViaTagBar, New-ItemViaKeys, Save-AndCloseItemPage. state.advance-plan/update-progress miscount again: check STATE after tool calls.
 
 ### Pending Todos
 
