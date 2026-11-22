@@ -102,6 +102,13 @@ public sealed class ItemPageFocusTests
         }
     }
 
+    // The start of the document as the editor reports it: its first insertion position, inside the first paragraph.
+    private static void AssertCaretAtStart(RichTextBox editor) =>
+        Assert.AreEqual(
+            0,
+            editor.CaretPosition.CompareTo(editor.Document.ContentStart.GetInsertionPosition(LogicalDirection.Forward)),
+            "the caret is at the start of the document");
+
     private static FlowDocument TwoParagraphs()
     {
         var document = new FlowDocument();
@@ -196,7 +203,7 @@ public sealed class ItemPageFocusTests
             Assert.IsTrue(FocusHost.Press(host.TagEntry, Key.Down));
 
             Assert.IsTrue(host.Editor.IsKeyboardFocused);
-            Assert.AreEqual(0, host.Editor.Document.ContentStart.GetOffsetToPosition(host.Editor.CaretPosition), "the caret is at the start");
+            AssertCaretAtStart(host.Editor);
         });
     }
 
@@ -325,7 +332,7 @@ public sealed class ItemPageFocusTests
             WpfTestHost.DoEvents();
 
             Assert.IsTrue(host.Editor.IsKeyboardFocused);
-            Assert.AreEqual(0, host.Editor.Document.ContentStart.GetOffsetToPosition(host.Editor.CaretPosition));
+            AssertCaretAtStart(host.Editor);
         });
     }
 

@@ -6,6 +6,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
@@ -67,6 +68,12 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // True while the document is being replaced from the draft: the TextChanged of the load is not an edit of the USER.
     private bool _loading;
 
+    // True when the editor lost the keyboard focus while a dialog was open: the focus that comes back is a return, not an entry.
+    private bool _leftForADialog;
+
+    // Ctrl+T on the editor itself (assumption A2): see Attach.
+    private KeyBinding? _titleBinding;
+
     public ContentsEditorView()
     {
         InitializeComponent();
@@ -83,7 +90,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
         // D-04: all the typing and formatting of one focus visit is one page-history step; native undo never reaches back
         // across a visit.
-        Editor.GotKeyboardFocus += (_, _) => _page?.BeginTextEdit(ItemTextField.Contents);
+        Editor.GotKeyboardFocus += OnEditorGotKeyboardFocus;
         Editor.LostKeyboardFocus += OnLostKeyboardFocus;
     }
 
@@ -111,13 +118,52 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
-    // RED skeletons: the caret rules of the ITEM PAGE keyboard map; implemented in the GREEN step.
-    public bool IsCaretOnFirstLine() => Editor is null;
+    // ----- The keyboard map of the ITEM PAGE column (ITEM-23, ui-ux-specs 2.4 Rules) -----
 
-    public bool IsCaretOnLastLine() => Editor is null;
+    // True when the keyboard event came from the editor itself (the page's Up/Down map asks, because the editor is its own focus target).
+    public bool IsEditor(object? source) => ReferenceEquals(source, Editor);
 
+    public void FocusEditor() => Editor.Focus();
+
+    // The caret is on the first visual line of the document: no line above it. A selection is not a caret, so Up and Down keep
+    // their editor meaning for it. GetLineStartPosition reports how many lines it moved (0: there is none in that direction); it
+    // needs the layout, which is brought up to date first.
+    public bool IsCaretOnFirstLine() => HasEmptySelection() && !HasLine(-1);
+
+    // The caret is on the last visual line of the document: no line below it.
+    public bool IsCaretOnLastLine() => HasEmptySelection() && !HasLine(1);
+
+    private bool HasEmptySelection() => Editor.Selection.IsEmpty;
+
+    private bool HasLine(int direction)
+    {
+        if (!Editor.IsArrangeValid)
+        {
+            Editor.UpdateLayout();
+        }
+
+        Editor.CaretPosition.GetLineStartPosition(direction, out var moved);
+        return moved != 0;
+    }
+
+    // P4-04: the caret goes to the start of the Contents only when the focus comes by keyboard from another element of the page.
+    // A click places the caret where clicked, focus returning from a dialog keeps the caret where it was (Ctrl+K), and so does a
+    // window that is activated again (the focus then has no previous element).
     public static bool ShouldMoveCaretToStart(bool leftButtonPressed, bool cameFromDialog, bool cameFromAnotherElement) =>
-        leftButtonPressed && cameFromDialog && cameFromAnotherElement && false;
+        !leftButtonPressed && !cameFromDialog && cameFromAnotherElement;
+
+    private void OnEditorGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        _page?.BeginTextEdit(ItemTextField.Contents);
+
+        var cameFromDialog = _leftForADialog;
+        _leftForADialog = false;
+        var cameFromAnotherElement = e.OldFocus is DependencyObject previous && !ReferenceEquals(previous, Editor) && !IsAncestorOf(previous);
+        if (ShouldMoveCaretToStart(Mouse.LeftButton == MouseButtonState.Pressed, cameFromDialog, cameFromAnotherElement))
+        {
+            Editor.CaretPosition = Editor.Document.ContentStart;
+        }
+    }
 
     // ----- The formatting toolbar (P4-07, D-OPEN-3) -----
 
@@ -323,6 +369,14 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
             _linkBindings.Add(binding);
         }
 
+        // Ctrl+T (EditItem.EditTitle) from inside the editor. The editor has a Ctrl+T of its own, EditingCommands.IncreaseIndentation,
+        // registered as a class binding, which indents a list item and consumes the key. An instance binding on the editor is
+        // looked at before any class binding, so the registry's own gesture always reaches the Title, in a list too. It is made from
+        // the registry row (DC-10); the command is the one the window runs for the same row.
+        var focusTitle = new RelayCommand(page.FocusTitle);
+        _titleBinding = ActionKeyBindings.CreateScoped(ActionRegistry.EditItemEditTitle, focusTitle)[0];
+        Editor.InputBindings.Add(_titleBinding);
+
         page.AttachContentsEditor(this);
         page.DraftRestored += OnDraftRestored;
         page.Saved += OnSaved;
@@ -355,6 +409,12 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         }
 
         _linkBindings.Clear();
+        if (_titleBinding is not null)
+        {
+            Editor.InputBindings.Remove(_titleBinding);
+            _titleBinding = null;
+        }
+
         _page = null;
     }
 
@@ -400,6 +460,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // visit starts with nothing to undo. Not inside a text change, so the toggle is safe (the same rule as the text boxes).
     private void OnLostKeyboardFocus(object sender, RoutedEventArgs e)
     {
+        _leftForADialog = _page?.IsDialogOpen == true;
         _syncTimer.Stop();
         _page?.EndTextEdit();
         ResetNativeUndo();

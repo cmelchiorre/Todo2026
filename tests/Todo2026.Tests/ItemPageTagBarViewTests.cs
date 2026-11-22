@@ -11,7 +11,7 @@ namespace Todo2026.Tests;
 
 // The key routing of the tag bar in the real ITEM PAGE view (Add TAG to ITEM, ui-ux-specs 2.4): terminators, the open suggestion
 // list, the Esc order and the native undo of the entry. The keys come from the registry rows EditItem.AddTag:SelectExisting
-// and :Cancel; Space, Tab and Up/Down are the view's own rules.
+// and :Cancel; Space, Tab and the arrows of the open list are the view's own rules.
 [TestClass]
 public sealed class ItemPageTagBarViewTests
 {
@@ -126,12 +126,15 @@ public sealed class ItemPageTagBarViewTests
     }
 
     [TestMethod, TestCategory("Wpf")]
-    public void UpAndDown_AreLeftAloneWhileNoListIsOpen()
+    public void UpAndDown_WithNoListOpen_AreNotTheTagBarsOwn_TheyBelongToThePageFocusMap()
     {
-        WithTheEntryFocused((_, _, entry, _) =>
+        WithTheEntryFocused((page, _, entry, _) =>
         {
-            Assert.IsFalse(PreviewHandled(entry, Key.Down));
-            Assert.IsFalse(PreviewHandled(entry, Key.Up));
+            // The page's Up/Down map (ITEM-23, ItemPageFocusTests) takes them; the tag bar moves no highlight.
+            Assert.IsTrue(PreviewHandled(entry, Key.Down), "Down goes on to the Contents");
+            Assert.IsNull(page.Suggestions.Highlighted);
+            Assert.IsTrue(PreviewHandled(entry, Key.Up), "Up goes back to the Description");
+            Assert.IsNull(page.Suggestions.Highlighted);
         });
     }
 

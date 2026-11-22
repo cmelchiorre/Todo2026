@@ -15,6 +15,7 @@ public partial class ItemPageView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) => ScheduleNativeUndoReset();
 
         // D-04: all the typing of one focus visit of a text field is one page-history step, so the visit opens when the field
@@ -34,6 +35,75 @@ public partial class ItemPageView : UserControl
         // The refresh icon and the "x" of the Reminder disappear with what they act on: the focus stays on the Reminder control.
         ReminderRefreshButton.Click += (_, _) => ReminderButton.Focus();
         ReminderClearButton.Click += (_, _) => ReminderButton.Focus();
+    }
+
+    // Up and Down walk the column Title, Description, Tags, Contents (ITEM-23, ui-ux-specs 2.4 Rules). Rules, not registry rows,
+    // like the arrows of the calendar: no modifier, and only for a key that comes from one of the four fields. The focus moves by
+    // explicit Focus() on the named controls, never MoveFocus: the "x" of each badge is a Tab stop and traversal would land on it.
+    // The tag entry leaves its arrows to the suggestion list while it is open (the tag bar moves the highlight), and the
+    // editor keeps them for the caret except at its first line (Up) and last line (Down).
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down) || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        var down = e.Key == Key.Down;
+        var source = e.OriginalSource;
+        if (ReferenceEquals(source, TitleBox))
+        {
+            // Nothing is above the Title: Up does nothing and keeps the arrow from moving anything else.
+            if (down)
+            {
+                DescriptionBox.Focus();
+            }
+
+            e.Handled = true;
+        }
+        else if (ReferenceEquals(source, DescriptionBox))
+        {
+            if (down)
+            {
+                TagBar.FocusEntry();
+            }
+            else
+            {
+                TitleBox.Focus();
+            }
+
+            e.Handled = true;
+        }
+        else if (TagBar.IsEntry(source))
+        {
+            if (_page?.Suggestions.IsOpen == true)
+            {
+                return;
+            }
+
+            if (down)
+            {
+                ContentsEditor.FocusEditor();
+            }
+            else
+            {
+                DescriptionBox.Focus();
+            }
+
+            e.Handled = true;
+        }
+        else if (ContentsEditor.IsEditor(source))
+        {
+            if (down && ContentsEditor.IsCaretOnLastLine())
+            {
+                e.Handled = true;
+            }
+            else if (!down && ContentsEditor.IsCaretOnFirstLine())
+            {
+                TagBar.FocusEntry();
+                e.Handled = true;
+            }
+        }
     }
 
     // A choice was made in the Priority popup: the button's own command sets the Priority, then the popup closes (after the
