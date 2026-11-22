@@ -62,6 +62,8 @@
   <!-- Larger than the card shadow extent on the sides and bottom so the scrolling list does not crop shadows. -->
   <Thickness x:Key="Inset.CardList">24,8,24,56</Thickness>
   <Thickness x:Key="Inset.Pill">8,4</Thickness>
+  <!-- A TAG badge that carries the 28 DIP "x" (ITEM PAGE tag bar): the button supplies the height and the right side. -->
+  <Thickness x:Key="Inset.PillRemovable">8,0,0,0</Thickness>
   <!-- Card content rhythm: a section starts 8 below the previous one; badges and pills sit 8 apart, 4 between wrapped rows. -->
   <Thickness x:Key="Margin.Section">0,8,0,0</Thickness>
   <Thickness x:Key="Margin.Badge">0,0,8,4</Thickness>
