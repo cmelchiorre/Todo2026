@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.56
+version: 1.57
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -599,7 +599,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Additional Information:**
 * Contents is a multiline rich-text field. Its formatting capabilities include, at minimum, bold, italic, underline, text color and text background color.
 * Embedded links are inline elements of the Contents, each consisting of a caption and a target — a local file path or a URL. They are distinct from the ITEM's Links, which are listed separately in the Links field.
-* In the link dialog, the caption and the target are both mandatory: the SYSTEM rejects confirmation while either is empty.
+* In the link dialog, the caption and the target are both mandatory: the SYSTEM rejects confirmation while either is empty, or while the target is neither a local path nor a URL with the scheme http, https or mailto.
 * The editor provides the ordinary text-editing operations of a rich-text editor, including text selection, select all, replacing the selection and deleting the selection. Formatting commands and their triggers are provided by the editor component and are not specified here.
 * Editing the Contents does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. Discarding the changes (see *Close ITEM PAGE*) restores the persisted Contents.
 * Contents may be cleared entirely; an empty Contents is valid for saving.
@@ -758,7 +758,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * A LINK is a Caption–Target pair: the Caption is the clickable text shown in the Links list; the Target is a local file path or a URL.
 * Links in the Links field are distinct from embedded links in the Contents: adding a LINK here does not modify the Contents, and adding an embedded link in the Contents does not add a LINK to the Links field.
 * The link dialog follows the same pattern as the embedded-link dialog in *Edit ITEM Contents*: Caption and Target are both mandatory.
-* A local file Target that is not a managed LINK file is stored as an absolute path; a URL is stored as entered. Managed LINK files store their Target relative to the Data Path (see §3 shared behavior). The SYSTEM does not verify that a local path exists or that a URL is reachable or well-formed.
+* A local file Target that is not a managed LINK file is stored as an absolute path; a URL is stored as entered. Managed LINK files store their Target relative to the Data Path (see §3 shared behavior). The SYSTEM does not verify that a local path exists or that a URL is reachable; the only rule applied to a URL is its scheme, which must be http, https or mailto. A Target that is neither a local path nor such a URL keeps the dialog open.
 * The Links list is scrollable. Each LINK is displayed as a clickable caption; an icon may indicate the kind of target. The exact presentation is defined in the UI/UX specification.
 * Duplicate LINKs are allowed: the same Target may be added more than once, with the same or different Captions.
 * The USER can repeat <Action:EditItem.AddLink:Manual> to add more LINKs without leaving the ITEM PAGE.
@@ -902,7 +902,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Additional Information:**
 * The link dialog is the same dialog used by *Add LINK to ITEM (Manual)*, pre-filled with the LINK's current values; Caption and Target are both mandatory.
 * Editing can change the Caption, the Target, or both. The LINK remains a single entry in the Links list; it is not replaced by a new entry and its position is preserved.
-* A local file Target that is not a managed LINK file is stored as an absolute path; a URL is stored as entered. Managed LINK files store their Target relative to the Data Path (see §3 shared behavior). The SYSTEM does not verify that a local path exists or that a URL is reachable or well-formed.
+* A local file Target that is not a managed LINK file is stored as an absolute path; a URL is stored as entered. Managed LINK files store their Target relative to the Data Path (see §3 shared behavior). The SYSTEM does not verify that a local path exists or that a URL is reachable; the only rule applied to a URL is its scheme, which must be http, https or mailto. A Target that is neither a local path nor such a URL keeps the dialog open.
 * Duplicate LINKs are allowed. Editing a LINK may make it identical to another LINK; no uniqueness check is performed.
 * The dialog does not remove the LINK. Removing a LINK is specified in *Remove LINK from ITEM*.
 * The action that opens the dialog is distinct from <Action:EditItem.OpenLink>; how the USER triggers each action on a LINK is defined in the Action Registry.
@@ -1027,6 +1027,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * 2a. The Target is a local file or folder and does not exist at the target path (e.g. moved, renamed, or deleted externally): the SYSTEM displays an error notification and aborts the operation.
 * 3a. The Target is a file and no application is associated with its file extension on the operating system: the SYSTEM displays an error notification and aborts the operation.
 * 3b. The operating system fails to launch the target (e.g. invalid URL or execution failure): the SYSTEM displays an error notification and aborts the operation.
+* 3c. The Target is a URL whose scheme is not http, https or mailto, or a relative Target that resolves outside the `Files` folder of the Data Path: the SYSTEM displays an error notification and aborts the operation; nothing is launched.
+* 3d. The Target is a file of a type that can run code (for example .exe, .com, .bat, .cmd, .ps1, .vbs, .js, .msi, .scr, .lnk): the SYSTEM asks for confirmation, naming the file; if the USER cancels, nothing is launched.
 
 **Postconditions:**
 * The Target is launched in the appropriate external application, browser, or file manager.
@@ -1037,6 +1039,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * <Action:EditItem.OpenLink> is available in both editable and read-only modes (see §3 shared behavior).
 * Opening a link is a navigation/external launch operation: it does not alter any ITEM field, does not modify the unsaved draft, and does not mark the page as changed.
 * Opening files relies on the operating system's file associations; no specific application is hardcoded.
+* A relative Target is resolved against the Data Path and must stay inside its `Files` folder. The Target is checked when it is opened, whatever was stored.
 * Managed LINK files store their Target relative to the Data Path (see §3 shared behavior) and are resolved dynamically when opening.
 
 

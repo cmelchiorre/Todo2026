@@ -2,7 +2,7 @@
 id: architectural-decisions
 title: Todo26 Architectural Decisions Document
 status: consolidated     # draft | in-review | consolidated | frozen
-version: 1.14
+version: 1.15
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -82,7 +82,7 @@ The scorer is a single service, with no index and no external library. Its contr
 
 ## 1.5 System integration
 
-- Targets are opened through the operating system (default browser, Windows Explorer, default associated application); no application is hardcoded.
+- Targets are opened through the operating system (default browser, Windows Explorer, default associated application); no application is hardcoded. A target is opened only after a scheme and path check (URLs: http, https, mailto; a relative target must stay inside the `Files` folder of the Data Path; files of a type that runs code ask for confirmation first), as specified in *Open LINK*.
 - Explorer drag-and-drop uses the standard Windows file-drop mechanism.
 - Email items dragged from Outlook are persisted as a local `.eml` copy, as specified in the use cases (*Add LINK to ITEM (Drag and Drop)*).
 

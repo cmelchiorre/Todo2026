@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.21
+version: 1.22
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -228,7 +228,7 @@ Rules:
 | `<Action:EditItem.EditLink>` | Circular pencil icon on each row of the Links list. Also, Ctrl-click on the row of the link list.| | Edit link |
 | `<Action:EditItem.RemoveLink>` | Circular "×" on each row of the Links list; opens the confirmation dialog. | | Remove link |
 | `<Action:EditItem.MoveLink>` | Grip handle on each row of the Links list; drag to the target position. | `Esc` (while dragging) | Grip handle |
-| `<Action:EditItem.OpenLink>` | Click on the caption of a LINK in the Links list, or of an embedded link in the Contents. | | Open link |
+| `<Action:EditItem.OpenLink>` | Click on the caption of a LINK in the Links list. On an embedded link in the Contents: Ctrl+Click while the Contents are editable (a plain click places the caret; the pointer is a hand while Ctrl is held over the link, and the tooltip reads "Ctrl+Click to open"); a plain click in read-only mode. | | Open link |
 | `<Action:EditItem.Save>` | Primary button "Save" at the end of the top bar. | `Ctrl+S` | Save |
 | `<Action:EditItem.Close>` | Circular "×" as the first control of the top bar. | `Esc` (when no dialog is open) | Close |
 | `<Action:EditItem.Close:Save>` | Primary button "Save" in the unsaved-changes dialog. | | Save |
