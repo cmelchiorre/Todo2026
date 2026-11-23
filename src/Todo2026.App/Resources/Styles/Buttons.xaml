@@ -252,17 +252,8 @@
           <Grid x:Name="Root">
             <Ellipse x:Name="Disc"
                      Fill="{TemplateBinding Background}"
-                     Stroke="{StaticResource Brush.Separator}"
+                     Stroke="{StaticResource Brush.TextSecondary}"
                      StrokeThickness="{StaticResource Stroke.Icon}" />
-            <!-- A swatch whose Tag is True is the "no color" choice (Default / None): a slash across a plain disc. -->
-            <Line x:Name="DefaultMark"
-                  X1="0" Y1="1" X2="1" Y2="0"
-                  Stretch="Fill"
-                  Margin="{StaticResource Inset.Pill}"
-                  Stroke="{StaticResource Brush.TextSecondary}"
-                  StrokeThickness="{StaticResource Stroke.Focus}"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  Visibility="Collapsed" />
             <Ellipse x:Name="CheckedRing"
                      Stroke="{StaticResource Brush.Accent}"
                      StrokeThickness="{StaticResource Stroke.Focus}"
@@ -278,15 +269,45 @@
             </Ellipse>
           </Grid>
           <ControlTemplate.Triggers>
-            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
-              <Setter TargetName="DefaultMark" Property="Visibility" Value="Visible" />
-              <Setter TargetName="Disc" Property="Fill" Value="{StaticResource Brush.SurfaceRaised}" />
-            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Disc" Property="Stroke" Value="{StaticResource Brush.Accent}" />
+            </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="CheckedRing" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The labelled "no color" choice of a Contents color popup ("Default" for the text, "None" for the background): a pill with
+       the name, above the round swatches. The Content is the name; the checked state is not shown, the choice applies at once. -->
+  <Style x:Key="Style.Swatch.Label" TargetType="RadioButton">
+    <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Root"
+                  Background="{StaticResource Brush.SurfaceRaised}"
+                  BorderBrush="{StaticResource Brush.TextSecondary}"
+                  BorderThickness="{StaticResource Border.Focus}"
+                  CornerRadius="{StaticResource Radius.Card}"
+                  Padding="{StaticResource Inset.Pill}"
+                  HorizontalAlignment="Left">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{StaticResource Brush.Pastel.Blue}" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

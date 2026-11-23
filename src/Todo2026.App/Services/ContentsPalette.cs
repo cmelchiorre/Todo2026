@@ -39,6 +39,15 @@ public static class ContentsPalette
         new("Teal", "#1F6B75"),
     ];
 
+    // The popups show the default entry as its own labelled choice and the rest as round swatches.
+    public static ContentsColor DefaultTextColor => TextColors[0];
+
+    public static ContentsColor NoBackgroundColor => BackgroundColors[0];
+
+    public static IReadOnlyList<ContentsColor> TextSwatches { get; } = TextColors.Skip(1).ToList();
+
+    public static IReadOnlyList<ContentsColor> BackgroundSwatches => BackgroundColors.Skip(1).ToList();
+
     public static IReadOnlyList<ContentsColor> BackgroundColors { get; } =
     [
         new("None", "#FFFFFF", IsDefault: true),

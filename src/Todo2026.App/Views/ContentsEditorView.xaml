@@ -76,9 +76,17 @@
         <Border Style="{StaticResource Style.Popup.Panel}"
                 Margin="{StaticResource Margin.PopupShadow}"
                 ToggleButton.Checked="OnTextColorChosen">
+          <StackPanel>
+          <RadioButton DataContext="{x:Static services:ContentsPalette.DefaultTextColor}"
+                       AutomationProperties.AutomationId="{Binding AutomationId}"
+                       AutomationProperties.Name="{Binding Name}"
+                       Content="{Binding Name}"
+                       Focusable="False"
+                       GroupName="TextColors"
+                       Style="{StaticResource Style.Swatch.Label}" />
           <ItemsControl Focusable="False"
                         AutomationProperties.AutomationId="ItemPage.Contents.TextColors"
-                        ItemsSource="{x:Static services:ContentsPalette.TextColors}">
+                        ItemsSource="{x:Static services:ContentsPalette.TextSwatches}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" />
@@ -92,11 +100,11 @@
                              Focusable="False"
                              GroupName="TextColors"
                              Style="{StaticResource Style.Swatch}"
-                             Tag="{Binding IsDefault}"
                              Background="{Binding Brush}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </StackPanel>
         </Border>
       </Popup>
 
@@ -117,9 +125,17 @@
         <Border Style="{StaticResource Style.Popup.Panel}"
                 Margin="{StaticResource Margin.PopupShadow}"
                 ToggleButton.Checked="OnBackgroundChosen">
+          <StackPanel>
+          <RadioButton DataContext="{x:Static services:ContentsPalette.NoBackgroundColor}"
+                       AutomationProperties.AutomationId="{Binding AutomationId}"
+                       AutomationProperties.Name="{Binding Name}"
+                       Content="{Binding Name}"
+                       Focusable="False"
+                       GroupName="BackgroundColors"
+                       Style="{StaticResource Style.Swatch.Label}" />
           <ItemsControl Focusable="False"
                         AutomationProperties.AutomationId="ItemPage.Contents.BackgroundColors"
-                        ItemsSource="{x:Static services:ContentsPalette.BackgroundColors}">
+                        ItemsSource="{x:Static services:ContentsPalette.BackgroundSwatches}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" />
@@ -133,11 +149,11 @@
                              Focusable="False"
                              GroupName="BackgroundColors"
                              Style="{StaticResource Style.Swatch}"
-                             Tag="{Binding IsDefault}"
                              Background="{Binding Brush}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </StackPanel>
         </Border>
       </Popup>
 
