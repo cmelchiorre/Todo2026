@@ -20,10 +20,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-11)
+See: .planning/PROJECT.md (updated 2026-11-23)
 
 **Core value:** An ITEM is only useful if it connects to the rest of the USER's work: files, folders, web pages and emails (Outlook) can be attached as links by drag and drop and opened with one click.
-**Current focus:** Phase 04 — Rich Contents, TAGs & Filter
+**Current focus:** Phase 5 — LINKs & Windows Integration
 
 ## Current Position
 
@@ -32,7 +32,7 @@ Plan: Not started
 Status: Ready to plan
 Last activity: 2026-11-23 — Phase 04 complete, transitioned to Phase 5
 
-Progress: [███████░░░] 67% (14/14 plans of phase 4)
+Progress: [███████░░░] 67% (4 of 6 phases; 45 plans complete)
 
 ## Performance Metrics
 
@@ -95,7 +95,10 @@ None yet.
 - [Phase 2, product, open] On the USER's machine (primary 2560x1600 at 200%, secondary 4K at 200% placed to its right) the app's first window is created at DPI 96 and oversized (5120x3200 physical, partly off-screen) when the mouse pointer is on the secondary monitor at launch; with the pointer on the primary it opens normally (DPI 192, 2560x1600). Found by the plan 02-14 smoke (a real click landed outside every monitor); the smoke harness now launches with the pointer on the primary monitor. Product fix not made in the gap run (outside its plans, would stale the verification): candidates are clamping/re-centering the window on its monitor's work area after Loaded and handling the initial WM_DPICHANGED; decide in Phase 6 polish or as a gap plan. WindowStartupLocation is CenterScreen, 1280x800 DIPs, which is the exact size of that primary monitor.
 - [Phase 2, review, deferred to Phase 6 hardening] WR-06 (menu `IsActive` two-way binding flips the highlight when the page factory throws on a store failure, DashboardViewModel.cs:222-257), IN-06 (unguarded `OpenItem` from a card and `CloseItemPage`), IN-07 (`ChangeHistory.Changed` subscribers not isolated). IN-04 stays open: unit tests for the drag are synthetic, the real drag is covered by the 02-14 smoke (not part of verify.ps1). Security note N1 (02-SECURITY.md): `StoreFailure.Describe` and `SettingsFile` show raw exception messages, same class as the accepted Phase 1 risk AR-4.
 - [Phase 2, tests, open] Some WPF tests that depend on real keyboard focus or foreground state flake when `scripts/verify.ps1` runs on a live, in-use desktop (seen: DoubleClickOnTheBody_OpensTheItem, UndoOfACreatedItem_AsksFirst_EscKeepsIt_ConfirmRemovesIt, Focus_ReturnsToNewItem_AfterTwoOpenCancelRounds, ANewDialogOpenedBeforeTheRestore_KeepsItsInitialFocus; 3 of 6 runs failed during the Nyquist audit while the desktop was in use; all green on idle runs: 443/0 failed). Not a product defect as far as known. Candidates: make those tests independent of OS foreground state (explicit window activation, no reliance on the real pointer) or tag them for an idle-desktop run; schedule in Phase 6 hardening.
-- [Phase 4] Heaviest phase (17 requirements: tag bar, rich-text editor, TAG CRUD, fuzzy scorer, filter). If planning shows it is too large, split it with `/gsd-phase --insert` rather than compressing.
+- [Phase 5, GATE] The link opener must not open a stored target before a scheme / fully-qualified-path allowlist exists (04-REVIEW WR-02, 04-SECURITY R-2): a product decision for the USER when Phase 5 is planned. Same time: decide SC-3 (a click on an embedded link in the editable Contents places the caret; links follow with Ctrl+Click) and read `NavigateUri.OriginalString`, because targets are stored verbatim. Re-run `scripts/smoke-phase1.ps1 -Scenario All` at the start of Phase 5 (it was not re-run after the Phase 4 UAT fixes).
+- [Phase 6 hardening, from Phase 4] 04-SECURITY R-1 (medium): validate attribute VALUES of the stored Contents with a per-element allowlist (a stored `Foreground="ContextColor http://..."` makes XamlReader.Parse send a request and block the UI thread); do it before any import or link activation. Also WR-03/WR-04, IN-01..IN-05, IN-02 (Unicode format characters in TAG names), TAG badge accessible name and stale UIA peers (UI-07), keyboard access of the colour popups, and open question SC-10 (fuzzy scoring per field).
+- [Phase 4, advisory, not run] `04-VALIDATION.md` is still `draft` (Nyquist audit `/gsd-validate-phase 4` not run) and `/gsd-ui-review 4` was not run; both advisory.
+- [Phase 4, housekeeping] Delete the 24 `Todo2026.Smoke.*` folders in %TEMP% and the empty `.claude/worktrees/agent-a1afb2c7a333f926c`; `run.ps1` (repo root, launches the Debug app with `.\run`) is untracked and `_SCRATCHPAD/` is git-ignored.
 - [Phase 5/6] Libraries not fixed by the specs: Outlook email conversion (Phase 5) and DOCX generation (Phase 6). Choose during planning, then record in `architectural-decisions.md` after the USER confirms.
 
 ## Deferred Items
@@ -108,9 +111,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-23 (resumed, still waiting on the USER run)
+Last session: 2026-11-23 (Phase 4 closed: UAT 10/10, spec write-back applied, security audit SECURED, verification passed)
 Stopped at: Phase 04 complete, ready to plan Phase 5
-Resume file: none. Plans are in .planning/phases/04-rich-contents-tags-filter/ (04-VALIDATION.md and 04-RESEARCH.md alongside).
+Resume file: none. Phase 4 artifacts are in .planning/phases/04-rich-contents-tags-filter/ (04-VERIFICATION.md, 04-UAT.md, 04-SECURITY.md, 04-REVIEW.md and its disposition).
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
