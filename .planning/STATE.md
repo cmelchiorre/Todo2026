@@ -113,7 +113,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 Last session: 2026-11-23T14:14:07.912Z
 Stopped at: Phase 5 context gathered
-Resume file: none. Phase 4 artifacts are in .planning/phases/04-rich-contents-tags-filter/ (04-VERIFICATION.md, 04-UAT.md, 04-SECURITY.md, 04-REVIEW.md and its disposition).
+Resume file: .planning/phases/05-links-windows-integration/05-CONTEXT.md (next: /gsd-plan-phase 5; two USER confirmations pending, see its decisions D-01..D-04 and D-11)
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
