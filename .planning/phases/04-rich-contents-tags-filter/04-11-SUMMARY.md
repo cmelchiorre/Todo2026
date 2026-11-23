@@ -35,13 +35,14 @@ plan_head_before: f78c570ba3d2e550384cd45f4504321100d9bca0
 plan_head_after: 0ce50ce53445b060854e7aba9a9e6710ffa20461
 # commits counts the two task commits only (measured before this SUMMARY's own commit); the continuation agent re-measures at completion.
 
-status: in-progress
-awaiting: "Task 3 (blocking-human): the USER runs verify, publish and the smoke All hands-off"
+status: complete
+completed: 2026-11-23
+user_run: "2026-11-23: verify.ps1 VERIFY PASSED (1120 total, 1118 passed, 0 failed, 2 skipped), publish.ps1 PUBLISH PASSED, smoke-phase1.ps1 -Scenario All SMOKE PASSED (18 scenarios)"
 ---
 
-# Phase 4 Plan 11: Tags and Contents smoke, USER run, phase spec write-back list (in progress)
+# Phase 4 Plan 11: Tags and Contents smoke, USER run, phase spec write-back list
 
-**Two real-input smoke scenarios, Tags and Contents, prove the ITEM PAGE half of Phase 4 on the Debug build and the self-contained published exe (tag bar, terminators, suggestions, Esc order, badge x and page Undo, real-mouse badge drag, Up/Down map, Ctrl+B, Ctrl+K link, Ctrl+T, toolbar color, restart, filter by Contents); the full run of eighteen scenarios ends with SMOKE PASSED. Task 3, the USER's hands-off run, is still to do.**
+**Two real-input smoke scenarios, Tags and Contents, prove the ITEM PAGE half of Phase 4 on the Debug build and the self-contained published exe (tag bar, terminators, suggestions, Esc order, badge x and page Undo, real-mouse badge drag, Up/Down map, Ctrl+B, Ctrl+K link, Ctrl+T, toolbar color, restart, filter by Contents); the full run of eighteen scenarios ends with SMOKE PASSED, on the executor's run and again on the USER's hands-off run (Task 3).**
 
 ## Status of the tasks
 
@@ -49,9 +50,9 @@ awaiting: "Task 3 (blocking-human): the USER runs verify, publish and the smoke 
 |------|------|--------|--------|
 | 1 | Tracer: scenario Tags | done | `a72fdaa` |
 | 2 | Scenario Contents, published runs, spec write-back list | done | `0ce50ce` |
-| 3 | USER runs verify, publish and the smoke on the published build, hands off the desktop (checkpoint:human-action, blocking-human) | AWAITING THE USER | - |
+| 3 | USER runs verify, publish and the smoke on the published build, hands off the desktop (checkpoint:human-action, blocking-human) | done 2026-11-23 (USER run, output below) | - (no file changed) |
 
-This plan is NOT complete until Task 3 is done: ROADMAP.md and STATE.md do not mark 04-11 complete.
+Task 3 closed the plan on 2026-11-23: the USER's three runs all passed.
 
 ## Accomplishments
 
@@ -119,7 +120,13 @@ SMOKE PASSED
 
 ## USER smoke run (Task 3)
 
-Not done yet. To be filled by the continuation agent from the USER's pasted output: the `Scenarios run:` line with the eighteen names, the line `SMOKE PASSED`, and the absence of any `FAIL` line, plus the USER's `VERIFY PASSED` and `PUBLISH PASSED` lines.
+Done by the USER on 2026-11-23, hands off the desktop, pointer on the primary monitor. Output as pasted (Italian .NET locale):
+
+- `scripts/verify.ps1`: build succeeded; `Riepilogo test: totale: 1120; non riuscito: 0; riuscito: 1118; ignorato: 2; durata: 79,7s`; last line `VERIFY PASSED`.
+- `scripts/publish.ps1`: Core net10.0 and App net10.0-windows win-x64 built to `artifacts\publish\win-x64\`; last line `PUBLISH PASSED`.
+- `scripts/smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario All`: `PASS` for each of Launch, FirstRun, SecondRun, Navigation, Theme, InvalidSettings, Unavailable, CreateItem, ArchiveDelete, Ordering, Reorder, UndoRedo, Persistence, ItemEdit, SettingsTags, Filter, Tags, Contents; the closing line is `Scenarios run: Launch, FirstRun, SecondRun, Navigation, Theme, InvalidSettings, Unavailable, CreateItem, ArchiveDelete, Ordering, Reorder, UndoRedo, Persistence, ItemEdit, SettingsTags, Filter, Tags, Contents` followed by `SMOKE PASSED`. No `FAIL` line.
+
+The authoritative run therefore agrees with the executor's run (18 of 18 scenarios on the published exe) and with the unit-test gate (1118 passed, 0 failed, 2 skipped, no flaky failure on this idle run).
 
 ## Deviations from Plan
 
@@ -243,9 +250,10 @@ Notes on U-items: the tag bar is badges wrapping above a full-width entry, not o
 
 ## Next Phase Readiness
 
-After the USER's Task 3 run the phase can go to verification: the verifier collects the `<human-check>` items of plans 04-01, 04-12, 04-05, 04-06, 04-14, 04-07, 04-13, 04-08 and 04-09 (end-of-phase mode) and the USER's confirmation of this write-back list.
+The USER's Task 3 run passed (2026-11-23), so the phase goes to verification: the verifier collects the `<human-check>` items of plans 04-01, 04-12, 04-05, 04-06, 04-14, 04-07, 04-13, 04-08 and 04-09 (end-of-phase mode) and the USER's confirmation of this write-back list.
 
-## Self-Check (partial, before Task 3)
+## Self-Check
 
+- Task 3 confirmed from the USER's pasted output (VERIFY PASSED, PUBLISH PASSED, SMOKE PASSED with 18 scenarios, no FAIL line).
 - `scripts/smoke-phase1.ps1` exists; commits `a72fdaa` and `0ce50ce` are on main.
 - Acceptance greps: `$Scenarios['Tags']` 1, `$Scenarios['Contents']` 1, scenario lines 18, `Move tag 'visa'` 2, `ItemPage.RemoveTag` 1, the three function lines 3, `git diff --name-only HEAD -- .specs` empty.

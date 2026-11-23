@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Rich Contents, TAGs & Filter
 status: executing
-stopped_at: 04-11 tasks 1-2 done (Tags and Contents smoke, 18 scenarios PASS); awaiting the USER run (task 3, checkpoint)
+stopped_at: 04-11 complete (USER run passed 2026-11-23); phase 04 ready for verification gates
 last_updated: "2026-11-22T12:31:33.552Z"
-last_activity: 2026-11-22
-last_activity_desc: Phase 04 plan 04-10 complete (smoke SettingsTags and Filter)
+last_activity: 2026-11-23
+last_activity_desc: Phase 04 plan 04-11 complete (USER hands-off verify, publish and smoke All passed)
 state_head: a776b13083da1f67226c6cec8834b8daecb94b0d
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 45
-  completed_plans: 44
-  percent: 98
+  completed_plans: 45
+  percent: 100
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
-Plan: 13 of 14 complete (04-10 done on main, scripts/smoke-phase1.ps1 has 16 scenarios; next wave 9 = 04-11)
-Status: Executing Phase 04
-Last activity: 2026-11-22 — Phase 04 wave 8 complete (04-10 smoke SettingsTags + Filter, all 16 scenarios PASS on the published exe)
+Plan: 14 of 14 complete (04-11 closed 2026-11-23 after the USER run; scripts/smoke-phase1.ps1 has 18 scenarios); next: phase verification gates
+Status: Executing Phase 04 (verification pending)
+Last activity: 2026-11-23 — Phase 04 wave 9 complete (04-11: USER run VERIFY PASSED 1118/0/2, PUBLISH PASSED, SMOKE PASSED 18 scenarios)
 
-Progress: [█████████░] 93% (13/14 plans of phase 4)
+Progress: [██████████] 100% (14/14 plans of phase 4)
 
 ## Performance Metrics
 
@@ -107,8 +107,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-22T12:31:33.173Z
-Stopped at: 04-11 tasks 1-2 done; awaiting the USER hands-off run of verify, publish and smoke All (task 3, blocking-human). Spec write-back list is in 04-11-SUMMARY.md.
+Last session: 2026-11-23 (resumed, still waiting on the USER run)
+Stopped at: 04-11 complete (USER run passed 2026-11-23); running the phase 04 verification gates. Spec write-back list is in 04-11-SUMMARY.md (awaiting the USER confirmation).
 Resume file: none. Plans are in .planning/phases/04-rich-contents-tags-filter/ (04-VALIDATION.md and 04-RESEARCH.md alongside).
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
