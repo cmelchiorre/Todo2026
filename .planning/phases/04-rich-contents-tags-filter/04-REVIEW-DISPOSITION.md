@@ -58,3 +58,7 @@ The review ran on commit 88b9968. The USER's manual UAT then led to small fixes 
 - the new XAML uses design tokens only, and the colour palette lists stay frozen, shared brushes.
 
 Tests added with the fixes (1123 passed, 0 failed, 2 skipped): badge buttons take the badge text colour (checked to fail without the fix), Default / None are named choices, Enter on a swatch confirms or, with a blank name, does nothing.
+
+## Addendum: WR-01 confirmed by the security audit
+
+The security auditor reproduced WR-01 with a probe (see 04-SECURITY.md R-1): a stored `Foreground="ContextColor http://..."` passes the allowlist and makes `XamlReader.Parse` send an outbound request and block the UI thread. Severity medium (non-blocking at block_on high), but the per-element attribute allowlist must be done in Phase 6 hardening and in any case before any Phase 5 import or link activation.
