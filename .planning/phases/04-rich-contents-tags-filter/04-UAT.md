@@ -8,11 +8,7 @@ updated: 2026-11-23T11:03:48.920Z
 
 ## Current Test
 
-number: 1
-name: Contents editor look (04-01 Task 2). Debug build, open an ITEM. Under the Description an empty white editor shows the prompt 'Add content...' in secondary text; click into it
-expected: |
-  A 2-DIP accent focus border appears without moving anything; typed text and the bold word are Inter at body size in dark blue-gray (no black, no serif font)
-awaiting: user response
+[testing complete]
 
 ## Tests
 
