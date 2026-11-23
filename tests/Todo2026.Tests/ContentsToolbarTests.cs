@@ -289,6 +289,46 @@ public sealed class ContentsToolbarTests
         });
     }
 
+    // UAT 04 (check 8): the "no color" choice is a visible, named pill, not one more plain swatch.
+    [TestMethod, TestCategory("Wpf")]
+    public void TextColorPopup_ShowsTheDefaultChoiceWithItsName()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithText(fixture, "Pay rent today");
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = ToolbarHost.Open(fixture, id);
+            host.FocusEditor();
+
+            WpfTestHost.Click(host.Button("TextColor"));
+
+            Assert.AreEqual("Default", WpfTestHost.Find<RadioButton>(host.View, "ItemPage.Contents.Color.Default").Content);
+            Assert.AreEqual(ContentsPalette.TextColors.Count - 1, SwatchCount(host.View, "ItemPage.Contents.TextColors"), "the other colors stay round swatches");
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void BackgroundPopup_ShowsTheNoneChoiceWithItsName()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var id = SeedWithText(fixture, "Pay rent today");
+
+        WpfTestHost.Run(() =>
+        {
+            using var host = ToolbarHost.Open(fixture, id);
+            host.FocusEditor();
+
+            WpfTestHost.Click(host.Button("Background"));
+
+            Assert.AreEqual("None", WpfTestHost.Find<RadioButton>(host.View, "ItemPage.Contents.Color.None").Content);
+            Assert.AreEqual(ContentsPalette.BackgroundColors.Count - 1, SwatchCount(host.View, "ItemPage.Contents.BackgroundColors"), "the other colors stay round swatches");
+        });
+    }
+
+    private static int SwatchCount(DependencyObject view, string listId) =>
+        WpfTestHost.Find<ItemsControl>(view, listId).Items.Count;
+
     [TestMethod, TestCategory("Wpf")]
     public void Background_MintHighlightsTheSelection_AndNoneTakesItAway()
     {

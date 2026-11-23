@@ -117,6 +117,43 @@ public sealed class SettingsTagViewTests
         });
     }
 
+    // ui-ux-specs 1.11 (U6): Enter on a color swatch confirms like Enter in a field.
+    [TestMethod, TestCategory("Wpf")]
+    public void EnterOnASwatch_Confirms_AndTheBadgeAppears()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenSettings(window);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.NewTag"));
+            WpfTestHost.DoIdle();
+            WpfTestHost.Find<TextBox>(window, "TagDialog.Name").Text = "errands";
+
+            WpfTestHost.PressKey(Swatches(window)[0], Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            var badges = SettingsTagListTests.AllWithId(window, "Settings.TagName").OfType<TextBlock>().Select(text => text.Text).ToList();
+            CollectionAssert.AreEqual(OnlyErrands, badges);
+        });
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void EnterOnASwatch_WhileTheNameIsBlank_KeepsTheDialogOpen()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenSettings(window);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.NewTag"));
+            WpfTestHost.DoIdle();
+
+            WpfTestHost.PressKey(Swatches(window)[0], Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            Assert.AreEqual(0, SettingsTagListTests.AllWithId(window, "Settings.TagName").Count);
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void EnterInTheNameField_WhileBlank_KeepsTheDialogOpen()
     {

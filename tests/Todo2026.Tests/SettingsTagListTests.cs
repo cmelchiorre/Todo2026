@@ -155,6 +155,38 @@ public sealed class SettingsTagListTests
         });
     }
 
+    // UAT 04 (check 3): the pencil and the x take the badge text color, never the Button's own theme foreground (black) or a light disc.
+    [TestMethod, TestCategory("Wpf")]
+    public void View_BadgeButtons_TakeTheBadgeTextColor()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", "#E3EBFB");
+        fixture.SeedTag("Home", "#2E3A6E");
+        using var page = NewPage(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            var window = WpfTestHost.Show(new SettingsPageView { DataContext = page });
+            try
+            {
+                var buttons = AllWithId(window, "Settings.EditTag").Concat(AllWithId(window, "Settings.DeleteTag")).OfType<Button>().ToList();
+
+                Assert.AreEqual(4, buttons.Count, "an edit and a delete button per badge");
+                foreach (var button in buttons)
+                {
+                    var badge = FindAncestor<Border>(button);
+                    var badgeText = (SolidColorBrush)System.Windows.Documents.TextElement.GetForeground(badge);
+                    var buttonText = (SolidColorBrush)button.Foreground;
+                    Assert.AreEqual(badgeText.Color, buttonText.Color, $"{AutomationProperties.GetAutomationId(button)} takes the badge text color");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void View_WithNoTag_ShowsTheEmptyState()
     {
