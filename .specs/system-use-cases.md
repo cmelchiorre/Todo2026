@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.55
+version: 1.56
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-11-18
+last-updated: 2026-11-23
 ---
 
 # 0. Document Scope
@@ -76,7 +76,7 @@ This document describes one system:
 **Alternate Flows:**
 * 1a. The applicable history has no step to undo: <Action:Undo> is not available and nothing happens.
 * 1b. The step belongs to the *session history* and (a) was made on a page other than the active one, or (b) its reversal removes an ITEM or a TAG (undoing *Create New ITEM* or *Create new TAG*): before step 2 the SYSTEM asks for confirmation, naming the step and, for (b), the entity that will be removed. If the USER cancels, nothing happens and the history is unchanged.
-* 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Undo.
+* 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Undo. This includes a step that can no longer be applied, e.g. undoing *Delete TAG* after a TAG with the same name was created again; the history keeps the step.
 
 **Postconditions:**
 * *Undone*: the data is as it was before the reverted step; the step becomes available to *Redo Last Undone Change*.
@@ -91,7 +91,7 @@ This document describes one system:
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
 * Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
 * The session history is shared by the BACKLOG, ARCHIVE and SETTINGS PAGES and is not reset when the USER changes page. Each step records the page on which it was made, which is what flow 1b(a) compares against.
-* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule and Unschedule. The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
+* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule and Unschedule. A step of a TAG change is named "Create TAG", "Edit TAG" or "Delete TAG", followed by the TAG name (the name after the edit for Edit TAG). The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
 * Undoing or redoing a step scrolls the affected ITEM into view and highlights it briefly.
 * A confirmed Undo (Redo) runs only if the step named in the confirmation is still the next one; if the history changed or was emptied while the confirmation was open, confirming changes nothing and shows no message. Undo and Redo do nothing, and open no confirmation, while the ITEM PAGE is the active view or another dialog is open, however they are triggered.
 * An active filter on the BACKLOG PAGE or the ARCHIVE PAGE remains in effect and is re-evaluated on the restored data.
@@ -114,7 +114,7 @@ This document describes one system:
 **Alternate Flows:**
 * 1a. There is no step to redo: <Action:Redo> is not available and nothing happens.
 * 1b. Same confirmation as *Undo Last Change* 1b: the step belongs to the *session history* and (a) was made on a page other than the active one, or (b) redoing it removes an ITEM or a TAG (redoing *Delete TAG*).
-* 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Redo.
+* 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Redo. This includes a step that can no longer be applied (see *Undo Last Change* 3a); the history keeps the step.
 
 **Postconditions:**
 * *Redone*: the data is as it was after the re-applied step; the step is again available to *Undo Last Change*.
@@ -227,7 +227,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 1. The USER enters text in the filter field of the BACKLOG PAGE. The text may contain plain words or phrases and TAG tokens, interspersed in any order.
 2. The USER triggers <Action:Backlog.Filter>.
 3. The SYSTEM evaluates the entered criteria:
-   - **TAG tokens** — each token is a `#` followed by non-whitespace characters, ended by whitespace or the end of the text. An ITEM passes only if it carries **all** the entered TAGs (AND). Each token is matched exactly (case-insensitive) against TAG names.
+   - **TAG tokens** — each token is a `#` at the start of the text or after whitespace, followed by at least one non-whitespace character, ended by whitespace or the end of the text. A `#` inside a word (e.g. `C#`) or alone is free text. An ITEM passes only if it carries **all** the entered TAGs (AND). Each token is matched exactly (case-insensitive) against TAG names.
    - **Free text** — the text outside the TAG tokens is matched in a fuzzy way against the ITEM's Title, Description and Contents (plain text of the Contents; formatting, embedded link captions and targets, and the Links field are not searched). Small typos, partial words and a different word order still match. An ITEM below the similarity threshold is not a match.
 4. The SYSTEM replaces the list with the matching ITEMs, as cards (see *Show BACKLOG PAGE*), ordered as follows:
    - free text entered: from most to least relevant; a match in the Title ranks higher than a match in the Description or Contents; ties keep their relative position in the current ordering;
@@ -235,7 +235,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 5. The SYSTEM disables <Action:Backlog.MoveItem> and <Action:Backlog.ApplyDefaultOrder> while the filtered results are shown.
 
 **Alternate Flows:**
-* 1a. While typing, the USER enters `#`: the SYSTEM suggests the existing TAGs whose names start with the characters typed after `#` (case-insensitive); with no characters after `#`, all TAGs are suggested. Selecting a suggestion completes the TAG token in the field; the USER can continue typing after it.
+* 1a. While typing, the USER enters `#`: the SYSTEM suggests the existing TAGs whose names start with the characters typed after `#` (case-insensitive); with no characters after `#`, all TAGs are suggested. Selecting a suggestion (Enter on the highlighted entry, or a click) replaces the `#` token by `#Name` followed by one space and places the caret after it; the USER can continue typing, and the filter is not applied until <Action:Backlog.Filter> is triggered again.
 * 2a. The filter field is empty or contains only whitespace: <Action:Backlog.Filter> behaves like <Action:Backlog.Filter:Clear> for the list (see 5a); the field is unchanged.
 * 3a. A TAG token matches no existing TAG: the filter does not create the TAG; no ITEM matches.
 * 4a. No ITEM matches: the SYSTEM shows a short "no matching items" message in place of the list; the filter remains active and the USER can edit the text or trigger <Action:Backlog.Filter:Clear>. This message is distinct from the empty-BACKLOG message of *Show BACKLOG PAGE*.
@@ -252,6 +252,8 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 * The filtered state is not persisted: leaving the BACKLOG PAGE and returning shows the full BACKLOG with an empty filter field (see *Show BACKLOG PAGE*).
 * This applies to every way of leaving the BACKLOG PAGE, including the ITEM PAGE opened by *Create New ITEM* and *Open ITEM for Editing*.
 * TAG names never contain spaces (see *Add TAG to ITEM*), hence a TAG token cannot be split.
+* Free text with no letter or digit (`#` alone, `?!`) leaves the list unfiltered, as an empty query does.
+* If the BACKLOG cannot be read when the filter is applied, the SYSTEM shows a notification and the previous list and the previous filter stay.
 
 
 ## Toggle ITEM Status
@@ -495,6 +497,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * TAG names are matched case-insensitively and ignoring leading and trailing whitespace: "Work", "work" and " Work " are the same TAG. A TAG keeps the capitalization it was created with. This matching rule applies wherever this document says a name "matches" or "already exists" (also in *Create new TAG*).
 * A TAG name never contains spaces, because a space (or tab) ends the entry of the name. The `#` is part of the entry syntax in the tag bar, not of the name; the TAG is displayed as a badge showing its name.
 * The USER can repeat <Action:EditItem.AddTag> to add more TAGs without leaving the ITEM PAGE.
+* A name typed without `#` is taken as if `#` had been typed. After a terminator the tag bar is empty and keeps the focus; Tab on an empty tag bar moves the focus as usual. Whitespace in pasted text ends each name. A name already on the ITEM (3a) also empties the bar. A terminator right after `#` adds nothing and the bar stays as it is.
+* Creating a TAG here is not a step of the session history; undoing the add (page history) or discarding the draft leaves the TAG in the global set.
 * TAGs are displayed in the order they are added, after the TAGs already attached to the ITEM. Reordering TAGs is <Action:EditItem.ReorderTags>, see *Order TAGs, Manual Ordering*.
 * The ITEM–TAG association is persisted only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. A newly created TAG enters the global set of available TAGs when it is created, even if the ITEM draft is later discarded.
 * Removing a TAG from the ITEM is specified in *Remove TAG from ITEM*.
@@ -525,6 +529,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Additional Information:**
 * Removal takes effect immediately in the draft; no confirmation dialog is shown.
+* After a removal by click or key the keyboard focus goes to the tag entry.
 * Only a TAG badge on the ITEM PAGE exposes <Action:EditItem.RemoveTag>. TAG badges shown elsewhere — e.g. on BACKLOG ITEM cards — do not remove TAGs.
 * Removing a TAG from an ITEM never deletes the TAG from the global set of available TAGs: the TAG remains selectable for any ITEM. Deleting a TAG from the global set is a separate SETTINGS PAGE use case (see *Delete TAG*).
 * Removing a TAG that was added earlier in the same unsaved draft only drops it from the draft: a TAG that already existed in the global set remains there. 
@@ -598,6 +603,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * The editor provides the ordinary text-editing operations of a rich-text editor, including text selection, select all, replacing the selection and deleting the selection. Formatting commands and their triggers are provided by the editor component and are not specified here.
 * Editing the Contents does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. Discarding the changes (see *Close ITEM PAGE*) restores the persisted Contents.
 * Contents may be cleared entirely; an empty Contents is valid for saving.
+* Text pasted or dropped into the Contents is inserted as plain text; formatting, images and files from other applications are not kept (this also reduces a drag-move of formatted text inside the editor to plain text).
+* If the stored Contents cannot be shown with their formatting, the ITEM PAGE shows their plain text and a notification; the stored Contents are kept unchanged until the USER edits them.
 * In read-only mode the Contents are displayed with their formatting and embedded links but cannot be changed; embedded links remain available through <Action:EditItem.OpenLink> (see §3 shared behavior and *Open LINK*).
 
 
@@ -1311,7 +1318,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Additional Information:**
 * The TAG list shows badges only; it does not show how many ITEMs use each TAG. A TAG stays in the list even when no ITEM carries it.
 * The TAG list is the only place where TAGs are edited or deleted. TAG badges on BACKLOG cards and on the ITEM PAGE do not expose these actions (see *Remove TAG from ITEM*).
-* Badges are ordered alphabetically by TAG name.
+* Badges are ordered alphabetically by TAG name, ignoring case.
 * Which UI element realizes each action is specified in `ui-ux-specs.md`.
 
 ## Change Data Path
@@ -1363,14 +1370,14 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Main Flow:**
 1. The USER triggers <Action:Settings.CreateNewTag> on the TAG list.
-2. The SYSTEM shows a dialog in which the USER enters a TAG name and selects a TAG color.
+2. The SYSTEM shows a dialog in which the USER enters a TAG name and selects a TAG color from the palette or enters it as #RRGGBB.
 3. The USER enters the name and selects the color, then confirms.
 4. The SYSTEM creates a new TAG with that name and color in the global set of available TAGs.
 5. The SYSTEM closes the dialog and shows the new TAG as a colored badge in the TAG list, in its alphabetical position.
 
 **Alternate Flows:**
 * 3a. The USER cancels or dismisses the dialog: the SYSTEM closes the dialog and changes nothing.
-* 3b. The TAG name is empty or blank, or contains spaces: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name contains spaces, the dialog says that spaces are not allowed.
+* 3b. The TAG name is empty or blank, contains spaces or control characters, or is longer than 100 characters: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name contains spaces, the dialog says that spaces are not allowed.
 * 4a. A TAG with the entered name already exists (names are matched as described in *Add TAG to ITEM*): the SYSTEM does not create a new TAG; it sets the color of the existing TAG to the selected one and continues at step 5 (the badge is updated in place).
 
 **Postconditions:**
@@ -1398,14 +1405,14 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Main Flow:**
 1. The USER triggers <Action:Settings.EditTag> on a TAG badge of the TAG list.
 2. The SYSTEM shows a dialog pre-filled with the current name and color of the TAG.
-3. The USER changes the name and/or selects another color, then confirms.
+3. The USER changes the name and/or selects another color from the palette or enters it as #RRGGBB, then confirms.
 4. The SYSTEM updates the TAG in the global set of available TAGs.
 5. If the name changed, the SYSTEM replaces the old name with the new one in the Tags of every OPEN or SCHEDULED ITEM carrying the TAG, keeping the TAG's position in each ITEM's Tags.
 6. The SYSTEM persists the changes, closes the dialog and shows the updated badge in the TAG list, in its alphabetical position.
 
 **Alternate Flows:**
 * 3a. The USER cancels or dismisses the dialog: the SYSTEM closes the dialog and changes nothing.
-* 3b. The name is empty or blank, contains spaces, is the same as another TAG's name (names are matched as described in *Add TAG to ITEM*), or neither the name nor the color differs from the current ones: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name collides, the dialog says that a TAG with this name already exists; when it contains spaces, the dialog says that spaces are not allowed.
+* 3b. The name is empty or blank, contains spaces or control characters, is longer than 100 characters, is the same as another TAG's name (names are matched as described in *Add TAG to ITEM*), or neither the name nor the color differs from the current ones: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name collides, the dialog says that a TAG with this name already exists; when it contains spaces, the dialog says that spaces are not allowed.
 * 6a. The changes cannot be persisted: the SYSTEM displays an error notification; the TAG and all the ITEMs are unchanged.
 
 **Postconditions:**

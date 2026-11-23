@@ -2,12 +2,12 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.20
+version: 1.21
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the visual and interaction style of the user interface
-last-updated: 2026-11-18
+last-updated: 2026-11-23
 ---
 
 # 0. Document Scope
@@ -51,8 +51,9 @@ Rules:
 - Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used.
 - Pure black (`#000000`) MUST NOT be used for text, borders or shadows.
 - Derived brushes and opacities (scrim = `Color.Shadow` at 40 %, drag ghost, highlight) are style-level values, not additional palette colors.
-- Until TAG colors exist (TAG management), TAG badges on cards use `Color.Pastel.Lavender` with `Color.TextPrimary` text. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture.
+- The neutral badge (a TAG name with no TAG) uses `Color.Pastel.Lavender`; no TAG color equals it. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture.
 - The text of a TAG badge is `Color.TextPrimary` on light TAG colors and `Color.SurfaceRaised` on dark ones: whichever of the two has the higher contrast ratio (WCAG relative luminance) against the TAG color. This applies to every TAG badge, including the neutral badge of a TAG that no longer exists.
+- TAG colors are chosen from a fixed palette of soft pastels and deep muted tones whose relative luminance is at most 0.10 or at least 0.45, so the badge text rule always yields readable text; a TAG created implicitly gets a random palette color no TAG uses, or a generated light color when all are used.
 
 ## 1.3 Layout and spacing
 
@@ -84,7 +85,7 @@ Rules:
 - Minimal **outline** icons, stroke 1.5–2 DIPs; preferred sets: Lucide, Phosphor, Heroicons (all MIT-licensed, vector).
 - Icons are embedded as vector geometry (`PathGeometry` resources), not as bitmaps, so they scale with DPI and take the text/accent color.
 - Filled, cartoonish, 3D or overly detailed icons MUST NOT be used.
-- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) is the one original glyph.
+- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) is the one original glyph. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color) and `paint-brush` (background color).
 
 ## 1.7 Controls
 
@@ -112,6 +113,7 @@ Rules:
 - Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus; showing or hiding it never changes layout or moves content. It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, cards, lists and hosts never are.
 - After an Undo or Redo the affected card is scrolled into view and glows briefly (`Color.Pastel.Blue` at 60 % opacity: 150 ms in, 400 ms hold, 200 ms out).
 - Manual drag of a card: the grip rests at 40 % opacity and brightens on hover; while dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
+- Dragging a TAG badge uses the same feedback (dimmed source, translucent copy, a 2 DIP accent line, here vertical, between badges, following reading order across wrapped rows); the line is hidden while the pointer is outside the tag bar. `Esc` cancels and is consumed; a release outside the tag bar, a dialog that opens, an Undo or a Redo cancel with no change.
 - A dialog that opens ends any drag in progress.
 
 ## 1.11 Form and page composition
@@ -120,8 +122,12 @@ Rules:
 - **Required fields.** While the ITEM PAGE Title is blank or whitespace-only, the message "A title is required to save." is shown directly under the Title field, in secondary text on a `Color.Pastel.Peach` pill (no saturated color); Save is disabled and its tooltip carries the same sentence. The unsaved-changes dialog states the same sentence while its Save is disabled. The message disappears as soon as the Title has a visible character.
 - **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set. The Reminder control shows its date, followed by ", every N days" for a recurring Reminder (", every day" for an interval of 1). Dates use the short date format of the USER's regional settings.
 - **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
-- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. Close and the properties are left-aligned; Undo, Redo and Save are right-aligned, with the free space between them. The Priority icon is `flag`. The Deadline and Reminder controls are followed by their small circular "×" (and, for an expired recurring Reminder, the `arrow-path` refresh icon before the "×"), 28 DIPs wide: an explicit exception to the 40-DIP button height of §1.7, as §2.4 calls them small. An expired Deadline or Reminder has no other special style on the ITEM PAGE. The column below holds Title, Description, Tags, Contents and Links.
+- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. Close and the properties are left-aligned; Undo, Redo and Save are right-aligned, with the free space between them. The Priority icon is `flag`. The Deadline and Reminder controls are followed by their small circular "×" (and, for an expired recurring Reminder, the `arrow-path` refresh icon before the "×"), 28 DIPs wide: an explicit exception to the 40-DIP button height of §1.7, as §2.4 calls them small. An expired Deadline or Reminder has no other special style on the ITEM PAGE. The column below holds Title, Description, Tags, Contents and Links, besides the Title-required message and the tag-bar hint (a name that breaks the TAG name rules, shown under the bar until the entry changes).
 - **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). The unsaved-changes dialog has the heading "Unsaved changes", the text "Save your changes before closing?" and the buttons Cancel (secondary), Discard (neutral) and Save (primary, rightmost); Save has the initial focus, or Cancel while Save is disabled because the Title is blank, in which case the dialog also states "A title is required to save." The Reminder editor has the heading "Reminder", a date selection (required), a recurring-interval field with the placeholder "Repeat every … days (optional)" that accepts a whole number from 1 to 2147483647, and the buttons Cancel, "Clear reminder" (neutral, only when a Reminder is set) and "Set reminder" (primary); while no date is chosen or the interval is not valid, "Set reminder" is disabled and a hint under the field says "Choose a date." or "Enter a whole number of days, 1 or more."; `Esc` cancels and `Enter` in the interval field confirms. `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page. The element that invoked a dialog is the control that had keyboard focus when it opened; a dialog opened by a keyboard shortcut with no focused control has none. The return of focus happens once the dialog's action has finished; an invoking control that is then disabled or gone is skipped and focus goes to the first focusable element of the active page.
+- **TAG dialog.** The TAG dialog has the heading "New TAG" or "Edit TAG", a name field with the prompt "TAG name", a row of round color swatches (the TAG palette) and a "#RRGGBB" field, and the buttons Cancel and Create (Save when editing); `Esc` cancels and `Enter` confirms from either field and from a color swatch (on the Cancel button `Enter` activates Cancel). While the confirmation is not available a hint under the fields says why ("Spaces are not allowed.", "A TAG with this name already exists.", "Enter a color as #RRGGBB."); in "New TAG", a name that exists shows "A TAG named '<name>' exists: its color will change." Delete TAG asks with the confirmation dialog: heading "Delete TAG?", text "The TAG '<name>' will be removed from <n> ITEM(s) on the BACKLOG. Undo can bring it back until your next change.", buttons Cancel and Delete.
+- **Link dialog.** The link dialog has the heading "Link" ("Edit link" for an existing link), the fields "Caption" and "File path or URL", and the buttons Cancel and "Set link"; while either field is empty, or the target is neither a path nor a URL, "Set link" is disabled and a hint says "Enter a caption and a target." or "Enter a file path or a URL."; `Esc` cancels and `Enter` in a field confirms.
+- **SETTINGS layout.** The TAG list follows the Data Path: a "TAGs" subtitle with the "New TAG" button on the right, then the badges wrapped in rows; with no TAG it shows "No TAGs yet." and "TAGs you create here or on an ITEM appear here." The pencil and "×" on a badge are 28 DIP circular icon buttons without a disc, the exception already accepted for the ITEM PAGE top bar; like the "×" of a tag-bar badge they take the badge text color, hover tints them and keyboard focus shows the standard ring.
+- **Contents editor.** The Contents editor has a toolbar above it with bold, italic, underline, text color, background color and link (`EditItem.EditContent:EditLink`); its buttons do not take the keyboard focus. Text and background colors are chosen from fixed palettes (readable deep tones for text, soft pastels for the background) shown as round swatches, with the labelled choice "Default" (text) or "None" (background) above them, which removes the color. Bold, italic and underline also have the editor's standard shortcuts `Ctrl+B`, `Ctrl+I`, `Ctrl+U`. The color popups are mouse-driven (Phase 6 keyboard audit, UI-07). An embedded link is shown as an underlined caption in the accent color.
 - **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged." When a change was saved but the list cannot be re-read, the notice is "The list could not be refreshed", the plain cause and "Reopen the page to reload it." (the data did change, so "Your data is unchanged." would be false). When the ITEM PAGE cannot be opened after Create, the notice is "The ITEM could not be opened", the plain cause and "The new ITEM is first on the BACKLOG." After a failed change, a failing list refresh adds no second notice.
 
 
@@ -134,6 +140,7 @@ Rules:
 - Actions of a dialog form their own surface per dialog, so `Esc` in two dialogs is not a clash. Pointer-gesture rows (double-click, drag) are bound in the XAML views; keyboard shortcuts are bound only from the registry.
 - Rows are grouped by the action ID prefix, which names the surface where the action lives. `Undo` and `Redo` have no prefix and are grouped under *Application*.
 - Variants (`:Confirm`, `:Cancel`, `:Clear`, …) share the row of their parent action unless their trigger differs.
+- A shortcut written "in the field", "in the tag bar" or "in the editor" is bound on that element only, so it never clashes with a page-level key such as `EditItem.Close` (`Esc`). `Settings.CreateNewTag` and `Backlog.CreateItem` share `Ctrl+N` on different pages, which is allowed because the surfaces differ.
 - **Trigger:** the control and the gesture (e.g. "circular icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
 - **Shortcut:** keyboard shortcut. Empty means none. A shortcut MUST be unique within its surface.
 - **Label:** visible text or tooltip, and the icon name for icon-only controls. Empty means the implementing agent chooses it, in line with §1 (tone, iconography). A value is mandatory.
@@ -148,8 +155,8 @@ Rules:
 
 Rules:
 - Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.
-- A step is named "<verb> '<Title>'" (Title cut to 39 characters plus an ellipsis beyond 40).
-- A step of the page history is named for the edit it reverts: "Edit title", "Edit description", "Set priority '<value>'" (the new value), "Set deadline", "Clear deadline", "Set reminder", "Clear reminder", "Refresh reminder".
+- A step is named "<verb> '<Title>'" (Title cut to 39 characters plus an ellipsis beyond 40). A step of a TAG change is named "Create TAG '<name>'", "Edit TAG '<name>'" or "Delete TAG '<name>'".
+- A step of the page history is named for the edit it reverts: "Edit title", "Edit description", "Set priority '<value>'" (the new value), "Set deadline", "Clear deadline", "Set reminder", "Clear reminder", "Refresh reminder", "Edit contents", "Add tag '<name>'", "Remove tag '<name>'" (names longer than 39 characters are shortened to 39 + "..."), "Move tag '<name>'", "Set link" and "Edit link" (a link edit is its own page step, after the pending typing of the Contents visit).
 - Confirmation (session history only, see *Undo Last Change* 1b and *Redo Last Undone Change* 1b): a dialog with the heading "Undo?" or "Redo?", the buttons Cancel and Undo/Redo (primary, initial focus), `Esc` cancels. The text adapts, e.g. `Undo "Create 'Task C'"? The ITEM 'Task C' will be removed. Redo can bring it back until your next change.` The message is `{Verb} "{step description}"?`, then ` This change was made on the {PAGE} page.` when the step's origin page and the active page are both known and differ (PAGE is BACKLOG, ARCHIVE or SETTINGS), then, when the step removes an entity, `The {ITEM|TAG} '{name}' will be removed. {Other verb} can bring it back until your next change.` Examples: `Undo "Archive 'Pay rent'"? This change was made on the BACKLOG page.`; `Undo "Create 'Pay rent'"? This change was made on the BACKLOG page. The ITEM 'Pay rent' will be removed. Redo can bring it back until your next change.`; `Redo "Delete TAG 'work'"? The TAG 'work' will be removed. Undo can bring it back until your next change.` The same confirmation dialog is reused by the other dialogs that ask the USER to confirm (e.g. Reopen ITEM, Delete TAG).
 - Keys that a rule of this document assigns to a dialog (e.g. `Esc` in the Undo/Redo confirmation, `Esc` and `Enter` in the Reminder editor, §1.11) are bound in that dialog's view and need no Action Registry row.
 - A failed Undo or Redo shows the notice "Undo failed" / "Redo failed" with the cause and "Your data is unchanged."; success shows no notice.
@@ -176,7 +183,7 @@ Rules:
 | `<Action:Backlog.CreateItem>` | Primary button "New item" in the BACKLOG page header (`Color.Accent`). | `Ctrl+N` | New item |
 | `<Action:Backlog.CreateItem:Confirm>` | Primary button "Create" in the capture dialog; also `Enter` in the Title field. | `Enter` (in the dialog) | Create |
 | `<Action:Backlog.CreateItem:Cancel>` | Secondary button "Cancel" in the capture dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
-| `<Action:Backlog.OpenEditItem>` | Double-click on the card body. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. | | Edit |
+| `<Action:Backlog.OpenEditItem>` | Double-click on the card body. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. A TAG badge on a card has no action: clicking it does nothing. | | Edit |
 | `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the circular search button next to it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Backlog.Filter:Clear>` | Circular "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
 | `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | | Default order |
@@ -187,6 +194,14 @@ Rules:
 | `<Action:Backlog.ArchiveOrDelete:Delete>` | Button "Delete" in the dialog, in a neutral (non-saturated) style, not the primary accent. | | Delete |
 | `<Action:Backlog.ArchiveOrDelete:Cancel>` | Button "Cancel" in the dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
 
+Rules:
+- The filter field occupies the left of the toolbar row, with its clear "×" inside the field and the circular search button (`magnifying-glass`) after it.
+- While filtered results are shown the grip handles are hidden; the cards keep their layout (the handles are invisible, not removed).
+- The no-match message reads "No matching items." with "Change the filter or clear it to see the whole BACKLOG."
+- While a TAG suggestion list is open, the first `Esc` closes only the list; otherwise `Esc` in the filter field clears the filter (`Backlog.Filter:Clear`), and `Esc` in the tag bar cancels the entry (`EditItem.AddTag:Cancel`).
+- `Enter` on a highlighted suggestion completes the TAG token and does not trigger `Backlog.Filter`; Up and Down move the highlight while the list is open.
+- The suggestion list is a popup under the input that never takes the keyboard focus: typing continues in the input, and the list shows only while the input has the keyboard focus. It opens when the caret is inside a `#` token and lists the TAGs whose names start with the letters typed after the `#` (ignoring case; a lone `#` lists every TAG). A list closed with `Esc` stays closed until the typed letters change. The list has no highlight when it opens; Up and Down move it and stop at the first and last entry.
+
 ## 2.4 EditItem
 
 | Action | Trigger | Shortcut | Label |
@@ -196,7 +211,7 @@ Rules:
 | `<Action:EditItem.AddTag>` | Type `#` in the tag bar. | | #tag |
 | `<Action:EditItem.AddTag:SelectExisting>` | Click a suggested TAG, or type a terminator (space, tab, Enter) after the name. | `Enter` (on a highlighted suggestion) | Tag suggestion |
 | `<Action:EditItem.AddTag:Cancel>` | `Esc` while typing in the tag bar. | `Esc` (in the tag bar) | Cancel |
-| `<Action:EditItem.RemoveTag>` | Circular "×" on each TAG badge in the tag bar. | | Remove tag |
+| `<Action:EditItem.RemoveTag>` | Circular "×" on each TAG badge in the tag bar, in the badge's text color (readable on every TAG color); hover tints it and keyboard focus shows the standard ring. After a removal the keyboard focus moves to the tag entry. The tag-bar badge is therefore 28 DIP high (card and SETTINGS badges keep their padding). | | Remove tag |
 | `<Action:EditItem.ReorderTags>` | Click on the body of a TAG badge in the tag bar and drag it to the target position. | | Tag (drag) |
 | `<Action:EditItem.EditContent>` | Click in the Contents editor; focus goes into the editor. | | Add content… |
 | `<Action:EditItem.EditContent:EditLink>` | Circular link icon in the Contents toolbar; opens the link dialog for the current selection or embedded link. | `Ctrl+K` | Link |
@@ -224,8 +239,11 @@ Rules:
 - On the ITEM PAGE, Up and Down move focus between Title, Description, Tags and Contents, in that order.
 - Title, Description and Tags are single-line: Up and Down always move focus from them, except as stated below. Up does nothing in Title.
 - Contents is multiline: Up and Down move the caret as usual, and Up moves focus to Tags only when the caret is on the first visual line of Contents. Down does nothing at the last visual line.
-- While the tag suggestion list is open, Up and Down move the highlight in the list (`EditItem.AddTag:SelectExisting`) and do not move focus.
-- When focus enters Contents, the caret goes to its start.
+- While the tag suggestion list is open, Up and Down move the highlight in the list (`EditItem.AddTag:SelectExisting`) and do not move focus. Up in the Title and Down on the last visual line of Contents do nothing; Shift/Ctrl+arrows and non-empty selections keep their editor meaning.
+- The suggestion list of the tag bar follows the popup rules of §2.3: it lists every TAG whose name starts with the letters typed after `#`, also ones already on the ITEM; `#` alone lists every TAG; Enter on a highlighted suggestion or a click adds that TAG; Space, Tab and Enter after text add the typed name.
+- A name typed in the tag bar that breaks the TAG name rules (a control character, more than 100 characters) is not added; the rule's message is shown under the bar until the entry changes.
+- `Ctrl+T` also applies while the Contents editor has the focus, including inside a list (the editor's own indent shortcut yields to it).
+- When focus enters Contents by keyboard from another element of the page, the caret goes to its start; a click places the caret where clicked, and focus returning from a dialog, or a window that is activated again, keeps the caret where it was.
 - When the ITEM PAGE opens, no field has focus; the first Tab stop is the close control.
 - `Ctrl+T` (`EditItem.EditTitle`) moves focus to the Title field and selects its text.
 - The Priority selector and the Deadline date selection control open as popups anchored below their top-bar control. A click outside, or the first `Esc`, closes the popup without a change (that `Esc` does not close the ITEM PAGE); choosing a value closes it and returns focus to the control.

@@ -2,12 +2,12 @@
 id: entity-model
 title: Todo26 Entity Model
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.4
+version: 1.5
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for terminology and business entities
-last-updated: 2026-11-13
+last-updated: 2026-11-23
 ---
 
 # 0. Document Scope
@@ -70,8 +70,8 @@ A Reminder is a date plus an optional recurring interval (a whole number of days
 
 | Field | Rules |
 | --- | --- |
-| Name | Unique in the global set, case-insensitive and ignoring surrounding whitespace. Never contains spaces. Keeps the capitalization it was created with. |
-| Color | A color chosen by the USER, or assigned at implicit creation. Not necessarily unique. Assignment rules: `system-use-cases.md` (*Add TAG to ITEM*, *Create new TAG*). Badge rendering: `ui-ux-specs.md` §1.2. |
+| Name | Unique in the global set, case-insensitive and ignoring surrounding whitespace. Never contains spaces. At most 100 characters; control characters are not allowed. Keeps the capitalization it was created with. |
+| Color | A color chosen by the USER from the TAG palette (or entered as #RRGGBB), or assigned at implicit creation. Not necessarily unique. Assignment rules: `system-use-cases.md` (*Add TAG to ITEM*, *Create new TAG*). Badge rendering: `ui-ux-specs.md` §1.2. |
 
 * The global set of available TAGs exists independently of ITEMs: a TAG that no ITEM carries stays in the set.
 * An ITEM references a TAG **by name**. Renaming or deleting a TAG updates only OPEN and SCHEDULED ITEMs.

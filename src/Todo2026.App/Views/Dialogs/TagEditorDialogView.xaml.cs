@@ -18,6 +18,21 @@ public partial class TagEditorDialogView : UserControl
         InitializeComponent();
         Loaded += OnLoaded;
         DataContextChanged += OnDataContextChanged;
+        PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    // Enter on a color swatch confirms like Enter in a field (ui-ux-specs 1.11); on the Cancel button Enter activates Cancel as usual.
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.OriginalSource is RadioButton && DataContext is TagEditorDialogViewModel viewModel)
+        {
+            if (viewModel.ConfirmCommand.CanExecute(null))
+            {
+                viewModel.ConfirmCommand.Execute(null);
+            }
+
+            e.Handled = true;
+        }
     }
 
     // The template is applied after the content is assigned, so focus waits for input priority. The name is selected, so

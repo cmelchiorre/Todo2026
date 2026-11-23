@@ -2,12 +2,12 @@
 id: architectural-decisions
 title: Todo26 Architectural Decisions Document
 status: consolidated     # draft | in-review | consolidated | frozen
-version: 1.13
+version: 1.14
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the technical choices of the project
-last-updated: 2026-11-13
+last-updated: 2026-11-23
 ---
 
 # 0. Document Scope
@@ -68,7 +68,7 @@ Libraries not listed here (DOCX generation, Outlook email conversion) are to be 
 - **Default Data Path.** It is relative to the executable folder, resolved with `AppContext.BaseDirectory` and not the current working directory. A path inside the executable folder is stored relative to it; any other path is stored absolute. The Data Path is not hardcoded elsewhere.
 - **Managed LINK files.** Created by the application under `<DataPath>\Files\<YYYY>\<MM>\` as specified in `system-use-cases.md` §3; LINKs to them store a path relative to the Data Path, so the data folder can be moved as a whole.
 - **Atomicity.** Multi-record changes are applied transactionally. Moving the data is all-or-nothing: the old data stays intact until the copy has fully succeeded.
-- **ITEM Contents format.** Rich text is stored as the XAML serialization of the FlowDocument, in a single string field of the ITEM document. Plain text for the BACKLOG filter is derived from it by walking the FlowDocument and skipping `Hyperlink` inlines (their captions and targets are not searched, per *Filter BACKLOG*); `TextRange.Text` is not used, because it includes link captions. Inline links are `Hyperlink` elements (caption as inline content, target as `NavigateUri` or a local path) and are opened through the operating system (§1.5). Any export (e.g. DOCX) converts from the FlowDocument and is the exporter's concern. The JSON export writes Contents as two fields: `text` (plain text, link captions included) and `html` (a minimal HTML fragment: `<b>`, `<i>`, `<u>`, `<span style="color:…;background-color:…">`, `<a href="…">caption</a>`, with link targets verbatim). The same FlowDocument walker feeds the DOCX export.
+- **ITEM Contents format.** Rich text is stored as the XAML serialization of the FlowDocument, in a single string field of the ITEM document. Plain text for the BACKLOG filter is derived from it by walking the stored XAML (an XML document) and skipping `Hyperlink` elements, without parsing a FlowDocument (their captions and targets are not searched, per *Filter BACKLOG*); `TextRange.Text` is not used, because it includes link captions. Stored Contents are checked against an allowlist of FlowDocument elements before they are parsed; the allowlist also admits the `TextDecorations` property element of an inline (`<Run.TextDecorations><TextDecoration Location="Underline"/>...`), because that is how the editor's underline is serialized, and every other property element stays refused. Inline links are `Hyperlink` elements (caption as inline content, target as `NavigateUri` or a local path) and are opened through the operating system (§1.5). Any export (e.g. DOCX) converts from the FlowDocument and is the exporter's concern. The JSON export writes Contents as two fields: `text` (plain text, link captions included) and `html` (a minimal HTML fragment: `<b>`, `<i>`, `<u>`, `<span style="color:…;background-color:…">`, `<a href="…">caption</a>`, with link targets verbatim). The same FlowDocument walker feeds the DOCX export.
 
 ## 1.4a Fuzzy matching contract (Filter BACKLOG)
 
@@ -78,7 +78,7 @@ The scorer is a single service, with no index and no external library. Its contr
 - **Per-token match.** Each query token is scored against the best token of the field. A prefix or substring match scores 1.0 (partial words). Otherwise the score is the Damerau-Levenshtein similarity, with the allowed edit distance scaled to token length, so short tokens must match exactly (typos).
 - **Word order.** A field score is the average of the per-token scores, independent of position. A query token below the per-token threshold means the ITEM is not a match.
 - **Ranking.** The ITEM score is the maximum of the field scores, each multiplied by a field weight, with Title > Description ≥ Contents. Matches are sorted by score, descending.
-- **Constants.** The threshold and the weights are named constants in one place. Their values are tuned during implementation; the spec fixes only their ordering and intent.
+- **Constants.** The threshold and the weights are named constants in one place. Their values are tuned during implementation; the spec fixes only their ordering and intent. As built: token threshold 0.70, field weights 1.00 (Title) / 0.85 (Description) / 0.70 (Contents), allowed edit distance 0 / 1 / 2 by token length.
 
 ## 1.5 System integration
 

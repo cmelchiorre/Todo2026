@@ -1,5 +1,5 @@
 ---
-status: testing
+status: complete
 phase: 04-rich-contents-tags-filter
 source: [04-VERIFICATION.md]
 started: 2026-11-23T11:03:48.920Z
@@ -30,7 +30,7 @@ result: pass (after fix)
 
 ### 4. BACKLOG filter field and gating look (04-06 Task 2). BACKLOG with tagged ITEMs
 expected: Filter field left of 'Default order', rounded white, prompt 'Filter by text or #tag', small x inside once text is typed, round search button after it; filtered results hide the grip handles and grey 'Default order'; 'No matching items.' for a nonsense query; card badges coloured with readable text
-result: pass with spec correction: field background is grey (accepted by the USER), not white as the UAT text said
+result: pass (grey input surface accepted)
 
 ### 5. Suggestion popup look (04-14 Task 2). Type '#' in the BACKLOG filter field
 expected: A soft popup under the field lists the TAG names, highlighted entry in pale blue; typing continues in the field; first Esc closes the popup and keeps the text, second clears the field
@@ -46,7 +46,7 @@ result: pass (after fix)
 
 ### 8. Contents toolbar and link dialog look (04-08 Task 3). ITEM PAGE Contents
 expected: A calm row of round icon buttons (bold, italic, underline, text colour, background colour, link); colour popups show round swatches with a 'Default' / 'None' choice; Ctrl+K opens the 480-DIP 'Link' dialog with 'Caption' and 'File path or URL'; the link shows as an underlined caption; colours stay soft and readable
-result: issue: colour popups show no recognisable Default / None choice, pastel swatches look disabled. The link is underlined but not clickable and the cursor does not change: expected, opening links is Phase 5
+result: pass (after fix; link opening is Phase 5)
 
 ### 9. TAG badge drag look and click-in-Contents caret (04-09 Task 3). ITEM PAGE with three TAGs and two paragraphs of Contents; drag a badge to another place, including onto a second row; click in the middle of the Contents
 expected: Dimmed source, ghost and accent line look like the BACKLOG card drag; the caret stays where clicked in the Contents
@@ -54,14 +54,14 @@ result: pass
 
 ### 10. USER confirms the Phase 4 spec write-back list (04-11-SUMMARY 'Phase spec write-back list': A1-A3, E1-E2, S1-S14, U1-U28, questions SC-10, SC-3 and the swatch-Enter proposal U6)
 expected: Each item confirmed (then applied to .specs/ with version bumps: architectural-decisions 1.13 to 1.14, entity-model 1.4 to 1.5, system-use-cases 1.55 to 1.56, ui-ux-specs 1.20 to 1.21) or rejected
-result: approved: the USER approved the whole write-back list (2026-11-23); the spec diffs are still to apply
+result: approved and applied to .specs (architectural-decisions 1.14, entity-model 1.5, system-use-cases 1.56, ui-ux-specs 1.21)
 
 ## Summary
 
 total: 10
-passed: 0
+passed: 10
 issues: 0
-pending: 10
+pending: 0
 skipped: 0
 blocked: 0
 
