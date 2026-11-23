@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 04
-current_phase_name: Rich Contents, TAGs & Filter
-status: executing
-stopped_at: 04-11 complete (USER run passed 2026-11-23); phase 04 ready for verification gates
-last_updated: "2026-11-22T12:31:33.552Z"
+current_phase: 5
+current_phase_name: LINKs & Windows Integration
+status: planning
+stopped_at: Phase 04 complete, ready to plan Phase 5
+last_updated: "2026-11-23T13:55:36.571Z"
 last_activity: 2026-11-23
-last_activity_desc: Phase 04 plan 04-11 complete (USER hands-off verify, publish and smoke All passed)
-state_head: a776b13083da1f67226c6cec8834b8daecb94b0d
+last_activity_desc: Phase 04 complete, transitioned to Phase 5
+state_head: 84d09c0c046d8a4ccfbcb69a3205d8d38f614cb4
 progress:
   total_phases: 6
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 45
   completed_plans: 45
-  percent: 100
+  percent: 67
 ---
 
 # Project State
@@ -27,17 +27,17 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 
 ## Current Position
 
-Phase: 04 (Rich Contents, TAGs & Filter) — EXECUTING
-Plan: 14 of 14 complete (04-11 closed 2026-11-23 after the USER run; scripts/smoke-phase1.ps1 has 18 scenarios); next: phase verification gates
-Status: Executing Phase 04 (verification pending)
-Last activity: 2026-11-23 — Phase 04 wave 9 complete (04-11: USER run VERIFY PASSED 1118/0/2, PUBLISH PASSED, SMOKE PASSED 18 scenarios)
+Phase: 5 — LINKs & Windows Integration
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-23 — Phase 04 complete, transitioned to Phase 5
 
-Progress: [██████████] 100% (14/14 plans of phase 4)
+Progress: [███████░░░] 67% (14/14 plans of phase 4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 30
+- Total plans completed: 36
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -48,6 +48,7 @@ Progress: [██████████] 100% (14/14 plans of phase 4)
 | 01 | 7 | - | - |
 | 02 | 15 | - | - |
 | 03 | 8/9 | - | - |
+| 04 | 14 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -108,7 +109,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-23 (resumed, still waiting on the USER run)
-Stopped at: 04-11 complete (USER run passed 2026-11-23); running the phase 04 verification gates. Spec write-back list is in 04-11-SUMMARY.md (awaiting the USER confirmation).
+Stopped at: Phase 04 complete, ready to plan Phase 5
 Resume file: none. Plans are in .planning/phases/04-rich-contents-tags-filter/ (04-VALIDATION.md and 04-RESEARCH.md alongside).
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 

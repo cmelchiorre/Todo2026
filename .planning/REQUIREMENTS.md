@@ -49,10 +49,10 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 - [x] **ITEM-01**: User edits the Title; a blank Title is accepted in the draft but disables Save (UC *Edit ITEM Title*)
 - [x] **ITEM-02**: User edits the single-line Description, which may be empty (UC *Edit ITEM Description*)
-- [ ] **ITEM-03**: User adds a TAG by typing `#name` in the tag bar, selecting a suggestion or ending with space/Tab/Enter; an unknown name creates the TAG with an unused random color (UC *Add TAG to ITEM*)
-- [ ] **ITEM-04**: User removes a TAG from the ITEM with the "×" on its badge, without deleting it from the global set (UC *Remove TAG from ITEM*)
-- [ ] **ITEM-05**: User reorders an ITEM's TAGs by dragging badges in the tag bar (UC *Order TAGs, Manual Ordering*, added in `system-use-cases.md` v1.51)
-- [ ] **ITEM-06**: User edits Contents as rich text (bold, italic, underline, text color, background color) with embedded links via `Ctrl+K` (UC *Edit ITEM Contents*)
+- [x] **ITEM-03**: User adds a TAG by typing `#name` in the tag bar, selecting a suggestion or ending with space/Tab/Enter; an unknown name creates the TAG with an unused random color (UC *Add TAG to ITEM*)
+- [x] **ITEM-04**: User removes a TAG from the ITEM with the "×" on its badge, without deleting it from the global set (UC *Remove TAG from ITEM*)
+- [x] **ITEM-05**: User reorders an ITEM's TAGs by dragging badges in the tag bar (UC *Order TAGs, Manual Ordering*, added in `system-use-cases.md` v1.51)
+- [x] **ITEM-06**: User edits Contents as rich text (bold, italic, underline, text color, background color) with embedded links via `Ctrl+K` (UC *Edit ITEM Contents*)
 - [x] **ITEM-07**: User changes Priority among Highest, High, Medium, Low (UC *Edit ITEM Priority*)
 - [x] **ITEM-08**: User sets or clears a Deadline with a date selector or the "×" on the control (UC *Set ITEM Deadline*)
 - [x] **ITEM-09**: User sets, clears or edits a Reminder (date plus optional recurring interval in whole days), independently of the Deadline (UC *Set ITEM Reminder*)
@@ -69,7 +69,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [ ] **ITEM-20**: User closes the ITEM PAGE and, with unsaved changes, chooses Save, Discard or Cancel; Discard deletes managed files created since the last save (UC *Close ITEM PAGE*)
 - [x] **ITEM-21**: User can undo and redo draft edits through the page history; a focused text field uses its native undo (UC *Undo Last Change*; `ui-ux-specs.md` §2.1)
 - [x] **ITEM-22**: The ITEM PAGE shows a compact top bar (close, Priority, Deadline, Reminder, Undo, Redo, Save) above a single full-width column of Title, Description, Tags, Contents, Links with no field labels (`ui-ux-specs.md` §1.11)
-- [ ] **ITEM-23**: Up and Down move focus between Title, Description, Tags and Contents as specified (`ui-ux-specs.md` §2.4 rules)
+- [x] **ITEM-23**: Up and Down move focus between Title, Description, Tags and Contents as specified (`ui-ux-specs.md` §2.4 rules)
 
 ### Archive (ARCH)
 
@@ -97,7 +97,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **STORE-01**: All ITEMs, TAGs with colors and the current ordering persist in one LiteDB file under the Data Path through a single DI-registered database instance (`architectural-decisions.md` §1.4)
 - [x] **STORE-02**: A failed operation leaves data exactly as before; multi-record changes are transactional (`architectural-decisions.md` §1.1, §1.4)
 - [x] **STORE-03**: The Data Path can be moved as a whole: managed LINK files use paths relative to it and the default path is relative to the executable folder (`architectural-decisions.md` §1.4)
-- [ ] **STORE-04**: ITEM Contents are stored as XAML of the FlowDocument, with plain text derived for the filter by skipping `Hyperlink` inlines (`architectural-decisions.md` §1.4)
+- [x] **STORE-04**: ITEM Contents are stored as XAML of the FlowDocument, with plain text derived for the filter by skipping `Hyperlink` inlines (`architectural-decisions.md` §1.4)
 - [x] **STORE-05**: Deleting an ITEM, TAG or file is always an explicit choice; the app never silently loses or corrupts data (`requirements.md` §1.4)
 
 ### User interface (UI)
@@ -115,7 +115,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [ ] **INTEG-01**: Targets open through the OS (default browser, Explorer, associated app) with no hardcoded application (`architectural-decisions.md` §1.5)
 - [ ] **INTEG-02**: Explorer file/folder drag and drop uses the standard Windows file-drop mechanism (`architectural-decisions.md` §1.5)
 - [x] **INTEG-03**: The app builds as a self-contained `WinExe` on `net10.0-windows` (WPF, C# 14) (`architectural-decisions.md` §1.2)
-- [ ] **INTEG-04**: The fuzzy scorer is a single in-house service with named threshold and weight constants (Title > Description >= Contents) (`architectural-decisions.md` §1.4a)
+- [x] **INTEG-04**: The fuzzy scorer is a single in-house service with named threshold and weight constants (Title > Description >= Contents) (`architectural-decisions.md` §1.4a)
 
 ## v2 Requirements
 
@@ -170,10 +170,10 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | BKLG-17 | Phase 2 | Complete |
 | ITEM-01 | Phase 3 | Complete |
 | ITEM-02 | Phase 3 | Complete |
-| ITEM-03 | Phase 4 | Pending |
-| ITEM-04 | Phase 4 | Pending |
-| ITEM-05 | Phase 4 | Pending |
-| ITEM-06 | Phase 4 | Pending |
+| ITEM-03 | Phase 4 | Complete |
+| ITEM-04 | Phase 4 | Complete |
+| ITEM-05 | Phase 4 | Complete |
+| ITEM-06 | Phase 4 | Complete |
 | ITEM-07 | Phase 3 | Complete |
 | ITEM-08 | Phase 3 | Complete |
 | ITEM-09 | Phase 3 | Complete |
@@ -190,7 +190,7 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | ITEM-20 | Phase 5 | Pending |
 | ITEM-21 | Phase 3 | Complete |
 | ITEM-22 | Phase 3 | Complete |
-| ITEM-23 | Phase 4 | Pending |
+| ITEM-23 | Phase 4 | Complete |
 | ARCH-01 | Phase 6 | Pending |
 | ARCH-02 | Phase 6 | Pending |
 | ARCH-03 | Phase 6 | Pending |
@@ -209,7 +209,7 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | STORE-01 | Phase 1 | Complete |
 | STORE-02 | Phase 1 | Complete |
 | STORE-03 | Phase 1 | Complete |
-| STORE-04 | Phase 4 | Pending |
+| STORE-04 | Phase 4 | Complete |
 | STORE-05 | Phase 2 | Complete |
 | UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 1 | Complete |
@@ -221,7 +221,7 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | INTEG-01 | Phase 5 | Pending |
 | INTEG-02 | Phase 5 | Pending |
 | INTEG-03 | Phase 1 | Complete |
-| INTEG-04 | Phase 4 | Pending |
+| INTEG-04 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 83 total
