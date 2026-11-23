@@ -92,6 +92,7 @@
                              Focusable="False"
                              GroupName="TextColors"
                              Style="{StaticResource Style.Swatch}"
+                             Tag="{Binding IsDefault}"
                              Background="{Binding Brush}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -132,6 +133,7 @@
                              Focusable="False"
                              GroupName="BackgroundColors"
                              Style="{StaticResource Style.Swatch}"
+                             Tag="{Binding IsDefault}"
                              Background="{Binding Brush}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -103,7 +103,7 @@
                             ToolTip="Edit TAG"
                             Margin="{StaticResource Margin.IconGap}"
                             VerticalAlignment="Center"
-                            Style="{StaticResource Style.IconButton.CircularSmall}"
+                            Style="{StaticResource Style.TagBadge.RemoveButton}"
                             Command="{Binding DataContext.EditTagCommand, ElementName=Root}"
                             CommandParameter="{Binding}">
                       <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
@@ -113,7 +113,7 @@
                             ToolTip="Delete TAG"
                             Margin="{StaticResource Margin.IconGap}"
                             VerticalAlignment="Center"
-                            Style="{StaticResource Style.IconButton.CircularSmall}"
+                            Style="{StaticResource Style.TagBadge.RemoveButton}"
                             Command="{Binding DataContext.DeleteTagCommand, ElementName=Root}"
                             CommandParameter="{Binding}">
                       <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />

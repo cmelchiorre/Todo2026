@@ -59,7 +59,7 @@ public sealed class ContentsPrompt : Control
 public partial class ContentsEditorView : UserControl, IContentsEditor
 {
     // How long the typing must rest before the document is serialized into the draft.
-    private static readonly TimeSpan SyncDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan SyncDelay = TimeSpan.FromMilliseconds(1000);
 
     private readonly DispatcherTimer _syncTimer = new() { Interval = SyncDelay };
     private readonly List<KeyBinding> _linkBindings = [];

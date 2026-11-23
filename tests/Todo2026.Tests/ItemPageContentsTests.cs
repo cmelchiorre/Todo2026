@@ -633,7 +633,7 @@ public sealed class ItemPageContentsTests
 
             host.Editor.AppendText("def");
             Assert.IsTrue(host.Page.ContentsDirty);
-            PumpFor(TimeSpan.FromMilliseconds(700));
+            PumpFor(TimeSpan.FromMilliseconds(1400));
             Assert.IsFalse(host.Page.ContentsDirty, "the debounce timer synced the Contents on its own");
             StringAssert.Contains(host.Page.Draft.Contents, "abcdef");
         });

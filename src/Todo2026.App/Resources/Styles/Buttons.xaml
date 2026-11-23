@@ -254,6 +254,15 @@
                      Fill="{TemplateBinding Background}"
                      Stroke="{StaticResource Brush.Separator}"
                      StrokeThickness="{StaticResource Stroke.Icon}" />
+            <!-- A swatch whose Tag is True is the "no color" choice (Default / None): a slash across a plain disc. -->
+            <Line x:Name="DefaultMark"
+                  X1="0" Y1="1" X2="1" Y2="0"
+                  Stretch="Fill"
+                  Margin="{StaticResource Inset.Pill}"
+                  Stroke="{StaticResource Brush.TextSecondary}"
+                  StrokeThickness="{StaticResource Stroke.Focus}"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Visibility="Collapsed" />
             <Ellipse x:Name="CheckedRing"
                      Stroke="{StaticResource Brush.Accent}"
                      StrokeThickness="{StaticResource Stroke.Focus}"
@@ -269,6 +278,10 @@
             </Ellipse>
           </Grid>
           <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+              <Setter TargetName="DefaultMark" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Disc" Property="Fill" Value="{StaticResource Brush.SurfaceRaised}" />
+            </DataTrigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="CheckedRing" Property="Visibility" Value="Visible" />
             </Trigger>

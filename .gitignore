@@ -1,5 +1,6 @@
 ## Workspace temp folder
 .temp/
+_SCRATCHPAD/
 
 ## Reference material, not part of the repository
 .specs_raw/

@@ -26,7 +26,7 @@
   </Style>
 
   <!-- The "x" of a badge on the ITEM PAGE (EditItem.RemoveTag): the circular small button at Size.IconButtonSmall, but without the
-       light disc of Style.IconButton.CircularSmall. The icon takes the badge's own text color (the Foreground is inherited), so it
+       light disc of Style.IconButton.CircularSmall. The icon takes the badge's own text color (the Foreground is taken from the badge), so it
        reads on every TAG color; hover is a faint disc of that same color, focus is the accent ring. -->
   <Style x:Key="Style.TagBadge.RemoveButton" TargetType="Button">
     <Setter Property="Width" Value="{StaticResource Size.IconButtonSmall}" />
@@ -34,6 +34,8 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <!-- A Button's own theme style sets its Foreground, so it never inherits the badge color by itself: take it from the badge. -->
+    <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
