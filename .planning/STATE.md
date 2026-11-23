@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 5
 current_phase_name: LINKs & Windows Integration
 status: planning
-stopped_at: Phase 5 context gathered
+stopped_at: Phase 5 planning paused (partial plans 05-01, 05-02)
 last_updated: "2026-11-23T14:14:08.422Z"
 last_activity: 2026-11-23
 last_activity_desc: Phase 04 complete, transitioned to Phase 5
@@ -112,8 +112,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-23T14:14:07.912Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-links-windows-integration/05-CONTEXT.md (next: /gsd-plan-phase 5; D-01..D-04 confirmed and in the specs, D-11 constraints: free library, no Outlook available)
+Stopped at: Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
+Resume file: re-run /gsd-plan-phase 5. 05-CONTEXT.md (D-01..D-28), 05-RESEARCH.md, 05-PATTERNS.md and 05-VALIDATION.md are final; at step 6 choose to review/replace the two partial plans (05-01, 05-02), then planner -> plan checker -> coverage gates (incl. decision coverage D-01..D-28) -> commit. Do not execute Phase 5 before the full set exists.
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
