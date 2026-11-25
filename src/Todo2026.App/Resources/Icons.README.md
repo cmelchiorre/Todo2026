@@ -46,6 +46,20 @@ Same source, same rules as above, copied from the release tag only (never from a
 
 Their use: `Icon.Pencil` edits a TAG, `Icon.Search` is the filter button, `Icon.Link`, `Icon.Bold`, `Icon.Italic` and `Icon.Underline` are Contents toolbar buttons, `Icon.TextColor` (swatch) sets the text color and `Icon.Highlight` (paint-brush) the background color. The source SVG of `bold` strokes at width 2 and the others at 1.5; the geometry is copied unchanged and `Style.Icon` strokes every icon at `Stroke.Icon`.
 
+## Icons added in Phase 5 (pinned source)
+
+Same source, same rules and same hash method as the Phase 4 table. Before use, each hash was compared with the one recorded in the Phase 5 research; the Phase 4 `link` hash was reproduced as a control.
+
+| Key | Heroicons name | Tag | SHA-256 of the source SVG |
+|-----|----------------|-----|---------------------------|
+| Icon.Globe | globe-alt | v2.2.0 | fd47ddbb27cc2b269d6a40dbc0901f2bfeb5231e4d9253858b8622a669b737d2 |
+| Icon.Folder | folder | v2.2.0 | ebe2e0f2365eef2bf1b704604bd3633dd95a080b6fc33500f9fb2f9c62fbba11 |
+| Icon.Document | document | v2.2.0 | b9a787769610b50d5e03930dddd06e10cea83ece9f953a002e3230d3cce7f85f |
+| Icon.DocumentText | document-text | v2.2.0 | 2a060078cf0f8feadab550fd50d6be9647c71060a0f7e40e831ebda70e910cf8 |
+| Icon.Envelope | envelope | v2.2.0 | 4874809507f817c633a7f1059ad8d5262b42af6d92d7cdbe585ad4681cfe672f |
+
+Their use: the kind icon before the caption of each row of the ITEM PAGE Links control (D-06). `Icon.Globe` is a web address, `Icon.Envelope` a mail address or a saved email, `Icon.DocumentText` a note, `Icon.Folder` a folder, `Icon.Document` any other file; a target that cannot be opened shows `Icon.Link`. Each source SVG is one path stroked at width 1.5.
+
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 
 ```
