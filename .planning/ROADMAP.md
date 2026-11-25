@@ -147,7 +147,50 @@ Plans:
   3. The USER clicks "New document" and a new `.docx` note is stored as a managed file, opened in the associated application and added as a LINK; creating it empties the page history.
   4. One click on a LINK caption or on an embedded link in Contents opens a URL in the default browser, a folder in Explorer and a file in its associated application through the operating system (managed files resolve against the Data Path, no application is hardcoded); a missing target, a missing association or a launch failure shows an error and leaves the ITEM and its draft unchanged.
   5. Discarding on close deletes the managed files created since the last save, and Save deletes the files staged for removal, reporting any it cannot delete; deleting an ITEM that has managed files offers "Delete ITEM and files", "Delete ITEM only" or "Cancel" and reports files left on disk.
-**Plans**: TBD
+**Plans**: 18 plans
+
+Plans:
+**Wave 1**
+- [ ] 05-01-PLAN.md — Stored Contents hardening: per-element attribute value allowlist, auditor probes, Save validates Contents (D-15, R-1, R-4) (wave 1)
+- [ ] 05-02-PLAN.md — Target policy in Core (TargetClassifier, ManagedPath, LinkRules, ExecutableTypes) and the D-02 rule in the Ctrl+K link dialog (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 05-03-PLAN.md — Links control: add and edit LINKs by hand, Save writes and validates Links (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 05-15-PLAN.md — Links control look: kind icons (pinned Heroicons), target tooltip, scrolling list, the six registry rows, Tab stops (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 05-04-PLAN.md — Open a LINK with one click: TargetOpener, association pre-check, final-path check (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 05-05-PLAN.md — Ctrl+Click on embedded links, hand cursor and tooltip; INTEG-01 source scan (wave 5)
+- [ ] 05-06-PLAN.md — Reorder LINKs by the grip handle, every cancel path (wave 5)
+- [ ] 05-16-PLAN.md — "Open this file?" for code-running files, Cancel focused; no open outcome touches the draft (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 05-07-PLAN.md — Drop one file, folder or URL on the Links control; USER confirms the e-mail packages (checkpoint) (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 05-08-PLAN.md — Remove LINK: the "x" and the two-choice confirmation, every removal edge (wave 7)
+- [ ] 05-10-PLAN.md — MSG to EML converter: MsgReader + MimeKitLite pinned, fixtures, THIRD-PARTY-LICENSES, publish (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 05-17-PLAN.md — Remove a managed LINK: three choices, staged deletion in the draft, Undo unstages, Save no-op ignores the staging (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 05-09-PLAN.md — Save deletes staged managed files after the record; ManagedFileStore (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 05-11-PLAN.md — Delete ITEM with managed files: three-choice dialog, record first, leftovers reported (BKLG-08) (wave 10)
+- [ ] 05-12-PLAN.md — New document (.docx) in managed storage, opened and linked; Save empties the created-files set (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 05-13-PLAN.md — Drop an Outlook email: virtual .msg/.eml read in memory, .eml at Confirm, 5a, temp-folder rule, drop-format logger (wave 11)
+- [ ] 05-18-PLAN.md — Discard deletes the managed files created since the last save, leftovers reported (ITEM-20) (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 05-14-PLAN.md — Smoke scenario Links, USER-run smoke All, phase spec write-back list and human checks (wave 12)
 **UI hint**: yes
 
 ### Phase 6: Archive & Settings Completion
@@ -187,5 +230,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Backlog Core | 15/15 | Complete    | 2026-11-15 |
 | 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
 | 4. Rich Contents, TAGs & Filter | 14/14 | Complete    | 2026-11-23 |
-| 5. LINKs & Windows Integration | 0/TBD | Not started | - |
+| 5. LINKs & Windows Integration | 0/18 | Planned | - |
 | 6. Archive & Settings Completion | 0/TBD | Not started | - |

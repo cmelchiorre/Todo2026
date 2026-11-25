@@ -26,7 +26,7 @@
     {
       "number": "5",
       "name": "LINKs & Windows Integration",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "6",
@@ -36,8 +36,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (plan phase 5)",
-    "reason": "Phase 5 of 6 — needs a plan"
+    "label": "Advance to the next step",
+    "reason": "Phase 5 of 6 · 67% · executing"
   },
-  "updated_at": "2026-11-23T13:55:36.620Z"
+  "updated_at": "2026-11-25T14:25:36.307Z"
 }

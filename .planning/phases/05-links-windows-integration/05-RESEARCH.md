@@ -616,16 +616,16 @@ public static string? ResolveManaged(string dataPath, string relative)
 | A12 | Thunderbird/Windows Mail virtual `.eml` (IStream/HGLOBAL) works through the `.eml` branch | Pattern 2 | Bonus path; only affects non-Outlook clients |
 | A13 | The 64-bit-only publish (`win-x64`) is the only target | Pattern 2 | COM interop shapes assume x64 pointers (probe ran x64) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **MPL/unlicensed dependencies (D-11(2)).** Known: OpenMcdf MPL-2.0, UTF.Unknown MPL-1.1, RtfPipe MIT only per its GitHub page. Unclear: whether the USER counts weak copyleft as "free". Recommendation: ask once with the table; otherwise the in-house reader (MimeKitLite only), accepting ~400 lines and no RTF-only bodies.
-2. **New Outlook.** Known: sources conflict; WPF has no async drop; the app is installed here. Unclear: formats, whether a temp `.eml` arrives through `CF_HDROP`. Recommendation: ship classic-only with a fail-safe notice; ask the USER to run the logger with a free account (10 minutes); decide the temp-file rule from the log.
-3. **D-09 vs D-10 vs spec 1a/1b, and relative targets in the dialog (F4, F8).** Recommendation as in Pattern 9 and F8; record one line in the specs.
-4. **When to parse the MSG.** Spec 5a is worded under "creating the copy"; the caption default needs the subject, so the MSG is parsed at Drop (cheap). Recommendation: if parsing at Drop fails, show the 5a notice at once and open no dialog (same observable outcome: no LINK, draft unchanged).
-5. **Dialog target text for an email.** The `.eml` does not exist until Confirm; show "Email (saved as an .eml copy)" or the planned relative path; compute the final name at Confirm.
-6. **Undo and the file sets.** Recommendation: staged deletions travel in the draft snapshot (Undo unstages); created files do not (Discard deletes them all; an undone Add leaves an orphan until then). Confirm.
-7. **Initial focus of the "Open this file?" dialog** (Cancel recommended).
-8. **Tooltip implementation** (Pattern 6): try the framework tooltip in a real window first, else the manual `ToolTip`.
+1. **MPL/unlicensed dependencies (D-11(2)).** Known: OpenMcdf MPL-2.0, UTF.Unknown MPL-1.1, RtfPipe MIT only per its GitHub page. Unclear: whether the USER counts weak copyleft as "free". Recommendation: ask once with the table; otherwise the in-house reader (MimeKitLite only), accepting ~400 lines and no RTF-only bodies. RESOLVED: D-20 accepts MsgReader + MimeKitLite with OpenMcdf, UTF.Unknown and RtfPipe as "free to use" and keeps the in-house reader as the alternative; the USER confirms or overrules at the blocking checkpoint of plan 05-07 Task 3 before plan 05-10 installs anything (D-20).
+2. **New Outlook.** Known: sources conflict; WPF has no async drop; the app is installed here. Unclear: formats, whether a temp `.eml` arrives through `CF_HDROP`. Recommendation: ship classic-only with a fail-safe notice; ask the USER to run the logger with a free account (10 minutes); decide the temp-file rule from the log. RESOLVED: classic-Outlook support with the fail-safe 5a notice, the temp-folder rule for a single .eml/.msg file, and the logger run as an optional UAT item (D-21).
+3. **D-09 vs D-10 vs spec 1a/1b, and relative targets in the dialog (F4, F8).** Recommendation as in Pattern 9 and F8; record one line in the specs. RESOLVED: Copy effect without highlight for a recognisable but unacceptable drag, the rejection notice at Drop, and relative targets accepted only inside Files\ (D-09, D-10, D-18, D-23).
+4. **When to parse the MSG.** Spec 5a is worded under "creating the copy"; the caption default needs the subject, so the MSG is parsed at Drop (cheap). Recommendation: if parsing at Drop fails, show the 5a notice at once and open no dialog (same observable outcome: no LINK, draft unchanged). RESOLVED: parsed at Drop; a failure shows the 5a notice at once and opens no dialog (D-22).
+5. **Dialog target text for an email.** The `.eml` does not exist until Confirm; show "Email (saved as an .eml copy)" or the planned relative path; compute the final name at Confirm. RESOLVED: the read-only Target text "Email (saved as an .eml copy)"; the final name is computed at Confirm (D-22).
+6. **Undo and the file sets.** Recommendation: staged deletions travel in the draft snapshot (Undo unstages); created files do not (Discard deletes them all; an undone Add leaves an orphan until then). Confirm. RESOLVED: staged deletions travel in the draft snapshot, created files do not (D-24).
+7. **Initial focus of the "Open this file?" dialog** (Cancel recommended). RESOLVED: Cancel has the initial focus (D-17).
+8. **Tooltip implementation** (Pattern 6): try the framework tooltip in a real window first, else the manual `ToolTip`. RESOLVED: framework tooltip in a real window first, else a manual ToolTip; the tooltip is a UAT item (D-25).
 
 ## Environment Availability
 

@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 current_phase: 5
 current_phase_name: LINKs & Windows Integration
-status: planning
-stopped_at: Phase 5 planning paused (partial plans 05-01, 05-02)
-last_updated: "2026-11-23T14:14:08.422Z"
-last_activity: 2026-11-23
-last_activity_desc: Phase 04 complete, transitioned to Phase 5
-state_head: 177a5ba811846fbede58d8fcb6c1b572336d03eb
+status: executing
+stopped_at: Phase 5 planned (18 plans, 12 waves); ready to execute
+last_updated: "2026-11-25T14:25:36.271Z"
+last_activity: 2026-11-25
+last_activity_desc: Phase 5 planned, plan checker passed (iteration 3)
+state_head: 659cee8ce7cfcce75fa8eb86750e910380dafc15
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 45
+  total_plans: 63
   completed_plans: 45
   percent: 67
 ---
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 
 ## Current Position
 
-Phase: 5 — LINKs & Windows Integration
+Phase: 5 (LINKs & Windows Integration) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-23 — Phase 04 complete, transitioned to Phase 5
+Status: Ready to execute
+Last activity: 2026-11-25 — Phase 5 planned: 18 plans in 12 waves, plan checker passed at iteration 3, requirements 13/13, decisions 28/28
 
 Progress: [███████░░░] 67% (4 of 6 phases; 45 plans complete)
 
@@ -111,9 +111,11 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-23T14:14:07.912Z
-Stopped at: Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
-Resume file: re-run /gsd-plan-phase 5. 05-CONTEXT.md (D-01..D-28), 05-RESEARCH.md, 05-PATTERNS.md and 05-VALIDATION.md are final; at step 6 choose to review/replace the two partial plans (05-01, 05-02), then planner -> plan checker -> coverage gates (incl. decision coverage D-01..D-28) -> commit. Do not execute Phase 5 before the full set exists.
+Last session: 2026-11-25 (resumed via /gsd-resume-work, finished /gsd-plan-phase 5)
+Stopped at: Phase 5 planning COMPLETE and committed. Revision iteration 2 found 1 warning (05-14 lacked 05-06 in depends_on; fixed), iteration 3 PASSED. Requirements 13/13, decisions D-01..D-28 28/28. Advisories (non-blocking): estimate-check verb unavailable (05-13/05-07/05-10/05-14 have raw estimates 95k-115k tokens); D-20 licence judgement (MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe) is for the USER to confirm at the blocking checkpoint 05-07 Task 3 before 05-10 installs anything.
+Resume file: none. Next: /gsd-execute-phase 5 (non-autonomous checkpoints: 05-07 Task 3 package/licence confirmation, 05-14 USER-run smoke). Before executing, re-run `scripts/smoke-phase1.ps1 -Scenario All` (see Phase 5 GATE concern).
+Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
+Earlier pause, same day: paused by the USER during Phase 5 plan-phase revision loop. New planner run wrote 14 plans 05-01..05-14 (10 waves; checkpoints 05-07 package/licence, 05-14 smoke) + COVERAGE.md + ROADMAP Phase 5 plan list, ALL UNCOMMITTED (old partial drafts remain in git at 659cee8). Plan checker iteration 1 = ISSUES FOUND: BLOCKER 05-RESEARCH.md '## Open Questions' lacks (RESOLVED) markers (Q1 D-20+05-07, Q2 D-21, Q3 D-09/D-10/D-23, Q4/Q5 D-22, Q6 D-24, Q7 D-17, Q8 D-25); WARNING 05-07 Task 3 checkpoint says 05-09 installs packages, should be 05-10; WARNING files_modified 05-03=20, 05-04=17, 05-08=17, 05-12=15 (split 05-03 if over budget, else justify); INFO 05-07 checkpoint must say MPL-2.0/MPL-1.1/RtfPipe are outside the USER's listed licences and offer the D-20(4) alternative. The revision planner was stopped before editing. RESUME: /gsd-plan-phase 5, choose "add/keep existing plans" (do NOT replan from scratch), go to step 12 revision with the issues above, then checker -> requirements + decision coverage gates -> state.planned-phase -> commit plans, COVERAGE.md, ROADMAP, STATE. Previous pause, Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
 
 Next steps, in order:
