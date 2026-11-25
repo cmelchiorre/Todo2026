@@ -97,6 +97,13 @@ public sealed class ContentsEditorLinkTests
             return new Point(x, end.Y + (end.Height / 2));
         }
 
+        // A point on plain text of the first line ("See the").
+        public Point PlainText()
+        {
+            var rect = Editor.Document.ContentStart.GetPositionAtOffset(4)!.GetCharacterRect(LogicalDirection.Forward);
+            return new Point(rect.X + 1, rect.Y + (rect.Height / 2));
+        }
+
         public int CaretOffset => Editor.CaretPosition.GetOffsetToPosition(Editor.Document.ContentStart);
 
         // Waits (pumping the dispatcher) until the fake launcher started something or the time is up.
@@ -237,6 +244,165 @@ public sealed class ContentsEditorLinkTests
             Assert.AreEqual(0, host.Fixture.Launcher.Started.Count);
         });
     }
+
+    // D-25: the hand cursor shows only while Ctrl is held over a link; every other state is the I-beam, assigned explicitly
+    // (assumption A7).
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlOverALink_ShowsTheHandCursor_OtherwiseTheIBeam()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = EditorHost.Open(fixture);
+            var onLink = host.InsideCaption("file caption");
+
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.Control);
+            Assert.AreSame(Cursors.Hand, host.Editor.Cursor, "Ctrl over a link");
+
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.None);
+            Assert.AreSame(Cursors.IBeam, host.Editor.Cursor, "Ctrl released over the link");
+
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.Control);
+            host.ContentsView.RefreshLinkPointer(host.PlainText(), ModifierKeys.Control);
+            Assert.AreSame(Cursors.IBeam, host.Editor.Cursor, "Ctrl over plain text");
+
+            host.ContentsView.RefreshLinkPointer(host.RightOfTheLineOf("last link"), ModifierKeys.Control);
+            Assert.AreSame(Cursors.IBeam, host.Editor.Cursor, "Ctrl right of a line ending with a link");
+        });
+    }
+
+    // Pitfall 7: a hand cursor never outlives the gesture. Leaving the editor, losing the keyboard focus and deactivating the
+    // window each restore the I-beam, whether or not Ctrl is released while the window can see it.
+    [TestMethod, TestCategory("Wpf")]
+    public void TheHandCursor_IsResetByMouseLeave_LostFocus_AndWindowDeactivation()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = EditorHost.Open(fixture);
+            var onLink = host.InsideCaption("file caption");
+
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.Control);
+            Assert.AreSame(Cursors.Hand, host.Editor.Cursor);
+            host.Editor.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
+            Assert.AreSame(Cursors.IBeam, host.Editor.Cursor, "MouseLeave");
+
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.Control);
+            Assert.AreSame(Cursors.Hand, host.Editor.Cursor);
+            RaiseDeactivated(host.Window);
+            Assert.AreSame(Cursors.IBeam, host.Editor.Cursor, "window Deactivated");
+
+            host.Editor.Focus();
+            WpfTestHost.DoEvents();
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.Control);
+            Assert.AreSame(Cursors.Hand, host.Editor.Cursor);
+            WpfTestHost.Find<TextBox>(host.View, "ItemPage.Title").Focus();
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(host.Editor.IsKeyboardFocusWithin, "the focus moved to the Title");
+            Assert.AreSame(Cursors.IBeam, host.Editor.Cursor, "LostKeyboardFocus");
+        });
+    }
+
+    // D-03, D-25: resting on an embedded link in the editable Contents shows "Ctrl+Click to open" (the view's own ToolTip, opened
+    // after the system hover delay); leaving the link, a key press, a mouse button, MouseLeave and the loss of the focus close it.
+    [TestMethod, TestCategory("Wpf")]
+    public void RestingOnALink_ShowsTheCtrlClickTip_AndEveryExitClosesIt()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = EditorHost.Open(fixture);
+            var view = host.ContentsView;
+            var onLink = host.InsideCaption("file caption");
+
+            view.RefreshLinkTip(onLink);
+            Assert.IsFalse(view.IsLinkTipOpen, "the tip waits for the pointer to rest");
+            view.RunLinkTipTick();
+            Assert.IsTrue(view.IsLinkTipOpen, "resting on the link");
+            Assert.AreEqual("Ctrl+Click to open", view.LinkTipText);
+
+            view.RefreshLinkTip(host.PlainText());
+            Assert.IsFalse(view.IsLinkTipOpen, "off the link");
+            view.RunLinkTipTick();
+            Assert.IsFalse(view.IsLinkTipOpen, "no tip over plain text");
+
+            ShowTip(view, onLink);
+            WpfTestHost.PressKey(host.Editor, Key.LeftShift);
+            Assert.IsFalse(view.IsLinkTipOpen, "a key press");
+
+            ShowTip(view, onLink);
+            host.Editor.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right) { RoutedEvent = Mouse.PreviewMouseDownEvent });
+            Assert.IsFalse(view.IsLinkTipOpen, "a mouse button");
+
+            ShowTip(view, onLink);
+            host.Editor.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
+            Assert.IsFalse(view.IsLinkTipOpen, "MouseLeave");
+
+            host.Editor.Focus();
+            WpfTestHost.DoEvents();
+            ShowTip(view, onLink);
+            WpfTestHost.Find<TextBox>(host.View, "ItemPage.Title").Focus();
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(view.IsLinkTipOpen, "LostKeyboardFocus");
+        });
+
+        static void ShowTip(ContentsEditorView view, Point point)
+        {
+            view.RefreshLinkTip(point);
+            view.RunLinkTipTick();
+            Assert.IsTrue(view.IsLinkTipOpen);
+        }
+    }
+
+    // D-03: the tip reads "Ctrl+Click to open", which is not true while the editor is read-only (a plain click opens): no tip then.
+    [TestMethod, TestCategory("Wpf")]
+    public void NoTip_WhileReadOnly()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = EditorHost.Open(fixture);
+            host.Editor.IsReadOnly = true;
+
+            host.ContentsView.RefreshLinkTip(host.InsideCaption("file caption"));
+            host.ContentsView.RunLinkTipTick();
+
+            Assert.IsFalse(host.ContentsView.IsLinkTipOpen);
+        });
+    }
+
+    // T-5-17, D-15: the cursor and the tip live on the editor and the view, never on a Hyperlink of the document (a ToolTip or
+    // Cursor written there would be serialized into the stored Contents and refused by the allowlist). Hovering is never an edit.
+    [TestMethod, TestCategory("Wpf")]
+    public void HandAndTip_WriteNothingIntoTheDocument()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = EditorHost.Open(fixture);
+            var before = host.ContentsView.Serialize();
+            var onLink = host.InsideCaption("file caption");
+
+            host.ContentsView.RefreshLinkPointer(onLink, ModifierKeys.Control);
+            host.ContentsView.RefreshLinkTip(onLink);
+            host.ContentsView.RunLinkTipTick();
+            Assert.IsTrue(host.ContentsView.IsLinkTipOpen);
+
+            foreach (var link in LinksOf(host.Editor.Document))
+            {
+                Assert.AreSame(DependencyProperty.UnsetValue, link.ReadLocalValue(FrameworkContentElement.ToolTipProperty));
+                Assert.AreSame(DependencyProperty.UnsetValue, link.ReadLocalValue(FrameworkContentElement.CursorProperty));
+            }
+
+            Assert.AreEqual(before, host.ContentsView.Serialize());
+            Assert.IsFalse(host.Page.HasChanges);
+        });
+    }
+
+    // Window.Deactivated as the window raises it (OnDeactivated), without depending on another window taking the foreground.
+    private static void RaiseDeactivated(Window window) =>
+        typeof(Window).GetMethod("OnDeactivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(window, [EventArgs.Empty]);
 
     private static List<Hyperlink> LinksOf(FlowDocument document)
     {

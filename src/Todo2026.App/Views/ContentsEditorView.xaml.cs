@@ -162,6 +162,16 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         return true;
     }
 
+    public void RefreshLinkPointer(Point point, ModifierKeys modifiers) => _ = (_page, point, modifiers);
+
+    public void RefreshLinkTip(Point point) => _ = (_page, point);
+
+    public void RunLinkTipTick() => _ = _page;
+
+    public bool IsLinkTipOpen => _page is null && Editor.IsReadOnly && !Editor.IsReadOnly;
+
+    public string LinkTipText => _page is null ? "" : "";
+
     // D-03, D-25: the click is examined before the editor sees it. A Ctrl+Click on a link (a plain click when read-only) is
     // handled here, so the editor never moves the caret, changes the selection or takes the focus for it (research Pattern 6:
     // the caret stayed 64 -> 64). Every other click, a plain click on a link included, goes on to the editor unchanged. The
