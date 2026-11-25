@@ -161,4 +161,191 @@ public sealed class TargetOpenerTests
         Assert.AreEqual(OpenOutcome.Failed, outcome);
         Assert.AreEqual(1, rig.Notifications.Items.Count);
     }
+
+    // ----- Task 2: local and managed files and folders -----
+
+    // D-01, D-17: an existing local file whose type has an application is started with its full path, after the association
+    // query for its extension.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AnExistingLocalFile_WithAHandler_IsStartedWithItsFullPath()
+    {
+        using var rig = new Rig();
+        var file = rig.File("docs", "a b.txt");
+
+        var outcome = await rig.Opener.OpenAsync(file);
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(".txt", string.Join("|", rig.Associations.Queries));
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+        Assert.AreEqual(0, rig.Notifications.Items.Count);
+    }
+
+    // The other spellings of a complete path open the same file: forward slashes and a file: URI (decoded by the classifier).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("slashes")]
+    [DataRow("uri")]
+    public async Task OtherSpellingsOfALocalPath_StartTheFullPath(string spelling)
+    {
+        using var rig = new Rig();
+        var file = rig.File("docs", "a b.txt");
+        var target = spelling == "uri" ? new Uri(file).AbsoluteUri : file.Replace('\\', '/');
+
+        var outcome = await rig.Opener.OpenAsync(target);
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+    }
+
+    // Open LINK 2a: a file or folder that does not exist is never launched; the notice names the path.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AMissingFileOrFolder_ShowsTheNotice_AndLaunchesNothing()
+    {
+        using var rig = new Rig();
+        var missing = rig.Combine("gone", "a.txt");
+
+        var outcome = await rig.Opener.OpenAsync(missing);
+
+        Assert.AreEqual(OpenOutcome.Missing, outcome);
+        rig.AssertNothingStarted();
+        Assert.AreEqual(0, rig.Associations.Queries.Count);
+        rig.AssertOneNotice($"The file or folder does not exist: {missing}.");
+    }
+
+    // D-17: a folder opens in the shell's default handler without an association query, even one named like a program.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Projects")]
+    [DataRow("x.exe")]
+    public async Task AnExistingFolder_IsStartedWithoutAnAssociationQuery(string name)
+    {
+        using var rig = new Rig();
+        var folder = rig.Combine(name);
+        Directory.CreateDirectory(folder);
+
+        var outcome = await rig.Opener.OpenAsync(folder);
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(folder, string.Join("|", rig.Launcher.Started));
+        Assert.AreEqual(0, rig.Associations.Queries.Count, "folders need no association");
+        Assert.IsNull(rig.Dialogs.Current, "no confirmation for a folder");
+    }
+
+    // Open LINK 3a, research F1: without an application for the extension nothing is launched (the shell would show "Open with").
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileWithoutAHandler_ShowsTheNotice_AndLaunchesNothing()
+    {
+        using var rig = new Rig();
+        rig.Associations.Missing.Add(".zzz9");
+        var file = rig.File("x.zzz9");
+
+        var outcome = await rig.Opener.OpenAsync(file);
+
+        Assert.AreEqual(OpenOutcome.NoApplication, outcome);
+        Assert.AreEqual(".zzz9", string.Join("|", rig.Associations.Queries));
+        rig.AssertNothingStarted();
+        rig.AssertOneNotice("No application is associated with .zzz9 files.");
+    }
+
+    // A file without an extension has no association at all: the same alternate flow.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileWithoutAnExtension_IsTreatedAsHavingNoApplication()
+    {
+        using var rig = new Rig();
+        var file = rig.File("README");
+
+        var outcome = await rig.Opener.OpenAsync(file);
+
+        Assert.AreEqual(OpenOutcome.NoApplication, outcome);
+        rig.AssertNothingStarted();
+        rig.AssertOneNotice("No application is associated with files without an extension.");
+    }
+
+    // D-01: a managed relative target is resolved against the Data Path, checked and started with its full path.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AManagedTarget_IsResolvedAgainstTheDataPath_AndStarted()
+    {
+        using var rig = new Rig();
+        var file = rig.File("Files", "2026", "11", "note-20261123-141500-a.docx");
+
+        var outcome = await rig.Opener.OpenAsync(@"Files\2026\11\note-20261123-141500-a.docx");
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(".docx", string.Join("|", rig.Associations.Queries));
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+    }
+
+    // Open LINK 2a for a managed file that was removed from Files\.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AMissingManagedTarget_ShowsTheNotice_WithItsFullPath()
+    {
+        using var rig = new Rig();
+
+        var outcome = await rig.Opener.OpenAsync(@"Files\2026\11\email-x.eml");
+
+        Assert.AreEqual(OpenOutcome.Missing, outcome);
+        rig.AssertNothingStarted();
+        rig.AssertOneNotice($"The file or folder does not exist: {rig.Combine("Files", "2026", "11", "email-x.eml")}.");
+    }
+
+    // Open LINK 3c, T-5-12: with Files\2026\junc a junction to a folder outside the Data Path, a managed target through it passes
+    // the text test but its final path lies outside Files\: it is refused and nothing is launched. The junction itself (a
+    // folder) is refused the same way.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"Files\2026\junc\x.txt")]
+    [DataRow(@"Files\2026\junc")]
+    public async Task AManagedTargetThroughAJunctionOutsideFiles_IsRefused(string target)
+    {
+        using var rig = new Rig();
+        using var outside = new TempFolder();
+        File.WriteAllText(outside.Combine("x.txt"), "x");
+        Directory.CreateDirectory(rig.Combine("Files", "2026"));
+        var junction = rig.Combine("Files", "2026", "junc");
+        if (!Junction.TryCreate(junction, outside.Path))
+        {
+            Assert.Inconclusive("A directory junction could not be created in the temp folder.");
+        }
+
+        try
+        {
+            Assert.IsTrue(File.Exists(rig.Combine("Files", "2026", "junc", "x.txt")), "the junction leads to the outside file");
+
+            var outcome = await rig.Opener.OpenAsync(target);
+
+            Assert.AreEqual(OpenOutcome.Refused, outcome);
+            rig.AssertNothingStarted();
+            Assert.AreEqual(0, rig.Associations.Queries.Count);
+            rig.AssertOneNotice(TargetClassifier.OutsideManagedFiles);
+        }
+        finally
+        {
+            Junction.Remove(junction);
+        }
+    }
+
+    // A real folder inside Files\ is still inside: the final-path check does not refuse ordinary managed files in subfolders.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AManagedTargetInARealSubfolder_IsNotRefused()
+    {
+        using var rig = new Rig();
+        var file = rig.File("Files", "2026", "real", "x.txt");
+
+        var outcome = await rig.Opener.OpenAsync(@"Files\2026\real\x.txt");
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+    }
+
+    // Open LINK 3b for a file: the launcher throws, the notice carries the plain cause.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileLaunchThatThrows_ShowsThePlainCause()
+    {
+        using var rig = new Rig();
+        var file = rig.File("a.pdf");
+        var failure = new Win32Exception(5, "Access is denied.");
+        rig.Launcher.ThrowOnStart = failure;
+
+        var outcome = await rig.Opener.OpenAsync(file);
+
+        Assert.AreEqual(OpenOutcome.Failed, outcome);
+        rig.AssertOneNotice(StoreFailure.Describe(failure));
+    }
 }
