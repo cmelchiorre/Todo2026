@@ -171,6 +171,7 @@ public sealed class ContentsCodecTests
     [DataRow("a property element", "<Paragraph><Paragraph.Resources /></Paragraph>", "")]
     [DataRow("an InlineUIContainer", "<Paragraph><InlineUIContainer /></Paragraph>", "")]
     [DataRow("a processing instruction", "<?evil run?><Paragraph />", "")]
+    [DataRow("ContextColor foreground", "<Paragraph><Run Foreground=\"ContextColor http://example.invalid/p.icc 1,0,0,0\">Before</Run></Paragraph>", "")]
     public void TryLoad_OfAHostileConstruct_ReturnsFalse_AndNeverThrows(string name, string body, string rootAttributes)
     {
         var xaml = $"<FlowDocument xmlns=\"{P}\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" {rootAttributes}>{body}</FlowDocument>";

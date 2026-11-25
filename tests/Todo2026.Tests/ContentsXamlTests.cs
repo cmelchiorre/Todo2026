@@ -31,6 +31,16 @@ public sealed class ContentsXamlTests
     [DataRow("a property element with a value", "<FlowDocument.Resources><ResourceDictionary /></FlowDocument.Resources>", "")]
     [DataRow("a processing instruction", "<?evil run?><Paragraph />", "")]
     [DataRow("a foreign-namespace element", "<Paragraph><Run xmlns=\"urn:other\" /></Paragraph>", "")]
+    // Attribute values (D-15, 04-SECURITY R-1): the parser resolves the profile URI of a ContextColor at parse time, so a stored
+    // colour could send a request and hang the UI. Only the colour shapes the editor writes may reach XamlReader.
+    [DataRow("ContextColor foreground", "<Paragraph><Run Foreground=\"ContextColor http://example.invalid/p.icc 1,0,0,0\">x</Run></Paragraph>", "")]
+    [DataRow("ContextColor background", "<Paragraph><Run Background=\"ContextColor http://example.invalid/p.icc 1,0,0,0\">x</Run></Paragraph>", "")]
+    [DataRow("ContextColor on a Hyperlink", "<Paragraph><Hyperlink NavigateUri=\"x\" Foreground=\"ContextColor http://example.invalid/p.icc 1,0,0,0\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("two colour words", "<Paragraph><Run Foreground=\"Red Blue\">x</Run></Paragraph>", "")]
+    [DataRow("scRGB colour", "<Paragraph><Run Foreground=\"sc#1,0,0,0\">x</Run></Paragraph>", "")]
+    [DataRow("bad hex digits", "<Paragraph><Run Foreground=\"#GG0000\">x</Run></Paragraph>", "")]
+    [DataRow("hex of length 5", "<Paragraph><Run Foreground=\"#12345\">x</Run></Paragraph>", "")]
+    [DataRow("empty colour", "<Paragraph><Run Background=\"\">x</Run></Paragraph>", "")]
     public void TryValidate_RejectsHostileConstructs_WithAReason(string name, string body, string rootAttributes)
     {
         var xaml = Doc(body, rootAttributes);
@@ -38,6 +48,35 @@ public sealed class ContentsXamlTests
         Assert.IsFalse(ContentsXaml.TryValidate(xaml, out var reason), name);
         Assert.IsFalse(string.IsNullOrWhiteSpace(reason), "a rejection carries a reason: " + name);
         Assert.ThrowsExactly<FormatException>(() => ContentsXaml.EnsureAllowed(xaml), name);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Run", "Foreground")]
+    [DataRow("Run", "Background")]
+    [DataRow("Hyperlink", "Foreground")]
+    [DataRow("Paragraph", "Background")]
+    public void TryValidate_NamesTheAttributeAndTheElement_OfARefusedColour(string element, string attribute)
+    {
+        var hostile = $"<{element} {attribute}=\"ContextColor http://example.invalid/p.icc 1,0,0,0\" />";
+        var xaml = Doc(element == "Paragraph" ? hostile : $"<Paragraph>{hostile}</Paragraph>");
+
+        Assert.IsFalse(ContentsXaml.TryValidate(xaml, out var reason));
+        Assert.AreEqual($"The value of '{attribute}' on '{element}' is not a colour.", reason);
+    }
+
+    // Every colour shape the editor (and XamlWriter) writes still passes: XamlWriter writes #AARRGGBB, a hand-edited or older
+    // document may hold the shorter hex forms or a colour name (a single word cannot carry a ContextColor URI).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("#F00")]
+    [DataRow("#8F00")]
+    [DataRow("#FF0000")]
+    [DataRow("#FFB02020")]
+    [DataRow("Red")]
+    public void TryValidate_AcceptsEveryColourShapeTheEditorWrites(string colour)
+    {
+        var xaml = Doc($"<Paragraph><Run Foreground=\"{colour}\" Background=\"{colour}\">c</Run></Paragraph>");
+
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), $"{colour}: {reason}");
     }
 
     [TestMethod, TestCategory("Unit")]
