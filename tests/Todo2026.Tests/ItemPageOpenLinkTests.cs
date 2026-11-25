@@ -164,6 +164,64 @@ public sealed class ItemPageOpenLinkTests
         Assert.IsTrue(page.OpenLinkCommand.CanExecute(setup));
     }
 
+    // D-04, Open LINK Additional Information: whatever the outcome (Launched, Refused, Missing, NoApplication, Cancelled, Failed),
+    // the page's draft, its changed mark and its steps are exactly as before; opening is never a history step.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Launched")]
+    [DataRow("Refused")]
+    [DataRow("Missing")]
+    [DataRow("NoApplication")]
+    [DataRow("Cancelled")]
+    [DataRow("Failed")]
+    public async Task EveryOpenOutcome_LeavesTheDraftTheMarkAndTheStepsAlone(string outcome)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var target = outcome switch
+        {
+            "Launched" or "Failed" => "https://example.com",
+            "Refused" => "javascript:alert(1)",
+            "Missing" => Path.Combine(fixture.DataPath, "gone", "a.txt"),
+            "NoApplication" => "mailto:a@b.c",
+            _ => CreateFile(fixture, "tools", "setup.EXE"),
+        };
+        if (outcome == "NoApplication")
+        {
+            fixture.Associations.Missing.Add("mailto");
+        }
+
+        if (outcome == "Failed")
+        {
+            fixture.Launcher.ThrowOnStart = new InvalidOperationException("The shell refused.");
+        }
+
+        using var page = PageWithLinks(fixture, ("Target", target));
+        page.AddLinkCommand.Execute(null);
+        var link = (LinkDialogViewModel)fixture.Dialogs.Current!;
+        link.Caption = "Docs";
+        link.Target = @"C:\docs";
+        link.ConfirmCommand.Execute(null);
+        var before = page.Draft;
+        var steps = page.PageUndoCount;
+        Assert.IsTrue(page.HasChanges, "the draft has an unsaved change");
+        var shown = ConfirmationShown(fixture.Dialogs);
+
+        var opening = page.OpenLinkCommand.ExecuteAsync(page.LinkRows[0].Target);
+        if (outcome == "Cancelled")
+        {
+            await shown.WaitAsync(TimeSpan.FromSeconds(10));
+            fixture.AnswerConfirmation(false);
+        }
+
+        await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(outcome == "Launched" ? 1 : 0, fixture.Launcher.Started.Count, "only Launched starts something");
+        Assert.AreEqual(outcome is "Launched" or "Cancelled" ? 0 : 1, fixture.Notifications.Items.Count, "the failures show the notice");
+        Assert.IsNull(fixture.Dialogs.Current, "no dialog stays open");
+        Assert.AreEqual(before, page.Draft);
+        Assert.IsTrue(page.HasChanges);
+        Assert.AreEqual(steps, page.PageUndoCount, "opening is never a history step");
+    }
+
     // A page over a fresh ITEM of the given fixture with the given LINKs.
     private static ItemPageViewModel PageWithLinks(BacklogFixture fixture, params (string Caption, string Target)[] links)
     {
