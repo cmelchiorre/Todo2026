@@ -626,10 +626,11 @@ public sealed class ItemPageViewTests
         });
     }
 
-    // All the TextBlocks of the subtree, whatever their visibility, without looking inside the text boxes (their templates hold the placeholders).
+    // All the TextBlocks of the subtree, whatever their visibility, without looking inside the text boxes (their templates hold the placeholders)
+    // nor inside buttons (a button's caption, such as "Add link" under the Links, is not a label).
     private static void CollectOutsideTextBoxes(DependencyObject node, List<TextBlock> found)
     {
-        if (node is TextBox)
+        if (node is TextBox or System.Windows.Controls.Primitives.ButtonBase)
         {
             return;
         }

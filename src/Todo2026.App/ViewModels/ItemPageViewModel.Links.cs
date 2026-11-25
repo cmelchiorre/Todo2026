@@ -37,12 +37,41 @@ public sealed partial class ItemPageViewModel
             draft => draft with { Links = draft.Links.Add(new LinkDraft(result.Caption, result.Target)) });
     }
 
-    // Never behind an open dialog, and never on a page opened for viewing (D-05).
+    // The pencil of a row, or a Ctrl+Click on its body (EditItem.EditLink, Edit LINK): the dialog "Edit link" opens prefilled with
+    // that LINK; a confirmed change replaces it at the same position as one page step named with the new caption (ITEM-15, D-08).
+    // Confirming the same values is no change at all: Edit makes an equal draft no step and no mark (3c). The generated name
+    // EditLinkRowCommand keeps it apart from the Contents' EditLinkCommand (Ctrl+K).
+    [RelayCommand(CanExecute = nameof(CanEditLinkRow))]
+    private async Task EditLinkRowAsync(LinkRowViewModel? row)
+    {
+        if (row is null || _dialogs.IsOpen)
+        {
+            return;
+        }
+
+        FlushTextEdit();
+        var result = await _dialogs.ShowAsync(new LinkDialogViewModel(new LinkContext(row.Caption, row.Target, true, null)));
+        // The row must still be the LINK at its position (a row is identified by position; nothing should change the draft behind
+        // the dialog, but a stale row never replaces another LINK).
+        if (result is null || row.Index >= Draft.Links.Count || Draft.Links.Items[row.Index] != new LinkDraft(row.Caption, row.Target))
+        {
+            return;
+        }
+
+        Edit(
+            $"Edit LINK '{ShortCaption(result.Caption)}'",
+            draft => draft with { Links = draft.Links.Replace(row.Index, new LinkDraft(result.Caption, result.Target)) });
+    }
+
+    // Never behind an open dialog, and never on a page opened for viewing (D-05). The row parameter of the pencil does not matter.
     private bool CanModifyLinks() => !IsReadOnly && !_dialogs.IsOpen;
+
+    private bool CanEditLinkRow(LinkRowViewModel? row) => row is not null && CanModifyLinks();
 
     private void NotifyLinkCommandsChanged()
     {
         AddLinkCommand.NotifyCanExecuteChanged();
+        EditLinkRowCommand.NotifyCanExecuteChanged();
     }
 
     // The step names shorten a caption like a TAG name (40 characters, else 39 plus an ellipsis; ui-ux-specs 2.1).

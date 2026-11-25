@@ -6,7 +6,8 @@
              AutomationProperties.AutomationId="ItemPage.Links">
   <!-- The Links control closes the ITEM PAGE column, after the Contents (ui-ux-specs 1.11, D-05). The DataContext is the ITEM PAGE
        view model; the rows are the LINKs of the draft. The list itself is not focusable (only interactive controls are Tab stops,
-       ui-ux-specs 1.10). The kind icons, the target tooltip and the scrolling height follow in plan 05-15. -->
+       ui-ux-specs 1.10); the pencil of each row is a Tab stop. The kind icons, the target tooltip and the
+       scrolling height follow in plan 05-15. -->
   <StackPanel Margin="{StaticResource Margin.StackItem}">
     <ItemsControl x:Name="Rows"
                   AutomationProperties.AutomationId="ItemPage.LinkRows"
@@ -14,8 +15,10 @@
                   ItemsSource="{Binding LinkRows}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
+          <!-- The row body takes a Ctrl+Click as EditItem.EditLink (code-behind); the transparent fill makes all of it hit-testable. -->
           <Grid Background="{x:Static Brushes.Transparent}"
-                Margin="{StaticResource Margin.StackItemSmall}">
+                Margin="{StaticResource Margin.StackItemSmall}"
+                PreviewMouseLeftButtonDown="OnRowPreviewMouseLeftButtonDown">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
@@ -27,6 +30,18 @@
                        Text="{Binding Caption}"
                        TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />
+            <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
+            <Button Grid.Column="1"
+                    AutomationProperties.AutomationId="ItemPage.Link.Edit"
+                    AutomationProperties.Name="{Binding EditAutomationName}"
+                    ToolTip="Edit link"
+                    Margin="{StaticResource Margin.IconGap}"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource Style.IconButton.CircularSmall}"
+                    Command="{Binding DataContext.EditLinkRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                    CommandParameter="{Binding}">
+              <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
+            </Button>
           </Grid>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

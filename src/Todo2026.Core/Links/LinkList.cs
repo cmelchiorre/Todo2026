@@ -36,6 +36,23 @@ public sealed class LinkList : IEquatable<LinkList>
         return new LinkList([.. Items, link]);
     }
 
+    // The LINK at index becomes the given one, at the same position (Edit LINK, ITEM-15). An equal LINK is no change: this very
+    // list comes back, so the draft stays equal to its baseline (Edit LINK 3c).
+    public LinkList Replace(int index, LinkDraft link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Items.Count);
+        if (Same(Items[index], link))
+        {
+            return this;
+        }
+
+        var items = Items.ToArray();
+        items[index] = link;
+        return new LinkList(items);
+    }
+
     public bool Equals(LinkList? other) =>
         other is not null && Items.Count == other.Items.Count && Items.Zip(other.Items).All(pair => Same(pair.First, pair.Second));
 
