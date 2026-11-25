@@ -22,6 +22,11 @@ public sealed class TabStopTests
 {
     private const int MaxTabSteps = 80;
 
+    private static readonly string[] LinksNonStops =
+        ["ItemPage.Links", "ItemPage.LinkScroller", "ItemPage.LinkRows", "ItemPage.Link.Icon", "ItemPage.Link.Caption"];
+
+    private static readonly string[] LinksStopsWithTwoRows = ["ItemPage.Link.Edit", "ItemPage.Link.Edit", "ItemPage.AddLink"];
+
     [TestMethod, TestCategory("Wpf")]
     public void TabCycle_OnTheBacklogWithCards_VisitsOnlyInteractiveControls()
     {
@@ -64,6 +69,52 @@ public sealed class TabStopTests
                 AssertOnlyInteractive(visited, pageId);
             }
         });
+    }
+
+    // ui-ux-specs 1.10, D-05: on an ITEM PAGE with two LINKs the Tab cycle visits the pencil of each row and "Add link"; the Links
+    // control, its scroll viewer, its rows and their icons are never Tab stops.
+    [TestMethod, TestCategory("Wpf")]
+    public void TabCycle_OnAnItemPageWithTwoLinks_VisitsOnlyInteractiveControls()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            CreateItem(window, "Linked");
+            WpfTestHost.DoIdle();
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            AddTwoLinks(dashboard, page);
+
+            var visited = WalkOneTabCycle(window, WpfTestHost.Find<Button>(window, "ItemPage.AddLink"));
+
+            AssertOnlyInteractive(visited, "ITEM PAGE with two LINKs");
+            var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
+            Assert.AreEqual(2, ids.Count(id => id == "ItemPage.Link.Edit"), $"the pencil of each row is a Tab stop: {string.Join(", ", ids)}");
+            foreach (var id in LinksNonStops)
+            {
+                CollectionAssert.DoesNotContain(ids, id, $"{id} is not a Tab stop");
+            }
+
+            var stops = TabStopsIn(WpfTestHost.Find<LinksView>(window, "ItemPage.Links"))
+                .Select(stop => AutomationProperties.GetAutomationId(stop))
+                .ToList();
+            CollectionAssert.AreEquivalent(LinksStopsWithTwoRows, stops);
+        });
+    }
+
+    // Two LINKs through the real "Add link" dialog of the page.
+    private static void AddTwoLinks(DashboardViewModel dashboard, ItemPageViewModel page)
+    {
+        foreach (var (caption, target) in new[] { ("Docs", @"C:\docs"), ("Web", "https://example.com") })
+        {
+            page.AddLinkCommand.Execute(null);
+            var dialog = (LinkDialogViewModel)dashboard.Dialogs.Current!;
+            dialog.Caption = caption;
+            dialog.Target = target;
+            dialog.ConfirmCommand.Execute(null);
+            WpfTestHost.DoIdle();
+        }
+
+        Assert.AreEqual(2, page.LinkRows.Count, "two LINKs on the page");
     }
 
     [TestMethod, TestCategory("Wpf")]
@@ -172,9 +223,10 @@ public sealed class TabStopTests
             $"{where}: Tab stops that are not interactive controls: {string.Join(", ", offenders)}. Full order: {string.Join(" > ", visited.Select(Describe))}");
     }
 
-    // Real interactive controls only; never a page, card, host, ScrollViewer, ItemsControl, panel or border.
+    // Real interactive controls only; never a page, card, host, ScrollViewer, ItemsControl, panel or border. TextBoxBase covers
+    // the text fields and the RichTextBox of the Contents editor (the first ITEM PAGE cycle walked, plan 05-15).
     private static bool IsInteractiveControl(DependencyObject? element) =>
-        element is Button or RadioButton or ToggleButton or CheckBox or TextBox;
+        element is Button or RadioButton or ToggleButton or CheckBox or TextBoxBase;
 
     // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the dialogs (capture,
     // Archive/Delete, confirmation, unsaved changes with a valid and a blank Title, Reminder editor), ARCHIVE and SETTINGS.
@@ -198,6 +250,10 @@ public sealed class TabStopTests
         page.CommitTagEntry();
         WpfTestHost.DoEvents();
         states.Add(("ITEM PAGE, TAG added", TabStopsIn(window)));
+
+        // ITEM-11, D-05: two LINKs bring a pencil per row; the list, its scroll viewer and the icons are not Tab stops.
+        AddTwoLinks(dashboard, page);
+        states.Add(("ITEM PAGE, two LINKs", TabStopsIn(window)));
 
         page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
         WpfTestHost.DoEvents();
@@ -300,6 +356,10 @@ public sealed class TabStopTests
         Assert.IsTrue(
             states.Single(entry => entry.Item1 == "ITEM PAGE, Deadline set").Item2.Any(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Deadline.Clear"),
             "ITEM PAGE, Deadline set: the small x is among the audited Tab stops");
+        Assert.AreEqual(
+            2,
+            states.Single(entry => entry.Item1 == "ITEM PAGE, two LINKs").Item2.Count(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Link.Edit"),
+            "ITEM PAGE, two LINKs: the pencil of each row is among the audited Tab stops");
         var expiredReminderStops = states.Single(entry => entry.Item1 == "ITEM PAGE, Reminder expired and recurring").Item2
             .Select(stop => AutomationProperties.GetAutomationId(stop))
             .ToList();
