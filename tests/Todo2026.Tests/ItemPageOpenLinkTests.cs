@@ -156,7 +156,9 @@ public sealed class ItemPageOpenLinkTests
 
                 var caption = DescendantsWithId<TextBlock>(second, "ItemPage.Link.Caption").Single();
                 Assert.AreEqual("Example", caption.Text);
-                Assert.AreEqual(TextDecorations.Underline, caption.TextDecorations);
+                Assert.IsTrue(
+                    caption.TextDecorations.Count == 1 && caption.TextDecorations[0].Location == TextDecorationLocation.Underline,
+                    "the caption text is underlined");
                 Assert.AreEqual(((SolidColorBrush)view.FindResource("Brush.Accent")).Color, ((SolidColorBrush)caption.Foreground).Color);
 
                 WpfTestHost.Click(second);

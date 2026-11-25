@@ -25,7 +25,9 @@ public sealed class TabStopTests
     private static readonly string[] LinksNonStops =
         ["ItemPage.Links", "ItemPage.LinkScroller", "ItemPage.LinkRows", "ItemPage.Link.Icon", "ItemPage.Link.Caption"];
 
-    private static readonly string[] LinksStopsWithTwoRows = ["ItemPage.Link.Edit", "ItemPage.Link.Edit", "ItemPage.AddLink"];
+    // Each row has two Tab stops: the caption button (EditItem.OpenLink, plan 05-04) and the pencil.
+    private static readonly string[] LinksStopsWithTwoRows =
+        ["ItemPage.Link.Open", "ItemPage.Link.Edit", "ItemPage.Link.Open", "ItemPage.Link.Edit", "ItemPage.AddLink"];
 
     [TestMethod, TestCategory("Wpf")]
     public void TabCycle_OnTheBacklogWithCards_VisitsOnlyInteractiveControls()
@@ -71,7 +73,7 @@ public sealed class TabStopTests
         });
     }
 
-    // ui-ux-specs 1.10, D-05: on an ITEM PAGE with two LINKs the Tab cycle visits the pencil of each row and "Add link"; the Links
+    // ui-ux-specs 1.10, D-05: on an ITEM PAGE with two LINKs the Tab cycle visits the caption and the pencil of each row and "Add link"; the Links
     // control, its scroll viewer, its rows and their icons are never Tab stops.
     [TestMethod, TestCategory("Wpf")]
     public void TabCycle_OnAnItemPageWithTwoLinks_VisitsOnlyInteractiveControls()
@@ -89,6 +91,7 @@ public sealed class TabStopTests
             AssertOnlyInteractive(visited, "ITEM PAGE with two LINKs");
             var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
             Assert.AreEqual(2, ids.Count(id => id == "ItemPage.Link.Edit"), $"the pencil of each row is a Tab stop: {string.Join(", ", ids)}");
+            Assert.AreEqual(2, ids.Count(id => id == "ItemPage.Link.Open"), $"the caption of each row is a Tab stop: {string.Join(", ", ids)}");
             foreach (var id in LinksNonStops)
             {
                 CollectionAssert.DoesNotContain(ids, id, $"{id} is not a Tab stop");
@@ -360,6 +363,10 @@ public sealed class TabStopTests
             2,
             states.Single(entry => entry.Item1 == "ITEM PAGE, two LINKs").Item2.Count(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Link.Edit"),
             "ITEM PAGE, two LINKs: the pencil of each row is among the audited Tab stops");
+        Assert.AreEqual(
+            2,
+            states.Single(entry => entry.Item1 == "ITEM PAGE, two LINKs").Item2.Count(stop => AutomationProperties.GetAutomationId(stop) == "ItemPage.Link.Open"),
+            "ITEM PAGE, two LINKs: the caption button of each row is among the audited Tab stops");
         var expiredReminderStops = states.Single(entry => entry.Item1 == "ITEM PAGE, Reminder expired and recurring").Item2
             .Select(stop => AutomationProperties.GetAutomationId(stop))
             .ToList();
