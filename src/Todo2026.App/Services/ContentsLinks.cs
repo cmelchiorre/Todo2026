@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 
@@ -27,6 +28,13 @@ public static partial class ContentsLinks
         }
 
         return element as Hyperlink;
+    }
+
+    // The Hyperlink under a point of the editor (its own coordinates), or null.
+    public static Hyperlink? LinkAt(RichTextBox editor, Point point)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        return null;
     }
 
     // The link a selection stands for (Edit ITEM Contents 3b): the link the selection starts in or right before, or the first

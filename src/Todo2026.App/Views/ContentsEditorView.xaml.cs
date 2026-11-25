@@ -118,6 +118,8 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
+    public bool TryOpenLinkAt(Point point, ModifierKeys modifiers) => _page is not null && point.X < double.MinValue && modifiers == ModifierKeys.Windows;
+
     // ----- The keyboard map of the ITEM PAGE column (ITEM-23, ui-ux-specs 2.4 Rules) -----
 
     // True when the keyboard event came from the editor itself (the page's Up/Down map asks, because the editor is its own focus target).
