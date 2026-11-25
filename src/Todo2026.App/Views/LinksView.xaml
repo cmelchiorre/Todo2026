@@ -13,52 +13,64 @@
        ui-ux-specs 1.10); the pencil of each row is a Tab stop. Each row starts with the outline icon of the kind of its target
        (D-06), decided from the target text only. -->
   <StackPanel Margin="{StaticResource Margin.StackItem}">
-    <ItemsControl x:Name="Rows"
-                  AutomationProperties.AutomationId="ItemPage.LinkRows"
+    <!-- The list has a reserved maximum height (240 DIP token) and scrolls beyond it (D-05, D-28). Never a Tab stop. Named so the
+         drag of a LINK row can scroll it (plan 05-06). -->
+    <ScrollViewer x:Name="Scroller"
+                  AutomationProperties.AutomationId="ItemPage.LinkScroller"
                   Focusable="False"
-                  ItemsSource="{Binding LinkRows}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <!-- The row body takes a Ctrl+Click as EditItem.EditLink (code-behind); the transparent fill makes all of it hit-testable. -->
-          <Grid Background="{x:Static Brushes.Transparent}"
-                Margin="{StaticResource Margin.StackItemSmall}"
-                PreviewMouseLeftButtonDown="OnRowPreviewMouseLeftButtonDown">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <!-- The kind icon (D-06): web address, mail address or saved email, note, folder, file; Icon.Link when it cannot open. -->
-            <Path Grid.Column="0"
-                  AutomationProperties.AutomationId="ItemPage.Link.Icon"
-                  Focusable="False"
-                  VerticalAlignment="Center"
-                  Style="{StaticResource Style.Icon.Small}"
-                  Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}" />
-            <TextBlock Grid.Column="1"
-                       AutomationProperties.AutomationId="ItemPage.Link.Caption"
-                       AutomationProperties.Name="{Binding Caption}"
-                       Margin="{StaticResource Margin.IconGap}"
-                       Style="{StaticResource Style.Text.Body}"
-                       Text="{Binding Caption}"
-                       TextTrimming="CharacterEllipsis"
-                       VerticalAlignment="Center" />
-            <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
-            <Button Grid.Column="2"
-                    AutomationProperties.AutomationId="ItemPage.Link.Edit"
-                    AutomationProperties.Name="{Binding EditAutomationName}"
-                    ToolTip="Edit link"
-                    Margin="{StaticResource Margin.IconGap}"
+                  IsTabStop="False"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto"
+                  MaxHeight="{StaticResource Size.LinkListMaxHeight}">
+      <ItemsControl x:Name="Rows"
+                    AutomationProperties.AutomationId="ItemPage.LinkRows"
+                    Focusable="False"
+                    ItemsSource="{Binding LinkRows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <!-- The row body takes a Ctrl+Click as EditItem.EditLink (code-behind); the transparent fill makes all of it hit-testable. -->
+            <Grid Background="{x:Static Brushes.Transparent}"
+                  Margin="{StaticResource Margin.StackItemSmall}"
+                  PreviewMouseLeftButtonDown="OnRowPreviewMouseLeftButtonDown">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <!-- The kind icon (D-06): web address, mail address or saved email, note, folder, file; Icon.Link when it cannot open. -->
+              <Path Grid.Column="0"
+                    AutomationProperties.AutomationId="ItemPage.Link.Icon"
+                    Focusable="False"
                     VerticalAlignment="Center"
-                    Style="{StaticResource Style.IconButton.CircularSmall}"
-                    Command="{Binding DataContext.EditLinkRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                    CommandParameter="{Binding}">
-              <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
-            </Button>
-          </Grid>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+                    Style="{StaticResource Style.Icon.Small}"
+                    Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}" />
+              <!-- The tooltip is the Target, so the USER sees where a LINK points before opening it (T-5-10). -->
+              <TextBlock Grid.Column="1"
+                         AutomationProperties.AutomationId="ItemPage.Link.Caption"
+                         AutomationProperties.Name="{Binding Caption}"
+                         ToolTip="{Binding Target}"
+                         Margin="{StaticResource Margin.IconGap}"
+                         Style="{StaticResource Style.Text.Body}"
+                         Text="{Binding Caption}"
+                         TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+              <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
+              <Button Grid.Column="2"
+                      AutomationProperties.AutomationId="ItemPage.Link.Edit"
+                      AutomationProperties.Name="{Binding EditAutomationName}"
+                      ToolTip="Edit link"
+                      Margin="{StaticResource Margin.IconGap}"
+                      VerticalAlignment="Center"
+                      Style="{StaticResource Style.IconButton.CircularSmall}"
+                      Command="{Binding DataContext.EditLinkRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                      CommandParameter="{Binding}">
+                <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
+              </Button>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
 
     <!-- EditItem.AddLink:Manual: the empty link dialog. -->
     <Button AutomationProperties.AutomationId="ItemPage.AddLink"

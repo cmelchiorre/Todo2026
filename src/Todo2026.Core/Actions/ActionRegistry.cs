@@ -284,6 +284,53 @@ public static class ActionRegistry
         ["Ctrl+K"],
         "Circular link icon in the Contents toolbar; opens the link dialog for the current selection or embedded link");
 
+    // Phase 5 rows (ui-ux-specs §2.4). The Links actions form the surface of the Links control: the Esc of EditItem.MoveLink
+    // cancels a drag on that control only and is consumed there, so it never clashes with the page-level EditItem.Close (Esc).
+    // None of these rows is window-level and none is added to WindowLevel.
+    public static readonly ActionDefinition EditItemAddLinkManual = new(
+        "EditItem.AddLink:Manual",
+        "EditItem.Links",
+        "Add link",
+        [],
+        "Button \"Add link\" on the Links control; opens the link dialog.");
+
+    public static readonly ActionDefinition EditItemAddLinkCreateAndLink = new(
+        "EditItem.AddLink:CreateAndLink",
+        "EditItem.Links",
+        "New document",
+        [],
+        "Button \"New document\" on the Links control");
+
+    public static readonly ActionDefinition EditItemEditLinkRow = new(
+        "EditItem.EditLink",
+        "EditItem.Links",
+        "Edit link",
+        [],
+        "Circular pencil icon on each row of the Links list. Also, Ctrl-click on the row of the link list.");
+
+    public static readonly ActionDefinition EditItemRemoveLink = new(
+        "EditItem.RemoveLink",
+        "EditItem.Links",
+        "Remove link",
+        [],
+        "Circular \"×\" on each row of the Links list; opens the confirmation dialog.");
+
+    public static readonly ActionDefinition EditItemMoveLink = new(
+        "EditItem.MoveLink",
+        "EditItem.Links",
+        "Grip handle",
+        ["Esc"],
+        "Grip handle on each row of the Links list; drag to the target position. Esc while dragging");
+
+    public static readonly ActionDefinition EditItemOpenLink = new(
+        "EditItem.OpenLink",
+        "EditItem.Links",
+        "Open link",
+        [],
+        "Click on the caption of a LINK in the Links list. On an embedded link in the Contents: Ctrl+Click while the Contents are "
+        + "editable (a plain click places the caret; the pointer is a hand while Ctrl is held over the link, and the tooltip reads "
+        + "\"Ctrl+Click to open\"); a plain click in read-only mode.");
+
     // Ctrl+N on the SETTINGS page reaches this row through the existing window binding of Backlog.CreateItem, which routes
     // the gesture to the current page: two window bindings of one gesture would make the second unreachable. The two rows
     // therefore sit on different surfaces and the unique-per-surface rule holds.
@@ -386,6 +433,12 @@ public static class ActionRegistry
         EditItemReorderTags,
         EditItemEditContent,
         EditItemEditLink,
+        EditItemAddLinkManual,
+        EditItemAddLinkCreateAndLink,
+        EditItemEditLinkRow,
+        EditItemRemoveLink,
+        EditItemMoveLink,
+        EditItemOpenLink,
         SettingsCreateNewTag,
         SettingsEditTag,
         SettingsDeleteTag,
