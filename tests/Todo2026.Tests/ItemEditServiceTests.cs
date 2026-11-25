@@ -1,5 +1,6 @@
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
@@ -10,6 +11,7 @@ public sealed class ItemEditServiceTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] WorkHomeUrgent = ["work", "Home", "urgent"];
+    private static readonly string[] DocsWebDocs = ["Docs", "Web", "Docs"];
 
     private static string Ordering(BacklogFixture fixture) =>
         StoreHelpers.Snapshot(fixture.Database, StoreCollections.BacklogOrder);
@@ -241,6 +243,50 @@ public sealed class ItemEditServiceTests
         Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
 
         Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    // D-14, T-5-09: every LINK needs a caption and a target with a visible character, checked in Core before the transaction, so
+    // a view bug cannot persist one; nothing is written and the session history is kept.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("", "https://example.com", "Enter a caption.")]
+    [DataRow("   ", "https://example.com", "Enter a caption.")]
+    [DataRow("Docs", "", "Enter a target.")]
+    [DataRow("Docs", " \t ", "Enter a target.")]
+    public void ALinkWithABlankCaptionOrTarget_IsRejected_AndNothingIsWritten(string caption, string target, string message)
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        var draft = ItemDraft.From(seeded[0]) with
+        {
+            Links = LinkList.From([new LinkDraft("Fine", @"C:\fine.txt"), new LinkDraft(caption, target)]),
+        };
+
+        var failure = Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
+
+        StringAssert.Contains(failure.Message, message);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+    }
+
+    // ITEM-11, ITEM-19: duplicates are allowed and stored in order; an empty Links list is valid. Targets are stored verbatim.
+    [TestMethod, TestCategory("Unit")]
+    public void DuplicateLinks_AreStoredInOrder_AndAnEmptyListIsValid()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var docs = new LinkDraft("Docs", @"  C:\My Docs\a b.docx");
+        var web = new LinkDraft("Web", "https://example.com/a?b=1#c");
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Links = LinkList.From([docs, web, docs]) });
+        var stored = fixture.Items.FindById(seeded[0].Id)!;
+        CollectionAssert.AreEqual(DocsWebDocs, stored.Links.Select(link => link.Caption).ToArray());
+        Assert.AreEqual(@"  C:\My Docs\a b.docx", stored.Links[0].Target, "the target is stored verbatim");
+        Assert.AreEqual(LinkList.From([docs, web, docs]), ItemDraft.From(stored).Links);
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(stored) with { Links = LinkList.Empty });
+        Assert.AreEqual(0, fixture.Items.FindById(seeded[0].Id)!.Links.Count);
     }
 
     [TestMethod, TestCategory("Unit")]

@@ -164,6 +164,180 @@ public sealed class ItemPageLinksTests
         Assert.IsFalse(page.AddLinkCommand.CanExecute(null));
     }
 
+    private static readonly string[] OneMailThree = ["One", "Mail", "Three"];
+
+    // An ITEM stored with three LINKs, and a page over it.
+    private static (BacklogFixture Fixture, ItemPageViewModel Page, Guid Id) OpenWithLinks(params (string Caption, string Target)[] links)
+    {
+        var fixture = BacklogFixture.Create(Today);
+        var item = Todo2026.Core.Domain.Item.Create("Pay rent", "", Today.AddDays(-1));
+        item.Links = [.. links.Select(l => new Todo2026.Core.Domain.Link { Caption = l.Caption, Target = l.Target })];
+        var id = fixture.Seed(item)[0].Id;
+        return (fixture, fixture.NewItemPage(id), id);
+    }
+
+    private static readonly (string, string)[] ThreeLinks =
+        [("One", @"C:\one.txt"), ("Two", "https://example.com/two"), ("Three", @"C:\three.txt")];
+
+    // ITEM-15: the pencil of the second row opens "Edit link" prefilled with that LINK; a new caption replaces only that row, at the
+    // same position, as the step "Edit LINK '<new caption>'".
+    [TestMethod, TestCategory("Unit")]
+    public void EditingTheSecondRow_PrefillsTheDialog_ReplacesOnlyThatRow_AndNamesTheNewCaption()
+    {
+        var (fixture, page, id) = OpenWithLinks(ThreeLinks);
+        using var _ = fixture;
+        using var __ = page;
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[1]);
+        var dialog = LinkDialog(fixture);
+        Assert.AreEqual("Edit link", dialog.Heading);
+        Assert.AreEqual("Set link", dialog.ConfirmLabel);
+        Assert.AreEqual("Two", dialog.Caption);
+        Assert.AreEqual("https://example.com/two", dialog.Target);
+        Assert.IsFalse(page.EditLinkRowCommand.CanExecute(page.LinkRows[1]), "off while a dialog is open");
+
+        dialog.Caption = "Mail";
+        dialog.Target = "mailto:someone@example.com";
+        dialog.ConfirmCommand.Execute(null);
+
+        CollectionAssert.AreEqual(OneMailThree, Captions(page));
+        Assert.AreEqual(new LinkDraft("Mail", "mailto:someone@example.com"), page.Draft.Links.Items[1]);
+        Assert.AreEqual("Undo: Edit LINK 'Mail'", page.History.UndoToolTip);
+        Assert.IsTrue(page.HasChanges);
+
+        Assert.IsTrue(page.TrySave());
+        var stored = fixture.Items.FindById(id)!;
+        Assert.AreEqual("Mail", stored.Links[1].Caption);
+        Assert.AreEqual(3, stored.Links.Count);
+    }
+
+    // Edit LINK 3c: confirming the same values is no change: no step, the draft is not marked.
+    [TestMethod, TestCategory("Unit")]
+    public void ConfirmingTheSameValues_RecordsNoStep_AndLeavesTheDraftUnchanged()
+    {
+        var (fixture, page, _) = OpenWithLinks(ThreeLinks);
+        using var f = fixture;
+        using var p = page;
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[1]);
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+
+        Assert.IsNull(fixture.Dialogs.Current);
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    // D-23: a managed relative target (a file the application made) is accepted unchanged by Edit LINK.
+    [TestMethod, TestCategory("Unit")]
+    public void AManagedRelativeTarget_CanBeConfirmedUnchanged_WithANewCaption()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Note", @"Files\2026\11\note-1.docx"));
+        using var f = fixture;
+        using var p = page;
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[0]);
+        var dialog = LinkDialog(fixture);
+        Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null), "the managed target is acceptable as it is");
+        dialog.Caption = "Meeting note";
+        dialog.ConfirmCommand.Execute(null);
+
+        Assert.AreEqual(new LinkDraft("Meeting note", @"Files\2026\11\note-1.docx"), page.Draft.Links.Items[0]);
+        Assert.AreEqual("Undo: Edit LINK 'Meeting note'", page.History.UndoToolTip);
+    }
+
+    // Edit LINK, Cancel: nothing changes and nothing is recorded.
+    [TestMethod, TestCategory("Unit")]
+    public void CancellingTheEditDialog_ChangesNothing()
+    {
+        var (fixture, page, _) = OpenWithLinks(ThreeLinks);
+        using var f = fixture;
+        using var p = page;
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[0]);
+        var dialog = LinkDialog(fixture);
+        dialog.Caption = "Changed";
+        dialog.CancelCommand.Execute(null);
+
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsFalse(page.HasChanges);
+        Assert.AreEqual("One", page.LinkRows[0].Caption);
+    }
+
+    // ui-ux-specs 2.4 EditItem.EditLink: a Ctrl+Click on the row body edits that row; a plain click on the body does nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void ACtrlClickOnARow_OpensItsEditDialog_AndAPlainClickDoesNothing()
+    {
+        var (fixture, page, _) = OpenWithLinks(ThreeLinks);
+        using var f = fixture;
+        using var p = page;
+
+        Assert.IsFalse(LinksView.HandleRowPreviewMouseDown(page, page.LinkRows[2], System.Windows.Input.ModifierKeys.None));
+        Assert.IsNull(fixture.Dialogs.Current, "a plain click opens nothing");
+
+        Assert.IsTrue(LinksView.HandleRowPreviewMouseDown(page, page.LinkRows[2], System.Windows.Input.ModifierKeys.Control));
+        var dialog = LinkDialog(fixture);
+        Assert.AreEqual("Edit link", dialog.Heading);
+        Assert.AreEqual("Three", dialog.Caption);
+        dialog.CancelCommand.Execute(null);
+    }
+
+    // D-05: a page opened for viewing cannot edit a LINK, by the pencil or by Ctrl+Click.
+    [TestMethod, TestCategory("Unit")]
+    public void AReadOnlyPage_CannotEditALink()
+    {
+        var (fixture, editable, id) = OpenWithLinks(ThreeLinks);
+        using var f = fixture;
+        editable.Dispose();
+        using var page = new ItemPageViewModel(
+            fixture.Items.FindById(id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
+            fixture.TagService)
+        {
+            IsReadOnly = true,
+        };
+
+        Assert.IsFalse(page.EditLinkRowCommand.CanExecute(page.LinkRows[0]));
+        LinksView.HandleRowPreviewMouseDown(page, page.LinkRows[0], System.Windows.Input.ModifierKeys.Control);
+        Assert.IsNull(fixture.Dialogs.Current);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TheEditAutomationName_NamesTheCaption()
+    {
+        Assert.AreEqual("Edit LINK 'Docs'", new LinkRowViewModel(0, "Docs", @"C:\docs").EditAutomationName);
+    }
+
+    // The real view: each row has the circular small pencil, which opens the edit dialog of its row.
+    [TestMethod, TestCategory("Wpf")]
+    public void EachRow_HasASmallPencil_ThatEditsItsRow()
+    {
+        var (fixture, page, _) = OpenWithLinks(ThreeLinks);
+        using var f = fixture;
+        using var p = page;
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
+                var pencil = WpfTestHost.Find<Button>(links, "ItemPage.Link.Edit");
+                Assert.AreEqual(28, pencil.ActualWidth, 0.5, "Size.IconButtonSmall");
+                Assert.AreEqual("Edit LINK 'One'", System.Windows.Automation.AutomationProperties.GetName(pencil));
+                Assert.AreEqual("Edit link", pencil.ToolTip);
+
+                pencil.Command.Execute(pencil.CommandParameter);
+                Assert.AreEqual("One", LinkDialog(fixture).Caption);
+                LinkDialog(fixture).CancelCommand.Execute(null);
+                WpfTestHost.DoEvents();
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // The real view: the Links control closes the column (after the Contents) and shows the caption of each row; "Add link" is
     // under the list.
     [TestMethod, TestCategory("Wpf")]

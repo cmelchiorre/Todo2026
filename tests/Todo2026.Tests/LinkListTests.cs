@@ -37,6 +37,30 @@ public sealed class LinkListTests
         Assert.AreEqual(list.Items[0], list.Items[1]);
     }
 
+    // ITEM-15: Edit LINK keeps the position; an equal value is no change (the very same list).
+    [TestMethod, TestCategory("Unit")]
+    public void Replace_KeepsThePosition_AndAnEqualValueReturnsTheSameList()
+    {
+        var list = LinkList.From([Docs, Web, Docs]);
+        var mail = new LinkDraft("Mail", "mailto:someone@example.com");
+
+        var replaced = list.Replace(1, mail);
+
+        CollectionAssert.AreEqual(new[] { Docs, mail, Docs }, replaced.Items.ToArray());
+        Assert.AreSame(list, list.Replace(1, new LinkDraft("Web", "https://example.com")));
+        CollectionAssert.AreEqual(new[] { Docs, Web, Docs }, list.Items.ToArray(), "the list itself is unchanged");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(-1)]
+    [DataRow(3)]
+    public void Replace_AtAnIndexOutsideTheList_Throws(int index)
+    {
+        var list = LinkList.From([Docs, Web, Docs]);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => list.Replace(index, Web));
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Equality_IsOrdinal_AndBySequence()
     {
