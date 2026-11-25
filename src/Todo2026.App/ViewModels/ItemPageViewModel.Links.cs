@@ -70,6 +70,15 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(CanOpenLink))]
     private async Task OpenLinkAsync(string? target) => await _opener.OpenAsync(target ?? "");
 
+    // RED skeleton (plan 05-06 Task 1): not implemented yet.
+    public void MoveLink(int from, int target)
+    {
+        if (from == target && CanModifyLinks())
+        {
+            return;
+        }
+    }
+
     private bool CanOpenLink() => !_dialogs.IsOpen;
 
     // Never behind an open dialog, and never on a page opened for viewing (D-05). The row parameter of the pencil does not matter.

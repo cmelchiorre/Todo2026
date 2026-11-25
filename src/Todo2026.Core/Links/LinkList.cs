@@ -53,6 +53,9 @@ public sealed class LinkList : IEquatable<LinkList>
         return new LinkList(items);
     }
 
+    // RED skeleton (plan 05-06 Task 1): not implemented yet.
+    public LinkList Move(int from, int target) => this;
+
     public bool Equals(LinkList? other) =>
         other is not null && Items.Count == other.Items.Count && Items.Zip(other.Items).All(pair => Same(pair.First, pair.Second));
 

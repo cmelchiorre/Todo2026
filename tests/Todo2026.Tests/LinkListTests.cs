@@ -61,6 +61,73 @@ public sealed class LinkListTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => list.Replace(index, Web));
     }
 
+    // ----- Order LINKS (ITEM-17, D-07): Move works by position; the target is the index in the RESULTING list -----
+
+    private static readonly LinkDraft Mail = new("Mail", "mailto:someone@example.com");
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_TheFirstToTheEnd_PutsItLast()
+    {
+        var list = LinkList.From([Docs, Web, Mail]);
+
+        var moved = list.Move(0, 2);
+
+        CollectionAssert.AreEqual(new[] { Web, Mail, Docs }, moved.Items.ToArray());
+        CollectionAssert.AreEqual(new[] { Docs, Web, Mail }, list.Items.ToArray(), "the list itself is unchanged");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_TheLastToTheTop_PutsItFirst()
+    {
+        var moved = LinkList.From([Docs, Web, Mail]).Move(2, 0);
+
+        CollectionAssert.AreEqual(new[] { Mail, Docs, Web }, moved.Items.ToArray());
+    }
+
+    // Order LINKS 1a: a drop at the current position, or a target that clamps back to it, is no change (the very same list).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(1, 1)]
+    [DataRow(2, 99)]
+    [DataRow(0, -5)]
+    public void Move_ToTheSamePlace_ReturnsTheSameList(int from, int target)
+    {
+        var list = LinkList.From([Docs, Web, Mail]);
+
+        Assert.AreSame(list, list.Move(from, target));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Move_ATargetBeyondTheEnd_IsClampedToTheLastPlace()
+    {
+        var moved = LinkList.From([Docs, Web, Mail]).Move(0, 99);
+
+        CollectionAssert.AreEqual(new[] { Web, Mail, Docs }, moved.Items.ToArray());
+    }
+
+    // Duplicates are allowed: the entry is chosen by index, so only that entry changes place; a move that gives an equal
+    // sequence (two identical LINKs swapping) is no change.
+    [TestMethod, TestCategory("Unit")]
+    public void Move_WithDuplicates_MovesByIndex()
+    {
+        var list = LinkList.From([Docs, Web, Docs]);
+
+        CollectionAssert.AreEqual(new[] { Docs, Docs, Web }, list.Move(2, 1).Items.ToArray());
+        CollectionAssert.AreEqual(new[] { Web, Docs, Docs }, list.Move(0, 2).Items.ToArray());
+
+        var twins = LinkList.From([Docs, Docs, Web]);
+        Assert.AreSame(twins, twins.Move(0, 1), "swapping two identical LINKs changes nothing");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(-1)]
+    [DataRow(3)]
+    public void Move_FromAnIndexOutsideTheList_Throws(int from)
+    {
+        var list = LinkList.From([Docs, Web, Mail]);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => list.Move(from, 0));
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Equality_IsOrdinal_AndBySequence()
     {
