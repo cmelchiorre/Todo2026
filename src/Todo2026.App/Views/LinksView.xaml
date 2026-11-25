@@ -1,0 +1,43 @@
+<UserControl x:Class="Todo2026.App.Views.LinksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False"
+             IsTabStop="False"
+             AutomationProperties.AutomationId="ItemPage.Links">
+  <!-- The Links control closes the ITEM PAGE column, after the Contents (ui-ux-specs 1.11, D-05). The DataContext is the ITEM PAGE
+       view model; the rows are the LINKs of the draft. The list itself is not focusable (only interactive controls are Tab stops,
+       ui-ux-specs 1.10). The kind icons, the target tooltip and the scrolling height follow in plan 05-15. -->
+  <StackPanel Margin="{StaticResource Margin.StackItem}">
+    <ItemsControl x:Name="Rows"
+                  AutomationProperties.AutomationId="ItemPage.LinkRows"
+                  Focusable="False"
+                  ItemsSource="{Binding LinkRows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Grid Background="{x:Static Brushes.Transparent}"
+                Margin="{StaticResource Margin.StackItemSmall}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       AutomationProperties.AutomationId="ItemPage.Link.Caption"
+                       AutomationProperties.Name="{Binding Caption}"
+                       Style="{StaticResource Style.Text.Body}"
+                       Text="{Binding Caption}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- EditItem.AddLink:Manual: the empty link dialog. -->
+    <Button AutomationProperties.AutomationId="ItemPage.AddLink"
+            AutomationProperties.Name="Add link"
+            Content="Add link"
+            HorizontalAlignment="Left"
+            Style="{StaticResource Style.Button.Secondary}"
+            Command="{Binding AddLinkCommand}" />
+  </StackPanel>
+</UserControl>

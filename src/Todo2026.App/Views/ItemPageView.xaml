@@ -217,6 +217,9 @@
 
       <!-- Contents (ITEM-06): the rich-text editor under the Description, same width as the fields above. -->
       <views:ContentsEditorView x:Name="ContentsEditor" />
+
+      <!-- Links (ITEM-11, D-05): the Links control closes the column, after the Contents (§1.11 column order). -->
+      <views:LinksView x:Name="Links" />
     </StackPanel>
   </Grid>
 </UserControl>

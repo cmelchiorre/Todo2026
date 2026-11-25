@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Links;
 
 namespace Todo2026.Core.Backlog;
 
@@ -10,7 +11,7 @@ public sealed record ReminderDraft(DateOnly Date, int? IntervalDays);
 // The editable fields of the ITEM PAGE: what the USER changes before Save ITEM (D-14). The draft is an immutable value,
 // so "has unsaved changes" is simply draft != baseline. Equality is the record's ordinal value equality (no trimming,
 // no Unicode normalization). Contents is part of the draft since Phase 4 (the stored FlowDocument XAML, or "" when empty);
-// Tags and Links are added by later plans, with sequence equality.
+// Tags (Phase 4) and Links (Phase 5) are part of it too, each compared by sequence.
 public sealed partial record ItemDraft(
     string Title,
     string Description,
@@ -27,6 +28,10 @@ public sealed partial record ItemDraft(
     // (same names, same order).
     public TagList Tags { get; init; } = TagList.Empty;
 
+    // The LINKs of the ITEM in their order (ITEM-11, ITEM-15, D-14). An init property for the same reason; compared by sequence
+    // (same captions and targets, same order, ordinal). Duplicates are allowed.
+    public LinkList Links { get; init; } = LinkList.Empty;
+
     // D-01: the one sentence shown by the ITEM PAGE, the Save tooltip and the unsaved-changes dialog.
     public const string TitleRequiredMessage = "A title is required to save.";
 
@@ -42,15 +47,18 @@ public sealed partial record ItemDraft(
     {
         Contents = item.Contents,
         Tags = TagList.From(item.Tags),
+        Links = LinkList.From(item.Links.Select(link => new LinkDraft(link.Caption, link.Target))),
     };
 
-    // Writes exactly the draft fields and nothing else: Status, dates and Links stay as they are.
+    // Writes exactly the draft fields and nothing else: Status and the dates stay as they are. The Links are a draft field since
+    // Phase 5 (D-14): the stored list becomes the draft's list, in its order.
     public void ApplyTo(Item item)
     {
         item.Title = Title;
         item.Description = Description;
         item.Contents = Contents;
         item.Tags = [.. Tags.Names];
+        item.Links = [.. Links.Items.Select(link => new Link { Caption = link.Caption, Target = link.Target })];
         item.Priority = Priority;
         item.Deadline = Deadline;
         item.Reminder = Reminder is null ? null : new Reminder { Date = Reminder.Date, IntervalDays = Reminder.IntervalDays };

@@ -15,6 +15,9 @@ namespace Todo2026.Tests;
 public sealed class ItemPageLinksTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
+    private static readonly string[] JustDocs = ["Docs"];
+    private static readonly string[] DocsWebDocs = ["Docs", "Web", "Docs"];
+    private static readonly int[] FirstThree = [0, 1, 2];
 
     private static LinkDialogViewModel LinkDialog(BacklogFixture fixture) =>
         fixture.Dialogs.Current as LinkDialogViewModel ?? throw new AssertFailedException("The link dialog is not open.");
@@ -68,7 +71,7 @@ public sealed class ItemPageLinksTests
         Assert.AreEqual(@"C:\docs", stored.Links[0].Target);
 
         using var reopened = fixture.NewItemPage(item.Id);
-        CollectionAssert.AreEqual(new[] { "Docs" }, Captions(reopened));
+        CollectionAssert.AreEqual(JustDocs, Captions(reopened));
         Assert.IsFalse(reopened.HasChanges);
     }
 
@@ -84,8 +87,8 @@ public sealed class ItemPageLinksTests
         AddLink(fixture, page, "Web", "https://example.com");
         AddLink(fixture, page, "Docs", @"C:\docs");
 
-        CollectionAssert.AreEqual(new[] { "Docs", "Web", "Docs" }, Captions(page));
-        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, page.LinkRows.Select(row => row.Index).ToArray());
+        CollectionAssert.AreEqual(DocsWebDocs, Captions(page));
+        CollectionAssert.AreEqual(FirstThree, page.LinkRows.Select(row => row.Index).ToArray());
         Assert.AreEqual(3, page.PageUndoCount);
 
         Assert.IsTrue(page.TrySave());
