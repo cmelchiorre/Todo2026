@@ -92,6 +92,9 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         // across a visit.
         Editor.GotKeyboardFocus += OnEditorGotKeyboardFocus;
         Editor.LostKeyboardFocus += OnLostKeyboardFocus;
+
+        // D-03: Ctrl+Click on an embedded link opens it (a plain click when read-only); see OnEditorPreviewMouseLeftButtonDown.
+        Editor.PreviewMouseLeftButtonDown += OnEditorPreviewMouseLeftButtonDown;
     }
 
     // Paste and drop keep the text and nothing else (D-OPEN-4, T-4-03). Formatting from Word or a web page bloats the stored
@@ -118,7 +121,59 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
 
-    public bool TryOpenLinkAt(Point point, ModifierKeys modifiers) => _page is not null && point.X < double.MinValue && modifiers == ModifierKeys.Windows;
+    // ----- Opening an embedded link (EditItem.OpenLink, Open LINK; ITEM-18, D-03, D-25) -----
+
+    // The link a click at the point would open, or null. D-03: in the editable Contents only a Ctrl+Click opens (a plain click is
+    // the editor's own and places the caret, so a caption can still be edited); with the editor read-only a plain click opens.
+    // Nothing opens without a page or behind an open dialog.
+    private Hyperlink? LinkToOpenAt(Point point, ModifierKeys modifiers)
+    {
+        if (_page is not { } page || page.IsDialogOpen)
+        {
+            return null;
+        }
+
+        if (!Editor.IsReadOnly && (modifiers & ModifierKeys.Control) == 0)
+        {
+            return null;
+        }
+
+        return ContentsLinks.LinkAt(Editor, point);
+    }
+
+    // A click at the point (editor coordinates) with the modifiers held: when it is an open gesture on an embedded link, the
+    // link's stored target (NavigateUri.OriginalString, spaces and '#' as typed) goes to the page's OpenLinkCommand, and the shared
+    // opener checks and launches it. True means the click was the open gesture and is consumed. Public so the tests drive it
+    // with constructed points and modifiers instead of the real mouse.
+    public bool TryOpenLinkAt(Point point, ModifierKeys modifiers)
+    {
+        if (LinkToOpenAt(point, modifiers) is not { } link || _page is not { } page)
+        {
+            return false;
+        }
+
+        var target = ContentsLinks.TargetOf(link);
+        if (page.OpenLinkCommand.CanExecute(target))
+        {
+            page.OpenLinkCommand.Execute(target);
+        }
+
+        // An open still running (the command is busy) makes this click do nothing; it is still the open gesture, never a caret move.
+        return true;
+    }
+
+    // D-03, D-25: the click is examined before the editor sees it. A Ctrl+Click on a link (a plain click when read-only) is
+    // handled here, so the editor never moves the caret, changes the selection or takes the focus for it (research Pattern 6:
+    // the caret stayed 64 -> 64). Every other click, a plain click on a link included, goes on to the editor unchanged. The
+    // second click of a double click on a link is consumed too, but opens nothing more.
+    private void OnEditorPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var point = e.GetPosition(Editor);
+        var modifiers = Keyboard.Modifiers;
+        e.Handled = e.ClickCount > 1
+            ? LinkToOpenAt(point, modifiers) is not null
+            : TryOpenLinkAt(point, modifiers);
+    }
 
     // ----- The keyboard map of the ITEM PAGE column (ITEM-23, ui-ux-specs 2.4 Rules) -----
 
