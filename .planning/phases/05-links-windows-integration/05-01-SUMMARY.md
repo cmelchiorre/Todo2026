@@ -246,6 +246,15 @@ None.
 - Embedded links can be activated (plans 05-04 and 05-05). The stored Contents can no longer carry a value that fetches a URL at parse time. `NavigateUri` is only shape-checked here; the open-time check in 05-04 stays authoritative.
 - 04-SECURITY R-1 and R-4 are ready to be closed by `/gsd-secure-phase 05`.
 
+## Self-Check: PASSED
+
+- All 6 task commits (443047a, 73a53aa, 48b3af5, 97a60ec, bf6c40e, f6e8bdc) are on HEAD; the modified files exist.
+- Acceptance greps:
+  - Task 1: ContextColor 6, AcceptsEveryColourShape 1, codec ContextColor 1.
+  - Task 2: AllowedAttributes 4, "attribute value" 5, Bullets/Numbering/Indent 3, FontFamily 3.
+  - Task 3: TryValidate 1, Save tests 2.
+- `scripts/verify.ps1` printed VERIFY PASSED.
+
 ---
 *Phase: 05-links-windows-integration*
 *Completed: 2026-11-25*
