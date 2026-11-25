@@ -1,16 +1,18 @@
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Links;
 
 namespace Todo2026.Tests;
 
-// The link dialog (Edit ITEM Contents 3, 3a, 3b and Additional Information; P4-09): caption and target are both mandatory and the
-// target must be a file path or a URL, otherwise the confirmation is disabled and a hint says why.
+// The link dialog (Edit ITEM Contents 3, 3a, 3b and Additional Information; P4-09, D-02, D-23): caption and target are both
+// mandatory and the target must be a complete local path, a path inside the managed files folder, or an http, https or mailto
+// address, otherwise the confirmation is disabled and a hint says why. The hint texts come from LinkRules (the single source).
 [TestClass]
 public sealed class LinkDialogViewModelTests
 {
-    private const string CaptionAndTarget = "Enter a caption and a target.";
-    private const string PathOrUrl = "Enter a file path or a URL.";
+    private const string CaptionAndTarget = LinkRules.BothRequired;
+    private const string TargetHint = LinkRules.TargetHint;
 
     private static LinkDialogViewModel NewLink(string caption = "", string target = "") =>
         new(new LinkContext(caption, target, false, null));
@@ -63,12 +65,18 @@ public sealed class LinkDialogViewModelTests
     [TestMethod, TestCategory("Unit")]
     [DataRow("http://")]
     [DataRow("https://")]
-    public void ATargetThatIsNeitherAPathNorAUrl_DisablesTheConfirmation_WithThePathOrUrlHint(string target)
+    [DataRow("javascript:alert(1)")]
+    [DataRow("ms-msdt:x")]
+    [DataRow("search-ms:x")]
+    [DataRow(@"C:Windows\x")]
+    [DataRow("www.example.com")]
+    [DataRow(@"..\..\Windows\x")]
+    public void ATargetThatIsNotAcceptable_DisablesTheConfirmation_WithTheD02Hint(string target)
     {
         var dialog = NewLink("Portal", target);
 
         Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
-        Assert.AreEqual(PathOrUrl, dialog.Message);
+        Assert.AreEqual(TargetHint, dialog.Message);
         Capture(dialog, out var completed);
         Assert.IsFalse(completed);
     }
@@ -78,6 +86,8 @@ public sealed class LinkDialogViewModelTests
     [DataRow(@"Files\2026\11\note-1.docx")]
     [DataRow(@"\\server\share\x y.txt")]
     [DataRow("https://example.com/a?b=1#c")]
+    [DataRow("https://example.com")]
+    [DataRow("mailto:a@b.c")]
     public void AValidCaptionAndTarget_EnablesTheConfirmation_WithNoMessage(string target)
     {
         var dialog = NewLink("Portal", target);
@@ -85,6 +95,28 @@ public sealed class LinkDialogViewModelTests
         Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
         Assert.AreEqual("", dialog.Message);
         Assert.IsFalse(dialog.HasMessage);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void AnExistingLinkWithARefusedScheme_ShowsTheHint_AndCannotBeConfirmed()
+    {
+        var dialog = new LinkDialogViewModel(new LinkContext("run", "javascript:x", true, null));
+
+        Assert.AreEqual(TargetHint, dialog.Message);
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+        Capture(dialog, out var completed);
+        Assert.IsFalse(completed, "a refused target never reaches the document");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void AnExistingManagedLink_KeepsItsRelativeTarget_AndCanBeConfirmed()
+    {
+        var dialog = new LinkDialogViewModel(new LinkContext("note", @"Files\2026\11\note-1.docx", true, null));
+
+        var result = Capture(dialog, out var completed);
+
+        Assert.IsTrue(completed, "a managed LINK's own target survives Edit (D-23)");
+        Assert.AreEqual(new LinkResult("note", @"Files\2026\11\note-1.docx"), result);
     }
 
     [TestMethod, TestCategory("Unit")]

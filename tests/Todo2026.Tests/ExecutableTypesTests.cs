@@ -1,0 +1,57 @@
+using Todo2026.Core.Links;
+
+namespace Todo2026.Tests;
+
+// The one list of file types that run code (Open LINK 3d; D-01, D-17): opening one asks for confirmation first.
+[TestClass]
+public sealed class ExecutableTypesTests
+{
+    // The examples D-01 names; the class extends them with the widely published high-risk types.
+    private static readonly string[] D01List =
+    [
+        ".exe", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp", ".scr", ".hta",
+        ".cpl", ".lnk", ".reg", ".jar", ".msix", ".appx",
+    ];
+
+    [TestMethod, TestCategory("Unit")]
+    public void TheD01List_IsASubsetOfAll()
+    {
+        var missing = D01List.Where(extension => !ExecutableTypes.All.Contains(extension, StringComparer.OrdinalIgnoreCase)).ToList();
+
+        Assert.AreEqual(0, missing.Count, "missing from ExecutableTypes: " + string.Join(", ", missing));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RunsCode_IsTrueForEveryD01Extension_InAnyCase()
+    {
+        foreach (var extension in D01List)
+        {
+            Assert.IsTrue(ExecutableTypes.RunsCode(@"C:\x\setup" + extension), extension);
+            Assert.IsTrue(ExecutableTypes.RunsCode(@"C:\x\SETUP" + extension.ToUpperInvariant()), extension.ToUpperInvariant());
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"C:\x\a.docx")]
+    [DataRow(@"C:\x\a.pdf")]
+    [DataRow(@"C:\x\a.txt")]
+    [DataRow(@"Files\2026\11\email-1.eml")]
+    [DataRow(@"C:\x\README")]
+    [DataRow("README")]
+    [DataRow(@"C:\x\a.docm", DisplayName = "macro-enabled Office files are absent (Office asks itself)")]
+    [DataRow(@"C:\x\a.exe.txt", DisplayName = "only the last extension counts")]
+    [DataRow("")]
+    public void RunsCode_IsFalseForDocumentsAndNamesWithoutExtension(string path) =>
+        Assert.IsFalse(ExecutableTypes.RunsCode(path), path);
+
+    [TestMethod, TestCategory("Unit")]
+    public void All_HoldsLowerCaseExtensionsWithALeadingDot()
+    {
+        Assert.IsTrue(ExecutableTypes.All.Count >= D01List.Length);
+        foreach (var extension in ExecutableTypes.All)
+        {
+            Assert.IsTrue(extension.StartsWith('.'), extension);
+            Assert.AreEqual(extension.ToLowerInvariant(), extension);
+        }
+    }
+}
