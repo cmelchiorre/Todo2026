@@ -338,6 +338,39 @@ public sealed class ItemPageLinksTests
         });
     }
 
+    // ITEM-11 tracer, D-06: a LINK to a web address shows the globe-alt icon (Icon.Globe) before its caption in the real view; the
+    // key comes from LinkKinds.Of through LinkRowViewModel.IconKey and the IconKeyConverter.
+    [TestMethod, TestCategory("Wpf")]
+    public void AWebAddressLink_ShowsTheGlobeIcon_BeforeItsCaption()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Example", "https://example.com"));
+        using var f = fixture;
+        using var p = page;
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
+                var icon = WpfTestHost.Find<System.Windows.Shapes.Path>(links, "ItemPage.Link.Icon");
+                var caption = WpfTestHost.Find<TextBlock>(links, "ItemPage.Link.Caption");
+
+                Assert.AreSame(Application.Current.FindResource("Icon.Globe"), icon.Data, "the globe-alt geometry");
+                Assert.AreSame(Application.Current.FindResource("Style.Icon.Small"), icon.Style);
+                Assert.IsFalse(icon.Focusable, "an icon is never a Tab stop");
+                Assert.IsTrue(
+                    icon.TranslatePoint(new Point(0, 0), links).X < caption.TranslatePoint(new Point(0, 0), links).X,
+                    "the icon is before the caption");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // The real view: the Links control closes the column (after the Contents) and shows the caption of each row; "Add link" is
     // under the list.
     [TestMethod, TestCategory("Wpf")]

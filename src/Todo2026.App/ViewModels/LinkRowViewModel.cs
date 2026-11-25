@@ -7,4 +7,7 @@ public sealed record LinkRowViewModel(int Index, string Caption, string Target)
 {
     // The name of the row's pencil (EditItem.EditLink), so a screen reader says which LINK it edits.
     public string EditAutomationName => $"Edit LINK '{Caption}'";
+
+    // RED skeleton: the kind icon follows in the GREEN commit of plan 05-15.
+    public string IconKey => Target.Length >= 0 ? "Icon.Link" : "";
 }
