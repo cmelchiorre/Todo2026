@@ -1,0 +1,33 @@
+namespace Todo2026.Core.Links;
+
+// The one list of file types that run code when opened (Open LINK 3d; D-01, D-17): opening one asks the USER for confirmation
+// first. It is a prompt, never a block, so a false positive costs one click and a miss only skips one confirmation (opening
+// still needs an associated application).
+//
+// [ASSUMED] The list extends the examples of D-01 with the widely published high-risk sets (Attachment Manager, Outlook blocked
+// attachments; research Pattern 5): the official tables could not be read in machine-readable form. D-17 makes it a starting
+// list in one class with one test. Macro-enabled Office files (.docm, .xlsm, ...) are deliberately absent: Office asks itself.
+//
+// Folder before extension is the caller's rule: a folder named x.exe never prompts (plan 05-04).
+public static class ExecutableTypes
+{
+    private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".ade", ".adp", ".app", ".application", ".appinstaller", ".appref-ms", ".appx", ".appxbundle", ".bas", ".bat", ".chm",
+        ".cmd", ".com", ".cpl", ".csh", ".diagcab", ".diagpkg", ".exe", ".fxp", ".gadget", ".hlp", ".hta", ".inf", ".ins",
+        ".isp", ".its", ".jar", ".jnlp", ".js", ".jse", ".ksh", ".library-ms", ".lnk", ".msc", ".msh", ".msh1", ".msh2",
+        ".mshxml", ".msh1xml", ".msh2xml", ".msi", ".msix", ".msixbundle", ".msp", ".mst", ".ops", ".pif", ".plg", ".prf",
+        ".prg", ".ps1", ".ps1xml", ".ps2", ".ps2xml", ".psc1", ".psc2", ".psd1", ".psm1", ".reg", ".scf", ".scr", ".search-ms",
+        ".searchconnector-ms", ".settingcontent-ms", ".sct", ".shb", ".shs", ".theme", ".themepack", ".url", ".vb", ".vbe",
+        ".vbp", ".vbs", ".vsmacros", ".vsw", ".website", ".ws", ".wsc", ".wsf", ".wsh", ".xbap", ".xll", ".xnk",
+    };
+
+    public static IReadOnlyCollection<string> All => Extensions;
+
+    // True when the last extension of the path is in the list (a.exe.txt is a text file; README has no extension).
+    public static bool RunsCode(string path)
+    {
+        var extension = Path.GetExtension(path ?? "");
+        return extension.Length > 0 && Extensions.Contains(extension);
+    }
+}

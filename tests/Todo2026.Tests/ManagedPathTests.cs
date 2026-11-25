@@ -132,6 +132,6 @@ public sealed class ManagedPathTests
 
         Assert.AreEqual(TargetKind.ManagedFile, result.Kind, target);
         Assert.IsTrue(ManagedPath.TryResolve(Data, target, out var full));
-        Assert.AreEqual(Path.Combine(Data, target), full);
+        Assert.AreEqual(Data + "\\" + target, full);
     }
 }

@@ -1,4 +1,14 @@
+using System.Globalization;
+using System.Text;
+
 namespace Todo2026.Core.Links;
+
+// The two kinds of file the application creates under Files\ (D-12): an .eml copy of a dropped email, a new Word note.
+public enum ManagedFileKind
+{
+    Email,
+    Note,
+}
 
 // Where the managed LINK files live (system-use-cases §3 "Managed LINK files"; D-12, D-17, D-23): a managed target is a
 // relative path that resolves inside <DataPath>\Files\ and is not that folder itself. Pure string work, no disk access.
@@ -52,4 +62,69 @@ public static class ManagedPath
 
     // True when the relative text would be a managed file under any Data Path (the dialog's question, D-23).
     public static bool IsManaged(string target) => TryResolve(SyntheticDataPath, target, out _);
+
+    // ----- names (D-12): Files\<YYYY>\<MM>\<kind>-<yyyyMMdd-HHmmss>-<slug>[-<attempt>].<ext> -----
+    // The caller passes the local time of its injected TimeProvider (architectural-decisions 1.3); there is no clock here.
+
+    public const int MaxSlugLength = 40;
+    private const string EmptySlug = "untitled";
+
+    // Files\2026\11 for any moment of November 2026.
+    public static string Folder(DateTime localNow) =>
+        FilesFolder + "\\" + localNow.ToString(@"yyyy\\MM", CultureInfo.InvariantCulture);
+
+    // The lower-case ASCII form of a caption or subject: accents folded (FormD, non-spacing marks dropped), [a-z0-9] kept, every
+    // run of other characters one hyphen, no hyphen at either end, at most 40 characters, "untitled" when nothing is left. The
+    // result never ends with a dot or a space (Win32 strips them, so "note." and "note" would collide; research Pattern 8).
+    public static string Slug(string text)
+    {
+        var folded = (text ?? "").Normalize(NormalizationForm.FormD);
+        var slug = new StringBuilder(folded.Length);
+        var pendingHyphen = false;
+        foreach (var c in folded)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            var lower = char.ToLowerInvariant(c);
+            if (lower is (>= 'a' and <= 'z') or (>= '0' and <= '9'))
+            {
+                if (pendingHyphen && slug.Length > 0)
+                {
+                    slug.Append('-');
+                }
+
+                pendingHyphen = false;
+                slug.Append(lower);
+            }
+            else
+            {
+                pendingHyphen = true;
+            }
+        }
+
+        var result = slug.Length > MaxSlugLength ? slug.ToString(0, MaxSlugLength).TrimEnd('-') : slug.ToString();
+        return result.Length == 0 ? EmptySlug : result;
+    }
+
+    // note-20261123-141500-my-note.docx; attempt 2 and later add -2, -3 before the extension (a collision in the same second).
+    // The fixed kind prefix means a name never is, or starts with, a reserved device name (CON, NUL, LPT9).
+    public static string FileName(ManagedFileKind kind, DateTime localNow, string text, int attempt)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1);
+        var (prefix, extension) = kind switch
+        {
+            ManagedFileKind.Email => ("email-", ".eml"),
+            ManagedFileKind.Note => ("note-", ".docx"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+        var suffix = attempt >= 2 ? "-" + attempt.ToString(CultureInfo.InvariantCulture) : "";
+        return prefix + localNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Slug(text) + suffix + extension;
+    }
+
+    // The stored LINK target of a managed file: Files\2026\11\note-20261123-141500-my-note.docx.
+    public static string RelativeTarget(ManagedFileKind kind, DateTime localNow, string text, int attempt) =>
+        Folder(localNow) + "\\" + FileName(kind, localNow, text, attempt);
 }
