@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
-stopped_at: Phase 5 planned (18 plans, 12 waves); ready to execute
+stopped_at: Phase 5 paused after wave 5 (8/18 plans); resume /gsd-execute-phase 5 at wave 6 (05-07, USER licence checkpoint)
 last_updated: "2026-11-25T14:41:49.258Z"
 last_activity: 2026-11-25
 last_activity_desc: Phase 05 execution started
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 1 of 18
-Status: Executing Phase 05
+Plan: 8 of 18 done (waves 1-5); next wave 6 = 05-07
+Status: PAUSED by the USER after wave 5 (2026-11-25); resume with /gsd-execute-phase 5
 Last activity: 2026-11-25 — Phase 05 execution started
 
 Progress: [███████░░░] 67% (4 of 6 phases; 45 plans complete)
@@ -169,3 +169,5 @@ Notes:
   RESUME: /gsd-execute-phase 5. It skips plans with a SUMMARY on main. If the session died BEFORE the wave-5 merge, the work is on branches worktree-agent-a3e082f9f54bd8d12 (05-05), worktree-agent-a67900a29ee43b29b (05-06), worktree-agent-a3334abe561539e42 (05-16) in .claude/worktrees/agent-<id>: for each branch whose 05-XX-SUMMARY.md is committed, clear the line-ending-only .claude/settings.local.json (git -C <wt> checkout -- .claude/settings.local.json) and run `node .claude/gsd-core/bin/gsd-tools.cjs query worktree.cleanup-wave --manifest .git/gsd-handoff/wave-manifest.json` (all 3 recorded), then scripts/verify.ps1, roadmap.update-plan-progress for each, commit tracking. A branch with commits but no SUMMARY = partial plan: safe-resume gate asks close-out vs re-execute.
   NEXT after wave 5: wave 6 = 05-07 (autonomous: false; Task 3 is the USER package/licence confirmation: MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe, or the D-20(4) alternative) -> then 05-08+05-10, 05-17, 05-09, 05-11+05-12, 05-13+05-18, 05-14 (USER smoke).
   Spec batch for the USER at phase end: see each 05-XX-SUMMARY "Decisions needing spec write-back" + the wave notes above (2 conflicts: ui-ux-specs 1.11 link hint vs D-02; 2.1 step-name 39 vs 40) + USER decision on editor shortcuts.
+- 2026-11-25 WAVE 5 DONE (05-05, 05-06, 05-16): merged eb637a1, 356e745, 6e6597f. Post-merge gate FIRST FAILED: test host crash from 05-05 (ContentsLinks.LinkAt -> RichTextBox.GetPositionFromPoint threw InvalidOperationException on a detached editor during PreviewMouseMove; would crash the app too). Fixed by the orchestrator in 3fb9041 (guard + catch, new test LinkAt_OnAnEditorOutsideAnyWindow_FindsNothingAndDoesNotThrow); verify.ps1 then PASSED 1498/0 failed/2 ignored. Spot-checks ok, gates clear. Advisory: 05-06 also edited TabStopTests.cs (Link.Grip non-stop). Spec items (NOT applied): 05-16 CONFLICT ui-ux-specs 2.1 primary button always has initial focus vs D-17 Cancel-first for 'Open this file?' (implemented as opt-in FocusCancelFirst); Open LINK 3d message wording; 05-06 ui-ux-specs 1.10 LINK drag feedback/cancel rules, 2.1 'Move LINK' step, 1.11 row order grip/icon/caption/pencil(/x); 05-05 2.4 EditItem.OpenLink read-only hand cursor + tooltip close rules. UAT (phase end): hand cursor with real pointer + Ctrl, tooltip look, plain click places caret in link caption; .cmd LINK asks with Cancel focused; real launches from 05-04.
+- 2026-11-25 SESSION PAUSED cleanly after wave 5: main clean, no worktrees alive, nothing lost. RESUME TOMORROW: /gsd-execute-phase 5 -> wave 6 = 05-07 (autonomous: false; its Task 3 asks the USER to confirm packages/licences MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe, or the D-20(4) alternative). Then 05-08+05-10, 05-17, 05-09, 05-11+05-12, 05-13+05-18, 05-14 (USER smoke). Leftover empty untracked folders under .claude/worktrees/ can be deleted by hand.

@@ -147,7 +147,7 @@ Plans:
   3. The USER clicks "New document" and a new `.docx` note is stored as a managed file, opened in the associated application and added as a LINK; creating it empties the page history.
   4. One click on a LINK caption or on an embedded link in Contents opens a URL in the default browser, a folder in Explorer and a file in its associated application through the operating system (managed files resolve against the Data Path, no application is hardcoded); a missing target, a missing association or a launch failure shows an error and leaves the ITEM and its draft unchanged.
   5. Discarding on close deletes the managed files created since the last save, and Save deletes the files staged for removal, reporting any it cannot delete; deleting an ITEM that has managed files offers "Delete ITEM and files", "Delete ITEM only" or "Cancel" and reports files left on disk.
-**Plans**: 5/18 plans executed
+**Plans**: 8/18 plans executed
 
 Plans:
 **Wave 1**
@@ -164,9 +164,9 @@ Plans:
 - [x] 05-04-PLAN.md — Open a LINK with one click: TargetOpener, association pre-check, final-path check (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 05-05-PLAN.md — Ctrl+Click on embedded links, hand cursor and tooltip; INTEG-01 source scan (wave 5)
-- [ ] 05-06-PLAN.md — Reorder LINKs by the grip handle, every cancel path (wave 5)
-- [ ] 05-16-PLAN.md — "Open this file?" for code-running files, Cancel focused; no open outcome touches the draft (wave 5)
+- [x] 05-05-PLAN.md — Ctrl+Click on embedded links, hand cursor and tooltip; INTEG-01 source scan (wave 5)
+- [x] 05-06-PLAN.md — Reorder LINKs by the grip handle, every cancel path (wave 5)
+- [x] 05-16-PLAN.md — "Open this file?" for code-running files, Cancel focused; no open outcome touches the draft (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 05-07-PLAN.md — Drop one file, folder or URL on the Links control; USER confirms the e-mail packages (checkpoint) (wave 6)
@@ -230,5 +230,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Backlog Core | 15/15 | Complete    | 2026-11-15 |
 | 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
 | 4. Rich Contents, TAGs & Filter | 14/14 | Complete    | 2026-11-23 |
-| 5. LINKs & Windows Integration | 5/18 | In Progress | - |
+| 5. LINKs & Windows Integration | 8/18 | In Progress | - |
 | 6. Archive & Settings Completion | 0/TBD | Not started | - |
