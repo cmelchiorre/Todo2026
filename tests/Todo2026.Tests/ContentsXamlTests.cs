@@ -41,6 +41,34 @@ public sealed class ContentsXamlTests
     [DataRow("bad hex digits", "<Paragraph><Run Foreground=\"#GG0000\">x</Run></Paragraph>", "")]
     [DataRow("hex of length 5", "<Paragraph><Run Foreground=\"#12345\">x</Run></Paragraph>", "")]
     [DataRow("empty colour", "<Paragraph><Run Background=\"\">x</Run></Paragraph>", "")]
+    // Every other attribute (D-15): a per-element allowlist; anything the editor does not write is refused by construction.
+    [DataRow("http FontFamily", "<Paragraph><Run FontFamily=\"http://example.invalid/f\">x</Run></Paragraph>", "")]
+    [DataRow("UNC FontFamily", "<Paragraph><Run FontFamily=\"\\\\server\\share\\f\">x</Run></Paragraph>", "")]
+    [DataRow("Hyperlink Command", "<Paragraph><Hyperlink NavigateUri=\"x\" Command=\"ApplicationCommands.Close\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("Hyperlink CommandParameter", "<Paragraph><Hyperlink NavigateUri=\"x\" CommandParameter=\"p\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("Hyperlink CommandTarget", "<Paragraph><Hyperlink NavigateUri=\"x\" CommandTarget=\"t\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("Hyperlink TargetName", "<Paragraph><Hyperlink NavigateUri=\"x\" TargetName=\"_blank\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("Hyperlink ToolTip", "<Paragraph><Hyperlink NavigateUri=\"x\" ToolTip=\"Open me\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("Hyperlink Cursor", "<Paragraph><Hyperlink NavigateUri=\"x\" Cursor=\"Hand\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("unknown Tag attribute", "<Paragraph Tag=\"x\" />", "")]
+    [DataRow("Style attribute", "<Paragraph Style=\"x\" />", "")]
+    [DataRow("Name attribute", "<Paragraph Name=\"p\" />", "")]
+    [DataRow("NavigateUri on a Run", "<Paragraph><Run NavigateUri=\"x\">x</Run></Paragraph>", "")]
+    [DataRow("NavigateUri with a leading brace", "<Paragraph><Hyperlink NavigateUri=\"{}{x}\">x</Hyperlink></Paragraph>", "")]
+    [DataRow("Margin the editor never writes", "<Paragraph Margin=\"0,0,0,0\" />", "")]
+    [DataRow("an unknown FontWeight", "<Paragraph><Run FontWeight=\"Gigantic\">x</Run></Paragraph>", "")]
+    [DataRow("a FontWeight of 1000", "<Paragraph><Run FontWeight=\"1000\">x</Run></Paragraph>", "")]
+    [DataRow("an unknown FontStyle", "<Paragraph><Run FontStyle=\"Slanted\">x</Run></Paragraph>", "")]
+    [DataRow("a FontSize with a unit", "<Paragraph><Run FontSize=\"12pt\">x</Run></Paragraph>", "")]
+    [DataRow("an unknown MarkerStyle", "<List MarkerStyle=\"Emoji\"><ListItem><Paragraph>x</Paragraph></ListItem></List>", "")]
+    [DataRow("a StartIndex of 0", "<List StartIndex=\"0\"><ListItem><Paragraph>x</Paragraph></ListItem></List>", "")]
+    [DataRow("an unknown TextAlignment", "<Paragraph TextAlignment=\"Middle\" />", "")]
+    [DataRow("an unknown Location", "<Paragraph><Run><Run.TextDecorations><TextDecoration Location=\"Above\" /></Run.TextDecorations>x</Run></Paragraph>", "")]
+    [DataRow("an attribute on the TextDecorations property element", "<Paragraph><Run><Run.TextDecorations Tag=\"x\"><TextDecoration Location=\"Underline\" /></Run.TextDecorations>x</Run></Paragraph>", "")]
+    [DataRow("an xml:base attribute", "<Paragraph xml:base=\"http://example.invalid/\" />", "")]
+    [DataRow("an xml:lang that is no language tag", "<Paragraph><Run xml:lang=\"it it\">x</Run></Paragraph>", "")]
+    [DataRow("an AllowDrop that is not a boolean", "<Paragraph />", "AllowDrop=\"Maybe\"")]
+    [DataRow("a PagePadding of five numbers", "<Paragraph />", "PagePadding=\"1,2,3,4,5\"")]
     public void TryValidate_RejectsHostileConstructs_WithAReason(string name, string body, string rootAttributes)
     {
         var xaml = Doc(body, rootAttributes);
@@ -77,6 +105,73 @@ public sealed class ContentsXamlTests
         var xaml = Doc($"<Paragraph><Run Foreground=\"{colour}\" Background=\"{colour}\">c</Run></Paragraph>");
 
         Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), $"{colour}: {reason}");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Run", "FontFamily", "Arial")]
+    [DataRow("Hyperlink", "Command", "ApplicationCommands.Close")]
+    [DataRow("Paragraph", "Tag", "x")]
+    public void TryValidate_NamesTheAttributeAndTheElement_OfARefusedAttribute(string element, string attribute, string value)
+    {
+        var refused = $"<{element} {attribute}=\"{value}\" />";
+        var xaml = Doc(element == "Paragraph" ? refused : $"<Paragraph>{refused}</Paragraph>");
+
+        Assert.IsFalse(ContentsXaml.TryValidate(xaml, out var reason));
+        Assert.AreEqual($"The attribute '{attribute}' is not allowed on '{element}'.", reason);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TryValidate_RejectsANavigateUriOver2048Characters_AndAcceptsOneOfExactly2048()
+    {
+        var limit = "https://example.org/" + new string('a', 2048 - "https://example.org/".Length);
+        var over = limit + "a";
+
+        Assert.IsTrue(ContentsXaml.TryValidate(Doc($"<Paragraph><Hyperlink NavigateUri=\"{limit}\">x</Hyperlink></Paragraph>"), out var reason), reason);
+        Assert.IsFalse(ContentsXaml.TryValidate(Doc($"<Paragraph><Hyperlink NavigateUri=\"{over}\">x</Hyperlink></Paragraph>"), out reason));
+        Assert.AreEqual("The value of 'NavigateUri' on 'Hyperlink' is not allowed.", reason);
+    }
+
+    // The open-time check of the target (plan 05-04) is authoritative; the allowlist only keeps the stored shape harmless.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("https://example.org/a?b=c#d")]
+    [DataRow("C:\\My Docs\\a b.docx")]
+    [DataRow("\\\\server\\share\\x y.txt")]
+    [DataRow("Files\\2026\\11\\note-1.docx")]
+    [DataRow("mailto:someone@example.org")]
+    public void TryValidate_AcceptsTheNavigateUriShapesOfAnEmbeddedLink(string target)
+    {
+        var xaml = Doc($"<Paragraph><Hyperlink NavigateUri=\"{target}\">x</Hyperlink></Paragraph>");
+
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), $"{target}: {reason}");
+    }
+
+    // The shape of a document the live editor stored (observed in a real data file, attribute names only): the RichTextBox writes
+    // PagePadding and AllowDrop on the FlowDocument, typing writes xml:lang (the input language) and xml:space on each Run, and
+    // XamlWriter keeps the x namespace declaration. None of it may be refused (a document the editor wrote is never refused).
+    [TestMethod, TestCategory("Unit")]
+    public void TryValidate_AcceptsTheShapeOfADocumentTheLiveEditorStored()
+    {
+        var xaml = Doc(
+            "<Paragraph><Run xml:lang=\"it-it\" xml:space=\"preserve\">plain </Run>"
+            + "<Run xml:lang=\"it-it\" FontWeight=\"Bold\" FontStyle=\"Italic\" Foreground=\"#FFA3402B\" Background=\"#FFFFDCC8\">rich</Run>"
+            + "<Run xml:lang=\"en-us\"><Run.TextDecorations><TextDecoration Location=\"Underline\" /></Run.TextDecorations>under</Run>"
+            + "<Hyperlink NavigateUri=\"https://example.org\">link</Hyperlink></Paragraph>",
+            "PagePadding=\"5,0,5,0\" AllowDrop=\"True\" NumberSubstitution.CultureSource=\"User\"");
+
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out var reason), reason);
+    }
+
+    // The RichTextBox shortcuts the editor leaves enabled: Ctrl+Shift+L / Ctrl+Shift+N (lists), Ctrl+E/J/L/R (alignment),
+    // Ctrl+] / Ctrl+[ (font size), Ctrl+= / Ctrl+Shift+= (subscript, superscript).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("<List MarkerStyle=\"Disc\"><ListItem><Paragraph>x</Paragraph></ListItem></List>")]
+    [DataRow("<List MarkerStyle=\"Decimal\" StartIndex=\"3\"><ListItem><Paragraph>x</Paragraph></ListItem></List>")]
+    [DataRow("<Paragraph TextAlignment=\"Justify\">x</Paragraph>")]
+    [DataRow("<Paragraph><Run FontSize=\"14.083333333333334\" Typography.Variants=\"Superscript\">x</Run></Paragraph>")]
+    [DataRow("<Paragraph><Run FontWeight=\"600\">x</Run><Run FontWeight=\"SemiBold\">y</Run></Paragraph>")]
+    public void TryValidate_AcceptsTheAttributesOfTheEditorsBuiltInShortcuts(string body)
+    {
+        Assert.IsTrue(ContentsXaml.TryValidate(Doc(body), out var reason), $"{body}: {reason}");
     }
 
     [TestMethod, TestCategory("Unit")]

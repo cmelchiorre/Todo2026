@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Todo2026.Tests.Support;
@@ -34,6 +36,19 @@ public static class ContentsCorpus
         Case("Link relative", () => Doc(LinkParagraph(RelativeTarget)), "See now", RelativeTarget),
         Case("Link UNC", () => Doc(LinkParagraph(UncTarget)), "See now", UncTarget),
         Case("Mixed", BuildMixed, "Title Body with end", SpacedTarget),
+        Case("Bullets", () => ByEditorCommand(EditingCommands.ToggleBullets, "Bullet item"), "Bullet item"),
+        Case("Numbering", () => ByEditorCommand(EditingCommands.ToggleNumbering, "Numbered item"), "Numbered item"),
+        Case("Indent", () => ByEditorCommand(EditingCommands.IncreaseIndentation, "Indented text"), "Indented text"),
+        Case(
+            "Editor shortcuts",
+            () => ByEditorCommand(
+                "Shortcut text",
+                EditingCommands.ToggleBold,
+                EditingCommands.ToggleItalic,
+                EditingCommands.IncreaseFontSize,
+                EditingCommands.ToggleSuperscript,
+                EditingCommands.AlignCenter),
+            "Shortcut text"),
     ];
 
     // The Hyperlink targets of a document, in document order, exactly as the USER typed them (OriginalString).
@@ -97,6 +112,28 @@ public static class ContentsCorpus
         list.ListItems.Add(new ListItem(Para(new Run("One"))));
         list.ListItems.Add(new ListItem(Para(new Run("Two"))));
         return Doc(list);
+    }
+
+    // The editor's own list and indent commands stay enabled in the Contents editor (ui-ux-specs 2.4), so what they write is
+    // what a stored document holds. These cases run the command on a RichTextBox over the whole document instead of building the
+    // result by hand: the stored-Contents allowlist (D-15) must accept every attribute the commands really write.
+    // The built-in shortcuts of the RichTextBox that the editor leaves enabled (Ctrl+], Ctrl+Shift+=, Ctrl+E, ...) write FontSize,
+    // Typography.Variants and TextAlignment, so the "Editor shortcuts" case covers them too.
+    private static FlowDocument ByEditorCommand(RoutedUICommand command, string text) => ByEditorCommand(text, command);
+
+    private static FlowDocument ByEditorCommand(string text, params RoutedUICommand[] commands)
+    {
+        var document = Doc(Para(new Run(text)));
+        var editor = new RichTextBox(document);
+        editor.SelectAll();
+        foreach (var command in commands)
+        {
+            command.Execute(null, editor);
+        }
+
+        // Detach the document from the editor: ContentsCodec serializes a document on its own.
+        editor.Document = new FlowDocument();
+        return document;
     }
 
     private static FlowDocument BuildMixed() => Doc(

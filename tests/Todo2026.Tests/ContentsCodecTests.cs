@@ -172,6 +172,7 @@ public sealed class ContentsCodecTests
     [DataRow("an InlineUIContainer", "<Paragraph><InlineUIContainer /></Paragraph>", "")]
     [DataRow("a processing instruction", "<?evil run?><Paragraph />", "")]
     [DataRow("ContextColor foreground", "<Paragraph><Run Foreground=\"ContextColor http://example.invalid/p.icc 1,0,0,0\">Before</Run></Paragraph>", "")]
+    [DataRow("UNC FontFamily", "<Paragraph><Run FontFamily=\"\\\\server\\share\\f\">Before</Run></Paragraph>", "")]
     public void TryLoad_OfAHostileConstruct_ReturnsFalse_AndNeverThrows(string name, string body, string rootAttributes)
     {
         var xaml = $"<FlowDocument xmlns=\"{P}\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" {rootAttributes}>{body}</FlowDocument>";
@@ -195,12 +196,13 @@ public sealed class ContentsCodecTests
         });
     }
 
-    // A document that passes the whitelist but that WPF cannot parse (a bad value): the fallback, not an exception.
+    // A document that passes the whitelist but that WPF cannot parse: the fallback, not an exception. The allowlist judges the
+    // SHAPE of a value (D-15), not whether WPF knows it: a single word is a well-formed colour name, but no colour is called so.
     [TestMethod, TestCategory("Wpf")]
     public void TryLoad_OfAnAllowedDocumentWithAnUnparsableValue_FallsBackToItsText()
     {
-        var xaml = $"<FlowDocument xmlns=\"{P}\"><Paragraph><Run FontWeight=\"Gigantic\">Heavy</Run></Paragraph></FlowDocument>";
-        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out _), "the whitelist alone does not judge attribute values");
+        var xaml = $"<FlowDocument xmlns=\"{P}\"><Paragraph><Run Foreground=\"Notacolour\">Heavy</Run></Paragraph></FlowDocument>";
+        Assert.IsTrue(ContentsXaml.TryValidate(xaml, out _), "the allowlist checks the shape of a value, not its meaning");
 
         WpfTestHost.Run(() =>
         {
