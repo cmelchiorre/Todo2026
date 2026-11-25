@@ -485,13 +485,16 @@ public sealed class ItemPageContentsTests
         using var fixture = BacklogFixture.Create(Today);
         var item = fixture.Seed("Pay rent")[0];
         using var page = fixture.NewItemPage(item.Id);
-        page.AttachContentsEditor(new FakeEditor { Xaml = "typed" });
+
+        // A real stored document: Save checks a changed Contents against the allowlist (D-15, R-4).
+        var typed = $"<FlowDocument xmlns=\"{Presentation}\"><Paragraph>typed</Paragraph></FlowDocument>";
+        page.AttachContentsEditor(new FakeEditor { Xaml = typed });
 
         page.BeginTextEdit(ItemTextField.Contents);
         page.MarkContentsDirty();
         Assert.IsTrue(page.TrySave(), "Ctrl+S with the caret still in the editor");
 
-        Assert.AreEqual("typed", fixture.Items.FindById(item.Id)!.Contents);
+        Assert.AreEqual(typed, fixture.Items.FindById(item.Id)!.Contents);
         Assert.IsFalse(page.HasChanges);
         Assert.AreEqual(0, page.PageUndoCount, "a Save leaves nothing to undo");
     }

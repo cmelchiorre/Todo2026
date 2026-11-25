@@ -1,3 +1,4 @@
+using Todo2026.Core.Contents;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Storage;
@@ -52,6 +53,17 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
             if (ItemDraft.From(current) == normalized)
             {
                 return (current, false);
+            }
+
+            // A changed Contents must pass the same allowlist ContentsCodec runs before every parse (D-15, 04-SECURITY R-4), so a
+            // second writer cannot store a document the XAML parser must never see. The throw rolls the transaction back and the
+            // session history is kept. An unchanged stored string is not re-checked: the T-4-04 fallback shows unreadable Contents
+            // as text and keeps the stored string untouched until the USER edits them, and that ITEM must stay saveable.
+            if (normalized.Contents != current.Contents
+                && normalized.Contents.Length > 0
+                && !ContentsXaml.TryValidate(normalized.Contents, out var reason))
+            {
+                throw new ArgumentException("The Contents cannot be saved: " + reason, nameof(draft));
             }
 
             normalized.ApplyTo(current);

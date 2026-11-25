@@ -256,6 +256,63 @@ public sealed class ItemEditServiceTests
         Assert.AreEqual(0, fixture.Items.FindById(seeded[0].Id)!.Tags.Count);
     }
 
+    // Contents (D-15, 04-SECURITY R-4): Save holds a CHANGED Contents to the same allowlist ContentsCodec runs before every parse,
+    // so a second writer (an import) cannot persist a document the XAML parser should never see.
+    private const string Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+
+    private static readonly string HostileContents =
+        $"<FlowDocument xmlns=\"{Presentation}\"><Paragraph><Run Foreground=\"ContextColor http://example.invalid/p.icc 1,0,0,0\">x</Run></Paragraph></FlowDocument>";
+
+    private static readonly string AllowedContents =
+        $"<FlowDocument xmlns=\"{Presentation}\"><Paragraph><Run FontWeight=\"Bold\">x</Run></Paragraph></FlowDocument>";
+
+    [TestMethod, TestCategory("Unit")]
+    public void Save_RejectsChangedContentsTheAllowlistRefuses_AndWritesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        var draft = ItemDraft.From(seeded[0]) with { Contents = HostileContents };
+
+        var failure = Assert.ThrowsExactly<ArgumentException>(() => fixture.EditService.Save(seeded[0].Id, draft));
+
+        StringAssert.StartsWith(failure.Message, "The Contents cannot be saved: The value of 'Foreground' on 'Run' is not a colour.");
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount, "a refused Save keeps the session history");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Save_AcceptsEmptyContents()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(seeded[0]) with { Contents = AllowedContents });
+        Assert.AreEqual(AllowedContents, fixture.Items.FindById(seeded[0].Id)!.Contents, "an allowed document is stored as it is");
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(fixture.Items.FindById(seeded[0].Id)!) with { Contents = "" });
+
+        Assert.AreEqual("", fixture.Items.FindById(seeded[0].Id)!.Contents);
+    }
+
+    // The T-4-04 fallback: an ITEM whose stored Contents cannot be shown keeps them untouched until the USER edits them, so a
+    // Save that changes only the Title writes the stored string back as it is and is never refused for it.
+    [TestMethod, TestCategory("Unit")]
+    public void Save_WritesBackUnchangedStoredContents_EvenWhenTheyFailTheAllowlist()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        var stored = fixture.Items.FindById(seeded[0].Id)!;
+        stored.Contents = HostileContents;
+        Assert.IsTrue(fixture.Items.Update(stored), "the hostile string is seeded straight into the repository");
+
+        fixture.EditService.Save(seeded[0].Id, ItemDraft.From(stored) with { Title = "renamed" });
+
+        var after = fixture.Items.FindById(seeded[0].Id)!;
+        Assert.AreEqual("renamed", after.Title);
+        Assert.AreEqual(HostileContents, after.Contents);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void ReminderAndDeadline_AreIndependent()
     {
