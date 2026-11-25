@@ -1,6 +1,7 @@
 using Todo2026.Core.Contents;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
@@ -14,8 +15,8 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
 {
     public DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
-    // Returns the stored ITEM. Rejects a blank Title, an interval below 1, and Tags that repeat a TAG or hold an invalid name
-    // before any write; a draft equal to the stored ITEM writes nothing and keeps the history.
+    // Returns the stored ITEM. Rejects a blank Title, an interval below 1, Tags that repeat a TAG or hold an invalid name, and a
+    // LINK without a caption or a target before any write; a draft equal to the stored ITEM writes nothing and keeps the history.
     public Item Save(Guid id, ItemDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -43,6 +44,17 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
             if (!seen.Add(Tag.KeyOf(name)))
             {
                 throw new ArgumentException("An ITEM cannot carry the same TAG twice.", nameof(draft));
+            }
+        }
+
+        // Every LINK needs a caption and a target with a visible character (Add LINK 3a, 3b; D-14, T-5-09), checked before the
+        // transaction like the Tags. Duplicates are allowed (no uniqueness check), and the target is stored verbatim: what may be
+        // opened is decided at open time (D-01, D-02), so no classification here. Nothing here deletes a file (D-26).
+        foreach (var link in draft.Links.Items)
+        {
+            if ((LinkRules.CaptionError(link.Caption) ?? LinkRules.TargetError(link.Target)) is { } linkError)
+            {
+                throw new ArgumentException(linkError, nameof(draft));
             }
         }
 

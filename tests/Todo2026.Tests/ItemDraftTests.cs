@@ -1,5 +1,6 @@
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Links;
 
 namespace Todo2026.Tests;
 
@@ -50,6 +51,33 @@ public sealed class ItemDraftTests
         withContents.ApplyTo(item);
 
         Assert.AreEqual(Stored, item.Contents);
+    }
+
+    // D-14: the Links are part of the draft (ITEM-11), compared by sequence, carried by From in order and written by ApplyTo.
+    [TestMethod, TestCategory("Unit")]
+    public void Links_AreWhatSeparatesTwoDrafts_FromCarriesThemInOrder_AndApplyToWritesThem()
+    {
+        var docs = new LinkDraft("Docs", @"C:\docs");
+        var web = new LinkDraft("Web", "https://example.com");
+        var withLinks = Baseline() with { Links = LinkList.From([docs, web]) };
+
+        Assert.AreNotEqual(Baseline(), withLinks);
+        Assert.AreEqual(Baseline() with { Links = LinkList.Empty.Add(docs).Add(web) }, withLinks);
+        Assert.AreEqual((Baseline() with { Links = LinkList.From([docs, web]) }).GetHashCode(), withLinks.GetHashCode());
+        Assert.AreNotEqual(withLinks, Baseline() with { Links = LinkList.From([web, docs]) }, "the order matters");
+
+        var item = Item.Create("Pay rent", "Monthly", Created);
+        item.Links = [new Link { Caption = "Old", Target = "https://old.example" }];
+        withLinks.ApplyTo(item);
+
+        Assert.AreEqual(2, item.Links.Count);
+        Assert.AreEqual("Docs", item.Links[0].Caption);
+        Assert.AreEqual(@"C:\docs", item.Links[0].Target);
+        Assert.AreEqual("Web", item.Links[1].Caption);
+        Assert.AreEqual("https://example.com", item.Links[1].Target);
+
+        var back = ItemDraft.From(item);
+        Assert.AreEqual(LinkList.From([docs, web]), back.Links, "From carries the LINKs in their order");
     }
 
     [TestMethod, TestCategory("Unit")]

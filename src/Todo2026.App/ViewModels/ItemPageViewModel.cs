@@ -51,6 +51,10 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
 
     public Guid Id { get; }
 
+    // True when the page shows the ITEM for viewing only (Open ITEM for Viewing, Phase 6, sets it). The Links commands consult
+    // it already (D-05): "Add link" and the pencil are then unavailable.
+    public bool IsReadOnly { get; init; }
+
     [ObservableProperty]
     public partial ItemDraft Draft { get; private set; }
 
@@ -152,6 +156,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         SaveCommand.NotifyCanExecuteChanged();
         RaisePropertiesChanged();
         RefreshTagBadges();
+        RefreshLinkRows();
     }
 
     // True while a dialog is open; the tag bar ends a badge drag when it opens (ui-ux-specs 1.10).
@@ -164,6 +169,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
             OnPropertyChanged(nameof(IsDialogOpen));
             SaveCommand.NotifyCanExecuteChanged();
             EditLinkCommand.NotifyCanExecuteChanged();
+            NotifyLinkCommandsChanged();
         }
     }
 }
