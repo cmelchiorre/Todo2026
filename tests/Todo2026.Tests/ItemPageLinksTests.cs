@@ -338,6 +338,142 @@ public sealed class ItemPageLinksTests
         });
     }
 
+    // ITEM-11 tracer, D-06: a LINK to a web address shows the globe-alt icon (Icon.Globe) before its caption in the real view; the
+    // key comes from LinkKinds.Of through LinkRowViewModel.IconKey and the IconKeyConverter.
+    [TestMethod, TestCategory("Wpf")]
+    public void AWebAddressLink_ShowsTheGlobeIcon_BeforeItsCaption()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Example", "https://example.com"));
+        using var f = fixture;
+        using var p = page;
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
+                var icon = WpfTestHost.Find<System.Windows.Shapes.Path>(links, "ItemPage.Link.Icon");
+                var caption = WpfTestHost.Find<TextBlock>(links, "ItemPage.Link.Caption");
+
+                Assert.AreSame(Application.Current.FindResource("Icon.Globe"), icon.Data, "the globe-alt geometry");
+                Assert.AreSame(Application.Current.FindResource("Style.Icon.Small"), icon.Style);
+                Assert.IsFalse(icon.Focusable, "an icon is never a Tab stop");
+                Assert.IsTrue(
+                    icon.TranslatePoint(new Point(0, 0), links).X < caption.TranslatePoint(new Point(0, 0), links).X,
+                    "the icon is before the caption");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // T-5-10, D-05: the caption shows the Target as its tooltip, so the USER sees where a LINK points before opening it.
+    [TestMethod, TestCategory("Wpf")]
+    public void TheCaptionTooltip_IsTheTargetOfItsRow()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Looks like a bank", @"C:\one.txt"), ("Two", "https://example.com/two"));
+        using var f = fixture;
+        using var p = page;
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
+                var captions = DescendantsWithId<TextBlock>(links, "ItemPage.Link.Caption");
+
+                Assert.AreEqual(2, captions.Count);
+                Assert.AreEqual(@"C:\one.txt", captions[0].ToolTip);
+                Assert.AreEqual("https://example.com/two", captions[1].ToolTip);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // D-05, D-28: with twelve LINKs the list is at most Size.LinkListMaxHeight (240 DIP) high and scrolls; with two it is as high
+    // as its rows. The scroll viewer is never a Tab stop.
+    [TestMethod, TestCategory("Wpf")]
+    [DataRow(12, true)]
+    [DataRow(2, false)]
+    public void TheList_ScrollsBeyondTheReservedHeight(int count, bool scrolls)
+    {
+        var links = Enumerable.Range(1, count).Select(i => ($"Link {i}", $@"C:\docs\{i}.txt")).ToArray();
+        var (fixture, page, _) = OpenWithLinks(links);
+        using var f = fixture;
+        using var p = page;
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view, height: 1000);
+            try
+            {
+                var control = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
+                var scroller = WpfTestHost.Find<ScrollViewer>(control, "ItemPage.LinkScroller");
+                var maxHeight = (double)Application.Current.FindResource("Size.LinkListMaxHeight");
+
+                Assert.AreEqual(240d, maxHeight);
+                Assert.AreEqual(maxHeight, scroller.MaxHeight);
+                Assert.AreEqual(ScrollBarVisibility.Auto, scroller.VerticalScrollBarVisibility);
+                Assert.IsFalse(scroller.Focusable, "the scroll viewer is not focusable");
+                Assert.IsFalse(KeyboardNavigationIsTabStop(scroller), "the scroll viewer is not a Tab stop");
+                Assert.AreEqual(count, DescendantsWithId<TextBlock>(control, "ItemPage.Link.Caption").Count);
+                Assert.IsTrue(scroller.ActualHeight <= maxHeight + 0.5, $"{scroller.ActualHeight} > {maxHeight}");
+                if (scrolls)
+                {
+                    Assert.IsTrue(scroller.ExtentHeight > scroller.ViewportHeight + 0.5, "twelve rows overflow the list");
+                    Assert.AreEqual(maxHeight, scroller.ActualHeight, 0.5, "the list takes the full reserved height");
+                }
+                else
+                {
+                    Assert.AreEqual(scroller.ExtentHeight, scroller.ViewportHeight, 0.5, "two rows fit");
+                    Assert.IsTrue(scroller.ActualHeight < maxHeight, "the list is as high as its rows");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static bool KeyboardNavigationIsTabStop(DependencyObject element) =>
+        System.Windows.Input.KeyboardNavigation.GetIsTabStop(element);
+
+    private static List<T> DescendantsWithId<T>(DependencyObject root, string automationId) where T : DependencyObject
+    {
+        var found = new List<T>();
+        void Walk(DependencyObject node)
+        {
+            if (node is T match && System.Windows.Automation.AutomationProperties.GetAutomationId(node) == automationId)
+            {
+                found.Add(match);
+            }
+
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                Walk(System.Windows.Media.VisualTreeHelper.GetChild(node, i));
+            }
+        }
+
+        if (root is UIElement element)
+        {
+            element.UpdateLayout();
+        }
+
+        Walk(root);
+        return found;
+    }
+
     // The real view: the Links control closes the column (after the Contents) and shows the caption of each row; "Add link" is
     // under the list.
     [TestMethod, TestCategory("Wpf")]
