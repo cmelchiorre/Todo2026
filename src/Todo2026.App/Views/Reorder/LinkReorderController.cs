@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -71,8 +72,10 @@ public sealed class LinkDragAdorner : Adorner
 //
 // While the drag lasts it dims the source row, draws a translucent copy and an accent insertion line on the scroller's adorner
 // layer, shows the move cursor and scrolls the list near its top and bottom edges. A drag ends in one place, EndDrag, whatever ends
-// it: a drop, a cancelled completion (a lost mouse capture), the list unloading or a change of the rows. EndDrag removes every piece
-// of the feedback, also when building or moving it throws: each piece is recorded on the drag as it is applied.
+// it: a drop, a release outside the list, Esc (consumed), a cancelled completion (a lost mouse capture), the list unloading, a change
+// of the rows, a restored draft (a page Undo or Redo that leaves the rows as they are) or a dialog that opens. Only a drop inside the
+// list moves anything. EndDrag removes every piece of the feedback, also when building or moving it throws: each piece is recorded
+// on the drag as it is applied. A page opened for viewing starts no drag; the pencil and the caption are buttons, never a grip.
 public sealed class LinkReorderController
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(16);
@@ -89,6 +92,9 @@ public sealed class LinkReorderController
     private readonly RoutedEventHandler _unloaded;
     private readonly EventHandler _tick;
     private readonly NotifyCollectionChangedEventHandler _listChanged;
+    private readonly KeyEventHandler _keyDown;
+    private readonly EventHandler _draftRestored;
+    private readonly PropertyChangedEventHandler _pageChanged;
 
     private Drag? _drag;
 
@@ -109,6 +115,9 @@ public sealed class LinkReorderController
         _unloaded = OnUnloaded;
         _tick = OnTick;
         _listChanged = OnListChanged;
+        _keyDown = OnPreviewKeyDown;
+        _draftRestored = OnDraftRestored;
+        _pageChanged = OnPageChanged;
         _rows.AddHandler(Thumb.DragStartedEvent, _started);
         _rows.AddHandler(Thumb.DragDeltaEvent, _delta);
         _rows.AddHandler(Thumb.DragCompletedEvent, _completed);
@@ -135,9 +144,11 @@ public sealed class LinkReorderController
             return;
         }
 
+        // A page opened for viewing (the grip is disabled there too) or an open dialog starts no drag; the Thumb drops its capture.
         var sourceIndex = _rows.Items.IndexOf(row);
-        if (sourceIndex < 0)
+        if (sourceIndex < 0 || _page is { IsReadOnly: true } or { IsDialogOpen: true })
         {
+            thumb.CancelDrag();
             return;
         }
 
@@ -185,9 +196,11 @@ public sealed class LinkReorderController
             return;
         }
 
-        // A cancelled completion (a lost mouse capture) moves nothing. The source is read from the rows at this moment.
+        // A cancelled completion (a lost mouse capture) moves nothing, and neither does a release outside the list. The source is
+        // read from the rows at this moment.
         var source = e.Canceled ? -1 : _rows.Items.IndexOf(drag.Row);
-        var target = source < 0 ? null : TargetIndex(source, _pointer());
+        var pointer = source < 0 ? default : _pointer();
+        var target = source < 0 || !IsInside(pointer) ? null : TargetIndex(source, pointer);
         EndDrag();
         if (target is { } index && index != source)
         {
@@ -199,6 +212,31 @@ public sealed class LinkReorderController
 
     // The rows changed while one is dragged (an Undo or Redo, an add, an edit): the drag ends without moving anything.
     private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e) => CancelActiveDrag();
+
+    // A page Undo or Redo replaced the draft under the drag, even if the rows look the same: the drag ends without moving anything.
+    private void OnDraftRestored(object? sender, EventArgs e) => CancelActiveDrag();
+
+    // A dialog opened (a shortcut works during a drag): the drag ends without moving anything (ui-ux-specs 1.10).
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ItemPageViewModel.IsDialogOpen) && _page is { IsDialogOpen: true })
+        {
+            CancelActiveDrag();
+        }
+    }
+
+    // Esc while dragging (EditItem.MoveLink) cancels with no change and no step; the key is consumed, so EditItem.Close never sees
+    // it and the ITEM PAGE stays open (ui-ux-specs 1.10: that first Esc is consumed by the drag).
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || _drag is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        CancelActiveDrag();
+    }
 
     // Ends the running drag without moving anything: the feedback goes at once, then the Thumb is told to drop its capture. The
     // DragCompleted(cancelled) it then raises finds no drag and is ignored.
@@ -229,6 +267,20 @@ public sealed class LinkReorderController
         {
             drag.Items = items;
             items.CollectionChanged += _listChanged;
+        }
+
+        // The page is watched for the whole drag: an Undo or Redo (the draft is replaced) or a dialog that opens ends it.
+        if (_page is not null)
+        {
+            drag.Page = _page;
+            _page.DraftRestored += _draftRestored;
+            _page.PropertyChanged += _pageChanged;
+        }
+
+        if (Window.GetWindow(_scroller) is { } window)
+        {
+            drag.Window = window;
+            window.PreviewKeyDown += _keyDown;
         }
 
         if (_rows.ItemContainerGenerator.ContainerFromIndex(sourceIndex) is FrameworkElement container)
@@ -270,6 +322,17 @@ public sealed class LinkReorderController
             drag.Items.CollectionChanged -= _listChanged;
         }
 
+        if (drag.Page is not null)
+        {
+            drag.Page.DraftRestored -= _draftRestored;
+            drag.Page.PropertyChanged -= _pageChanged;
+        }
+
+        if (drag.Window is not null)
+        {
+            drag.Window.PreviewKeyDown -= _keyDown;
+        }
+
         if (drag.Timer is { } timer)
         {
             timer.Stop();
@@ -306,7 +369,7 @@ public sealed class LinkReorderController
         if (rows.Count > 0 && sourceIndex >= 0 && drag.Adorner is not null)
         {
             var (slot, _) = InsertionSlot.Compute(rows, pointer.Y, sourceIndex);
-            drag.Adorner.Update(pointer.Y - drag.GrabOffset, InsertionSlot.LineY(rows, slot, GapBetween(rows)), showLine: true);
+            drag.Adorner.Update(pointer.Y - drag.GrabOffset, InsertionSlot.LineY(rows, slot, GapBetween(rows)), IsInside(pointer));
         }
 
         var step = InsertionSlot.AutoScrollStep(
@@ -331,6 +394,9 @@ public sealed class LinkReorderController
 
         return InsertionSlot.Compute(rows, pointer.Y, sourceIndex).TargetIndex;
     }
+
+    // True while the pointer is over the visible list (the scroller's viewport): a drop only lands there.
+    private bool IsInside(Point pointer) => new Rect(0, 0, _scroller.ActualWidth, _scroller.ActualHeight).Contains(pointer);
 
     // Top and height of every row in the scroller's coordinates (the scroll offset is included by TranslatePoint).
     private List<(double Top, double Height)> RowRectangles()
@@ -372,6 +438,10 @@ public sealed class LinkReorderController
         public bool CursorOverridden { get; set; }
 
         public INotifyCollectionChanged? Items { get; set; }
+
+        public ItemPageViewModel? Page { get; set; }
+
+        public Window? Window { get; set; }
 
         public FrameworkElement? Container { get; set; }
 

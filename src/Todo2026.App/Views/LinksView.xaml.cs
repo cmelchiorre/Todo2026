@@ -27,7 +27,7 @@ public partial class LinksView : UserControl
     }
 
     // A left press on a row (EditItem.EditLink "Ctrl-click on the row", ui-ux-specs 2.4): with Ctrl down it edits that row and
-    // returns true, so the caller marks the press handled and nothing else on the row (the caption, the grip of a later plan) sees
+    // returns true, so the caller marks the press handled and nothing else on the row (the caption, the grip) sees
     // it. Without Ctrl it does nothing and returns false; the pencil keeps its own meaning. Public so a test calls it without real
     // input.
     public static bool HandleRowPreviewMouseDown(ItemPageViewModel page, LinkRowViewModel row, ModifierKeys modifiers)

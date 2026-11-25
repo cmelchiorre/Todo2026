@@ -23,7 +23,7 @@ public sealed class TabStopTests
     private const int MaxTabSteps = 80;
 
     private static readonly string[] LinksNonStops =
-        ["ItemPage.Links", "ItemPage.LinkScroller", "ItemPage.LinkRows", "ItemPage.Link.Icon", "ItemPage.Link.Caption"];
+        ["ItemPage.Links", "ItemPage.LinkScroller", "ItemPage.LinkRows", "ItemPage.Link.Icon", "ItemPage.Link.Caption", "ItemPage.Link.Grip"];
 
     // Each row has two Tab stops: the caption button (EditItem.OpenLink, plan 05-04) and the pencil.
     private static readonly string[] LinksStopsWithTwoRows =
