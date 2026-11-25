@@ -1,5 +1,6 @@
 using LiteDB;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
@@ -14,10 +15,10 @@ namespace Todo2026.Tests.Support;
 // Later plans extend this fixture when constructors change.
 internal sealed class BacklogFixture : IDisposable
 {
-    private readonly TempFolder? _folder;
+    private readonly TempFolder _folder;
     private readonly StoreOpenResult? _store;
 
-    private BacklogFixture(LiteDatabase database, DateOnly today, TempFolder? folder, StoreOpenResult? store, Random? tagRandom = null)
+    private BacklogFixture(LiteDatabase database, DateOnly today, TempFolder folder, StoreOpenResult? store, Random? tagRandom = null)
     {
         _folder = folder;
         _store = store;
@@ -35,6 +36,13 @@ internal sealed class BacklogFixture : IDisposable
         EditService = new ItemEditService(Data, Items, History, Time);
         Tags = new TagRepository(database);
         TagService = new TagService(Data, Tags, Items, History, tagRandom);
+
+        // Opening LINK targets never launches anything in a test: the fakes record the targets and answer the association
+        // questions. The Data Path is the fixture's own temp folder (Create: the folder of the store).
+        DataPath = folder.Path;
+        Launcher = new FakeTargetLauncher();
+        Associations = new FakeFileAssociation();
+        Opener = new TargetOpener(Launcher, Associations, Dialogs, Notifications, DataPath);
     }
 
     public LiteDatabase Database { get; }
@@ -64,6 +72,15 @@ internal sealed class BacklogFixture : IDisposable
     public PageNavigator Navigator { get; }
 
     public NotificationCenter Notifications { get; }
+
+    // The Data Path managed LINK targets resolve against (<DataPath>\Files\...).
+    public string DataPath { get; }
+
+    public FakeTargetLauncher Launcher { get; }
+
+    public FakeFileAssociation Associations { get; }
+
+    public TargetOpener Opener { get; }
 
     // The open Undo/Redo confirmation, or null when no confirmation is open.
     public ConfirmationDialogViewModel? ConfirmationDialog => Dialogs.Current as ConfirmationDialogViewModel;
@@ -112,9 +129,9 @@ internal sealed class BacklogFixture : IDisposable
         return new BacklogFixture(store.Database!, today, folder, store, tagRandom);
     }
 
-    // Over a database somebody else owns (it is not disposed here).
+    // Over a database somebody else owns (it is not disposed here). The fixture still owns a temp folder as its Data Path.
     public static BacklogFixture Over(LiteDatabase database, DateOnly today) =>
-        new(database, today, null, null);
+        new(database, today, new TempFolder(), null);
 
     public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications, TagService);
 
@@ -122,7 +139,7 @@ internal sealed class BacklogFixture : IDisposable
     public ItemPageViewModel NewItemPage(Guid id) =>
         NewItemPage(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."));
 
-    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator, TagService);
+    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator, TagService, Opener);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)
@@ -167,6 +184,6 @@ internal sealed class BacklogFixture : IDisposable
     public void Dispose()
     {
         _store?.Dispose();
-        _folder?.Dispose();
+        _folder.Dispose();
     }
 }

@@ -63,6 +63,15 @@ public sealed partial class ItemPageViewModel
             draft => draft with { Links = draft.Links.Replace(row.Index, new LinkDraft(result.Caption, result.Target)) });
     }
 
+    // A click on the caption of a LINK (EditItem.OpenLink, Open LINK; ITEM-18, D-04): the opener checks the target and hands it to
+    // the operating system, or shows a notice. Opening is never a page step and reads or writes no draft field: only the target
+    // text goes to the opener, whatever the outcome. It is available on a page opened for viewing too (D-05); never behind an
+    // open dialog. While one open is still running the command is busy, so a double click starts one launch.
+    [RelayCommand(CanExecute = nameof(CanOpenLink))]
+    private async Task OpenLinkAsync(string? target) => await _opener.OpenAsync(target ?? "");
+
+    private bool CanOpenLink() => !_dialogs.IsOpen;
+
     // Never behind an open dialog, and never on a page opened for viewing (D-05). The row parameter of the pencil does not matter.
     private bool CanModifyLinks() => !IsReadOnly && !_dialogs.IsOpen;
 
@@ -72,6 +81,7 @@ public sealed partial class ItemPageViewModel
     {
         AddLinkCommand.NotifyCanExecuteChanged();
         EditLinkRowCommand.NotifyCanExecuteChanged();
+        OpenLinkCommand.NotifyCanExecuteChanged();
     }
 
     // The step names shorten a caption like a TAG name (40 characters, else 39 plus an ellipsis; ui-ux-specs 2.1).
