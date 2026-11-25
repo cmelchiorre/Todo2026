@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.Core.Links;
 
 namespace Todo2026.App.ViewModels.Dialogs;
 
@@ -9,12 +10,10 @@ public sealed record LinkResult(string Caption, string Target);
 
 // The link dialog of Edit ITEM Contents 3, 3a, 3b (P4-09): a caption and a target, prefilled from the selection or from the
 // embedded link being edited. The dialog is the only validation point (Edit ITEM Contents, Additional Information): both texts
-// are mandatory and the target must be a file path or a URL. The editor trusts a confirmed result and puts it in the document.
+// are mandatory and the target follows the D-02 rule of LinkRules (a complete local path, a path inside the managed files folder,
+// or an http, https or mailto address). The stored text stays verbatim; the editor trusts a confirmed result.
 public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
 {
-    private const string BothRequired = "Enter a caption and a target.";
-    private const string PathOrUrl = "Enter a file path or a URL.";
-
     public LinkDialogViewModel(LinkContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -51,19 +50,7 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
     public partial string Target { get; set; } = "";
 
     // Why the confirmation is not available, or nothing while it is. Shown from the start: a new link opens with an empty target.
-    public string Message
-    {
-        get
-        {
-            if (Caption.Trim().Length == 0 || Target.Trim().Length == 0)
-            {
-                return BothRequired;
-            }
-
-            // A path with spaces, a relative path, a UNC path and a URL all pass: the framework's own parser is the one rule.
-            return Uri.TryCreate(Target.Trim(), UriKind.RelativeOrAbsolute, out _) ? "" : PathOrUrl;
-        }
-    }
+    public string Message => LinkRules.DialogMessage(Caption, Target, targetReadOnly: false);
 
     public bool HasMessage => Message.Length > 0;
 
