@@ -53,8 +53,18 @@ public sealed class LinkList : IEquatable<LinkList>
         return new LinkList(items);
     }
 
-    // RED skeleton (plan 05-06 Task 1): not implemented yet.
-    public LinkList Move(int from, int target) => this;
+    // Order LINKS (ITEM-17, D-07): the LINK at `from` ends at `target` of the RESULTING list (zero-based, clamped to the list, the
+    // rule of TagList.Move). It is chosen by position, so with duplicates only that entry changes place. A result equal to this
+    // list (a drop where it was, two identical LINKs swapping) is no change: this very list comes back (Order LINKS 1a).
+    public LinkList Move(int from, int target)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(from);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(from, Items.Count);
+        var rest = Items.Where((_, position) => position != from).ToList();
+        rest.Insert(Math.Clamp(target, 0, rest.Count), Items[from]);
+        var moved = new LinkList([.. rest]);
+        return moved.Equals(this) ? this : moved;
+    }
 
     public bool Equals(LinkList? other) =>
         other is not null && Items.Count == other.Items.Count && Items.Zip(other.Items).All(pair => Same(pair.First, pair.Second));
