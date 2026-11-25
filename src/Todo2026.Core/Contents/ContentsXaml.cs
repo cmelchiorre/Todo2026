@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 
 namespace Todo2026.Core.Contents;
@@ -11,7 +12,7 @@ namespace Todo2026.Core.Contents;
 // Allowed: a FlowDocument root in the WPF presentation namespace holding only the text elements below, with plain
 // attributes. Refused: any other element, property elements (a dot in the name), markup extensions, XAML-language
 // attributes and elements, event attributes, namespaces that name CLR types, processing instructions and DTDs.
-public static class ContentsXaml
+public static partial class ContentsXaml
 {
     private const string PresentationNamespace = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private const string XamlLanguageNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -246,10 +247,10 @@ public static class ContentsXaml
             return false;
         }
 
-        return CheckAttributes(reader, out reason);
+        return CheckAttributes(reader, name, out reason);
     }
 
-    private static bool CheckAttributes(XmlReader reader, out string? reason)
+    private static bool CheckAttributes(XmlReader reader, string element, out string? reason)
     {
         if (!reader.MoveToFirstAttribute())
         {
@@ -259,7 +260,7 @@ public static class ContentsXaml
 
         do
         {
-            if (!CheckAttribute(reader, out reason))
+            if (!CheckAttribute(reader, element, out reason))
             {
                 reader.MoveToElement();
                 return false;
@@ -272,7 +273,7 @@ public static class ContentsXaml
         return true;
     }
 
-    private static bool CheckAttribute(XmlReader reader, out string? reason)
+    private static bool CheckAttribute(XmlReader reader, string element, out string? reason)
     {
         var name = reader.LocalName;
         var value = reader.Value;
@@ -309,7 +310,26 @@ public static class ContentsXaml
             return false;
         }
 
+        // A colour value is a trust boundary (04-SECURITY R-1, D-15): the XAML parser resolves the profile URI of a
+        // "ContextColor <uri> ..." value at parse time, which sent an outbound request and blocked the UI thread for 45 s in the
+        // auditor's probe. Only the shapes the editor writes may reach XamlReader.
+        if (name is "Foreground" or "Background" && !IsColour(value))
+        {
+            reason = $"The value of '{name}' on '{element}' is not a colour.";
+            return false;
+        }
+
         reason = null;
         return true;
     }
+
+    // #RGB, #ARGB, #RRGGBB, #AARRGGBB (XamlWriter writes #AARRGGBB, even for a named brush), or one colour name. A single word
+    // of letters has no space, colon or slash, so it cannot carry a ContextColor URI or an scRGB value (research Pitfall 11).
+    private static bool IsColour(string value) => HexColour().IsMatch(value) || ColourName().IsMatch(value);
+
+    [GeneratedRegex("^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", RegexOptions.CultureInvariant)]
+    private static partial Regex HexColour();
+
+    [GeneratedRegex("^[A-Za-z]{1,40}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ColourName();
 }
