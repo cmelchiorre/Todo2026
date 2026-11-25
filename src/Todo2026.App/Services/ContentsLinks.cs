@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 
@@ -6,10 +7,11 @@ namespace Todo2026.App.Services;
 
 // Embedded links of the Contents editor (ITEM-06; architectural-decisions 1.4: a link is a Hyperlink whose caption is its inline
 // content and whose target is NavigateUri). Find the link at the selection, insert a new one over the selection, replace an
-// existing one in place. Nothing here opens a link: that is Phase 5 (D-OPEN-5, ITEM-18).
+// existing one in place, find the link under a point. Nothing in this class opens a link: the editor view's Ctrl+Click (and a
+// plain click in read-only mode) hands TargetOf(link) to the page's OpenLinkCommand (D-03, ITEM-18).
 //
 // The target is always read and written as typed: NavigateUri.OriginalString, never AbsoluteUri or LocalPath, which re-encode a
-// path with spaces and treat '#' as a fragment (research Anti-Patterns). Phase 5's opener reads OriginalString too.
+// path with spaces and treat '#' as a fragment (research Anti-Patterns). The opener receives that same text.
 public static partial class ContentsLinks
 {
     // A line break in a selection becomes one space in a caption (Edit ITEM Contents 3a).
@@ -27,6 +29,16 @@ public static partial class ContentsLinks
         }
 
         return element as Hyperlink;
+    }
+
+    // The Hyperlink under a point of the editor (in the editor's own coordinates), or null. snapToText is false on purpose: snapping
+    // resolves a point in the empty area right of a line that ends with a link to that link (research Pattern 6, D-25), and a
+    // click there must not open anything. A point outside any text gives no position at all.
+    public static Hyperlink? LinkAt(RichTextBox editor, Point point)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        var position = editor.GetPositionFromPoint(point, snapToText: false);
+        return position is null ? null : FindLink(position);
     }
 
     // The link a selection stands for (Edit ITEM Contents 3b): the link the selection starts in or right before, or the first

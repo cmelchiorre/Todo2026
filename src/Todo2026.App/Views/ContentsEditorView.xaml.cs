@@ -74,6 +74,14 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // Ctrl+T on the editor itself (assumption A2): see Attach.
     private KeyBinding? _titleBinding;
 
+    // The tip of an embedded link (D-03, D-25) and the rest delay that opens it: see RefreshLinkTip.
+    private const string CtrlClickTip = "Ctrl+Click to open";
+    private readonly ToolTip _linkTip;
+    private readonly DispatcherTimer _linkTipTimer;
+
+    // The window whose Ctrl keys and deactivation the link pointer follows (see HookWindow).
+    private Window? _window;
+
     public ContentsEditorView()
     {
         InitializeComponent();
@@ -92,6 +100,22 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         // across a visit.
         Editor.GotKeyboardFocus += OnEditorGotKeyboardFocus;
         Editor.LostKeyboardFocus += OnLostKeyboardFocus;
+
+        // D-03: Ctrl+Click on an embedded link opens it (a plain click when read-only); see OnEditorPreviewMouseLeftButtonDown.
+        // D-25: the hand cursor and the tip over a link, and every way they are taken away again (Pitfall 7).
+        Editor.PreviewMouseLeftButtonDown += OnEditorPreviewMouseLeftButtonDown;
+        _linkTip = new ToolTip { Content = CtrlClickTip, PlacementTarget = Editor, Placement = PlacementMode.Mouse };
+        _linkTipTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ToolTipService.GetInitialShowDelay(Editor)) };
+        _linkTipTimer.Tick += (_, _) => RunLinkTipTick();
+        Editor.PreviewMouseMove += OnEditorPreviewMouseMove;
+        Editor.PreviewMouseDown += (_, _) => CloseLinkTip();
+        Editor.MouseLeave += (_, _) => ResetLinkPointer();
+        Loaded += (_, _) => HookWindow(Window.GetWindow(this));
+        Unloaded += (_, _) =>
+        {
+            ResetLinkPointer();
+            HookWindow(null);
+        };
     }
 
     // Paste and drop keep the text and nothing else (D-OPEN-4, T-4-03). Formatting from Word or a web page bloats the stored
@@ -117,6 +141,207 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     }
 
     public string Serialize() => ContentsCodec.Serialize(Editor.Document);
+
+    // ----- Opening an embedded link (EditItem.OpenLink, Open LINK; ITEM-18, D-03, D-25) -----
+
+    // The link a click at the point would open, or null. D-03: in the editable Contents only a Ctrl+Click opens (a plain click is
+    // the editor's own and places the caret, so a caption can still be edited); with the editor read-only a plain click opens.
+    // Nothing opens without a page or behind an open dialog.
+    private Hyperlink? LinkToOpenAt(Point point, ModifierKeys modifiers)
+    {
+        if (_page is not { } page || page.IsDialogOpen)
+        {
+            return null;
+        }
+
+        if (!Editor.IsReadOnly && (modifiers & ModifierKeys.Control) == 0)
+        {
+            return null;
+        }
+
+        return ContentsLinks.LinkAt(Editor, point);
+    }
+
+    // A click at the point (editor coordinates) with the modifiers held: when it is an open gesture on an embedded link, the
+    // link's stored target (NavigateUri.OriginalString, spaces and '#' as typed) goes to the page's OpenLinkCommand, and the shared
+    // opener checks and launches it. True means the click was the open gesture and is consumed. Public so the tests drive it
+    // with constructed points and modifiers instead of the real mouse.
+    public bool TryOpenLinkAt(Point point, ModifierKeys modifiers)
+    {
+        if (LinkToOpenAt(point, modifiers) is not { } link || _page is not { } page)
+        {
+            return false;
+        }
+
+        var target = ContentsLinks.TargetOf(link);
+        if (page.OpenLinkCommand.CanExecute(target))
+        {
+            page.OpenLinkCommand.Execute(target);
+        }
+
+        // An open still running (the command is busy) makes this click do nothing; it is still the open gesture, never a caret move.
+        return true;
+    }
+
+    // D-25: the pointer shows what a click would do. Over an embedded link with Ctrl held (or with the editor read-only, where a
+    // plain click opens) it is the hand; everywhere else the I-beam, assigned explicitly (assumption A7). The cursor lives on the
+    // editor, never on the Hyperlink: a Cursor written there is ignored by the editor and would be serialized into the stored
+    // Contents, which the D-15 allowlist refuses (T-5-17). Public so the tests drive it with constructed points and modifiers.
+    public void RefreshLinkPointer(Point point, ModifierKeys modifiers) =>
+        SetEditorCursor(LinkToOpenAt(point, modifiers) is not null ? Cursors.Hand : Cursors.IBeam);
+
+    // D-03, D-25: resting on an embedded link of the editable Contents shows the Ctrl+Click tip. The framework tooltip does not
+    // work here: a link is not an element of its own for hit testing (IsDocumentEnabled stays False), and a ToolTip assigned to
+    // the editor while the pointer is already over it never opened (05-05 probe with a real pointer at rest; research Pattern 6
+    // saw the same). So the view owns a ToolTip at the pointer: every move over a link restarts the rest delay (the system's
+    // initial tooltip delay), the tick opens it, and leaving the link, a key, a mouse button, MouseLeave, the loss of the focus or
+    // of the window close it. No tip while read-only (a plain click opens then) or behind a dialog. Public for the tests.
+    public void RefreshLinkTip(Point point)
+    {
+        if (LinkTipApplies() && ContentsLinks.LinkAt(Editor, point) is not null)
+        {
+            if (!_linkTip.IsOpen)
+            {
+                _linkTipTimer.Stop();
+                _linkTipTimer.Start();
+            }
+
+            return;
+        }
+
+        CloseLinkTip();
+    }
+
+    // The rest delay has passed over a link; public so a test can run it without waiting for the timer.
+    public void RunLinkTipTick()
+    {
+        var resting = _linkTipTimer.IsEnabled;
+        _linkTipTimer.Stop();
+        if (resting && LinkTipApplies())
+        {
+            _linkTip.IsOpen = true;
+        }
+    }
+
+    public bool IsLinkTipOpen => _linkTip.IsOpen;
+
+    public string LinkTipText => _linkTip.Content as string ?? "";
+
+    private bool LinkTipApplies() => _page is { IsDialogOpen: false } && !Editor.IsReadOnly;
+
+    private void CloseLinkTip()
+    {
+        _linkTipTimer.Stop();
+        if (_linkTip.IsOpen)
+        {
+            _linkTip.IsOpen = false;
+        }
+    }
+
+    // Pitfall 7: neither the hand nor the tip outlives the gesture (the pointer left, the focus or the window went away).
+    private void ResetLinkPointer()
+    {
+        SetEditorCursor(Cursors.IBeam);
+        CloseLinkTip();
+    }
+
+    private void SetEditorCursor(Cursor cursor)
+    {
+        if (ReferenceEquals(Editor.Cursor, cursor))
+        {
+            return;
+        }
+
+        Editor.Cursor = cursor;
+        Mouse.UpdateCursor();
+    }
+
+    private void OnEditorPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        var point = e.GetPosition(Editor);
+        RefreshLinkPointer(point, Keyboard.Modifiers);
+        if (e.LeftButton == MouseButtonState.Pressed || e.RightButton == MouseButtonState.Pressed)
+        {
+            CloseLinkTip();
+        }
+        else
+        {
+            RefreshLinkTip(point);
+        }
+    }
+
+    // The window sees Ctrl go down or up wherever the focus is (the tunnel runs before the editor), so pressing or releasing Ctrl
+    // while the pointer rests on a link changes the cursor at once (research Pattern 6). Any key closes the tip.
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        CloseLinkTip();
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            RefreshLinkPointerAtMouse(Keyboard.Modifiers | ModifierKeys.Control);
+        }
+    }
+
+    private void OnWindowPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            var otherCtrl = e.Key == Key.LeftCtrl ? Key.RightCtrl : Key.LeftCtrl;
+            RefreshLinkPointerAtMouse(Keyboard.IsKeyDown(otherCtrl)
+                ? Keyboard.Modifiers | ModifierKeys.Control
+                : Keyboard.Modifiers & ~ModifierKeys.Control);
+        }
+    }
+
+    private void RefreshLinkPointerAtMouse(ModifierKeys modifiers)
+    {
+        if (Editor.IsMouseOver)
+        {
+            RefreshLinkPointer(Mouse.GetPosition(Editor), modifiers);
+        }
+        else
+        {
+            SetEditorCursor(Cursors.IBeam);
+        }
+    }
+
+    // The window of the editor: its Ctrl keys and its deactivation. Hooked while the view is loaded.
+    private void HookWindow(Window? window)
+    {
+        if (ReferenceEquals(window, _window))
+        {
+            return;
+        }
+
+        if (_window is { } previous)
+        {
+            previous.PreviewKeyDown -= OnWindowPreviewKeyDown;
+            previous.PreviewKeyUp -= OnWindowPreviewKeyUp;
+            previous.Deactivated -= OnWindowDeactivated;
+        }
+
+        _window = window;
+        if (window is not null)
+        {
+            window.PreviewKeyDown += OnWindowPreviewKeyDown;
+            window.PreviewKeyUp += OnWindowPreviewKeyUp;
+            window.Deactivated += OnWindowDeactivated;
+        }
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => ResetLinkPointer();
+
+    // D-03, D-25: the click is examined before the editor sees it. A Ctrl+Click on a link (a plain click when read-only) is
+    // handled here, so the editor never moves the caret, changes the selection or takes the focus for it (research Pattern 6:
+    // the caret stayed 64 -> 64). Every other click, a plain click on a link included, goes on to the editor unchanged. The
+    // second click of a double click on a link is consumed too, but opens nothing more.
+    private void OnEditorPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var point = e.GetPosition(Editor);
+        var modifiers = Keyboard.Modifiers;
+        e.Handled = e.ClickCount > 1
+            ? LinkToOpenAt(point, modifiers) is not null
+            : TryOpenLinkAt(point, modifiers);
+    }
 
     // ----- The keyboard map of the ITEM PAGE column (ITEM-23, ui-ux-specs 2.4 Rules) -----
 
@@ -392,6 +617,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _syncTimer.Stop();
         TextColorPopup.IsOpen = false;
         BackgroundPopup.IsOpen = false;
+        CloseLinkTip();
         if (_page is not { } page)
         {
             return;
@@ -461,6 +687,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     private void OnLostKeyboardFocus(object sender, RoutedEventArgs e)
     {
         _leftForADialog = _page?.IsDialogOpen == true;
+        ResetLinkPointer();
         _syncTimer.Stop();
         _page?.EndTextEdit();
         ResetNativeUndo();
