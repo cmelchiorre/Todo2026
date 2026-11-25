@@ -14,7 +14,8 @@
                Margin="{StaticResource Margin.StackItem}" />
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button AutomationProperties.AutomationId="ConfirmDialog.Cancel"
+      <Button x:Name="CancelButton"
+              AutomationProperties.AutomationId="ConfirmDialog.Cancel"
               Content="Cancel"
               Style="{StaticResource Style.Button.Secondary}"
               Command="{Binding CancelCommand}" />
