@@ -1,9 +1,13 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Links;
@@ -126,6 +130,72 @@ public sealed class ItemPageOpenLinkTests
         ((Todo2026.App.ViewModels.Dialogs.LinkDialogViewModel)fixture.Dialogs.Current!).CancelCommand.Execute(null);
         Assert.IsTrue(page.OpenLinkCommand.CanExecute("https://example.com"));
         Assert.AreEqual(0, fixture.Launcher.Started.Count);
+    }
+
+    // Open LINK 3d tracer (page): a click on a LINK to an existing setup.EXE asks "Open this file?" through the page's dialog
+    // host; Cancel starts nothing, leaves the draft alone and makes opening available again.
+    [TestMethod, TestCategory("Unit")]
+    public async Task OpeningALinkToAProgram_AsksFirst_AndCancelStartsNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var setup = CreateFile(fixture, "tools", "setup.EXE");
+        using var page = PageWithLinks(fixture, ("Installer", setup));
+        Assert.AreEqual(setup, page.LinkRows[0].Target);
+        var shown = ConfirmationShown(fixture.Dialogs);
+        var before = page.Draft;
+
+        var opening = page.OpenLinkCommand.ExecuteAsync(page.LinkRows[0].Target);
+        var dialog = await shown.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual("Open this file?", dialog.Heading);
+        StringAssert.Contains(dialog.Message, "setup.EXE");
+        Assert.AreEqual("Open", dialog.ConfirmLabel);
+        Assert.IsTrue(dialog.FocusCancelFirst);
+        Assert.IsFalse(page.OpenLinkCommand.CanExecute(setup), "no second open behind the confirmation");
+
+        fixture.AnswerConfirmation(false);
+        await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(0, fixture.Launcher.Started.Count, "Cancel starts nothing");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+        Assert.AreEqual(before, page.Draft);
+        Assert.IsFalse(page.HasChanges);
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsTrue(page.OpenLinkCommand.CanExecute(setup));
+    }
+
+    // A page over a fresh ITEM of the given fixture with the given LINKs.
+    private static ItemPageViewModel PageWithLinks(BacklogFixture fixture, params (string Caption, string Target)[] links)
+    {
+        var item = Item.Create("Pay rent", "", Today.AddDays(-1));
+        item.Links = [.. links.Select(l => new Link { Caption = l.Caption, Target = l.Target })];
+        return fixture.NewItemPage(fixture.Seed(item)[0].Id);
+    }
+
+    // Creates a file (and its folders) under the fixture's Data Path and returns its full path.
+    private static string CreateFile(BacklogFixture fixture, params string[] parts)
+    {
+        var path = Path.Combine([fixture.DataPath, .. parts]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "x");
+        return path;
+    }
+
+    // Completes with the first confirmation the host shows; the test answers it after ShowAsync has returned.
+    private static Task<ConfirmationDialogViewModel> ConfirmationShown(DialogHost dialogs)
+    {
+        var shown = new TaskCompletionSource<ConfirmationDialogViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(DialogHost.Current) && dialogs.Current is ConfirmationDialogViewModel dialog)
+            {
+                dialogs.PropertyChanged -= OnChanged;
+                shown.TrySetResult(dialog);
+            }
+        }
+
+        dialogs.PropertyChanged += OnChanged;
+        return shown.Task;
     }
 
     // ITEM-18 tracer (real view): the caption of a row is an accent-coloured underlined button named "Open LINK '<caption>'"

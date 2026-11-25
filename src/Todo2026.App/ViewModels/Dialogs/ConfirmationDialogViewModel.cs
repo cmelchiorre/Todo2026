@@ -12,6 +12,10 @@ public sealed partial class ConfirmationDialogViewModel(string heading, string m
 
     public string ConfirmLabel { get; } = confirmLabel;
 
+    // ui-ux-specs 2.1 Confirmation gives the initial focus to the primary button. A confirmation whose safe answer is Cancel
+    // (Open LINK 3d, "Open this file?"; D-17) sets this, so a reflex Enter on an unread dialog cancels. False keeps every other use.
+    public bool FocusCancelFirst { get; init; }
+
     [RelayCommand]
     private void Confirm() => Complete(true);
 }
