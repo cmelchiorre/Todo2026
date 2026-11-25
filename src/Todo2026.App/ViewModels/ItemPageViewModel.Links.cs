@@ -70,6 +70,22 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(CanOpenLink))]
     private async Task OpenLinkAsync(string? target) => await _opener.OpenAsync(target ?? "");
 
+    // Dragging a row by its grip (EditItem.MoveLink, Order LINKS; ITEM-17, D-07): the LINK at `from` ends at `target` of the
+    // resulting list as one page step named with its caption (D-08). A drop where it was is no change, no step and no mark (1a:
+    // Edit ignores an equal draft). Nothing happens on a page opened for viewing, behind an open dialog, or for a position that is
+    // not in the draft (a stale index never moves another LINK). The view calls this once, when the row is dropped.
+    public void MoveLink(int from, int target)
+    {
+        if (!CanModifyLinks() || from < 0 || from >= Draft.Links.Count)
+        {
+            return;
+        }
+
+        Edit(
+            $"Move LINK '{ShortCaption(Draft.Links.Items[from].Caption)}'",
+            draft => draft with { Links = draft.Links.Move(from, target) });
+    }
+
     private bool CanOpenLink() => !_dialogs.IsOpen;
 
     // Never behind an open dialog, and never on a page opened for viewing (D-05). The row parameter of the pencil does not matter.

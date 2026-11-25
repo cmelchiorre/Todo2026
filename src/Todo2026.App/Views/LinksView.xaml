@@ -34,13 +34,34 @@
                   PreviewMouseLeftButtonDown="OnRowPreviewMouseLeftButtonDown">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
+              <!-- EditItem.MoveLink (ITEM-17, D-05, D-07): drag the row by this grip to reorder; the card grip's look. A Thumb takes the
+                   mouse capture itself; LinkReorderController turns its drag into a move. Never a Tab stop; disabled on a page opened
+                   for viewing. The pencil and the caption never start a drag. -->
+              <Thumb Grid.Column="0"
+                     AutomationProperties.AutomationId="ItemPage.Link.Grip"
+                     AutomationProperties.Name="Grip handle"
+                     ToolTip="Drag to reorder"
+                     Focusable="False">
+                <Thumb.Style>
+                  <Style TargetType="Thumb" BasedOn="{StaticResource Style.Card.Grip}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DataContext.IsReadOnly, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                   Value="True">
+                        <Setter Property="IsEnabled" Value="False" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Thumb.Style>
+              </Thumb>
               <!-- The kind icon (D-06): web address, mail address or saved email, note, folder, file; Icon.Link when it cannot open. -->
-              <Path Grid.Column="0"
+              <Path Grid.Column="1"
                     AutomationProperties.AutomationId="ItemPage.Link.Icon"
                     Focusable="False"
+                    Margin="{StaticResource Margin.IconGap}"
                     VerticalAlignment="Center"
                     Style="{StaticResource Style.Icon.Small}"
                     Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}" />
@@ -48,7 +69,7 @@
                    command, which checks it before anything is launched (D-01, D-04). The tooltip is the Target, so the USER
                    sees where a LINK points before opening it (T-5-10). A Ctrl+Click on it is the row's Edit gesture, taken by the
                    row before the button sees it. -->
-              <Button Grid.Column="1"
+              <Button Grid.Column="2"
                       AutomationProperties.AutomationId="ItemPage.Link.Open"
                       AutomationProperties.Name="{Binding OpenAutomationName}"
                       ToolTip="{Binding Target}"
@@ -63,7 +84,7 @@
                            TextTrimming="CharacterEllipsis" />
               </Button>
               <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
-              <Button Grid.Column="2"
+              <Button Grid.Column="3"
                       AutomationProperties.AutomationId="ItemPage.Link.Edit"
                       AutomationProperties.Name="{Binding EditAutomationName}"
                       ToolTip="Edit link"
