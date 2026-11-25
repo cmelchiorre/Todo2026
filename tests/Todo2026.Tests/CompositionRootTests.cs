@@ -2,6 +2,7 @@ using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
@@ -33,6 +34,30 @@ public sealed class CompositionRootTests
             Assert.AreSame(startup.Database, first);
             Assert.AreSame(first, second);
             Assert.IsNotNull(provider.GetRequiredService<BacklogPageViewModel>());
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    // Open LINK (D-01, D-04, D-17): one opener for the run, over the shell launcher and the Windows association query. Resolving
+    // them launches nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_RegistersOneTargetOpener_OverTheShell()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+
+            var opener = provider.GetRequiredService<TargetOpener>();
+
+            Assert.AreSame(opener, provider.GetRequiredService<TargetOpener>());
+            Assert.IsInstanceOfType<ShellTargetLauncher>(provider.GetRequiredService<ITargetLauncher>());
+            Assert.IsInstanceOfType<ShellFileAssociation>(provider.GetRequiredService<IFileAssociation>());
         }
         finally
         {

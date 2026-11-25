@@ -156,7 +156,7 @@ public sealed class ItemPageLinksTests
         var item = fixture.Seed("Pay rent")[0];
         using var page = new ItemPageViewModel(
             fixture.Items.FindById(item.Id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
-            fixture.TagService)
+            fixture.TagService, fixture.Opener)
         {
             IsReadOnly = true,
         };
@@ -290,7 +290,7 @@ public sealed class ItemPageLinksTests
         editable.Dispose();
         using var page = new ItemPageViewModel(
             fixture.Items.FindById(id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
-            fixture.TagService)
+            fixture.TagService, fixture.Opener)
         {
             IsReadOnly = true,
         };
@@ -386,7 +386,8 @@ public sealed class ItemPageLinksTests
             try
             {
                 var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
-                var captions = DescendantsWithId<TextBlock>(links, "ItemPage.Link.Caption");
+                // The tooltip sits on the caption button since plan 05-04 (the caption became the open gesture).
+                var captions = DescendantsWithId<Button>(links, "ItemPage.Link.Open");
 
                 Assert.AreEqual(2, captions.Count);
                 Assert.AreEqual(@"C:\one.txt", captions[0].ToolTip);

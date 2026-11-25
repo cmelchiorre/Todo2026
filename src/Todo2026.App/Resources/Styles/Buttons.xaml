@@ -212,6 +212,43 @@
     <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
   </Style>
 
+  <!-- The caption of a LINK in the Links list (EditItem.OpenLink, D-05): accent-coloured text on a transparent surface with the
+       hand cursor, so it reads as a link; a real Button, so it is a Tab stop and Space and Enter open it. The text itself is
+       underlined by the view (TextDecorations is not inherited). The accent Ring is the one focus indicator, like the other
+       buttons; disabled is muted. -->
+  <Style x:Key="Style.Button.LinkCaption" TargetType="Button">
+    <Setter Property="Background" Value="{x:Static Brushes.Transparent}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Body}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid x:Name="Root" Background="{TemplateBinding Background}">
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <Border x:Name="Ring"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Focus}"
+                    IsHitTestVisible="False"
+                    Visibility="Hidden" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Toolbar action: a secondary action on the light page surface (§1.7), raised fill so it reads as a button. -->
   <Style x:Key="Style.Button.Toolbar" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />

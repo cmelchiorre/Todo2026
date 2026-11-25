@@ -3,6 +3,7 @@ using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Links;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
@@ -33,6 +34,17 @@ public static class CompositionRoot
             services.AddSingleton<BacklogService>();
             services.AddSingleton<ItemEditService>();
             services.AddTransient<BacklogPageViewModel>();
+
+            // Opening LINK targets (Open LINK, D-01, D-04, D-17): the shell launcher and the association query are the only
+            // Windows parts; the opener resolves managed targets against the Data Path startup settled on.
+            services.AddSingleton<ITargetLauncher, ShellTargetLauncher>();
+            services.AddSingleton<IFileAssociation, ShellFileAssociation>();
+            services.AddSingleton(provider => new TargetOpener(
+                provider.GetRequiredService<ITargetLauncher>(),
+                provider.GetRequiredService<IFileAssociation>(),
+                provider.GetRequiredService<DialogHost>(),
+                provider.GetRequiredService<NotificationCenter>(),
+                startup.DataPath));
         }
 
         services.AddTransient<ArchivePageViewModel>();
@@ -73,7 +85,8 @@ public static class CompositionRoot
                     provider.GetRequiredService<DialogHost>(),
                     provider.GetRequiredService<NotificationCenter>(),
                     provider.GetRequiredService<PageNavigator>(),
-                    provider.GetRequiredService<TagService>())
+                    provider.GetRequiredService<TagService>(),
+                    provider.GetRequiredService<TargetOpener>())
                 : null;
 
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
