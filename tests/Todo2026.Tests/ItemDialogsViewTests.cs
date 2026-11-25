@@ -43,6 +43,52 @@ public sealed class ItemDialogsViewTests
         });
     }
 
+    // Open LINK 3d, D-17: the "Open this file?" confirmation gives the initial focus to Cancel, so Enter on an unread dialog runs
+    // nothing; Enter on that focus and Esc both complete with false (Cancel).
+    [TestMethod, TestCategory("Wpf")]
+    public void ConfirmationDialog_WithFocusCancelFirst_FocusesCancel()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var dialog = new ConfirmationDialogViewModel("Open this file?", "setup.EXE can run programs on this computer.", "Open")
+            {
+                FocusCancelFirst = true,
+            };
+            var pending = dashboard.Dialogs.ShowAsync(dialog);
+            WpfTestHost.DoIdle();
+
+            var cancel = WpfTestHost.Find<Button>(window, "ConfirmDialog.Cancel");
+            Assert.AreSame(cancel, FocusManager.GetFocusedElement(window), "Cancel has the initial focus, never Open");
+            Assert.AreEqual("Open", (string)WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm").Content);
+
+            WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
+
+            Assert.IsTrue(pending.IsCompleted, "Esc completed the dialog");
+            Assert.IsFalse(pending.Result, "Esc is Cancel");
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "the overlay is gone");
+        });
+    }
+
+    // ui-ux-specs 2.1 Confirmation: every other confirmation (the Undo/Redo one of Phase 2 and the others) keeps the initial focus
+    // on its primary button.
+    [TestMethod, TestCategory("Wpf")]
+    public void ConfirmationDialog_ByDefault_FocusesConfirm()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var pending = dashboard.Dialogs.ShowAsync(new ConfirmationDialogViewModel("Undo?", "Undo it?", "Undo"));
+            WpfTestHost.DoIdle();
+
+            Assert.AreSame(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"), FocusManager.GetFocusedElement(window), "Confirm has the initial focus");
+
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            Assert.IsFalse(pending.Result);
+            WpfTestHost.DoIdle();
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void UnsavedDialog_ClickingDiscardOrSave_CompletesWithThatChoice()
     {

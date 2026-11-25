@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Links;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
@@ -347,5 +348,196 @@ public sealed class TargetOpenerTests
 
         Assert.AreEqual(OpenOutcome.Failed, outcome);
         rig.AssertOneNotice(StoreFailure.Describe(failure));
+    }
+
+    // ----- Plan 05-16: the "Open this file?" confirmation for a file that runs code (Open LINK 3d; D-01, D-17) -----
+
+    // Open LINK 3d tracer: an existing setup.EXE with a handler asks first. The dialog names the file, its confirm button is
+    // "Open" and Cancel has the initial focus; nothing is asked about or started before the answer.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileThatRunsCode_AsksFirst_NamingTheFile_WithCancelFocused()
+    {
+        using var rig = new Rig();
+        var file = rig.File("tools", "setup.EXE");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        var dialog = await shown.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual("Open this file?", dialog.Heading);
+        StringAssert.Contains(dialog.Message, "setup.EXE");
+        Assert.AreEqual("Open", dialog.ConfirmLabel);
+        Assert.IsTrue(dialog.FocusCancelFirst, "Cancel has the initial focus (D-17)");
+        Assert.IsFalse(opening.IsCompleted, "the opener waits for the answer");
+        rig.AssertNothingStarted();
+        Assert.AreEqual(0, rig.Associations.Queries.Count, "the confirmation comes before the association query");
+
+        dialog.CancelCommand.Execute(null);
+        await opening.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    // Open LINK 3d: Cancel (and Esc or any dismissal, which complete the same way) starts nothing and shows no notice.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileThatRunsCode_Cancelled_StartsNothing()
+    {
+        using var rig = new Rig();
+        var file = rig.File("tools", "setup.EXE");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        (await shown.WaitAsync(TimeSpan.FromSeconds(10))).CancelCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Cancelled, outcome);
+        rig.AssertNothingStarted();
+        Assert.AreEqual(0, rig.Associations.Queries.Count);
+        Assert.AreEqual(0, rig.Notifications.Items.Count, "a cancel is no failure");
+        Assert.IsNull(rig.Dialogs.Current, "the dialog is closed");
+    }
+
+    // Open LINK 3d: Open continues with the association query and starts the confirmed full path once.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileThatRunsCode_Confirmed_IsStartedOnce()
+    {
+        using var rig = new Rig();
+        var file = rig.File("tools", "setup.EXE");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        (await shown.WaitAsync(TimeSpan.FromSeconds(10))).ConfirmCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(".EXE", string.Join("|", rig.Associations.Queries));
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+        Assert.AreEqual(0, rig.Notifications.Items.Count);
+    }
+
+    // D-01, Open LINK 2a before 3d: a missing program is Missing, without ever asking.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AMissingFileThatWouldRunCode_IsMissing_WithoutAsking()
+    {
+        using var rig = new Rig();
+        var missing = rig.Combine("tools", "setup.exe");
+        var asked = false;
+        rig.Dialogs.PropertyChanged += (_, _) => asked |= rig.Dialogs.Current is not null;
+
+        var outcome = await rig.Opener.OpenAsync(missing).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Missing, outcome);
+        Assert.IsFalse(asked, "the existence check comes first");
+        rig.AssertNothingStarted();
+        rig.AssertOneNotice($"The file or folder does not exist: {missing}.");
+    }
+
+    // D-17: a folder never asks, also one named like a program.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFolderNamedLikeAProgram_OpensWithoutAsking()
+    {
+        using var rig = new Rig();
+        var folder = rig.Combine("tools.exe");
+        Directory.CreateDirectory(folder);
+        var asked = false;
+        rig.Dialogs.PropertyChanged += (_, _) => asked |= rig.Dialogs.Current is not null;
+
+        var outcome = await rig.Opener.OpenAsync(folder).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.IsFalse(asked, "no confirmation for a folder");
+        Assert.AreEqual(folder, string.Join("|", rig.Launcher.Started));
+    }
+
+    // A file whose type does not run code opens without asking (a.exe.txt is a text file).
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileWhoseLastExtensionDoesNotRunCode_OpensWithoutAsking()
+    {
+        using var rig = new Rig();
+        var file = rig.File("a.exe.txt");
+        var asked = false;
+        rig.Dialogs.PropertyChanged += (_, _) => asked |= rig.Dialogs.Current is not null;
+
+        var outcome = await rig.Opener.OpenAsync(file).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.IsFalse(asked);
+    }
+
+    // ITEM-18 concurrency edge: a dialog that opened on the UI thread while the worker checked the file is never stacked on: the
+    // opener returns Cancelled without asking and starts nothing. A queue stands in for the UI thread, so the other dialog opens
+    // exactly between the worker checks and the continuation that would ask.
+    [TestMethod, TestCategory("Unit")]
+    public void ADialogOpenedDuringTheChecks_IsNotStackedOn_AndNothingStarts()
+    {
+        using var rig = new Rig();
+        var file = rig.File("tools", "setup.EXE");
+        var other = new ConfirmationDialogViewModel("Other", "Another dialog.", "OK");
+        var ui = new QueueContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(ui);
+        try
+        {
+            var opening = rig.Opener.OpenAsync(file);
+            var afterChecks = ui.Next();
+            _ = rig.Dialogs.ShowAsync(other); // the USER opened another dialog while the worker checked the file
+            afterChecks();
+            while (!opening.IsCompleted)
+            {
+                ui.Next()();
+            }
+
+            Assert.AreEqual(OpenOutcome.Cancelled, opening.Result);
+            Assert.AreSame(other, rig.Dialogs.Current, "the other dialog stays the only one");
+            rig.AssertNothingStarted();
+            Assert.AreEqual(0, rig.Associations.Queries.Count);
+            Assert.AreEqual(0, rig.Notifications.Items.Count);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+            other.CancelCommand.Execute(null);
+        }
+    }
+
+    // A single-threaded stand-in for the UI thread: continuations posted to it run only when the test takes them.
+    private sealed class QueueContext : SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _work = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => _work.Enqueue(() => d(state));
+
+        // Waits (on the test thread) for the next posted continuation; the worker posts it when its checks are done.
+        public Action Next()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                if (_work.TryDequeue(out var work))
+                {
+                    return work;
+                }
+
+                Thread.Sleep(1);
+            }
+
+            throw new AssertFailedException("no continuation was posted");
+        }
+    }
+
+    // Completes with the first confirmation the host shows. The continuation runs asynchronously, so the test answers the dialog
+    // after ShowAsync has returned, never from inside the host's change notification.
+    private static Task<ConfirmationDialogViewModel> ConfirmationShown(DialogHost dialogs)
+    {
+        var shown = new TaskCompletionSource<ConfirmationDialogViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(DialogHost.Current) && dialogs.Current is ConfirmationDialogViewModel dialog)
+            {
+                dialogs.PropertyChanged -= OnChanged;
+                shown.TrySetResult(dialog);
+            }
+        }
+
+        dialogs.PropertyChanged += OnChanged;
+        return shown.Task;
     }
 }

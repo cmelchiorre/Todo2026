@@ -1,11 +1,12 @@
 using System.IO;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 
 namespace Todo2026.App.Services.Links;
 
 // What happened when a target was opened (Open LINK). Cancelled: the USER cancelled the confirmation for a file that runs code
-// (plan 05-16), or a dialog was open so nothing was attempted.
+// (Open LINK 3d), or a dialog was open so nothing was attempted.
 public enum OpenOutcome
 {
     Launched,
@@ -22,8 +23,8 @@ public enum OpenOutcome
 // here reads or writes an ITEM.
 //
 // Threading (ITEM-18 concurrency edge, T-5-15): the existence and final-path checks, the association query and the launch run on
-// a worker (Task.Run), so a dead network share or a slow handler never freezes the page; the notice (and, from plan 05-16, the
-// confirmation) is shown after the await, back on the caller's (UI) thread.
+// a worker (Task.Run), so a dead network share or a slow handler never freezes the page; the notice and the confirmation for a
+// file that runs code are shown after the await, back on the caller's (UI) thread.
 public sealed class TargetOpener
 {
     public const string NoticeTitle = "The link could not be opened";
@@ -108,9 +109,35 @@ public sealed class TargetOpener
             return await Task.Run(() => Launch(full));
         }
 
-        // The confirmation for a file that runs code (Open LINK 3d, plan 05-16) belongs exactly here: after the existence and
-        // containment checks, before the association query, on the UI thread.
+        // Open LINK 3d (D-01, D-17): a file that runs code is opened only after the USER confirms it, after the existence and
+        // containment checks and before the association query. This continuation is back on the caller's (UI) thread.
+        if (ExecutableTypes.RunsCode(full) && !await ConfirmRunsCodeAsync(full))
+        {
+            return new Result(OpenOutcome.Cancelled, "");
+        }
+
         return await Task.Run(() => OpenFile(full));
+    }
+
+    // The confirmation gives the initial focus to Cancel, so a reflex Enter on an unread dialog runs nothing. Cancel, Esc and
+    // every dismissal complete with false. A dialog the USER opened while the worker checked the file is never stacked on: the
+    // open is then simply not attempted (the command is disabled behind a dialog anyway; ITEM-18 concurrency edge).
+    private async Task<bool> ConfirmRunsCodeAsync(string full)
+    {
+        if (_dialogs.IsOpen)
+        {
+            return false;
+        }
+
+        var confirmation = new ConfirmationDialogViewModel(
+            "Open this file?",
+            $"{Path.GetFileName(full)} can run programs on this computer. Open it only if you trust it.",
+            "Open")
+        {
+            FocusCancelFirst = true,
+        };
+
+        return await _dialogs.ShowAsync(confirmation);
     }
 
     // The full path of the target. A local path is already complete (the classifier checked it); GetFullPath only normalises

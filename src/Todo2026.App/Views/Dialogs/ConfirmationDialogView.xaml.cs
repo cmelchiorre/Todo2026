@@ -18,10 +18,15 @@ public partial class ConfirmationDialogView : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
-    // ui-ux-specs §2.1 Confirmation: the primary button has the initial focus. The template is applied after the content
-    // is assigned, so focus waits for input priority.
+    // ui-ux-specs §2.1 Confirmation: the primary button has the initial focus, except in a confirmation whose safe answer is
+    // Cancel (FocusCancelFirst: "Open this file?", Open LINK 3d, D-17), where Cancel has it so a reflex Enter runs nothing. The
+    // template is applied after the content is assigned, so focus waits for input priority.
     private void OnLoaded(object sender, RoutedEventArgs e) =>
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ConfirmButton.Focus());
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            var initial = DataContext is ConfirmationDialogViewModel { FocusCancelFirst: true } ? CancelButton : ConfirmButton;
+            initial.Focus();
+        });
 
     // The §2.1 Confirmation rule assigns Esc to this dialog (ui-ux-specs 1.16: keys a rule assigns to a dialog are bound
     // in that dialog's view and need no Action Registry row), so the binding is dialog-local and removed again when
