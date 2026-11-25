@@ -34,10 +34,28 @@ public static partial class ContentsLinks
     // The Hyperlink under a point of the editor (in the editor's own coordinates), or null. snapToText is false on purpose: snapping
     // resolves a point in the empty area right of a line that ends with a link to that link (research Pattern 6, D-25), and a
     // click there must not open anything. A point outside any text gives no position at all.
+    //
+    // A hover or click lookup must never crash the app: while the editor is detached from its window, or its template and text view
+    // are being rebuilt (page closing, layout pass in progress), GetPositionFromPoint throws InvalidOperationException ("the
+    // specified Visual is not a descendant of this Visual", or "TextView is not valid"). Then there is no link under the point.
     public static Hyperlink? LinkAt(RichTextBox editor, Point point)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        var position = editor.GetPositionFromPoint(point, snapToText: false);
+        if (!editor.IsLoaded || PresentationSource.FromVisual(editor) is null)
+        {
+            return null;
+        }
+
+        TextPointer? position;
+        try
+        {
+            position = editor.GetPositionFromPoint(point, snapToText: false);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+
         return position is null ? null : FindLink(position);
     }
 

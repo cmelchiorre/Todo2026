@@ -207,6 +207,22 @@ public sealed class ContentsEditorLinkTests
         });
     }
 
+    // A pointer event can reach the editor while it is not (or no longer) in a window, e.g. while the page closes. The lookup then
+    // finds no link instead of throwing (post-merge crash of the test host in wave 5: GetPositionFromPoint threw
+    // InvalidOperationException from the PreviewMouseMove handler, which would end the app).
+    [TestMethod, TestCategory("Wpf")]
+    public void LinkAt_OnAnEditorOutsideAnyWindow_FindsNothingAndDoesNotThrow()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var editor = new RichTextBox();
+            var paragraph = new Paragraph(new Hyperlink(new Run("detached")) { NavigateUri = new Uri("https://example.com") });
+            editor.Document = new FlowDocument(paragraph);
+
+            Assert.IsNull(ContentsLinks.LinkAt(editor, new Point(5, 5)));
+        });
+    }
+
     // D-03: with the editor read-only (the mode Phase 6 wires) a plain click on a link opens it.
     [TestMethod, TestCategory("Wpf")]
     public void PlainClickOnAnEmbeddedLink_WhileReadOnly_OpensIt()
