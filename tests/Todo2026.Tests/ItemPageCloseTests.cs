@@ -276,6 +276,162 @@ public sealed class ItemPageCloseTests
         Assert.AreEqual(0, fixture.Notifications.Items.Count);
     }
 
+    // A launcher whose launch the test finishes: Start reports that it was entered, then waits for Release (never longer than
+    // 30 s, so a failing test cannot hang a worker). Nothing is ever started.
+    private sealed class GatedLauncher : ITargetLauncher
+    {
+        private readonly TaskCompletionSource<string> _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Exception? ThrowOnStart { get; set; }
+
+        // Completes with the full path handed over, once the launch is in flight.
+        public Task<string> Entered => _entered.Task;
+
+        public void Release() => _release.TrySetResult();
+
+        public void Start(string target)
+        {
+            _entered.TrySetResult(target);
+            _release.Task.Wait(TimeSpan.FromSeconds(30));
+            if (ThrowOnStart is { } failure)
+            {
+                throw failure;
+            }
+        }
+    }
+
+    // A page over the ITEM whose opener hands every launch to the given launcher.
+    private static ItemPageViewModel NewItemPage(BacklogFixture fixture, Guid id, ITargetLauncher launcher) =>
+        new(fixture.Items.FindById(id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
+            fixture.TagService, new TargetOpener(launcher, fixture.Associations, fixture.Dialogs, fixture.Notifications, fixture.DataPath),
+            fixture.FileStore);
+
+    // Starts "New document" with the given caption and returns the full path of the note once its launch is in flight.
+    private static async Task<(Task Run, string File)> StartDocumentAsync(
+        BacklogFixture fixture, ItemPageViewModel page, GatedLauncher launcher, string caption)
+    {
+        var run = page.NewDocumentCommand.ExecuteAsync(null);
+        var dialog = fixture.Dialogs.Current as LinkDialogViewModel
+            ?? throw new AssertFailedException("The New document dialog is not open.");
+        dialog.Caption = caption;
+        dialog.ConfirmCommand.Execute(null);
+        var file = await launcher.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+        return (run, file);
+    }
+
+    private static void WaitForTheUnsavedChangesDialog(BacklogFixture fixture) =>
+        Assert.IsTrue(
+            SpinWait.SpinUntil(() => fixture.UnsavedChangesDialog is not null, TimeSpan.FromSeconds(10)),
+            "the unsaved-changes dialog opens once the document is linked");
+
+    // Orchestrator decision (resolves the open concern of 05-12): Close while "New document" is still opening the note waits for
+    // it. The note is then linked and in the created-files set, so the unsaved-changes dialog asks, and Discard deletes it: no
+    // file created by the page escapes the Save / Discard decision.
+    [TestMethod, TestCategory("Unit")]
+    public async Task CloseWhileANewDocumentIsOpening_WaitsForIt_ThenDiscardDeletesIt()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        var launcher = new GatedLauncher();
+        using var page = NewItemPage(fixture, item.Id, launcher);
+        try
+        {
+            var (run, file) = await StartDocumentAsync(fixture, page, launcher, "Meeting notes");
+            Assert.IsTrue(File.Exists(file), "the note exists while its launch is in flight");
+            Assert.IsFalse(page.HasChanges, "nothing is linked yet");
+
+            var closing = page.CloseCommand.ExecuteAsync(null);
+
+            Assert.AreEqual(0, closes, "the page does not close while the document is being created");
+            Assert.IsFalse(closing.IsCompleted);
+            Assert.IsFalse(fixture.Dialogs.IsOpen, "no dialog yet: the change is not there yet");
+
+            launcher.Release();
+            await run;
+            WaitForTheUnsavedChangesDialog(fixture);
+            Assert.AreEqual(0, closes);
+            fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+            await closing;
+
+            Assert.AreEqual(1, closes);
+            Assert.IsFalse(File.Exists(file), "Discard deletes the note that was being opened");
+            Assert.AreEqual(0, page.CreatedFiles.Count);
+            Assert.AreEqual(0, fixture.Items.FindById(item.Id)!.Links.Count, "no LINK was stored");
+        }
+        finally
+        {
+            launcher.Release();
+        }
+    }
+
+    // The window close (MainWindow) asks HasPendingOperations as well as HasChanges, and goes through the same ConfirmLeaveAsync:
+    // it waits for the document, then the unsaved-changes dialog asks, and Discard deletes the note.
+    [TestMethod, TestCategory("Unit")]
+    public async Task TheWindowClosePath_WhileANewDocumentIsOpening_WaitsForIt_ThenAsks()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var launcher = new GatedLauncher();
+        using var page = NewItemPage(fixture, item.Id, launcher);
+        try
+        {
+            Assert.IsFalse(page.HasPendingOperations);
+            var (run, file) = await StartDocumentAsync(fixture, page, launcher, "Meeting notes");
+            Assert.IsTrue(page.HasPendingOperations, "the window close must not let the page go now");
+
+            var leaving = page.ConfirmLeaveAsync();
+            Assert.IsFalse(leaving.IsCompleted, "the leave waits for the document");
+
+            launcher.Release();
+            await run;
+            WaitForTheUnsavedChangesDialog(fixture);
+            Assert.IsFalse(page.HasPendingOperations);
+            fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+
+            Assert.IsTrue(await leaving);
+            Assert.IsFalse(File.Exists(file));
+        }
+        finally
+        {
+            launcher.Release();
+        }
+    }
+
+    // When the awaited launch fails (Create FILE and add LINK 6a), "New document" has already removed the note and added nothing:
+    // after the wait there is nothing to lose, the page closes without a dialog and only the 6a notice is shown.
+    [TestMethod, TestCategory("Unit")]
+    public async Task CloseWhileANewDocumentFailsToOpen_ClosesWithoutADialog_AndLeavesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        var launcher = new GatedLauncher { ThrowOnStart = new InvalidOperationException("The launch failed.") };
+        using var page = NewItemPage(fixture, item.Id, launcher);
+        try
+        {
+            var (run, file) = await StartDocumentAsync(fixture, page, launcher, "Meeting notes");
+            var closing = page.CloseCommand.ExecuteAsync(null);
+            Assert.AreEqual(0, closes, "the page waits for the document");
+
+            launcher.Release();
+            await run;
+            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.AreEqual(1, closes);
+            Assert.IsFalse(fixture.Dialogs.IsOpen, "nothing to lose: no dialog");
+            Assert.IsFalse(File.Exists(file), "the failed note was removed by New document");
+            Assert.AreEqual("The document could not be created", fixture.Notifications.Items.Single().Title);
+        }
+        finally
+        {
+            launcher.Release();
+        }
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Discard_ClosesAndWritesNothing()
     {

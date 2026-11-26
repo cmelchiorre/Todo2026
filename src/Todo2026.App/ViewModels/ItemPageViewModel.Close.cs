@@ -11,6 +11,9 @@ public sealed partial class ItemPageViewModel
     // The created files a Discard could not delete (Word holds one open), reported once the page has closed.
     private IReadOnlyList<FileLeftOnDisk> _discardLeftovers = [];
 
+    // RED skeleton: no page operation is tracked yet.
+    public bool HasPendingOperations => _discardLeftovers is null;
+
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
     private async Task CloseAsync()
