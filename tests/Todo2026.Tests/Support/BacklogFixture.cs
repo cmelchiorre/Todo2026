@@ -83,7 +83,8 @@ internal sealed class BacklogFixture : IDisposable
 
     public TargetOpener Opener { get; }
 
-    // Deletes the managed files a Save leaves staged, over the same Data Path (real files in the temp folder).
+    // Deletes the managed files a Save leaves staged, or that "Delete ITEM and files" lists, over the same Data Path (real files
+    // in the temp folder).
     public ManagedFileStore FileStore { get; }
 
     // The open Undo/Redo confirmation, or null when no confirmation is open.
@@ -137,7 +138,7 @@ internal sealed class BacklogFixture : IDisposable
     public static BacklogFixture Over(LiteDatabase database, DateOnly today) =>
         new(database, today, new TempFolder(), null);
 
-    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications, TagService);
+    public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications, TagService, FileStore);
 
     // The one place that constructs the ITEM PAGE in tests.
     public ItemPageViewModel NewItemPage(Guid id) =>

@@ -1,0 +1,34 @@
+using CommunityToolkit.Mvvm.Input;
+using Todo2026.Core.Links;
+
+namespace Todo2026.App.ViewModels.Dialogs;
+
+// Cancel is the first member on purpose: default(DeleteItemFilesChoice) and every dismissal (Esc, the application closing) mean
+// Cancel, the safe value that changes nothing (Delete or Archive ITEM 3a.5).
+public enum DeleteItemFilesChoice
+{
+    Cancel,
+    ItemOnly,
+    ItemAndFiles,
+}
+
+// The managed-files dialog of Delete ITEM (Delete or Archive ITEM 3a.2; BKLG-08, D-13): shown after the Delete choice when the ITEM
+// has LINKs to files the app manages. It lists each file once, with the caption of its first LINK. Choosing never touches the
+// store or the disk: the BACKLOG page deletes the record first and only then, for "Delete ITEM and files", the files.
+public sealed partial class DeleteItemFilesDialogViewModel(string itemTitle, IReadOnlyList<ManagedLinkFile> files)
+    : DialogViewModel<DeleteItemFilesChoice>
+{
+    public string ItemTitle { get; } = itemTitle;
+
+    public IReadOnlyList<ManagedLinkFile> Files { get; } = files;
+
+    public string Heading { get; } = "Delete ITEM and its files?";
+
+    public string Message => $"'{ItemTitle}' has files the app manages:";
+
+    [RelayCommand]
+    private void ItemOnly() => Complete(DeleteItemFilesChoice.ItemOnly);
+
+    [RelayCommand]
+    private void ItemAndFiles() => Complete(DeleteItemFilesChoice.ItemAndFiles);
+}

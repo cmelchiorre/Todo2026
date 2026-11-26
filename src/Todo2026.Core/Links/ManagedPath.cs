@@ -10,6 +10,10 @@ public enum ManagedFileKind
     Note,
 }
 
+// One managed file of an ITEM as the Delete dialog lists it: the canonical relative target (the ManagedPath.Normalize key), the
+// file name the USER recognises and the caption of the first LINK that references it.
+public sealed record ManagedLinkFile(string RelativeTarget, string FileName, string Caption);
+
 // Where the managed LINK files live (system-use-cases §3 "Managed LINK files"; D-12, D-17, D-23): a managed target is a
 // relative path that resolves inside <DataPath>\Files\ and is not that folder itself. Pure string work, no disk access.
 public static class ManagedPath
@@ -81,6 +85,13 @@ public static class ManagedPath
 
     // How two keys of Normalize are compared: ordinal, ignoring case.
     public static StringComparer KeyComparer => StringComparer.OrdinalIgnoreCase;
+
+    // The managed files of an ITEM (Delete or Archive ITEM 3a.2, Additional Information; D-13).
+    public static IReadOnlyList<ManagedLinkFile> ManagedFilesOf(IEnumerable<Domain.Link> links)
+    {
+        ArgumentNullException.ThrowIfNull(links);
+        return [];
+    }
 
     // ----- names (D-12): Files\<YYYY>\<MM>\<kind>-<yyyyMMdd-HHmmss>-<slug>[-<attempt>].<ext> -----
     // The caller passes the local time of its injected TimeProvider (architectural-decisions 1.3); there is no clock here.

@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
@@ -25,6 +26,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     private readonly PageNavigator _navigator;
     private readonly NotificationCenter _notifications;
     private readonly TagService _tags;
+    private readonly ManagedFileStore _files;
 
     public BacklogPageViewModel(
         BacklogService service,
@@ -33,7 +35,8 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         PageNavigator navigator,
         SessionHistoryCommands history,
         NotificationCenter notifications,
-        TagService tags)
+        TagService tags,
+        ManagedFileStore files)
     {
         _service = service;
         _backlog = backlog;
@@ -41,6 +44,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         _navigator = navigator;
         _notifications = notifications;
         _tags = tags;
+        _files = files;
         History = history;
 
         Items.CollectionChanged += OnItemsChanged;
@@ -282,6 +286,11 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
                 {
                     _notifications.ShowError("The ITEM could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
                     deleted = false;
+                }
+
+                if (deleted)
+                {
+                    _files.DeleteFiles([]);
                 }
 
                 TryRefresh(deleted);
