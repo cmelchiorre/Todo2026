@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using MimeKit;
+using MimeKit.Utils;
 using MsgReader.Outlook;
 
 namespace Todo2026.App.Services.Email;
@@ -19,44 +20,182 @@ public sealed class EmailNotConvertibleException(string cause) : Exception(cause
 // builds the .eml only at Confirm (D-22). Two implementations exist: the converter and the test fake.
 public interface IEmailConverter
 {
-    // The subject of the message ("" when it has none), without building the .eml.
+    // The subject of the message ("" when it has none), without building the .eml. Throws EmailNotConvertibleException when the
+    // message could never become an .eml, so the drop is refused before the dialog opens.
     string ReadSubject(byte[] message, EmailFormat format);
 
-    // The bytes of the .eml copy.
+    // The bytes of the .eml copy. Throws EmailNotConvertibleException (flow 5a) and never returns a partial copy.
     byte[] ToEml(byte[] message, EmailFormat format);
 }
 
-// The one place that knows the message formats (D-20): MsgReader reads the Outlook message, MimeKitLite writes the .eml.
+// The one place that knows the message formats (D-20): MsgReader reads the Outlook message, MimeKitLite writes the .eml. Works on
+// in-memory streams only: no clear-text copy of the mail is ever written to a temporary file (T-5-29).
 public sealed class MsgEmailConverter : IEmailConverter
 {
     public const long MaxEmailBytes = 100L * 1024 * 1024;
 
+    // A message attached to a message attached to ... is converted recursively; a crafted chain deeper than this is refused rather
+    // than allowed to exhaust the stack, which no handler can catch (T-5-27). Real mail forwards rarely nest more than a few levels.
+    public const int MaxNestingDepth = 8;
+
+    // The domain of a generated Message-Id. MimeKit's default is this machine's host name, which must not leak into a copy the
+    // USER may forward (research Pitfall 12, T-5-28). ".invalid" is reserved and can never be a real domain (RFC 2606).
+    private const string GeneratedIdDomain = "todo2026.invalid";
+
+    private const string CannotConvert = "The message format cannot be converted.";
+    private const string TooLarge = "The email is larger than 100 MB.";
+    private const string NotAnEmail = "The message is not an email (it may be an appointment, a contact, a task or a note).";
+    private const string Secured = "The email is encrypted or digitally signed; its copy could not keep that protection.";
+    private const string TooDeep = "The email contains too many messages nested inside each other.";
+
+    // The Outlook item types that are plain emails, including the delivery and read reports Outlook files with them. Everything
+    // else is refused: appointments, contacts, tasks and notes are not emails; encrypted and signed (S/MIME) messages would lose
+    // their protection in a rebuilt copy; a stub of an archived message (EmailBmaStub) and a template carry no real message;
+    // Unknown is a form the reader cannot name, so its content cannot be trusted to be an email.
+    private static readonly HashSet<MessageType> EmailTypes =
+    [
+        MessageType.Email,
+        MessageType.EmailNonDeliveryReport,
+        MessageType.EmailDeliveryReport,
+        MessageType.EmailDelayedDeliveryReport,
+        MessageType.EmailReadReceipt,
+        MessageType.EmailNonReadReceipt,
+        MessageType.EmailSms,
+    ];
+
     // Outlook writes RTF bodies in Windows code pages (Windows-1252 and others). .NET has none of them until this provider is
     // registered, and MsgReader's RTF reader then fails its type initializer for the rest of the process (research Pitfall 1:
-    // 11 of 12 real Outlook messages failed without it). The provider is part of the shared framework.
+    // 11 of 12 real Outlook messages failed without it). RtfPipe needs the same code pages. The provider is part of the shared
+    // framework.
     static MsgEmailConverter() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
     public string ReadSubject(byte[] message, EmailFormat format)
     {
-        using var msg = OpenMsg(message);
-        return msg.Subject ?? "";
+        ArgumentNullException.ThrowIfNull(message);
+        CheckSize(message);
+        return Guarded(() =>
+        {
+            if (format == EmailFormat.Eml)
+            {
+                return LoadEml(message).Subject ?? "";
+            }
+
+            using var msg = OpenEmail(message);
+            return msg.Subject ?? "";
+        });
     }
 
     public byte[] ToEml(byte[] message, EmailFormat format)
     {
-        using var msg = OpenMsg(message);
-        var mime = Build(msg);
-        using var output = new MemoryStream();
-        mime.WriteTo(output);
-        return output.ToArray();
+        ArgumentNullException.ThrowIfNull(message);
+        CheckSize(message);
+
+        // A dropped .eml already is the standard format: the copy is the original, byte for byte.
+        if (format == EmailFormat.Eml)
+        {
+            return message;
+        }
+
+        return Guarded(() =>
+        {
+            using var msg = OpenEmail(message);
+            var mime = Build(msg, depth: 0);
+            using var output = new MemoryStream();
+            mime.WriteTo(output);
+            return output.ToArray();
+        });
     }
 
-    public static string? BodyHtmlOf(string? html, string? text, string? rtf) => throw new NotImplementedException();
+    // The HTML body of the copy. Outlook keeps the body in up to three forms: HTML (MsgReader also unwraps HTML encapsulated in
+    // RTF), plain text, and RTF. A message written in Outlook's RTF editor can carry only RTF; then RtfPipe turns it into HTML so
+    // the formatting survives. When plain text exists the text is used as is: RtfPipe's rendering of complex RTF may differ from
+    // Word's, and the text is what Outlook itself offers as the plain alternative.
+    public static string? BodyHtmlOf(string? html, string? text, string? rtf)
+    {
+        if (!string.IsNullOrWhiteSpace(html))
+        {
+            return html;
+        }
 
-    private static Storage.Message OpenMsg(byte[] message) =>
-        new(new MemoryStream(message, writable: false), FileAccess.Read, leaveStreamOpen: false);
+        if (string.IsNullOrWhiteSpace(text) && !string.IsNullOrWhiteSpace(rtf))
+        {
+            return RtfPipe.Rtf.ToHtml(rtf);
+        }
 
-    private static MimeMessage Build(Storage.Message msg)
+        return null;
+    }
+
+    private static void CheckSize(byte[] message)
+    {
+        if (message.LongLength > MaxEmailBytes)
+        {
+            throw new EmailNotConvertibleException(TooLarge);
+        }
+    }
+
+    // Any failure of the reader or the writer is flow 5a, never a crash: the bytes come from another application and may be
+    // anything (T-5-27). The conversion has no side effect, so nothing partial is left behind.
+    private static T Guarded<T>(Func<T> convert)
+    {
+        try
+        {
+            return convert();
+        }
+        catch (EmailNotConvertibleException)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // Every reader or writer failure is the plain cause of flow 5a.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            throw new EmailNotConvertibleException(CannotConvert);
+        }
+    }
+
+    private static MimeMessage LoadEml(byte[] message)
+    {
+        using var stream = new MemoryStream(message, writable: false);
+        return MimeMessage.Load(stream);
+    }
+
+    private static Storage.Message OpenEmail(byte[] message)
+    {
+        var msg = new Storage.Message(new MemoryStream(message, writable: false), FileAccess.Read, leaveStreamOpen: false);
+        try
+        {
+            CheckIsPlainEmail(msg);
+            return msg;
+        }
+        catch
+        {
+            msg.Dispose();
+            throw;
+        }
+    }
+
+    private static void CheckIsPlainEmail(Storage.Message msg)
+    {
+        if (IsSecured(msg))
+        {
+            throw new EmailNotConvertibleException(Secured);
+        }
+
+        if (!EmailTypes.Contains(msg.Type))
+        {
+            throw new EmailNotConvertibleException(NotAnEmail);
+        }
+    }
+
+    private static bool IsPlainEmail(Storage.Message msg) => !IsSecured(msg) && EmailTypes.Contains(msg.Type);
+
+    private static bool IsSecured(Storage.Message msg) =>
+        msg.IsEncrypted || msg.Type is MessageType.EmailEncryptedAndMaybeSigned or MessageType.EmailEncryptedAndMaybeSignedDelivery
+            or MessageType.EmailEncryptedAndMaybeSignedNonDelivery or MessageType.EmailClearSigned
+            or MessageType.EmailClearSignedDelivery or MessageType.EmailClearSignedNonDelivery
+            or MessageType.EmailClearSignedReadReceipt;
+
+    private static MimeMessage Build(Storage.Message msg, int depth)
     {
         var mime = new MimeMessage { Subject = msg.Subject ?? "" };
 
@@ -66,6 +205,8 @@ public sealed class MsgEmailConverter : IEmailConverter
             mime.Date = date;
         }
 
+        // A draft or a message from some Exchange setups has no SMTP sender address; the copy then has no From rather than a
+        // made-up one.
         if (msg.Sender is { Email: { Length: > 0 } senderAddress } sender)
         {
             mime.From.Add(new MailboxAddress(sender.DisplayName ?? "", senderAddress));
@@ -82,14 +223,93 @@ public sealed class MsgEmailConverter : IEmailConverter
             list.Add(new MailboxAddress(recipient.DisplayName ?? "", recipient.Email ?? ""));
         }
 
-        // Outlook keeps the transport Message-Id as "<id>"; MimeKit wants the bare id and adds the brackets itself.
-        if (!string.IsNullOrWhiteSpace(msg.Id))
+        // Outlook keeps the transport Message-Id as "<id>"; MimeKit wants the bare id and adds the brackets itself. A message that
+        // never went through a mail server (a draft, a message saved before sending) has none, and gets one in the reserved domain.
+        var id = msg.Id?.Trim().TrimStart('<').TrimEnd('>');
+        mime.MessageId = string.IsNullOrWhiteSpace(id) ? MimeUtils.GenerateMessageId(GeneratedIdDomain) : id;
+
+        var html = BodyHtmlOf(msg.BodyHtml, msg.BodyText, msg.BodyRtf);
+        var body = new BodyBuilder { TextBody = msg.BodyText, HtmlBody = html };
+
+        foreach (var item in msg.Attachments)
         {
-            mime.MessageId = msg.Id.Trim().TrimStart('<').TrimEnd('>');
+            switch (item)
+            {
+                // An attachment can be a reference to a file elsewhere (on the sender's disk or a share) instead of content: it is
+                // skipped, never resolved, so a dropped message can never make this application read a path it names (T-5-28).
+                case Storage.Attachment { IsExternalReference: false, Data: { } data } attachment:
+                    AddAttachment(body, attachment, data, hasHtml: html is not null);
+                    break;
+                case Storage.Message nested:
+                    body.Attachments.Add(NestedEntity(nested, depth + 1));
+                    break;
+            }
         }
 
-        var body = new BodyBuilder { TextBody = msg.BodyText, HtmlBody = msg.BodyHtml };
         mime.Body = body.ToMessageBody();
         return mime;
+    }
+
+    private static void AddAttachment(BodyBuilder body, Storage.Attachment attachment, byte[] data, bool hasHtml)
+    {
+        var name = string.IsNullOrWhiteSpace(attachment.FileName) ? "attachment" : attachment.FileName;
+        if (!ContentType.TryParse(attachment.MimeType ?? "", out var type))
+        {
+            type = new ContentType("application", "octet-stream");
+        }
+
+        // An image shown inside the HTML body is referenced there as "cid:<Content-Id>": it stays a linked resource with the same
+        // Content-Id, so the copy shows it in place. The Content-Id is set explicitly, because MimeKit's generated one would carry
+        // this machine's host name.
+        if (attachment.IsInline && hasHtml && !string.IsNullOrWhiteSpace(attachment.ContentId))
+        {
+            var resource = body.LinkedResources.Add(name, data, type);
+            resource.ContentId = attachment.ContentId;
+            return;
+        }
+
+        body.Attachments.Add(name, data, type);
+    }
+
+    private static MimeEntity NestedEntity(Storage.Message nested, int depth)
+    {
+        if (depth > MaxNestingDepth)
+        {
+            throw new EmailNotConvertibleException(TooDeep);
+        }
+
+        // An attached email becomes an attached message (message/rfc822), as mail programs show a forwarded message.
+        if (IsPlainEmail(nested))
+        {
+            return new MessagePart
+            {
+                Message = Build(nested, depth),
+                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+            };
+        }
+
+        // Any other attached Outlook item (a contact, a meeting, a signed message) has no faithful RFC 822 form: it stays an
+        // Outlook file inside the copy, so nothing of the message is lost and Outlook can still open it.
+        using var output = new MemoryStream();
+        nested.Save(output);
+        return new MimePart("application", "vnd.ms-outlook")
+        {
+            Content = new MimeContent(new MemoryStream(output.ToArray(), writable: false)),
+            ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+            ContentTransferEncoding = ContentEncoding.Base64,
+            FileName = OutlookFileName(nested.Subject),
+        };
+    }
+
+    // "<subject>.msg" with the characters a Windows file name cannot hold replaced, as Outlook names a saved item.
+    private static string OutlookFileName(string? subject)
+    {
+        var name = string.IsNullOrWhiteSpace(subject) ? "item" : subject.Trim();
+        foreach (var invalid in Path.GetInvalidFileNameChars())
+        {
+            name = name.Replace(invalid, '_');
+        }
+
+        return (name.Length > 100 ? name[..100] : name) + ".msg";
     }
 }

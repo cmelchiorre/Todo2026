@@ -94,6 +94,20 @@ public sealed class EmailConverterTests
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void ToEml_AttachedOutlookItemThatIsNotAnEmail_StaysAnOutlookFile()
+    {
+        var msg = WithStringProperty(Fixture("outlook-nested.msg"), MessageClassStream, "IPM.Contact", NestedMessageStorage);
+
+        var parsed = Parse(new MsgEmailConverter().ToEml(msg, EmailFormat.Msg));
+
+        Assert.AreEqual(0, parsed.Attachments.OfType<MessagePart>().Count());
+        var item = parsed.Attachments.OfType<MimePart>().Single();
+        Assert.AreEqual("Msg Attachment Test.msg", item.FileName);
+        Assert.AreEqual("application/vnd.ms-outlook", item.ContentType.MimeType);
+        Assert.IsTrue(Decoded(item).Length > 0);
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void BodyHtmlOf_OnlyRtf_ConvertsTheRtfToHtml()
     {
         var html = MsgEmailConverter.BodyHtmlOf(null, "", @"{\rtf1\ansi {\b bold} caf\'e8}");
@@ -123,9 +137,9 @@ public sealed class EmailConverterTests
         var converter = new MsgEmailConverter();
         var garbage = Encoding.ASCII.GetBytes("This is not a compound file.");
 
-        AssertNotConvertible(() => converter.ToEml(garbage, EmailFormat.Msg));
-        AssertNotConvertible(() => converter.ReadSubject(garbage, EmailFormat.Msg));
-        AssertNotConvertible(() => converter.ToEml([], EmailFormat.Msg));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ToEml(garbage, EmailFormat.Msg)));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ReadSubject(garbage, EmailFormat.Msg)));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ToEml([], EmailFormat.Msg)));
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -138,8 +152,8 @@ public sealed class EmailConverterTests
         var converter = new MsgEmailConverter();
         var item = WithStringProperty(Fixture("outlook-attachment.msg"), MessageClassStream, messageClass);
 
-        AssertNotConvertible(() => converter.ToEml(item, EmailFormat.Msg));
-        AssertNotConvertible(() => converter.ReadSubject(item, EmailFormat.Msg));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ToEml(item, EmailFormat.Msg)));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ReadSubject(item, EmailFormat.Msg)));
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -150,7 +164,7 @@ public sealed class EmailConverterTests
         var converter = new MsgEmailConverter();
         var secured = WithStringProperty(Fixture("outlook-attachment.msg"), MessageClassStream, messageClass);
 
-        AssertNotConvertible(() => converter.ToEml(secured, EmailFormat.Msg));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ToEml(secured, EmailFormat.Msg)));
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -159,9 +173,9 @@ public sealed class EmailConverterTests
         var converter = new MsgEmailConverter();
         var huge = new byte[MsgEmailConverter.MaxEmailBytes + 1];
 
-        AssertNotConvertible(() => converter.ToEml(huge, EmailFormat.Msg));
-        AssertNotConvertible(() => converter.ReadSubject(huge, EmailFormat.Eml));
-        AssertNotConvertible(() => converter.ToEml(huge, EmailFormat.Eml));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ToEml(huge, EmailFormat.Msg)));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ReadSubject(huge, EmailFormat.Eml)));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => converter.ToEml(huge, EmailFormat.Eml)));
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -215,29 +229,38 @@ public sealed class EmailConverterTests
     [TestMethod, TestCategory("Unit")]
     public void ReadSubject_EmptyEml_IsNotConvertible()
     {
-        AssertNotConvertible(() => new MsgEmailConverter().ReadSubject([], EmailFormat.Eml));
+        AssertCause(Assert.ThrowsExactly<EmailNotConvertibleException>(() => new MsgEmailConverter().ReadSubject([], EmailFormat.Eml)));
     }
 
     // MAPI string properties of an Outlook message live in streams named after the property tag and type (001F: UTF-16).
     private const string MessageClassStream = "__substg1.0_001A001F";
     private const string SubjectStream = "__substg1.0_0037001F";
 
-    // A copy of a real message with one string property replaced (or removed when value is null): turns the email into another
-    // Outlook item type without a second fixture.
-    private static byte[] WithStringProperty(byte[] msg, string streamName, string? value)
+    // Where Outlook stores the first attachment and, for an attached item, the item itself (PR_ATTACH_DATA_OBJ).
+    private static readonly string[] NestedMessageStorage = ["__attach_version1.0_#00000000", "__substg1.0_3701000D"];
+
+    // A copy of a real message with one string property replaced (or removed when value is null), in the message itself or in a
+    // storage below it: turns the email (or an attached one) into another Outlook item type without another fixture.
+    private static byte[] WithStringProperty(byte[] msg, string streamName, string? value, params string[] storagePath)
     {
         using var copy = new MemoryStream();
         copy.Write(msg);
         copy.Position = 0;
         using (var root = OpenMcdf.RootStorage.Open(copy, OpenMcdf.StorageModeFlags.LeaveOpen))
         {
+            OpenMcdf.Storage storage = root;
+            foreach (var name in storagePath)
+            {
+                storage = storage.OpenStorage(name);
+            }
+
             if (value is null)
             {
-                root.Delete(streamName);
+                storage.Delete(streamName);
             }
             else
             {
-                using var stream = root.OpenStream(streamName);
+                using var stream = storage.OpenStream(streamName);
                 stream.SetLength(0);
                 stream.Write(Encoding.Unicode.GetBytes(value));
             }
@@ -248,9 +271,9 @@ public sealed class EmailConverterTests
         return copy.ToArray();
     }
 
-    private static void AssertNotConvertible(Action convert)
+    // Flow 5a shows the cause to the USER, so it must be stated.
+    private static void AssertCause(EmailNotConvertibleException error)
     {
-        var error = Assert.ThrowsExactly<EmailNotConvertibleException>(convert);
         Assert.IsFalse(string.IsNullOrWhiteSpace(error.Message), "The cause must be stated.");
     }
 
