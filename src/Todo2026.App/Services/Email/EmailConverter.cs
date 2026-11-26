@@ -51,6 +51,8 @@ public sealed class MsgEmailConverter : IEmailConverter
         return output.ToArray();
     }
 
+    public static string? BodyHtmlOf(string? html, string? text, string? rtf) => throw new NotImplementedException();
+
     private static Storage.Message OpenMsg(byte[] message) =>
         new(new MemoryStream(message, writable: false), FileAccess.Read, leaveStreamOpen: false);
 

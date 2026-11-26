@@ -54,6 +54,214 @@ public sealed class EmailConverterTests
         Assert.AreEqual(1252, Encoding.GetEncoding("Windows-1252").CodePage);
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_MessageWithAttachments_KeepsTheAttachmentAndTheInlineImageAsLinkedResource()
+    {
+        var parsed = Parse(new MsgEmailConverter().ToEml(Fixture("outlook-attachment.msg"), EmailFormat.Msg));
+
+        Assert.AreEqual("This is the subject", parsed.Subject);
+        var attachment = parsed.Attachments.OfType<MimePart>().Single();
+        Assert.AreEqual("peterpan.jpg", attachment.FileName);
+        Assert.AreEqual(39150, Decoded(attachment).Length);
+
+        var inline = parsed.BodyParts.OfType<MimePart>().Single(p => p.ContentId == "tinkerbell.jpg");
+        Assert.AreEqual(49353, Decoded(inline).Length);
+        Assert.IsFalse(inline.IsAttachment, "An inline image with a Content-Id stays a linked resource of the HTML body.");
+        Assert.IsNotNull(parsed.HtmlBody);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_MessageWithAttachments_KeepsToCcAndBcc()
+    {
+        var parsed = Parse(new MsgEmailConverter().ToEml(Fixture("outlook-attachment.msg"), EmailFormat.Msg));
+
+        Assert.AreEqual("peterpan@neverland.com", parsed.From.Mailboxes.Single().Address);
+        Assert.AreEqual("crocodile@neverland.com", parsed.To.Mailboxes.Single().Address);
+        Assert.AreEqual("tinkerbel@neverland.com", parsed.Cc.Mailboxes.Single().Address);
+        Assert.AreEqual("wendy@neverland.com", parsed.Bcc.Mailboxes.Single().Address);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_MessageWithAttachedMessage_BecomesAMessagePartWithTheInnerSubject()
+    {
+        var parsed = Parse(new MsgEmailConverter().ToEml(Fixture("outlook-nested.msg"), EmailFormat.Msg));
+
+        Assert.AreEqual("FW: Msg Attachment Test", parsed.Subject);
+        var nested = parsed.Attachments.OfType<MessagePart>().Single().Message;
+        Assert.IsNotNull(nested);
+        Assert.AreEqual("Msg Attachment Test", nested.Subject);
+        Assert.AreEqual("d.triendl@cp-solutions.at", nested.From.Mailboxes.Single().Address);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void BodyHtmlOf_OnlyRtf_ConvertsTheRtfToHtml()
+    {
+        var html = MsgEmailConverter.BodyHtmlOf(null, "", @"{\rtf1\ansi {\b bold} caf\'e8}");
+
+        Assert.IsNotNull(html);
+        StringAssert.Matches(html, new System.Text.RegularExpressions.Regex("<(b|strong)>bold</(b|strong)>"));
+        StringAssert.Contains(System.Net.WebUtility.HtmlDecode(html), "cafè");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void BodyHtmlOf_WithAnHtmlBody_ReturnsItUnchanged()
+    {
+        const string Html = "<p>Hello</p>";
+
+        Assert.AreSame(Html, MsgEmailConverter.BodyHtmlOf(Html, "Hello", @"{\rtf1\ansi Hello}"));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void BodyHtmlOf_WithATextBody_KeepsTheTextAndAddsNoHtml()
+    {
+        Assert.IsNull(MsgEmailConverter.BodyHtmlOf(null, "Hello", @"{\rtf1\ansi Hello}"));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Convert_BytesThatAreNotAnOutlookMessage_AreNotConvertible()
+    {
+        var converter = new MsgEmailConverter();
+        var garbage = Encoding.ASCII.GetBytes("This is not a compound file.");
+
+        AssertNotConvertible(() => converter.ToEml(garbage, EmailFormat.Msg));
+        AssertNotConvertible(() => converter.ReadSubject(garbage, EmailFormat.Msg));
+        AssertNotConvertible(() => converter.ToEml([], EmailFormat.Msg));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("IPM.Contact")]
+    [DataRow("IPM.Appointment")]
+    [DataRow("IPM.Task")]
+    [DataRow("IPM.StickyNote")]
+    public void Convert_OutlookItemThatIsNotAnEmail_IsNotConvertible(string messageClass)
+    {
+        var converter = new MsgEmailConverter();
+        var item = WithStringProperty(Fixture("outlook-attachment.msg"), MessageClassStream, messageClass);
+
+        AssertNotConvertible(() => converter.ToEml(item, EmailFormat.Msg));
+        AssertNotConvertible(() => converter.ReadSubject(item, EmailFormat.Msg));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("IPM.Note.SMIME")]
+    [DataRow("IPM.Note.SMIME.MultipartSigned")]
+    public void Convert_EncryptedOrSignedEmail_IsNotConvertible(string messageClass)
+    {
+        var converter = new MsgEmailConverter();
+        var secured = WithStringProperty(Fixture("outlook-attachment.msg"), MessageClassStream, messageClass);
+
+        AssertNotConvertible(() => converter.ToEml(secured, EmailFormat.Msg));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Convert_MessageLargerThanTheCap_IsNotConvertible()
+    {
+        var converter = new MsgEmailConverter();
+        var huge = new byte[MsgEmailConverter.MaxEmailBytes + 1];
+
+        AssertNotConvertible(() => converter.ToEml(huge, EmailFormat.Msg));
+        AssertNotConvertible(() => converter.ReadSubject(huge, EmailFormat.Eml));
+        AssertNotConvertible(() => converter.ToEml(huge, EmailFormat.Eml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_MessageWithoutMessageId_GetsAnIdThatNamesNoMachineAndNoUser()
+    {
+        var eml = new MsgEmailConverter().ToEml(Fixture("outlook-attachment.msg"), EmailFormat.Msg);
+
+        var parsed = Parse(eml);
+        StringAssert.EndsWith(parsed.MessageId, "@todo2026.invalid");
+        var text = Encoding.UTF8.GetString(eml);
+        Assert.IsFalse(text.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase), "The .eml names this machine.");
+        Assert.IsFalse(text.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase), "The .eml names this user.");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_EmlInput_IsKeptByteForByte()
+    {
+        var eml = Encoding.ASCII.GetBytes("From: a@example.com\r\nSubject: Hello\r\n\r\nBody\r\n");
+
+        CollectionAssert.AreEqual(eml, new MsgEmailConverter().ToEml(eml, EmailFormat.Eml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ReadSubject_EmlWithAnEncodedSubject_DecodesIt()
+    {
+        const string Subject = "Préventif 日本";
+        var encoded = "=?UTF-8?B?" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Subject)) + "?=";
+        var eml = Encoding.ASCII.GetBytes($"From: a@example.com\r\nSubject: {encoded}\r\n\r\nBody\r\n");
+
+        Assert.AreEqual(Subject, new MsgEmailConverter().ReadSubject(eml, EmailFormat.Eml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ReadSubject_EmlWithoutSubject_IsEmpty()
+    {
+        var eml = Encoding.ASCII.GetBytes("From: a@example.com\r\n\r\nBody\r\n");
+
+        Assert.AreEqual("", new MsgEmailConverter().ReadSubject(eml, EmailFormat.Eml));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ReadSubject_MsgWithoutSubject_IsEmpty()
+    {
+        var converter = new MsgEmailConverter();
+        var msg = WithStringProperty(Fixture("outlook-attachment.msg"), SubjectStream, null);
+
+        Assert.AreEqual("", converter.ReadSubject(msg, EmailFormat.Msg));
+        Assert.AreEqual("", Parse(converter.ToEml(msg, EmailFormat.Msg)).Subject ?? "");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ReadSubject_EmptyEml_IsNotConvertible()
+    {
+        AssertNotConvertible(() => new MsgEmailConverter().ReadSubject([], EmailFormat.Eml));
+    }
+
+    // MAPI string properties of an Outlook message live in streams named after the property tag and type (001F: UTF-16).
+    private const string MessageClassStream = "__substg1.0_001A001F";
+    private const string SubjectStream = "__substg1.0_0037001F";
+
+    // A copy of a real message with one string property replaced (or removed when value is null): turns the email into another
+    // Outlook item type without a second fixture.
+    private static byte[] WithStringProperty(byte[] msg, string streamName, string? value)
+    {
+        using var copy = new MemoryStream();
+        copy.Write(msg);
+        copy.Position = 0;
+        using (var root = OpenMcdf.RootStorage.Open(copy, OpenMcdf.StorageModeFlags.LeaveOpen))
+        {
+            if (value is null)
+            {
+                root.Delete(streamName);
+            }
+            else
+            {
+                using var stream = root.OpenStream(streamName);
+                stream.SetLength(0);
+                stream.Write(Encoding.Unicode.GetBytes(value));
+            }
+
+            root.Flush(consolidate: false);
+        }
+
+        return copy.ToArray();
+    }
+
+    private static void AssertNotConvertible(Action convert)
+    {
+        var error = Assert.ThrowsExactly<EmailNotConvertibleException>(convert);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(error.Message), "The cause must be stated.");
+    }
+
+    private static byte[] Decoded(MimePart part)
+    {
+        using var output = new MemoryStream();
+        Assert.IsNotNull(part.Content);
+        part.Content.DecodeTo(output);
+        return output.ToArray();
+    }
+
     internal static byte[] Fixture(string name) =>
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Email", name));
 

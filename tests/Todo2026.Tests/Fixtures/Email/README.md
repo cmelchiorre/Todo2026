@@ -21,6 +21,8 @@ made with MsgKit) would hide research Pitfall 1 (the Windows-1252 code page), so
 | Committed file | Original file name | Bytes | SHA-256 |
 | --- | --- | --- | --- |
 | `outlook-rtf.msg` | `RtfSampleEmail.msg` | 64000 | `935c97bb657e395bd27cf20170a73b72b4795f967876f7221539b3c053f6f032` |
+| `outlook-attachment.msg` | `EmailWithAttachments.msg` | 105984 | `59d2f6bd9287b77bc22402b302fd4aff547363545bbf744a10b106e36ca555f2` |
+| `outlook-nested.msg` | `EmailWithMsgAttachment.msg` | 117760 | `65dfb9f58cd55c4753d2690d18e4eaa34b8e36efb9fb8f578ec077c03707a329` |
 
 ## Expected content (what the tests assert)
 
@@ -37,3 +39,23 @@ Read with MsgReader 6.2.1 on 2026-11-26.
   `Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` MsgReader throws
   `TypeInitializationException` (`MsgReader.Rtf.Font`, inner `'Windows-1252' is not a supported encoding name`);
   reproduced on 2026-11-26 in a fresh process.
+
+### `outlook-attachment.msg`
+
+- Subject: `This is the subject`
+- From: `Kees <peterpan@neverland.com>`; To `crocodile@neverland.com`; Cc `tinkerbel@neverland.com`;
+  Bcc `wendy@neverland.com`.
+- Message-Id: none (the converter generates one in the domain `todo2026.invalid`).
+- Body: HTML (167 characters) and plain text (22 characters).
+- Attachments (2):
+  - `peterpan.jpg`, `image/jpeg`, 39150 bytes, an ordinary attachment.
+  - `tinkerbell.jpg`, `image/jpeg`, 49353 bytes, inline with Content-Id `tinkerbell.jpg` (a linked resource of the
+    HTML body).
+
+### `outlook-nested.msg`
+
+- Subject: `FW: Msg Attachment Test`
+- From and To: `Daniel Triendl <d.triendl@cp-solutions.at>`.
+- Body: HTML, plain text and RTF.
+- Attachments (1): an attached Outlook message with the subject `Msg Attachment Test` (becomes a
+  `message/rfc822` part).
