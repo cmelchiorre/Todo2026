@@ -80,6 +80,7 @@ public sealed partial class ItemPageViewModel
 
         FlushTextEdit();
         var stageFile = false;
+        var keepFile = false;
         // A managed file that another LINK of the draft still references is in use (T-5-23): the ordinary two-choice confirmation
         // is shown and nothing can be staged, so a Save never deletes a file the ITEM still links to.
         if (TargetClassifier.Classify(row.Target).Kind == TargetKind.ManagedFile
@@ -92,6 +93,7 @@ public sealed partial class ItemPageViewModel
             }
 
             stageFile = choice == RemoveLinkChoice.DeleteFile;
+            keepFile = choice == RemoveLinkChoice.RemoveOnly;
         }
         else if (!await ConfirmOrdinaryRemovalAsync(row))
         {
@@ -104,6 +106,7 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
+        var target = row.Target;
         Edit(
             $"Remove LINK '{ShortCaption(row.Caption)}'",
             draft => draft with
@@ -113,6 +116,13 @@ public sealed partial class ItemPageViewModel
                     ? draft.StagedDeletions.Add(row.Target)
                     : draft.StagedDeletions,
             });
+
+        // "Remove link only" of a file this page created is the USER's choice to keep it: a later Save or leave does not remove it
+        // as unlinked (Discard still does, with the whole draft).
+        if (keepFile && ManagedPath.Normalize(target) is { } kept)
+        {
+            _keptCreatedFiles.Add(kept);
+        }
     }
 
     // The file name of a managed target (a.eml for Files\2026\11\a.eml), as the three-choice dialog names it.

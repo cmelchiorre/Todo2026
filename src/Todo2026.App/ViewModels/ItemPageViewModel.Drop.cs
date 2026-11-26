@@ -130,7 +130,8 @@ public sealed partial class ItemPageViewModel
             return; // 4b: nothing was written, nothing is added
         }
 
-        var copy = CopyEmailAsync(email, result.Caption);
+        // Tracked like a New document in flight (05-18): a leave waits for the copy, so it is linked and in the created files first.
+        var copy = TrackPendingOperation(CopyEmailAsync(email, result.Caption));
         _emailCopies.Add(copy);
         try
         {

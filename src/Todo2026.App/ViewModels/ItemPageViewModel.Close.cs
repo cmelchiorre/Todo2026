@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Links;
 
 namespace Todo2026.App.ViewModels;
 
@@ -19,7 +20,13 @@ public sealed partial class ItemPageViewModel
     // True while such an operation is in flight. The window close asks this as well as HasChanges (MainWindow).
     public bool HasPendingOperations => _pendingOperations.Exists(operation => !operation.IsCompleted);
 
-    public bool HasUnlinkedCreatedFiles => _createdFiles.Count < 0;
+    // Created files the USER chose to keep with "Remove link only" (their ManagedPath keys): no Save or leave deletes them later.
+    private readonly HashSet<string> _keptCreatedFiles = new(ManagedPath.KeyComparer);
+
+    // True when a file this page created since the last save is linked by no LINK of the draft any more (its "Add LINK" was undone)
+    // and the USER did not choose to keep it. Such a file belongs to nothing, so a leave without changes still removes it; the window
+    // close (MainWindow) asks this as well as HasChanges and HasPendingOperations.
+    public bool HasUnlinkedCreatedFiles => UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target)).Count > 0;
 
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
@@ -47,6 +54,8 @@ public sealed partial class ItemPageViewModel
         SyncContents();
         if (!HasChanges)
         {
+            // The draft is the saved ITEM: a created file it does not link (an undone "Add LINK") is removed, best effort.
+            RemoveUnlinkedCreatedFiles();
             return true;
         }
 
@@ -77,7 +86,29 @@ public sealed partial class ItemPageViewModel
     {
         _discardLeftovers = _files.DeleteFiles(_createdFiles);
         _createdFiles.Clear();
+        _keptCreatedFiles.Clear();
         return true;
+    }
+
+    // The created files (as ManagedPath keys) that none of `targets` references and the USER did not keep with "Remove link only".
+    private List<string> UnlinkedCreatedFiles(IEnumerable<string> targets)
+    {
+        var referenced = new HashSet<string>(targets.Select(ManagedPath.Normalize).OfType<string>(), ManagedPath.KeyComparer);
+        return [.. _createdFiles
+            .Select(file => ManagedPath.Normalize(file) ?? file)
+            .Where(key => !referenced.Contains(key) && !_keptCreatedFiles.Contains(key))];
+    }
+
+    private void RemoveUnlinkedCreatedFiles()
+    {
+        var unlinked = UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target));
+        if (unlinked.Count > 0)
+        {
+            _discardLeftovers = _files.DeleteFiles(unlinked);
+        }
+
+        _createdFiles.Clear();
+        _keptCreatedFiles.Clear();
     }
 
     // Registers an operation that a leave must wait for, and returns it to be awaited by its caller.

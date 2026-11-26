@@ -153,26 +153,30 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
 
         // Save ITEM postcondition (D-13): the files created on this page are now saved with the ITEM, so none was created "since
         // the last save" any more; Discard (plan 05-18) deletes only what is still in the set.
+        // A created file the saved ITEM does not link (its "Add LINK" was undone) belongs to nothing: it is deleted with the staged
+        // files, unless the USER kept it with "Remove link only".
+        var unlinked = UnlinkedCreatedFiles(saved.Links.Select(link => link.Target));
         _createdFiles.Clear();
+        _keptCreatedFiles.Clear();
 
         // Save ITEM 3 (D-13, D-26): only now, after the commit, the staged files are deleted, in the order they were staged.
-        DeleteStagedFiles(staged, saved);
+        DeleteStagedFiles(staged, saved, unlinked);
         Saved?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
     // Deletes the staged files that no LINK of the saved ITEM still references (a LINK to the same file added back before Save
     // keeps it). A file left on disk never fails the Save: one notice names each file with its cause (Save ITEM 3a).
-    private void DeleteStagedFiles(StagedDeletions staged, Item saved)
+    private void DeleteStagedFiles(StagedDeletions staged, Item saved, List<string> unlinkedCreated)
     {
-        if (staged.Keys.Count == 0)
+        if (staged.Keys.Count == 0 && unlinkedCreated.Count == 0)
         {
             return;
         }
 
         var stillReferenced = new HashSet<string>(
             saved.Links.Select(link => ManagedPath.Normalize(link.Target)).OfType<string>(), ManagedPath.KeyComparer);
-        var leftovers = _files.DeleteFiles(staged.Keys.Where(key => !stillReferenced.Contains(key)));
+        var leftovers = _files.DeleteFiles(staged.Keys.Where(key => !stillReferenced.Contains(key)).Concat(unlinkedCreated));
         if (leftovers.Count == 0)
         {
             return;
