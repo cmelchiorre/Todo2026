@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
-stopped_at: Phase 5 paused after wave 5 (8/18 plans); resume /gsd-execute-phase 5 at wave 6 (05-07, USER licence checkpoint)
+stopped_at: Phase 5 paused after wave 7 (11/18 plans); resuming /gsd-execute-phase 5 at wave 8 (05-17)
 last_updated: "2026-11-26T09:45:38.457Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 05 execution started
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 7 of 18
+Plan: 12 of 18 (wave 8: 05-17)
 Status: Executing Phase 05
 Last activity: 2026-11-26 — Phase 05 execution started
 
@@ -111,7 +111,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-26 (resumed via /gsd-resume-work)
+Last session: 2026-11-26 (resumed again via /gsd-resume-work after the wave-7 pause; proceeding to /gsd-execute-phase 5 wave 8)
 Stopped at: Phase 5 paused after wave 7 (11/18 plans); resume /gsd-execute-phase 5 at wave 8 (05-17). Previously: Phase 5 planning COMPLETE and committed. Revision iteration 2 found 1 warning (05-14 lacked 05-06 in depends_on; fixed), iteration 3 PASSED. Requirements 13/13, decisions D-01..D-28 28/28. Advisories (non-blocking): estimate-check verb unavailable (05-13/05-07/05-10/05-14 have raw estimates 95k-115k tokens); D-20 licence judgement (MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe) is for the USER to confirm at the blocking checkpoint 05-07 Task 3 before 05-10 installs anything.
 Resume file: none. Next: /gsd-execute-phase 5 (non-autonomous checkpoints: 05-07 Task 3 package/licence confirmation, 05-14 USER-run smoke). Before executing, re-run `scripts/smoke-phase1.ps1 -Scenario All` (see Phase 5 GATE concern).
 Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
