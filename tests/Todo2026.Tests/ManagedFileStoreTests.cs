@@ -1,5 +1,7 @@
 using System.IO;
 using Todo2026.App.Services.Links;
+using Todo2026.Core.Links;
+using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -208,5 +210,111 @@ public sealed class ManagedFileStoreTests
         Assert.IsFalse(File.Exists(last));
         Assert.IsTrue(File.Exists(locked));
         Assert.IsTrue(File.Exists(readOnly));
+    }
+
+    // ----- CreateUnique (Create FILE and add LINK 5, 5a; D-12, research Pattern 8) -----
+
+    private static readonly DateTime Moment = new(2026, 11, 26, 14, 15, 0);
+    private static readonly byte[] Content = [1, 2, 3];
+    private const string Month = @"Files\2026\11\";
+    private static readonly string[] JustTheNote = ["note-20261126-141500-meeting-notes.docx"];
+    private static readonly string[] JustTheBlockingFile = ["Files"];
+
+    private static void WriteContent(Stream stream) => stream.Write(Content);
+
+    // Every file in the managed folder of the moment (Files\2026\11), by name; none when the folder does not exist.
+    private static string[] FilesOfTheMonth(TempFolder folder)
+    {
+        var month = folder.Combine("Files", "2026", "11");
+        return Directory.Exists(month) ? [.. Directory.GetFiles(month).Select(Path.GetFileName).OfType<string>().Order()] : [];
+    }
+
+    // The content goes into Files\<YYYY>\<MM>\note-<yyyyMMdd-HHmmss>-<slug>.docx; the relative target is returned and no .tmp is left.
+    [TestMethod, TestCategory("Unit")]
+    public void CreateUnique_WritesTheContent_UnderTheNameOfTheMoment_AndLeavesNoTmp()
+    {
+        using var folder = new TempFolder();
+        var store = new ManagedFileStore(folder.Path);
+
+        var relative = store.CreateUnique(ManagedFileKind.Note, "Meeting notes", Moment, WriteContent);
+
+        Assert.AreEqual(Month + "note-20261126-141500-meeting-notes.docx", relative);
+        CollectionAssert.AreEqual(Content, File.ReadAllBytes(store.Resolve(relative)!));
+        CollectionAssert.AreEqual(JustTheNote, FilesOfTheMonth(folder));
+    }
+
+    // ITEM-14 idempotency edge: the same caption in the same second gives a second file with -2, then -3; nothing is overwritten.
+    [TestMethod, TestCategory("Unit")]
+    public void CreateUnique_TwiceInTheSameSecond_GivesTheSecondFile_TheSuffix2()
+    {
+        using var folder = new TempFolder();
+        var store = new ManagedFileStore(folder.Path);
+
+        var first = store.CreateUnique(ManagedFileKind.Note, "Meeting notes", Moment, WriteContent);
+        var second = store.CreateUnique(ManagedFileKind.Note, "Meeting notes", Moment, stream => stream.Write([9]));
+        var third = store.CreateUnique(ManagedFileKind.Note, "Meeting notes", Moment, WriteContent);
+
+        Assert.AreEqual(Month + "note-20261126-141500-meeting-notes.docx", first);
+        Assert.AreEqual(Month + "note-20261126-141500-meeting-notes-2.docx", second);
+        Assert.AreEqual(Month + "note-20261126-141500-meeting-notes-3.docx", third);
+        CollectionAssert.AreEqual(Content, File.ReadAllBytes(store.Resolve(first)!), "the first file is not overwritten");
+        CollectionAssert.AreEqual(new byte[] { 9 }, File.ReadAllBytes(store.Resolve(second)!));
+        Assert.AreEqual(3, FilesOfTheMonth(folder).Length, "no .tmp is left");
+    }
+
+    // A .tmp of the same name that another creation holds is not ours: it is left alone and the next name is used.
+    [TestMethod, TestCategory("Unit")]
+    public void CreateUnique_ATmpOfTheSameNameThatIsNotOurs_IsLeftAlone_AndTheNextNameIsUsed()
+    {
+        using var folder = new TempFolder();
+        var store = new ManagedFileStore(folder.Path);
+        var foreignTmp = Write(folder, Month + "note-20261126-141500-meeting-notes.docx.tmp");
+
+        var relative = store.CreateUnique(ManagedFileKind.Note, "Meeting notes", Moment, WriteContent);
+
+        Assert.AreEqual(Month + "note-20261126-141500-meeting-notes-2.docx", relative);
+        Assert.AreEqual("managed", File.ReadAllText(foreignTmp));
+    }
+
+    // T-5-33: a writer that fails leaves nothing behind (its .tmp is removed) and the failure is an IOException with the plain cause.
+    [TestMethod, TestCategory("Unit")]
+    public void CreateUnique_AWriterThatThrows_LeavesNothingBehind_AndThrowsThePlainCause()
+    {
+        using var folder = new TempFolder();
+        var store = new ManagedFileStore(folder.Path);
+        var failure = new InvalidOperationException("The writer failed.");
+
+        var thrown = Assert.ThrowsExactly<IOException>(() => store.CreateUnique(
+            ManagedFileKind.Note,
+            "Meeting notes",
+            Moment,
+            stream =>
+            {
+                stream.Write(Content);
+                throw failure;
+            }));
+
+        Assert.AreEqual("The system reported: The writer failed.", thrown.Message);
+        Assert.AreSame(failure, thrown.InnerException);
+        Assert.AreEqual(0, FilesOfTheMonth(folder).Length, "no file and no .tmp");
+    }
+
+    // 5a: a Data Path whose Files folder cannot be created (a file named Files is in the way) creates nothing; the cause is plain.
+    [TestMethod, TestCategory("Unit")]
+    public void CreateUnique_WhenTheFilesFolderIsBlocked_CreatesNothing_AndThrowsThePlainCause()
+    {
+        using var folder = new TempFolder();
+        File.WriteAllText(folder.Combine("Files"), "not a folder");
+        var store = new ManagedFileStore(folder.Path);
+
+        var thrown = Assert.ThrowsExactly<IOException>(
+            () => store.CreateUnique(ManagedFileKind.Note, "Meeting notes", Moment, WriteContent));
+
+        Assert.AreEqual(StoreFailure.CannotCreate, thrown.Message);
+        Assert.IsTrue(File.Exists(folder.Combine("Files")), "the blocking file is untouched");
+        CollectionAssert.AreEqual(
+            JustTheBlockingFile,
+            Directory.GetFileSystemEntries(folder.Path).Select(Path.GetFileName).ToArray(),
+            "nothing else is created");
     }
 }
