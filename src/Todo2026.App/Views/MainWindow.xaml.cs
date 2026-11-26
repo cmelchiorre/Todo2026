@@ -25,12 +25,14 @@ public partial class MainWindow : Window
     }
 
     // D-08: closing the application (title bar, Alt+F4, CloseMainWindow) while the ITEM PAGE has unsaved changes is
-    // cancelled and runs the same Save / Discard / Cancel flow as Close ITEM PAGE. With no unsaved changes nothing
+    // cancelled and runs the same Save / Discard / Cancel flow as Close ITEM PAGE. So does a page still creating a document
+    // (New document in flight): the flow waits for it, then asks, so its file is never orphaned. With neither, nothing
     // changes: the window closes at once, as before.
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_closeConfirmed
-            || DataContext is not DashboardViewModel { ActivePage: ItemPageViewModel { HasChanges: true } page })
+            || DataContext is not DashboardViewModel { ActivePage: ItemPageViewModel page }
+            || !(page.HasChanges || page.HasPendingOperations))
         {
             return;
         }

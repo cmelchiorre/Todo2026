@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
 
 namespace Todo2026.App.ViewModels;
@@ -7,6 +8,17 @@ namespace Todo2026.App.ViewModels;
 // D-05); with none the page closes at once. The dialog is awaited BEFORE any write, so no store transaction spans an await.
 public sealed partial class ItemPageViewModel
 {
+    // The created files a Discard could not delete (Word holds one open), reported once the page has closed.
+    private IReadOnlyList<FileLeftOnDisk> _discardLeftovers = [];
+
+    // Page operations that change the draft only after an await, such as "New document" (create, then launch, then the LINK). Used on
+    // the UI thread only. A leave must not overtake them: a note created and opened but linked after the page has gone would belong
+    // to no draft and no created-files set, an orphan neither Save nor Discard accounts for.
+    private readonly List<Task> _pendingOperations = [];
+
+    // True while such an operation is in flight. The window close asks this as well as HasChanges (MainWindow).
+    public bool HasPendingOperations => _pendingOperations.Exists(operation => !operation.IsCompleted);
+
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
     private async Task CloseAsync()
@@ -14,6 +26,7 @@ public sealed partial class ItemPageViewModel
         if (await ConfirmLeaveAsync())
         {
             _navigator.CloseItem();
+            ShowDiscardLeftovers();
         }
     }
 
@@ -21,6 +34,13 @@ public sealed partial class ItemPageViewModel
     // False for Cancel (also every dismissal) and for a Save that failed (its notice is TrySave's, the draft is kept).
     public async Task<bool> ConfirmLeaveAsync()
     {
+        // An operation in flight finishes first (orchestrator decision for ITEM-20): afterwards its file is linked and in the
+        // created-files set, or already removed by its own failure path, so the usual Save / Discard / Cancel decision covers it.
+        if (HasPendingOperations)
+        {
+            await WaitForPendingOperationsAsync();
+        }
+
         // The Contents typed so far enter the draft first: type-then-delete leaves nothing to lose, an unsynced edit does.
         SyncContents();
         if (!HasChanges)
@@ -40,9 +60,60 @@ public sealed partial class ItemPageViewModel
         var choice = await _dialogs.ShowAsync(new UnsavedChangesDialogViewModel(Draft.IsTitleValid));
         return choice switch
         {
-            UnsavedChangesChoice.Discard => true,
+            UnsavedChangesChoice.Discard => DiscardCreatedFiles(),
             UnsavedChangesChoice.Save => TrySave(),
             _ => false,
         };
+    }
+
+    // Close ITEM PAGE 2b.3 (D-13, ITEM-20): Discard throws the draft away, and with it the managed files this page created since the
+    // last successful Save (New document; their LINKs exist only in the discarded draft). Nothing else is deleted: a file a saved
+    // LINK references was removed from _createdFiles by that Save, a USER's own file is never in it, and files staged for deletion
+    // are simply dropped with the draft and stay on disk (D-24). The deletion is ManagedFileStore's, best effort, re-checking that
+    // each file lies inside the managed files folder (D-26); this page deletes nothing itself.
+    private bool DiscardCreatedFiles()
+    {
+        _discardLeftovers = _files.DeleteFiles(_createdFiles);
+        _createdFiles.Clear();
+        return true;
+    }
+
+    // Registers an operation that a leave must wait for, and returns it to be awaited by its caller.
+    private Task TrackPendingOperation(Task operation)
+    {
+        _pendingOperations.RemoveAll(pending => pending.IsCompleted);
+        _pendingOperations.Add(operation);
+        return operation;
+    }
+
+    // Awaits every tracked operation, without blocking the UI thread. Their failures are their own (each shows its notice), so they
+    // are not rethrown here; an operation started meanwhile is awaited too.
+    private async Task WaitForPendingOperationsAsync()
+    {
+        while (HasPendingOperations)
+        {
+            Task[] pending = [.. _pendingOperations];
+            await Task.WhenAll(pending)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            _pendingOperations.RemoveAll(operation => operation.IsCompleted);
+        }
+    }
+
+    // Close ITEM PAGE 2b.3a: the page closes anyway; afterwards one notice, on the page the USER returns to, names each file left
+    // on disk with its cause. A file that was already gone is no leftover (idempotency). On the application close there is no page
+    // to return to, so the window path (MainWindow) does not call this.
+    private void ShowDiscardLeftovers()
+    {
+        var leftovers = _discardLeftovers;
+        _discardLeftovers = [];
+        if (leftovers.Count == 0)
+        {
+            return;
+        }
+
+        var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause))
+            + " Your changes were discarded.";
+        _notifications.ShowError(title, detail);
     }
 }
