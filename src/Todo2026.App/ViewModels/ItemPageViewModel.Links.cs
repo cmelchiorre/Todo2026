@@ -80,7 +80,10 @@ public sealed partial class ItemPageViewModel
 
         FlushTextEdit();
         var stageFile = false;
-        if (TargetClassifier.Classify(row.Target).Kind == TargetKind.ManagedFile)
+        // A managed file that another LINK of the draft still references is in use (T-5-23): the ordinary two-choice confirmation
+        // is shown and nothing can be staged, so a Save never deletes a file the ITEM still links to.
+        if (TargetClassifier.Classify(row.Target).Kind == TargetKind.ManagedFile
+            && !IsUsedByAnotherLink(Draft.Links, row.Index, row.Target))
         {
             var choice = await _dialogs.ShowAsync(new RemoveLinkDialogViewModel(row.Caption, ManagedFileName(row.Target)));
             if (choice == RemoveLinkChoice.Cancel)
@@ -106,15 +109,24 @@ public sealed partial class ItemPageViewModel
             draft => draft with
             {
                 Links = draft.Links.RemoveAt(row.Index),
-                StagedDeletions = stageFile ? draft.StagedDeletions.Add(row.Target) : draft.StagedDeletions,
+                StagedDeletions = stageFile && !IsUsedByAnotherLink(draft.Links, row.Index, row.Target)
+                    ? draft.StagedDeletions.Add(row.Target)
+                    : draft.StagedDeletions,
             });
     }
 
     // The file name of a managed target (a.eml for Files\2026\11\a.eml), as the three-choice dialog names it.
     private static string ManagedFileName(string target) => Path.GetFileName(ManagedPath.Normalize(target) ?? target.Trim());
 
-    // The two-choice confirmation of an ordinary LINK (Remove LINK from ITEM 2): Cancel and "Remove link"; true only for "Remove
-    // link". Kept apart so plan 05-17 can branch to its three-choice dialog for a managed file in front of it.
+    // True when a LINK other than the one at `index` names the same managed file (the same ManagedPath.Normalize key, compared
+    // ignoring case): the file is still in use.
+    private static bool IsUsedByAnotherLink(LinkList links, int index, string target) =>
+        ManagedPath.Normalize(target) is { } key
+        && links.Items.Where((_, position) => position != index)
+            .Any(link => ManagedPath.Normalize(link.Target) is { } other && ManagedPath.KeyComparer.Equals(key, other));
+
+    // The two-choice confirmation of an ordinary LINK (Remove LINK from ITEM 2), and of a managed LINK whose file is still in use:
+    // Cancel and "Remove link"; true only for "Remove link".
     private async Task<bool> ConfirmOrdinaryRemovalAsync(LinkRowViewModel row) =>
         await _dialogs.ShowAsync(new ConfirmationDialogViewModel(
             "Remove link?",
