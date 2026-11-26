@@ -67,12 +67,14 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
-        // 6, 6a: the closed file is handed to the shell; a launch failure removes the new file again and adds nothing.
+        // 6, 6a: the closed file is handed to the shell; a launch failure removes the new file again and adds nothing. A file that
+        // cannot be removed (something holds it open) is never left behind silently: the one notice names it (T-5-33).
         var full = _files.Resolve(relative) ?? throw new InvalidOperationException("A created file is always a managed file.");
         if (await _opener.StartCreatedAsync(full) is { } cause)
         {
-            _files.DeleteFiles([relative]);
-            ShowNewDocumentFailure(cause);
+            var leftovers = _files.DeleteFiles([relative]);
+            ShowNewDocumentFailure(cause + string.Concat(
+                leftovers.Select(leftover => " The new file was left on disk: " + leftover.FileName + ": " + leftover.Cause)));
             return;
         }
 
