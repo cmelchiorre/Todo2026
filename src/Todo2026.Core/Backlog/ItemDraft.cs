@@ -32,6 +32,9 @@ public sealed partial record ItemDraft(
     // (same captions and targets, same order, ordinal). Duplicates are allowed.
     public LinkList Links { get; init; } = LinkList.Empty;
 
+    // RED skeleton (plan 05-17 Task 1).
+    public StagedDeletions StagedDeletions { get; init; } = StagedDeletions.Empty;
+
     // D-01: the one sentence shown by the ITEM PAGE, the Save tooltip and the unsaved-changes dialog.
     public const string TitleRequiredMessage = "A title is required to save.";
 

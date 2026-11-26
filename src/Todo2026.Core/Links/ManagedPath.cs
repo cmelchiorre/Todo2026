@@ -63,6 +63,9 @@ public static class ManagedPath
     // True when the relative text would be a managed file under any Data Path (the dialog's question, D-23).
     public static bool IsManaged(string target) => TryResolve(SyntheticDataPath, target, out _);
 
+    // RED skeleton (plan 05-17 Task 1).
+    public static string? Normalize(string relativeTarget) => null;
+
     // ----- names (D-12): Files\<YYYY>\<MM>\<kind>-<yyyyMMdd-HHmmss>-<slug>[-<attempt>].<ext> -----
     // The caller passes the local time of its injected TimeProvider (architectural-decisions 1.3); there is no clock here.
 

@@ -80,6 +80,79 @@ public sealed class ItemDraftTests
         Assert.AreEqual(LinkList.From([docs, web]), back.Links, "From carries the LINKs in their order");
     }
 
+    // ----- staged deletions (D-24): the managed files a draft will delete at Save, part of the draft value -----
+
+    private const string MailFile = @"Files\2026\11\a.eml";
+    private const string NoteFile = @"Files\2026\11\note-1.docx";
+    private static readonly string[] JustMailFile = [MailFile];
+    private static readonly string[] MailAndNoteFiles = [MailFile, NoteFile];
+
+    [TestMethod, TestCategory("Unit")]
+    public void StagedDeletions_Empty_HoldsNoKey()
+    {
+        Assert.AreEqual(0, StagedDeletions.Empty.Keys.Count);
+        Assert.IsFalse(StagedDeletions.Empty.Contains(MailFile));
+    }
+
+    // Idempotency edge: the set is keyed by ManagedPath.Normalize, so the same file spelled another way is staged once.
+    [TestMethod, TestCategory("Unit")]
+    public void StagedDeletions_Add_NormalisesTheKey_AndIgnoresAFileAlreadyStaged()
+    {
+        var staged = StagedDeletions.Empty.Add("Files/2026/11/a.eml");
+
+        CollectionAssert.AreEqual(JustMailFile, staged.Keys.ToArray());
+        Assert.IsTrue(staged.Contains(@"FILES\2026\11\.\A.EML"), "Contains compares keys ignoring case");
+        Assert.AreSame(staged, staged.Add(@"files\2026\11\A.eml"), "the same file again is no change");
+        Assert.AreSame(staged, staged.Add(MailFile));
+
+        var two = staged.Add(NoteFile);
+        CollectionAssert.AreEqual(MailAndNoteFiles, two.Keys.ToArray());
+        Assert.AreEqual(1, staged.Keys.Count, "the set is immutable");
+    }
+
+    // T-5-22: only a managed file can be staged; anything else is no change.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"..\settings.yaml")]
+    [DataRow(@"Files\..\settings.yaml")]
+    [DataRow(@"C:\Windows\notepad.exe")]
+    [DataRow("https://example.com")]
+    [DataRow("")]
+    public void StagedDeletions_Add_OfATextThatIsNotAManagedFile_ChangesNothing(string target)
+    {
+        Assert.AreSame(StagedDeletions.Empty, StagedDeletions.Empty.Add(target));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void StagedDeletions_AreEqual_ForTheSameKeysIgnoringCase()
+    {
+        var a = StagedDeletions.Empty.Add(MailFile).Add(NoteFile);
+        var b = StagedDeletions.Empty.Add(@"FILES/2026/11/A.EML").Add(NoteFile);
+
+        Assert.AreEqual(a, b);
+        Assert.AreEqual(a.GetHashCode(), b.GetHashCode());
+        Assert.AreNotEqual(a, StagedDeletions.Empty.Add(MailFile));
+        Assert.AreNotEqual(StagedDeletions.Empty, StagedDeletions.Empty.Add(MailFile));
+    }
+
+    // D-24: the staging is part of the draft value (so it is an unsaved change and travels with the Undo snapshots), From starts
+    // with none, and ApplyTo never writes it (the record holds no such field; the files are deleted after the commit, plan 05-09).
+    [TestMethod, TestCategory("Unit")]
+    public void StagedDeletions_SeparateTwoDrafts_StartEmptyInFrom_AndAreNotWrittenByApplyTo()
+    {
+        var item = Item.Create("Pay rent", "Monthly", Created);
+        item.Links = [new Link { Caption = "Mail", Target = MailFile }];
+        var draft = ItemDraft.From(item);
+        Assert.AreSame(StagedDeletions.Empty, draft.StagedDeletions);
+
+        var staged = draft with { StagedDeletions = draft.StagedDeletions.Add(MailFile) };
+        Assert.AreNotEqual(draft, staged, "two drafts that differ only in the staging are not equal");
+        Assert.AreEqual(staged, draft with { StagedDeletions = StagedDeletions.Empty.Add(MailFile) });
+
+        staged.ApplyTo(item);
+        Assert.AreEqual(1, item.Links.Count, "the record keeps exactly the draft's LINKs");
+        Assert.AreEqual(draft, ItemDraft.From(item), "nothing of the staging reaches the record");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Equality_IsOrdinal()
     {

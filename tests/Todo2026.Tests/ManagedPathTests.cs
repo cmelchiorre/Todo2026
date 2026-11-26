@@ -56,6 +56,43 @@ public sealed class ManagedPathTests
     public void TryResolve_RejectsADataPathThatIsNotFullyQualified() =>
         Assert.ThrowsExactly<ArgumentException>(() => ManagedPath.TryResolve("Data", @"Files\a.eml", out _));
 
+    // ----- the key of a managed file (D-24: staged deletions, the file-still-in-use rule) -----
+
+    // One key per file: backslashes, dot segments resolved, the casing as written; keys compare ignoring case like the file system.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Files/2026/11/A.eml", @"Files\2026\11\A.eml", DisplayName = "forward slashes")]
+    [DataRow(@"files\2026\11\.\A.eml", @"files\2026\11\A.eml", DisplayName = "a dot segment, the casing kept")]
+    [DataRow(@"Files\2026\x\..\11\A.eml", @"Files\2026\11\A.eml", DisplayName = "traversal that stays inside")]
+    [DataRow(@"Files\2026\11\A.eml", @"Files\2026\11\A.eml", DisplayName = "already canonical")]
+    [DataRow(@" Files\2026\11\A.eml ", @"Files\2026\11\A.eml", DisplayName = "surrounding spaces, trimmed like the classifier")]
+    public void Normalize_GivesTheCanonicalRelativeForm(string relative, string expected)
+    {
+        Assert.AreEqual(expected, ManagedPath.Normalize(relative));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Normalize_GivesTheSameKeyForEverySpellingOfOneFile()
+    {
+        var a = ManagedPath.Normalize("Files/2026/11/A.eml");
+        var b = ManagedPath.Normalize(@"files\2026\11\.\A.eml");
+
+        Assert.IsNotNull(a);
+        Assert.IsTrue(string.Equals(a, b, StringComparison.OrdinalIgnoreCase), $"{a} vs {b}");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("", DisplayName = "empty")]
+    [DataRow(@"..\x", DisplayName = "traversal out of the data folder")]
+    [DataRow(@"Files\..\settings.yaml", DisplayName = "traversal out of Files")]
+    [DataRow(@"Files\", DisplayName = "the folder itself")]
+    [DataRow(@"Files\2026\11\a.eml::$DATA", DisplayName = "alternate data stream")]
+    [DataRow(@"C:\Data\Files\a.eml", DisplayName = "rooted")]
+    [DataRow("https://example.com/Files/a.eml", DisplayName = "a web address")]
+    public void Normalize_IsNullForATextThatIsNotAManagedFile(string relative)
+    {
+        Assert.IsNull(ManagedPath.Normalize(relative));
+    }
+
     // ----- names (D-12) -----
 
     [TestMethod, TestCategory("Unit")]
