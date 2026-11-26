@@ -24,6 +24,11 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
         FocusTargetFirst = context.Caption.Length > 0;
     }
 
+    public static LinkDialogViewModel ForDrop(string caption, string targetDisplay) =>
+        new(new LinkContext(caption, targetDisplay, false, null));
+
+    public bool IsTargetReadOnly { get; }
+
     public bool IsExisting { get; }
 
     public string Heading { get; }

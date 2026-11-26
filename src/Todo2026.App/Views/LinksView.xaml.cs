@@ -47,6 +47,8 @@ public partial class LinksView : UserControl
         return true;
     }
 
+    public static DragDropEffects EffectFor(Todo2026.App.Services.Drops.DropCheck check) => DragDropEffects.None;
+
     private void OnRowPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_page is { } page
