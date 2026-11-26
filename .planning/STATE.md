@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
-stopped_at: Phase 5 wave 9 merged (13/18 plans); executing wave 10 (05-11, 05-12)
+stopped_at: Phase 5 paused after wave 10 (15/18 plans); resume /gsd-execute-phase 5 at wave 11 (05-13, 05-18)
 last_updated: "2026-11-26T11:12:39.396Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 05 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 63
-  completed_plans: 58
+  completed_plans: 60
   percent: 67
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 14 of 18 (wave 10: 05-11, 05-12)
+Plan: 16 of 18 (wave 11: 05-13, 05-18)
 Status: Executing Phase 05
 Last activity: 2026-11-26 — Phase 05 execution resumed (wave continue)
 
-Progress: [███████░░░] 67% (4 of 6 phases; 58 of 63 plans complete)
+Progress: [███████░░░] 67% (4 of 6 phases; 60 of 63 plans complete)
 
 ## Performance Metrics
 
@@ -112,7 +112,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-26 (resumed again via /gsd-resume-work after the wave-7 pause; proceeding to /gsd-execute-phase 5 wave 8)
-Stopped at: Phase 5 paused after wave 7 (11/18 plans); resume /gsd-execute-phase 5 at wave 8 (05-17). Previously: Phase 5 planning COMPLETE and committed. Revision iteration 2 found 1 warning (05-14 lacked 05-06 in depends_on; fixed), iteration 3 PASSED. Requirements 13/13, decisions D-01..D-28 28/28. Advisories (non-blocking): estimate-check verb unavailable (05-13/05-07/05-10/05-14 have raw estimates 95k-115k tokens); D-20 licence judgement (MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe) is for the USER to confirm at the blocking checkpoint 05-07 Task 3 before 05-10 installs anything.
+Stopped at: Phase 5 paused after wave 10 (15/18 plans); resume /gsd-execute-phase 5 at wave 11 (05-13 + 05-18), then 05-14. Previously: Phase 5 planning COMPLETE and committed. Revision iteration 2 found 1 warning (05-14 lacked 05-06 in depends_on; fixed), iteration 3 PASSED. Requirements 13/13, decisions D-01..D-28 28/28. Advisories (non-blocking): estimate-check verb unavailable (05-13/05-07/05-10/05-14 have raw estimates 95k-115k tokens); D-20 licence judgement (MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe) is for the USER to confirm at the blocking checkpoint 05-07 Task 3 before 05-10 installs anything.
 Resume file: none. Next: /gsd-execute-phase 5 (non-autonomous checkpoints: 05-07 Task 3 package/licence confirmation, 05-14 USER-run smoke). Before executing, re-run `scripts/smoke-phase1.ps1 -Scenario All` (see Phase 5 GATE concern).
 Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
 Earlier pause, same day: paused by the USER during Phase 5 plan-phase revision loop. New planner run wrote 14 plans 05-01..05-14 (10 waves; checkpoints 05-07 package/licence, 05-14 smoke) + COVERAGE.md + ROADMAP Phase 5 plan list, ALL UNCOMMITTED (old partial drafts remain in git at 659cee8). Plan checker iteration 1 = ISSUES FOUND: BLOCKER 05-RESEARCH.md '## Open Questions' lacks (RESOLVED) markers (Q1 D-20+05-07, Q2 D-21, Q3 D-09/D-10/D-23, Q4/Q5 D-22, Q6 D-24, Q7 D-17, Q8 D-25); WARNING 05-07 Task 3 checkpoint says 05-09 installs packages, should be 05-10; WARNING files_modified 05-03=20, 05-04=17, 05-08=17, 05-12=15 (split 05-03 if over budget, else justify); INFO 05-07 checkpoint must say MPL-2.0/MPL-1.1/RtfPipe are outside the USER's listed licences and offer the D-20(4) alternative. The revision planner was stopped before editing. RESUME: /gsd-plan-phase 5, choose "add/keep existing plans" (do NOT replan from scratch), go to step 12 revision with the issues above, then checker -> requirements + decision coverage gates -> state.planned-phase -> commit plans, COVERAGE.md, ROADMAP, STATE. Previous pause, Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
@@ -184,3 +184,5 @@ Notes:
 - 2026-11-26 WAVE 9 DONE (05-09): merged 9a04a62, verify.ps1 PASSED 1652/0 failed/2 ignored, spot-checks ok, UI gate acknowledged (D-28). Deviations (accepted): file-specific causes for files left on disk ('The file is open in another program.' / read-only / no permission) instead of StoreFailure.Describe; DeleteFiles never throws after the commit. Spec items (05-09-SUMMARY, NOT applied): Save ITEM 3/3a wording + kept-if-still-referenced, ui-ux-specs 1.11 'A file was left on disk' notice and causes. UAT: notice with a file held open by real Word. NEXT: wave 10 = 05-11 + 05-12 (no files_modified overlap).
 - 2026-11-26 W10 DISPATCHED: base a7b7232; 05-11 -> agent-aedfa8588e6acc256, 05-12 -> agent-aba28d7373b4434f9 (branches worktree-agent-<id>), both recorded in fresh manifest. Same merge routine.
 - 2026-11-26 PAUSE REQUESTED by the USER during wave 10 (resume tomorrow). 05-11 DONE on its branch (SUMMARY 954a9b2, own verify PASSED 1671); 05-12 still running. Plan: let 05-12 finish, merge wave 10, verify, commit tracking, then STOP (do not dispatch wave 11). If the session dies BEFORE the merge: work is on branches worktree-agent-aedfa8588e6acc256 (05-11) and worktree-agent-aba28d7373b4434f9 (05-12), both in .git/gsd-handoff/wave-manifest.json; clear line-ending-only .claude/settings.local.json in each worktree, run worktree.cleanup-wave --manifest, verify.ps1, roadmap.update-plan-progress, commit tracking. A branch with commits but no SUMMARY = partial plan (safe-resume gate). 05-11 notes: extra edit BacklogPageViewModelTests.cs (ctor arg); button order like other 3-choice dialogs; OPEN spec question: 'Delete ITEM and files' also deletes a managed file another ITEM links to (kept as built for v1, assistant decision).
+- 2026-11-26 WAVE 10 DONE (05-11, 05-12): merged cfc9d1e, 78ca5cb; post-merge verify.ps1 PASSED 1699/0 failed/2 ignored; spot-checks ok; UI gate acknowledged (D-28). 05-12 deviations: TabStopTests updated (New document button); undeletable new file after a failed launch is named in the notice. Spec items (05-11/05-12 SUMMARYs, NOT applied): Delete or Archive ITEM 3a dialogs/notice, Create FILE and add LINK step 5 (compat mode 15) and 6a, ui-ux-specs 1.11 New document dialog + failure texts (three new 5a causes to confirm) + Add link/New document layout. OPEN CONCERN for 05-18: closing the ITEM PAGE while the New document launch is still pending leaves the created note unlinked and outside CreatedFiles (Discard cannot remove it); two fixes proposed in 05-12-SUMMARY - pass this to the 05-18 executor.
+- 2026-11-26 SESSION PAUSED cleanly after wave 10 at the USER's request: main clean, no worktrees alive. RESUME: /gsd-execute-phase 5 -> wave 11 = 05-13 + 05-18 (parallel, check files_modified overlap: both touch ItemPageViewModel? 05-13 yes, 05-18 only Close.cs + tests), then 05-14 (USER hands-off smoke, the one remaining stop). Same merge routine (fresh manifest per wave; clear line-ending-only .claude/settings.local.json in each worktree before cleanup-wave). Verify flakes: rerun once.
