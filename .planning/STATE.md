@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
-stopped_at: Phase 5 executing wave 11 (05-13, 05-18); 15/18 plans done
+stopped_at: Phase 5 wave 11 merged (17/18 plans); executing wave 12 (05-14, USER smoke checkpoint)
 last_updated: "2026-11-26T11:12:39.396Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 05 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 63
-  completed_plans: 60
+  completed_plans: 62
   percent: 67
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 16 of 18 (wave 11: 05-13, 05-18)
+Plan: 18 of 18 (wave 12: 05-14)
 Status: Executing Phase 05
 Last activity: 2026-11-26 — Phase 05 execution resumed (wave continue)
 
-Progress: [███████░░░] 67% (4 of 6 phases; 60 of 63 plans complete)
+Progress: [███████░░░] 67% (4 of 6 phases; 62 of 63 plans complete)
 
 ## Performance Metrics
 
@@ -187,3 +187,4 @@ Notes:
 - 2026-11-26 WAVE 10 DONE (05-11, 05-12): merged cfc9d1e, 78ca5cb; post-merge verify.ps1 PASSED 1699/0 failed/2 ignored; spot-checks ok; UI gate acknowledged (D-28). 05-12 deviations: TabStopTests updated (New document button); undeletable new file after a failed launch is named in the notice. Spec items (05-11/05-12 SUMMARYs, NOT applied): Delete or Archive ITEM 3a dialogs/notice, Create FILE and add LINK step 5 (compat mode 15) and 6a, ui-ux-specs 1.11 New document dialog + failure texts (three new 5a causes to confirm) + Add link/New document layout. OPEN CONCERN for 05-18: closing the ITEM PAGE while the New document launch is still pending leaves the created note unlinked and outside CreatedFiles (Discard cannot remove it); two fixes proposed in 05-12-SUMMARY - pass this to the 05-18 executor.
 - 2026-11-26 SESSION PAUSED cleanly after wave 10 at the USER's request: main clean, no worktrees alive. RESUME: /gsd-execute-phase 5 -> wave 11 = 05-13 + 05-18 (parallel, check files_modified overlap: both touch ItemPageViewModel? 05-13 yes, 05-18 only Close.cs + tests), then 05-14 (USER hands-off smoke, the one remaining stop). Same merge routine (fresh manifest per wave; clear line-ending-only .claude/settings.local.json in each worktree before cleanup-wave). Verify flakes: rerun once.
 - 2026-11-26 RESUMED (/gsd-resume-work -> /gsd-execute-phase 5). W11 DISPATCHED: base 6f778af; 05-13 -> agent-a21d5aa9e76aea228, 05-18 -> agent-ab319161b5b0f90b3 (branches worktree-agent-<id>), both recorded in fresh manifest; no files_modified overlap. DECISION (assistant, YOLO) on the 05-12 open concern: ConfirmLeaveAsync first awaits the in-flight New document operation, then evaluates the leave (05-18 authorized to edit ItemPageViewModel.NewDocument.cs); 05-13 told to register .eml copies in _createdFiles. Spec write-back item for Close ITEM PAGE to come from 05-18-SUMMARY.
+- 2026-11-26 WAVE 11 DONE (05-13, 05-18): merged 1629f4e, 331c4a8; post-merge verify.ps1 first run 1 WPF focus flake (BacklogFilterViewTests Esc), rerun PASSED 1747/0/2. Spot-checks ok, UI gate acknowledged (D-28). Accepted deviations: 05-18 edited MainWindow.xaml.cs (window close also waits for pending operations); 05-13 email notice for the new-Outlook Chromium-only drag (plan row said generic; must-have + D-11(3) win) and DropReaderTests assertion updated. ORCHESTRATOR INTEGRATION FIX (YOLO, 36921a7 RED, fa8ba76 GREEN, verify 1751/0): .eml copy tracked as pending operation (a leave waits); a created file no LINK references any more (undone Add LINK) is deleted after the Save commit or on a leave without changes (window close asks HasUnlinkedCreatedFiles); 'Remove link only' of a created file keeps it. Spec items (NOT applied, for the 05-14 batch): 05-18-SUMMARY (Close ITEM PAGE 1a wait, 2b.3 precision, leftover notice; OPEN: app closed with Discard while Word holds a created file -> stays on disk, no notice, recommend accept + one sentence in 2b.3a), 05-13-SUMMARY (5 diffs), plus this fix: Save ITEM / Close ITEM PAGE postcondition 'a file created on the page that no LINK references at Save or at a leave without changes is deleted, unless kept with Remove link only'. NEXT: wave 12 = 05-14 on main, sequential (real input smoke; USER hands-off checkpoint at Task 3).
