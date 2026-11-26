@@ -15,6 +15,10 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
 {
     public DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
+    // The local date and time of the injected clock (architectural-decisions 1.3): the timestamp in the name of a managed file the
+    // page creates (D-12). Never DateTime.Now.
+    public DateTime LocalNow() => time.GetLocalNow().DateTime;
+
     // Returns the stored ITEM. Rejects a blank Title, an interval below 1, Tags that repeat a TAG or hold an invalid name, and a
     // LINK without a caption or a target before any write; a draft equal to the stored ITEM writes nothing and keeps the history.
     public Item Save(Guid id, ItemDraft draft)

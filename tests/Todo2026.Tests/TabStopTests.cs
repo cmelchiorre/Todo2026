@@ -26,12 +26,12 @@ public sealed class TabStopTests
         ["ItemPage.Links", "ItemPage.LinkScroller", "ItemPage.LinkRows", "ItemPage.Link.Icon", "ItemPage.Link.Caption", "ItemPage.Link.Grip"];
 
     // Each row has three Tab stops: the caption button (EditItem.OpenLink, plan 05-04), the pencil and the "x" (EditItem.RemoveLink,
-    // plan 05-08).
+    // plan 05-08). Under the list: "Add link" and "New document" (plan 05-12).
     private static readonly string[] LinksStopsWithTwoRows =
         [
             "ItemPage.Link.Open", "ItemPage.Link.Edit", "ItemPage.Link.Remove",
             "ItemPage.Link.Open", "ItemPage.Link.Edit", "ItemPage.Link.Remove",
-            "ItemPage.AddLink",
+            "ItemPage.AddLink", "ItemPage.NewDocument",
         ];
 
     [TestMethod, TestCategory("Wpf")]

@@ -143,6 +143,10 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         Draft = _baseline;
         RaiseDraftChanged();
 
+        // Save ITEM postcondition (D-13): the files created on this page are now saved with the ITEM, so none was created "since
+        // the last save" any more; Discard (plan 05-18) deletes only what is still in the set.
+        _createdFiles.Clear();
+
         // Save ITEM 3 (D-13, D-26): only now, after the commit, the staged files are deleted, in the order they were staged.
         DeleteStagedFiles(staged, saved);
         Saved?.Invoke(this, EventArgs.Empty);
@@ -207,6 +211,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
             SaveCommand.NotifyCanExecuteChanged();
             EditLinkCommand.NotifyCanExecuteChanged();
             NotifyLinkCommandsChanged();
+            NewDocumentCommand.NotifyCanExecuteChanged();
         }
     }
 }

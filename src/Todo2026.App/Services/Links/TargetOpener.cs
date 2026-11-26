@@ -74,6 +74,21 @@ public sealed class TargetOpener
         return result.Outcome;
     }
 
+    // Create FILE and add LINK 4 (D-17): true when an application is associated with the extension (".docx"). The same fail-closed
+    // query as Open LINK 3a, asked BEFORE anything is created, so the USER never gets a file no application opens, nor the "Open
+    // with" chooser (T-5-34).
+    public bool HasApplicationFor(string extension) => !string.IsNullOrEmpty(extension) && HasHandler(extension);
+
+    // Create FILE and add LINK 6: hands a file the application has just created to the shell, on a worker. Returns null when it
+    // was started, else the plain cause; the caller owns the notice (it also removes the file). The file is ours and was just
+    // written, so none of the open checks for stored targets apply; the caller has already checked the association.
+    public async Task<string?> StartCreatedAsync(string fullPath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fullPath);
+        var result = await Task.Run(() => Launch(fullPath));
+        return result.Outcome == OpenOutcome.Launched ? null : result.Cause;
+    }
+
     // http and https always have the default browser: they launch without a pre-check. Any other allowed scheme (mailto) is
     // asked about first, because the shell would show "Open with" for a scheme nobody handles (D-17).
     private Result OpenAddress(TargetClass address)

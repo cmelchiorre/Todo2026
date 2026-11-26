@@ -185,6 +185,51 @@ public sealed class LinkDialogViewModelTests
         Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
     }
 
+    // Create FILE and add LINK 2 (ITEM-14): the New document dialog has the heading "New document", the one field Caption
+    // pre-filled and the button "Create"; it shows no target, and every other dialog still does.
+    [TestMethod, TestCategory("Unit")]
+    public void TheNewDocumentDialog_HasOnlyTheCaption_AndTheButtonCreate()
+    {
+        var dialog = LinkDialogViewModel.ForNewDocument("Note");
+
+        Assert.AreEqual("New document", dialog.Heading);
+        Assert.AreEqual("Create", dialog.ConfirmLabel);
+        Assert.AreEqual("Note", dialog.Caption);
+        Assert.IsFalse(dialog.ShowsTarget);
+        Assert.IsFalse(dialog.FocusTargetFirst, "focus starts in the Caption");
+        Assert.AreEqual("", dialog.Message);
+        Assert.IsTrue(NewLink().ShowsTarget);
+        Assert.IsTrue(LinkDialogViewModel.ForDrop("x.pdf", @"C:\x.pdf").ShowsTarget);
+    }
+
+    // 3a: a blank Caption shows "Enter a caption." and cannot be confirmed (Enter completes nothing).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void TheNewDocumentDialog_WithABlankCaption_AsksForTheCaption_AndCannotConfirm(string caption)
+    {
+        var dialog = LinkDialogViewModel.ForNewDocument("Note");
+        dialog.Caption = caption;
+
+        Assert.AreEqual(LinkRules.CaptionRequired, dialog.Message);
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+        Capture(dialog, out var completed);
+        Assert.IsFalse(completed);
+    }
+
+    // The confirmed caption is trimmed at both ends, like every caption of the link dialog.
+    [TestMethod, TestCategory("Unit")]
+    public void TheNewDocumentDialog_ConfirmsTheTrimmedCaption()
+    {
+        var dialog = LinkDialogViewModel.ForNewDocument("Note");
+        dialog.Caption = "  Meeting notes  ";
+
+        var result = Capture(dialog, out var completed);
+
+        Assert.IsTrue(completed);
+        Assert.AreEqual("Meeting notes", result!.Caption);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void TheManualDialogs_HaveAnEditableTarget()
     {
