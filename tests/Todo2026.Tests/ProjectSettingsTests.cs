@@ -104,6 +104,14 @@ public sealed class ProjectSettingsTests
             ["LiteDB"] = "5.0.21",
             ["YamlDotNet"] = "18.1.0",
             ["MSTest"] = "4.5.2",
+            // Outlook email conversion (D-20) and the transitive packages of MsgReader, pinned so they cannot float.
+            ["MsgReader"] = "6.2.1",
+            ["MimeKitLite"] = "4.18.1",
+            ["OpenMcdf"] = "3.4.0",
+            ["UTF.Unknown"] = "2.8.0",
+            ["RtfPipe"] = "2.0.7677.4303",
+            ["Microsoft.IO.RecyclableMemoryStream"] = "4.0.1",
+            ["Microsoft.Maui.Graphics"] = "10.0.120",
         };
 
         Assert.AreEqual(expected.Count, pins.Count);

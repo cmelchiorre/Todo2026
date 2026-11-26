@@ -10,4 +10,23 @@
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <PackageVersion Include="MSTest" Version="4.5.2" />
   </ItemGroup>
+  <!-- Outlook email conversion (D-20, approved by the USER on 2026-11-26 in plan 05-07). Referenced by the App project only.
+       Every licence text and source link ships in THIRD-PARTY-LICENSES.txt next to the executable. -->
+  <ItemGroup>
+    <!-- MIT. Reads the dragged Outlook .msg. -->
+    <PackageVersion Include="MsgReader" Version="6.2.1" />
+    <!-- MIT. Writes the .eml (RFC 822). -->
+    <PackageVersion Include="MimeKitLite" Version="4.18.1" />
+    <!-- Transitive dependencies of MsgReader, pinned so they cannot float. -->
+    <!-- MPL-2.0, shipped unmodified. -->
+    <PackageVersion Include="OpenMcdf" Version="3.4.0" />
+    <!-- MPL-1.1, shipped unmodified. -->
+    <PackageVersion Include="UTF.Unknown" Version="2.8.0" />
+    <!-- MIT per repository, no licence in the package. -->
+    <PackageVersion Include="RtfPipe" Version="2.0.7677.4303" />
+    <!-- MIT. -->
+    <PackageVersion Include="Microsoft.IO.RecyclableMemoryStream" Version="4.0.1" />
+    <!-- MIT. -->
+    <PackageVersion Include="Microsoft.Maui.Graphics" Version="10.0.120" />
+  </ItemGroup>
 </Project>

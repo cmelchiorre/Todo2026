@@ -14,6 +14,8 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="MsgReader" />
+    <PackageReference Include="MimeKitLite" />
     <ProjectReference Include="..\Todo2026.Core\Todo2026.Core.csproj" />
   </ItemGroup>
 </Project>
