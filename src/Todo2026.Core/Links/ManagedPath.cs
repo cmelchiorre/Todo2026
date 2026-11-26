@@ -10,6 +10,10 @@ public enum ManagedFileKind
     Note,
 }
 
+// One managed file of an ITEM as the Delete dialog lists it: the canonical relative target (the ManagedPath.Normalize key), the
+// file name the USER recognises and the caption of the first LINK that references it.
+public sealed record ManagedLinkFile(string RelativeTarget, string FileName, string Caption);
+
 // Where the managed LINK files live (system-use-cases §3 "Managed LINK files"; D-12, D-17, D-23): a managed target is a
 // relative path that resolves inside <DataPath>\Files\ and is not that folder itself. Pure string work, no disk access.
 public static class ManagedPath
@@ -81,6 +85,31 @@ public static class ManagedPath
 
     // How two keys of Normalize are compared: ordinal, ignoring case.
     public static StringComparer KeyComparer => StringComparer.OrdinalIgnoreCase;
+
+    // The managed files of an ITEM (Delete or Archive ITEM 3a.2, Additional Information; D-13): the LINKs whose target
+    // TargetClassifier calls a managed file, each file once (several LINKs that name it, however spelled, share one Normalize
+    // key), in the order of their first LINK and with that LINK's caption. Every other target (addresses, the USER's own files
+    // and folders, refused text) is never listed, so it can never be deleted with the ITEM (T-5-30).
+    public static IReadOnlyList<ManagedLinkFile> ManagedFilesOf(IEnumerable<Domain.Link> links)
+    {
+        ArgumentNullException.ThrowIfNull(links);
+        var seen = new HashSet<string>(KeyComparer);
+        var files = new List<ManagedLinkFile>();
+        foreach (var link in links)
+        {
+            if (TargetClassifier.Classify(link.Target).Kind != TargetKind.ManagedFile || Normalize(link.Target) is not { } key)
+            {
+                continue;
+            }
+
+            if (seen.Add(key))
+            {
+                files.Add(new ManagedLinkFile(key, key[(key.LastIndexOf('\\') + 1)..], link.Caption));
+            }
+        }
+
+        return files;
+    }
 
     // ----- names (D-12): Files\<YYYY>\<MM>\<kind>-<yyyyMMdd-HHmmss>-<slug>[-<attempt>].<ext> -----
     // The caller passes the local time of its injected TimeProvider (architectural-decisions 1.3); there is no clock here.

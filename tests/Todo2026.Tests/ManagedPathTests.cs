@@ -1,3 +1,4 @@
+using Todo2026.Core.Domain;
 using Todo2026.Core.Links;
 
 namespace Todo2026.Tests;
@@ -170,5 +171,54 @@ public sealed class ManagedPathTests
         Assert.AreEqual(TargetKind.ManagedFile, result.Kind, target);
         Assert.IsTrue(ManagedPath.TryResolve(Data, target, out var full));
         Assert.AreEqual(Data + "\\" + target, full);
+    }
+
+    // ----- the managed files of an ITEM (Delete or Archive ITEM 3a.2, Additional Information: each file is listed once) -----
+
+    private static Link L(string caption, string target) => new() { Caption = caption, Target = target };
+
+    [TestMethod, TestCategory("Unit")]
+    public void ManagedFilesOf_ListsEachFileOnce_WithTheCaptionOfItsFirstLink()
+    {
+        var files = ManagedPath.ManagedFilesOf(
+        [
+            L("Mail", @"Files\2026\11\email-x.eml"),
+            L("Site", "https://e.com"),
+            L("Mail again", "files/2026/11/email-x.eml"),
+        ]);
+
+        Assert.AreEqual(1, files.Count);
+        Assert.AreEqual(new ManagedLinkFile(@"Files\2026\11\email-x.eml", "email-x.eml", "Mail"), files[0]);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ManagedFilesOf_KeepsTheOrderOfTheFirstLinks_AndIgnoresEveryOtherTarget()
+    {
+        var files = ManagedPath.ManagedFilesOf(
+        [
+            L("Docs", @"C:\docs\a.docx"),
+            L("Note", @"Files\2026\11\note-b.docx"),
+            L("Share", @"\\server\share\x.txt"),
+            L("Mail", @"Files\2026\10\email-a.eml"),
+            L("Outside", @"..\settings.yaml"),
+            L("Folder", "Files"),
+            L("Address", "mailto:someone@example.com"),
+            L("Note again", @" Files\2026\11\.\NOTE-B.docx "),
+        ]);
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new ManagedLinkFile(@"Files\2026\11\note-b.docx", "note-b.docx", "Note"),
+                new ManagedLinkFile(@"Files\2026\10\email-a.eml", "email-a.eml", "Mail"),
+            },
+            files.ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ManagedFilesOf_IsEmpty_ForNoLinksOrNoManagedLink()
+    {
+        Assert.AreEqual(0, ManagedPath.ManagedFilesOf([]).Count);
+        Assert.AreEqual(0, ManagedPath.ManagedFilesOf([L("Site", "https://e.com"), L("Docs", @"C:\docs")]).Count);
     }
 }

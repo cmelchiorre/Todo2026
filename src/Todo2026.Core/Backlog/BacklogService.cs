@@ -97,7 +97,15 @@ public sealed class BacklogService(
         Record("Archive " + StepNames.Quote(title), before, after, id);
     }
 
-    // Delete ITEM permanently (BKLG-07, use case 3a.1: an ITEM without managed files; the managed-files choice is Phase 5).
+    // The LINKs of the ITEM in their stored order, as copies; empty when the ITEM no longer exists. The BACKLOG page reads them
+    // before the managed-files dialog of Delete (BKLG-08), so nothing is read or written while a dialog is open. Reads only.
+    public IReadOnlyList<Link> LinksOf(Guid id) =>
+        items.FindById(id) is { } item
+            ? [.. item.Links.Select(link => new Link { Caption = link.Caption, Target = link.Target })]
+            : [];
+
+    // Delete ITEM permanently (BKLG-07, BKLG-08; use case 3a.1, 3a.3, 3a.4). It deletes the record only: the managed files of
+    // "Delete ITEM and files" are deleted by the page afterwards, best effort, and never inside this transaction (D-13, D-26).
     // Not an undoable step: the ITEM record and its id leave the store in ONE transaction, and only after the commit the
     // session history is emptied so no Undo or Redo can overwrite later work (APP-07). A failed Delete changes nothing and
     // keeps every history step. The only caller is the Delete choice of the Archive/Delete dialog (STORE-05).

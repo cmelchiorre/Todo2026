@@ -3,10 +3,12 @@ using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
@@ -25,6 +27,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
     private readonly PageNavigator _navigator;
     private readonly NotificationCenter _notifications;
     private readonly TagService _tags;
+    private readonly ManagedFileStore _files;
 
     public BacklogPageViewModel(
         BacklogService service,
@@ -33,7 +36,8 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         PageNavigator navigator,
         SessionHistoryCommands history,
         NotificationCenter notifications,
-        TagService tags)
+        TagService tags,
+        ManagedFileStore files)
     {
         _service = service;
         _backlog = backlog;
@@ -41,6 +45,7 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         _navigator = navigator;
         _notifications = notifications;
         _tags = tags;
+        _files = files;
         History = history;
 
         Items.CollectionChanged += OnItemsChanged;
@@ -270,29 +275,79 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
             }
 
             case ArchiveDeleteChoice.Delete:
-                // The single call site of the permanent deletion (STORE-05). The choice in the dialog is the deliberate
-                // act, so there is no second question (use case 3a.1). The service empties the session history.
-            {
-                var deleted = true;
-                try
-                {
-                    _service.DeletePermanently(id);
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    _notifications.ShowError("The ITEM could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
-                    deleted = false;
-                }
-
-                TryRefresh(deleted);
+                await DeleteAsync(id, card.Title);
                 break;
-            }
 
             case ArchiveDeleteChoice.Cancel:
             default:
                 // Use case 3b: Cancel, Esc and every dismissal change nothing.
                 break;
         }
+    }
+
+    // Delete or Archive ITEM 3a (BKLG-07, BKLG-08; D-13, D-26). The managed files of the ITEM are read before the managed-files
+    // dialog and nothing is written while it is open. An ITEM without managed files is deleted with no further question (3a.1):
+    // the Delete choice was the deliberate act. Otherwise the USER chooses "Delete ITEM and files", "Delete ITEM only" or Cancel
+    // (3a.2-3a.5). Both delete choices reach the same single deletion of the record below; the files follow only after the record
+    // is gone, only for "Delete ITEM and files", and only through ManagedFileStore, best effort (3a.3a).
+    private async Task DeleteAsync(Guid id, string title)
+    {
+        IReadOnlyList<ManagedLinkFile> managed;
+        try
+        {
+            managed = ManagedPath.ManagedFilesOf(_service.LinksOf(id));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            TryRefresh(dataChanged: false);
+            return;
+        }
+
+        var choice = DeleteItemFilesChoice.ItemOnly;
+        if (managed.Count > 0)
+        {
+            choice = await _dialogs.ShowAsync(new DeleteItemFilesDialogViewModel(title, managed));
+            if (choice is not (DeleteItemFilesChoice.ItemOnly or DeleteItemFilesChoice.ItemAndFiles))
+            {
+                return; // 3a.5: Cancel, Esc and every dismissal change nothing and touch no file
+            }
+        }
+
+        // The single call site of the permanent deletion (STORE-05). The service empties the session history.
+        var deleted = true;
+        try
+        {
+            _service.DeletePermanently(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // 3c: the ITEM is gone (or the store failed); no file is touched.
+            _notifications.ShowError("The ITEM could not be deleted", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            deleted = false;
+        }
+
+        if (deleted && choice == DeleteItemFilesChoice.ItemAndFiles)
+        {
+            ReportFilesLeftOnDisk(_files.DeleteFiles(managed.Select(file => file.RelativeTarget)));
+        }
+
+        TryRefresh(deleted);
+    }
+
+    // 3a.3a: a file that could not be deleted never undoes the deletion of the ITEM; one notice names each file left on disk with
+    // its cause, in the order of the LINKs, and says the ITEM was deleted ("Your data is unchanged." would be false here). A file
+    // that no longer exists is not a leftover.
+    private void ReportFilesLeftOnDisk(IReadOnlyList<FileLeftOnDisk> leftovers)
+    {
+        if (leftovers.Count == 0)
+        {
+            return;
+        }
+
+        var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause)) + " The ITEM was deleted.";
+        _notifications.ShowError(title, detail);
     }
 
     // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE.

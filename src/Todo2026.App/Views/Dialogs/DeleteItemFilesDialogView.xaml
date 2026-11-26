@@ -1,0 +1,63 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.DeleteItemFilesDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="DeleteFilesDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <!-- Delete or Archive ITEM 3a.2: the ITEM has managed files. -->
+    <TextBlock AutomationProperties.AutomationId="DeleteFilesDialog.Message"
+               Text="{Binding Message}"
+               TextWrapping="Wrap"
+               Style="{StaticResource Style.Text.Body}"
+               Margin="{StaticResource Margin.StackItemSmall}" />
+
+    <!-- Each managed file once, with the caption of its first LINK. Information only: never a Tab stop. A long list scrolls beyond
+         the height of the ITEM PAGE link list. -->
+    <ScrollViewer AutomationProperties.AutomationId="DeleteFilesDialog.Files"
+                  Focusable="False"
+                  IsTabStop="False"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto"
+                  MaxHeight="{StaticResource Size.LinkListMaxHeight}"
+                  Margin="{StaticResource Margin.StackItem}">
+      <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Files}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <TextBlock AutomationProperties.AutomationId="DeleteFilesDialog.File"
+                       TextWrapping="Wrap"
+                       Style="{StaticResource Style.Text.Secondary}">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="{}{0} - {1}">
+                  <Binding Path="FileName" />
+                  <Binding Path="Caption" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- The order of the other three-choice dialogs (ui-ux-specs 1.11): Cancel, the neutral choice, the primary rightmost. -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button AutomationProperties.AutomationId="DeleteFilesDialog.Cancel"
+              Content="Cancel"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding CancelCommand}" />
+      <Button AutomationProperties.AutomationId="DeleteFilesDialog.ItemAndFiles"
+              Content="Delete ITEM and files"
+              Style="{StaticResource Style.Button.Neutral}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding ItemAndFilesCommand}" />
+      <Button x:Name="ItemOnlyButton"
+              AutomationProperties.AutomationId="DeleteFilesDialog.ItemOnly"
+              Content="Delete ITEM only"
+              Style="{StaticResource Style.Button.Primary}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding ItemOnlyCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
