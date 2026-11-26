@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
-stopped_at: Phase 5 wave 8 merged (12/18 plans); executing wave 9 (05-09)
+stopped_at: Phase 5 wave 9 merged (13/18 plans); executing wave 10 (05-11, 05-12)
 last_updated: "2026-11-26T11:12:39.396Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 05 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 63
-  completed_plans: 57
+  completed_plans: 58
   percent: 67
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 13 of 18 (wave 9: 05-09)
+Plan: 14 of 18 (wave 10: 05-11, 05-12)
 Status: Executing Phase 05
 Last activity: 2026-11-26 — Phase 05 execution resumed (wave continue)
 
-Progress: [███████░░░] 67% (4 of 6 phases; 57 of 63 plans complete)
+Progress: [███████░░░] 67% (4 of 6 phases; 58 of 63 plans complete)
 
 ## Performance Metrics
 
@@ -181,3 +181,4 @@ Notes:
 - 2026-11-26 RESUMED (second time today) via /gsd-resume-work -> /gsd-execute-phase 5. W8 DISPATCHED: base c9d6c90; 05-17 -> .claude/worktrees/agent-a20c1e3ef1cbd986a (branch worktree-agent-a20c1e3ef1cbd986a), recorded in a fresh manifest .git/gsd-handoff/wave-manifest.json. Orchestrator note: executors get the execute-plan/summary/checkpoints/tdd/path-safety/examples files as mandatory Read-at-start paths instead of an inlined embed (orchestrator context budget). If the session dies before the merge: same recovery routine as wave 7.
 - 2026-11-26 WAVE 8 DONE (05-17): merged 4819b01, verify.ps1 PASSED 1627/0 failed/2 ignored, spot-checks ok, UI gate acknowledged (D-28). Deviation decided (YOLO, goes to the spec batch): Remove-link dialog button order Cancel / 'Delete file and remove link' / 'Remove link only' (primary, initial focus), matching the other three-choice dialogs in ui-ux-specs 1.11, instead of the plan's order. 05-08 test for the two-choice managed-file dialog replaced. Spec items (05-17-SUMMARY, NOT applied): Remove LINK 2a in-use rule, 1.11 three-choice dialog, 2.1 'Remove LINK' step covers staging, Save ITEM 3 staged deletion alone is no data change. NEXT: wave 9 = 05-09.
 - 2026-11-26 W9 DISPATCHED: base b3e1d8f; 05-09 -> .claude/worktrees/agent-aab78b3caef3564fc (branch worktree-agent-aab78b3caef3564fc), recorded in fresh manifest. Same merge routine.
+- 2026-11-26 WAVE 9 DONE (05-09): merged 9a04a62, verify.ps1 PASSED 1652/0 failed/2 ignored, spot-checks ok, UI gate acknowledged (D-28). Deviations (accepted): file-specific causes for files left on disk ('The file is open in another program.' / read-only / no permission) instead of StoreFailure.Describe; DeleteFiles never throws after the commit. Spec items (05-09-SUMMARY, NOT applied): Save ITEM 3/3a wording + kept-if-still-referenced, ui-ux-specs 1.11 'A file was left on disk' notice and causes. UAT: notice with a file held open by real Word. NEXT: wave 10 = 05-11 + 05-12 (no files_modified overlap).
