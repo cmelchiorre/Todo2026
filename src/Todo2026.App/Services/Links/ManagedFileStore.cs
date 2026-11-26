@@ -22,6 +22,10 @@ public sealed class ManagedFileStore(string dataPath)
     public const string OutsideFilesFolder = "It is outside the managed files folder.";
     public const string FileInUse = "The file is open in another program.";
     public const string FileReadOnly = "The file is read-only.";
+    public const string NoPermission = "Todo2026 has no permission to delete the file.";
+
+    private const int ErrorSharingViolation = 32;
+    private const int ErrorLockViolation = 33;
 
     private readonly string _dataPath = dataPath;
 
@@ -48,24 +52,26 @@ public sealed class ManagedFileStore(string dataPath)
     private FileLeftOnDisk? DeleteFile(string relativeTarget)
     {
         var name = FileNameOf(relativeTarget);
-        var full = Resolve(relativeTarget);
-        if (full is null)
-        {
-            return new FileLeftOnDisk(name, OutsideFilesFolder);
-        }
-
+        var full = "";
         try
         {
+            if (Resolve(relativeTarget) is not { } resolved)
+            {
+                return new FileLeftOnDisk(name, OutsideFilesFolder);
+            }
+
+            full = resolved;
             if (!File.Exists(full))
             {
                 return null; // already gone, or its folder is gone
             }
 
             // T-5-24: the text resolved inside Files\, but a junction on the way could lead elsewhere. Only a file whose final
-            // path lies inside the final path of the Files folder is deleted; anything else is reported and left alone.
+            // path lies inside the final path of the Files folder is deleted; anything else is reported and left alone. A file
+            // that disappeared meanwhile cannot be opened for its final path: it is gone, which is no problem.
             if (!IsInsideManagedFiles(full))
             {
-                return new FileLeftOnDisk(name, OutsideFilesFolder);
+                return File.Exists(full) ? new FileLeftOnDisk(name, OutsideFilesFolder) : null;
             }
 
             File.Delete(full);
@@ -75,9 +81,40 @@ public sealed class ManagedFileStore(string dataPath)
         {
             return null;
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            return new FileLeftOnDisk(name, StoreFailure.Describe(ex));
+            // Every other failure is a file left on disk, never an exception out of Save (T-5-25).
+            return new FileLeftOnDisk(name, CauseOf(ex, full));
+        }
+    }
+
+    // The plain cause of a failed deletion. Not StoreFailure's texts as they are: those speak of the data file and of another
+    // Todo2026, which is wrong for a document that Word holds open.
+    private static string CauseOf(Exception exception, string full)
+    {
+        if (exception is IOException io && (io.HResult & 0xFFFF) is ErrorSharingViolation or ErrorLockViolation)
+        {
+            return FileInUse;
+        }
+
+        if (exception is UnauthorizedAccessException)
+        {
+            return IsReadOnly(full) ? FileReadOnly : NoPermission;
+        }
+
+        return StoreFailure.Describe(exception);
+    }
+
+    // Reading the attribute only; it is never changed.
+    private static bool IsReadOnly(string full)
+    {
+        try
+        {
+            return (File.GetAttributes(full) & FileAttributes.ReadOnly) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
         }
     }
 
