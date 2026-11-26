@@ -329,10 +329,25 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
 
         if (deleted && choice == DeleteItemFilesChoice.ItemAndFiles)
         {
-            _files.DeleteFiles(managed.Select(file => file.RelativeTarget));
+            ReportFilesLeftOnDisk(_files.DeleteFiles(managed.Select(file => file.RelativeTarget)));
         }
 
         TryRefresh(deleted);
+    }
+
+    // 3a.3a: a file that could not be deleted never undoes the deletion of the ITEM; one notice names each file left on disk with
+    // its cause, in the order of the LINKs, and says the ITEM was deleted ("Your data is unchanged." would be false here). A file
+    // that no longer exists is not a leftover.
+    private void ReportFilesLeftOnDisk(IReadOnlyList<FileLeftOnDisk> leftovers)
+    {
+        if (leftovers.Count == 0)
+        {
+            return;
+        }
+
+        var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause)) + " The ITEM was deleted.";
+        _notifications.ShowError(title, detail);
     }
 
     // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE.
