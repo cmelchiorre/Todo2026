@@ -24,6 +24,27 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
         FocusTargetFirst = context.Caption.Length > 0;
     }
 
+    private LinkDialogViewModel(string caption, string targetDisplay)
+    {
+        Heading = "Link";
+        Caption = caption;
+        Target = targetDisplay;
+        IsTargetReadOnly = true;
+        FocusTargetFirst = false;
+    }
+
+    // The dialog of a drop on the Links control (Add LINK to ITEM (Drag and Drop) 4, 4a; D-10): the Target is what was dropped and
+    // is shown read-only; only the Caption is editable, pre-filled and with the first focus. A blank Caption asks for the caption.
+    public static LinkDialogViewModel ForDrop(string caption, string targetDisplay)
+    {
+        ArgumentNullException.ThrowIfNull(caption);
+        ArgumentNullException.ThrowIfNull(targetDisplay);
+        return new LinkDialogViewModel(caption, targetDisplay);
+    }
+
+    // True for the dialog of a drop: the Target field cannot be edited and is not validated (LinkRules.DialogMessage).
+    public bool IsTargetReadOnly { get; }
+
     public bool IsExisting { get; }
 
     public string Heading { get; }
@@ -50,7 +71,7 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
     public partial string Target { get; set; } = "";
 
     // Why the confirmation is not available, or nothing while it is. Shown from the start: a new link opens with an empty target.
-    public string Message => LinkRules.DialogMessage(Caption, Target, targetReadOnly: false);
+    public string Message => LinkRules.DialogMessage(Caption, Target, IsTargetReadOnly);
 
     public bool HasMessage => Message.Length > 0;
 

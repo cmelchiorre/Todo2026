@@ -145,6 +145,53 @@ public sealed class LinkDialogViewModelTests
         Assert.AreEqual(new LinkResult("rent  portal", @"C:\My  Docs\a b.docx"), result);
     }
 
+    // Add LINK (Drag and Drop) 4a, D-10: the dialog of a drop has the Target read-only and only the Caption editable; focus starts
+    // in the Caption, and a blank Caption shows "Enter a caption." and keeps "Set link" disabled.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void TheDropDialog_WithABlankCaption_AsksForTheCaptionOnly_AndCannotConfirm(string caption)
+    {
+        var dialog = LinkDialogViewModel.ForDrop(caption, @"C:\x.pdf");
+
+        Assert.AreEqual("Link", dialog.Heading);
+        Assert.IsTrue(dialog.IsTargetReadOnly);
+        Assert.AreEqual(@"C:\x.pdf", dialog.Target);
+        Assert.IsFalse(dialog.FocusTargetFirst, "focus starts in the Caption");
+        Assert.AreEqual(LinkRules.CaptionRequired, dialog.Message);
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TheDropDialog_WithACaption_Confirms()
+    {
+        var dialog = LinkDialogViewModel.ForDrop("x.pdf", @"C:\x.pdf");
+        Assert.IsFalse(dialog.FocusTargetFirst, "focus starts in the Caption even when it is pre-filled");
+
+        var result = Capture(dialog, out var completed);
+
+        Assert.IsTrue(completed);
+        Assert.AreEqual(new LinkResult("x.pdf", @"C:\x.pdf"), result);
+    }
+
+    // D-14 rule reused by D-10: a read-only Target is not validated (only the Caption is editable), so the hint about the target
+    // never shows on the drop dialog.
+    [TestMethod, TestCategory("Unit")]
+    public void TheDropDialog_DoesNotValidateItsReadOnlyTarget()
+    {
+        var dialog = LinkDialogViewModel.ForDrop("Notes", "relative\\notes.txt");
+
+        Assert.AreEqual("", dialog.Message);
+        Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void TheManualDialogs_HaveAnEditableTarget()
+    {
+        Assert.IsFalse(NewLink().IsTargetReadOnly);
+        Assert.IsFalse(NewLink("Docs", @"C:\docs").IsTargetReadOnly);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Cancel_CompletesWithNoResult()
     {
