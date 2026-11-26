@@ -83,6 +83,32 @@ public sealed class ItemEditServiceTests
         Assert.AreEqual(1, fixture.History.UndoCount);
     }
 
+    // Pitfall 10, D-24: the staged deletions are part of the draft but not of the record, so a draft that differs from the stored
+    // ITEM only by them writes nothing (LastModifiedDate kept, the session history kept). The files are plan 05-09's business, and
+    // this service never deletes one (D-26).
+    [TestMethod, TestCategory("Unit")]
+    public void SavingADraftThatDiffersOnlyByStagedDeletions_WritesNothing_AndKeepsTheHistory()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var item = fixture.Items.FindById(seeded[1].Id)!;
+        item.Links = [new Link { Caption = "Mail", Target = @"Files\2026\11\a.eml" }];
+        fixture.Items.Update(item);
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        var before = fixture.StoreSnapshot();
+        fixture.Time.SetDate(Today.AddDays(5));
+        var stored = ItemDraft.From(fixture.Items.FindById(seeded[1].Id)!);
+        var staged = stored with { StagedDeletions = StagedDeletions.Empty.Add(@"Files\2026\11\a.eml") };
+        Assert.AreNotEqual(stored, staged);
+
+        var saved = fixture.EditService.Save(seeded[1].Id, staged);
+
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "no record is written");
+        Assert.AreEqual(Today, saved.LastModifiedDate);
+        Assert.AreEqual(Today, fixture.Items.FindById(seeded[1].Id)!.LastModifiedDate);
+        Assert.AreEqual(1, fixture.History.UndoCount, "the session history is kept");
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void SavingTwice_WritesOnce()
     {
