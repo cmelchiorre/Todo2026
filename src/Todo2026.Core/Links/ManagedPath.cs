@@ -63,8 +63,24 @@ public static class ManagedPath
     // True when the relative text would be a managed file under any Data Path (the dialog's question, D-23).
     public static bool IsManaged(string target) => TryResolve(SyntheticDataPath, target, out _);
 
-    // RED skeleton (plan 05-17 Task 1).
-    public static string? Normalize(string relativeTarget) => null;
+    // The one key of a managed file (D-24: the staged deletions of a draft, the file-still-in-use rule of Remove LINK): the
+    // canonical relative form Files\2026\11\a.eml with backslashes, dot segments resolved and the casing as written, or null when
+    // the text is not a managed file. The text is trimmed first, like TargetClassifier and the opener see it. Two keys name the
+    // same file when they are equal ignoring case (KeyComparer), as the file system compares names.
+    public static string? Normalize(string relativeTarget)
+    {
+        var text = (relativeTarget ?? "").Trim();
+        if (!TryResolve(SyntheticDataPath, text, out var full))
+        {
+            return null;
+        }
+
+        var dataRoot = SyntheticDataPath.TrimEnd('\\') + "\\";
+        return full[dataRoot.Length..];
+    }
+
+    // How two keys of Normalize are compared: ordinal, ignoring case.
+    public static StringComparer KeyComparer => StringComparer.OrdinalIgnoreCase;
 
     // ----- names (D-12): Files\<YYYY>\<MM>\<kind>-<yyyyMMdd-HHmmss>-<slug>[-<attempt>].<ext> -----
     // The caller passes the local time of its injected TimeProvider (architectural-decisions 1.3); there is no clock here.

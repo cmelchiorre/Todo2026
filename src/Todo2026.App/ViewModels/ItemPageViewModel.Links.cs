@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Links;
@@ -66,8 +67,9 @@ public sealed partial class ItemPageViewModel
     // The "x" of a row (EditItem.RemoveLink, Remove LINK from ITEM; ITEM-16, D-05): the confirmation "Remove link?" opens; "Remove
     // link" takes exactly that LINK out of the draft as one page step named with its caption (D-08). The LINK is chosen by the
     // row's position, never by value, because identical LINKs are allowed (ITEM-11). Cancel or Esc changes nothing and records
-    // nothing (4a). A removal never touches the disk: plan 05-17 puts the three-choice dialog of a managed file (2a) in front of
-    // the confirmation, and the staged deletion happens at Save (plan 05-09).
+    // nothing (4a). A LINK to a managed file asks with three choices instead (2a, D-24): "Delete file and remove link" removes the
+    // LINK and stages its file in the draft as the SAME one step, so a page Undo brings both back; "Remove link only" stages
+    // nothing. A removal never touches the disk: the staged file is deleted at Save, after the commit (plan 05-09).
     [RelayCommand(CanExecute = nameof(CanEditLinkRow))]
     private async Task RemoveLinkAsync(LinkRowViewModel? row)
     {
@@ -77,16 +79,39 @@ public sealed partial class ItemPageViewModel
         }
 
         FlushTextEdit();
+        var stageFile = false;
+        if (TargetClassifier.Classify(row.Target).Kind == TargetKind.ManagedFile)
+        {
+            var choice = await _dialogs.ShowAsync(new RemoveLinkDialogViewModel(row.Caption, ManagedFileName(row.Target)));
+            if (choice == RemoveLinkChoice.Cancel)
+            {
+                return;
+            }
+
+            stageFile = choice == RemoveLinkChoice.DeleteFile;
+        }
+        else if (!await ConfirmOrdinaryRemovalAsync(row))
+        {
+            return;
+        }
+
         // The row must still be the LINK at its position when the answer comes (T-5-43): a stale row never removes another LINK.
-        if (!await ConfirmOrdinaryRemovalAsync(row) || !IsRowCurrent(row))
+        if (!IsRowCurrent(row))
         {
             return;
         }
 
         Edit(
             $"Remove LINK '{ShortCaption(row.Caption)}'",
-            draft => draft with { Links = draft.Links.RemoveAt(row.Index) });
+            draft => draft with
+            {
+                Links = draft.Links.RemoveAt(row.Index),
+                StagedDeletions = stageFile ? draft.StagedDeletions.Add(row.Target) : draft.StagedDeletions,
+            });
     }
+
+    // The file name of a managed target (a.eml for Files\2026\11\a.eml), as the three-choice dialog names it.
+    private static string ManagedFileName(string target) => Path.GetFileName(ManagedPath.Normalize(target) ?? target.Trim());
 
     // The two-choice confirmation of an ordinary LINK (Remove LINK from ITEM 2): Cancel and "Remove link"; true only for "Remove
     // link". Kept apart so plan 05-17 can branch to its three-choice dialog for a managed file in front of it.
