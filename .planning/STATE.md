@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
-stopped_at: Phase 5 paused after wave 7 (11/18 plans); resuming /gsd-execute-phase 5 at wave 8 (05-17)
+stopped_at: Phase 5 wave 8 merged (12/18 plans); executing wave 9 (05-09)
 last_updated: "2026-11-26T11:12:39.396Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 05 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 63
-  completed_plans: 56
+  completed_plans: 57
   percent: 67
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 12 of 18 (wave 8: 05-17)
+Plan: 13 of 18 (wave 9: 05-09)
 Status: Executing Phase 05
 Last activity: 2026-11-26 — Phase 05 execution resumed (wave continue)
 
-Progress: [███████░░░] 67% (4 of 6 phases; 56 of 63 plans complete)
+Progress: [███████░░░] 67% (4 of 6 phases; 57 of 63 plans complete)
 
 ## Performance Metrics
 
@@ -179,3 +179,4 @@ Notes:
 - 2026-11-26 WAVE 7 DONE (05-08, 05-10): merged ee0f7a5, f653bdc. Post-merge verify.ps1: first run 4 failures (known WPF focus flake class, both executors saw the same on an in-use desktop), rerun PASSED 1591/0 failed/2 ignored. Spot-checks ok, UI gate acknowledged (D-28). Restore resolved exactly the 7 approved packages; no vulnerable packages; THIRD-PARTY-LICENSES.txt ships; SatelliteResourceLanguages=en (WPF built-in strings English only). Advisory: 05-08 also edited TabStopTests.cs (3 tab stops per LINK row). Spec items (NOT applied): 05-08 1.11 'Remove link?' dialog, 2.1 'Remove LINK' step, 2.4 EditLink Ctrl-click wording; 05-10 ADR 1.2 email-conversion row, 1.5 .eml rebuilt (Message-Id kept only), flow 5a scope (emails only, S/MIME/non-mail/>100 MB refused, attached non-mail items kept as .msg), privacy note (todo2026.invalid Message-Id domain). Requirements: ITEM-16 done by 05-08; ITEM-13 shared with 05-13.
 - 2026-11-26 SESSION PAUSED cleanly after wave 7 at the USER's request: main clean, no worktrees alive. RESUME: /gsd-execute-phase 5 -> wave 8 = 05-17 (base current HEAD), then 05-09, 05-11+05-12, 05-13+05-18, 05-14 (USER hands-off smoke, the one remaining stop). Same merge routine (fresh manifest .git/gsd-handoff/wave-manifest.json per wave; clear line-ending-only .claude/settings.local.json in each worktree before cleanup-wave). Verify flakes: rerun once before treating as a failure. Leftover empty untracked folders under .claude/worktrees/ can be deleted by hand.
 - 2026-11-26 RESUMED (second time today) via /gsd-resume-work -> /gsd-execute-phase 5. W8 DISPATCHED: base c9d6c90; 05-17 -> .claude/worktrees/agent-a20c1e3ef1cbd986a (branch worktree-agent-a20c1e3ef1cbd986a), recorded in a fresh manifest .git/gsd-handoff/wave-manifest.json. Orchestrator note: executors get the execute-plan/summary/checkpoints/tdd/path-safety/examples files as mandatory Read-at-start paths instead of an inlined embed (orchestrator context budget). If the session dies before the merge: same recovery routine as wave 7.
+- 2026-11-26 WAVE 8 DONE (05-17): merged 4819b01, verify.ps1 PASSED 1627/0 failed/2 ignored, spot-checks ok, UI gate acknowledged (D-28). Deviation decided (YOLO, goes to the spec batch): Remove-link dialog button order Cancel / 'Delete file and remove link' / 'Remove link only' (primary, initial focus), matching the other three-choice dialogs in ui-ux-specs 1.11, instead of the plan's order. 05-08 test for the two-choice managed-file dialog replaced. Spec items (05-17-SUMMARY, NOT applied): Remove LINK 2a in-use rule, 1.11 three-choice dialog, 2.1 'Remove LINK' step covers staging, Save ITEM 3 staged deletion alone is no data change. NEXT: wave 9 = 05-09.
