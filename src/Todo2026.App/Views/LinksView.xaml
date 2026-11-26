@@ -141,13 +141,22 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- EditItem.AddLink:Manual: the empty link dialog. -->
-      <Button AutomationProperties.AutomationId="ItemPage.AddLink"
-              AutomationProperties.Name="Add link"
-              Content="Add link"
-              HorizontalAlignment="Left"
-              Style="{StaticResource Style.Button.Secondary}"
-              Command="{Binding AddLinkCommand}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+        <!-- EditItem.AddLink:Manual: the empty link dialog. -->
+        <Button AutomationProperties.AutomationId="ItemPage.AddLink"
+                AutomationProperties.Name="Add link"
+                Content="Add link"
+                Style="{StaticResource Style.Button.Secondary}"
+                Command="{Binding AddLinkCommand}" />
+        <!-- EditItem.AddLink:CreateAndLink (Create FILE and add LINK, ITEM-14): asks for a caption, creates an empty Word note in
+             the managed files folder, opens it and links it. -->
+        <Button AutomationProperties.AutomationId="ItemPage.NewDocument"
+                AutomationProperties.Name="New document"
+                Content="New document"
+                Margin="{StaticResource Margin.IconGap}"
+                Style="{StaticResource Style.Button.Secondary}"
+                Command="{Binding NewDocumentCommand}" />
+      </StackPanel>
     </StackPanel>
   </Border>
 </UserControl>

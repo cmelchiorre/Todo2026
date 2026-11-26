@@ -17,11 +17,13 @@
              Margin="{StaticResource Margin.StackItemSmall}"
              Text="{Binding Caption, UpdateSourceTrigger=PropertyChanged}" />
 
+    <!-- The New document dialog has no target (ShowsTarget false): the field collapses and only the Caption remains. -->
     <TextBox x:Name="TargetBox"
              AutomationProperties.AutomationId="LinkDialog.Target"
              AutomationProperties.Name="File path or URL"
              Tag="{Binding TargetPrompt}"
              IsReadOnly="{Binding IsTargetReadOnly, Mode=OneTime}"
+             Visibility="{Binding ShowsTarget, Mode=OneTime, Converter={StaticResource Converter.BoolToVisibility}}"
              AcceptsReturn="False"
              MaxLines="1"
              Style="{StaticResource Style.Input.Text}"

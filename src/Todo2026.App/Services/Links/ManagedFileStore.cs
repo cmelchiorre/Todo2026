@@ -7,8 +7,9 @@ namespace Todo2026.App.Services.Links;
 // A managed LINK file that Save could not delete, named by its file name, with the plain cause.
 public sealed record FileLeftOnDisk(string FileName, string Cause);
 
-// The managed LINK files under <DataPath>\Files\ (D-12): resolving a relative target, and deleting the files the USER chose to
-// delete ("Delete file and remove link", staged in the draft by plan 05-17).
+// The managed LINK files under <DataPath>\Files\ (D-12): resolving a relative target, creating a new file under a unique name
+// (CreateUnique, "New document"), and deleting the files the USER chose to delete ("Delete file and remove link", staged in the
+// draft by plan 05-17).
 //
 // Why deletion lives here and nowhere near the record (D-13, D-26): the edit service writes the ITEM in one transaction and never
 // touches a file; the ITEM PAGE calls DeleteFiles only after that commit succeeded. A file problem therefore can never fail, undo
@@ -24,14 +25,123 @@ public sealed class ManagedFileStore(string dataPath)
     public const string FileReadOnly = "The file is read-only.";
     public const string NoPermission = "Todo2026 has no permission to delete the file.";
 
+    public const string NoPermissionToCreate = "Todo2026 has no permission to create a file in the managed files folder.";
+    public const string NoFreeName = "Every name for this file is already taken in the managed files folder.";
+
     private const int ErrorSharingViolation = 32;
     private const int ErrorLockViolation = 33;
+    private const int ErrorFileExists = 80;
+    private const int ErrorAlreadyExists = 183;
+    private const int MaxCreateAttempts = 99;
+    private const string TmpExtension = ".tmp";
 
     private readonly string _dataPath = dataPath;
 
     // The full path of a relative managed target inside <DataPath>\Files\, or null (traversal, rooted text, the Files folder itself).
     public string? Resolve(string relativeTarget) =>
         ManagedPath.TryResolve(_dataPath, relativeTarget ?? "", out var full) ? full : null;
+
+    // Creates a new managed file (Create FILE and add LINK 5, D-12) and returns its relative target Files\<YYYY>\<MM>\<name>. The
+    // content is written by writeContent into <name>.tmp in the target folder (FileMode.CreateNew), the stream is closed, and only
+    // then File.Move(tmp, final, overwrite: false) gives the file its name: the name is reserved atomically, an existing file is
+    // never overwritten, and a half-written file never carries the final name (T-5-32, T-5-33). A name already taken (the same
+    // caption in the same second) is retried with -2, -3 ... (research Pattern 8). Any other failure removes the .tmp, leaves
+    // nothing behind and throws an IOException whose message is the plain cause (5a).
+    public string CreateUnique(ManagedFileKind kind, string text, DateTime localNow, Action<Stream> writeContent)
+    {
+        ArgumentNullException.ThrowIfNull(writeContent);
+        string folder;
+        try
+        {
+            folder = Path.GetFullPath(ManagedPath.Folder(localNow), _dataPath);
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A file where a folder of the path should be, a disconnected drive, no permission: the folder is the problem.
+            var cause = ex is IOException and not (DirectoryNotFoundException or DriveNotFoundException or PathTooLongException)
+                ? StoreFailure.CannotCreate
+                : CreateCauseOf(ex);
+            throw new IOException(cause, ex);
+        }
+
+        for (var attempt = 1; attempt <= MaxCreateAttempts; attempt++)
+        {
+            var name = ManagedPath.FileName(kind, localNow, text, attempt);
+            var final = Path.Combine(folder, name);
+            if (TryCreate(final, writeContent))
+            {
+                return ManagedPath.Folder(localNow) + "\\" + name;
+            }
+        }
+
+        throw new IOException(NoFreeName);
+    }
+
+    // True when the file was created under its final name; false when the name (or its .tmp) is taken, so the next attempt runs.
+    private static bool TryCreate(string final, Action<Stream> writeContent)
+    {
+        var tmp = final + TmpExtension;
+        FileStream stream;
+        try
+        {
+            stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException ex) when (IsAlreadyThere(ex))
+        {
+            return false; // another creation holds this name right now; its .tmp is not ours to delete
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new IOException(CreateCauseOf(ex), ex);
+        }
+
+        try
+        {
+            using (stream)
+            {
+                writeContent(stream);
+            }
+
+            File.Move(tmp, final, overwrite: false);
+            return true;
+        }
+        catch (IOException ex) when (IsAlreadyThere(ex) && File.Exists(final))
+        {
+            DeleteQuietly(tmp);
+            return false;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DeleteQuietly(tmp);
+            throw new IOException(CreateCauseOf(ex), ex);
+        }
+    }
+
+    // ERROR_FILE_EXISTS (FileMode.CreateNew) or ERROR_ALREADY_EXISTS (File.Move onto an existing name).
+    private static bool IsAlreadyThere(IOException exception) =>
+        (exception.HResult & 0xFFFF) is ErrorFileExists or ErrorAlreadyExists;
+
+    // The .tmp of a failed creation is ours: it is removed, and a failure to remove it changes nothing about the reported cause.
+    private static void DeleteQuietly(string tmp)
+    {
+        try
+        {
+            File.Delete(tmp);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nothing more can be done; the cause of the creation failure is what the USER needs.
+        }
+    }
+
+    // The plain cause of a failed creation. A blocked or missing folder and a missing permission use the Data Path texts, which
+    // speak of the folder; a file the writer could not produce keeps the system's message.
+    private static string CreateCauseOf(Exception exception) => exception switch
+    {
+        UnauthorizedAccessException => NoPermissionToCreate,
+        _ => StoreFailure.Describe(exception),
+    };
 
     // Deletes the managed files, in the given order, and returns the ones left on disk.
     public IReadOnlyList<FileLeftOnDisk> DeleteFiles(IEnumerable<string> relativeTargets)

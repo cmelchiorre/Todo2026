@@ -24,9 +24,11 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
         FocusTargetFirst = context.Caption.Length > 0;
     }
 
-    private LinkDialogViewModel(string caption, string targetDisplay)
+    private LinkDialogViewModel(string caption, string targetDisplay, string heading = "Link", string confirmLabel = "Set link", bool showsTarget = true)
     {
-        Heading = "Link";
+        Heading = heading;
+        ConfirmLabel = confirmLabel;
+        ShowsTarget = showsTarget;
         Caption = caption;
         Target = targetDisplay;
         IsTargetReadOnly = true;
@@ -42,9 +44,16 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
         return new LinkDialogViewModel(caption, targetDisplay);
     }
 
-    // RED skeleton.
-    public static LinkDialogViewModel ForNewDocument(string defaultCaption) => new(defaultCaption, "");
+    // The dialog of "New document" (Create FILE and add LINK 2, 3a, 3b; ITEM-14): heading "New document", the one required field
+    // Caption pre-filled (selected on open, so typing replaces it) and the button "Create". There is no target to show: the
+    // application chooses the file. A blank Caption asks for the caption and cannot be confirmed (3a); Cancel is null (3b).
+    public static LinkDialogViewModel ForNewDocument(string defaultCaption)
+    {
+        ArgumentNullException.ThrowIfNull(defaultCaption);
+        return new LinkDialogViewModel(defaultCaption, "", "New document", "Create", showsTarget: false);
+    }
 
+    // False for the New document dialog: the view collapses the Target field.
     public bool ShowsTarget { get; } = true;
 
     // True for the dialog of a drop: the Target field cannot be edited and is not validated (LinkRules.DialogMessage).
