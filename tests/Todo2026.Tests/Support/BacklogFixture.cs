@@ -43,6 +43,7 @@ internal sealed class BacklogFixture : IDisposable
         Launcher = new FakeTargetLauncher();
         Associations = new FakeFileAssociation();
         Opener = new TargetOpener(Launcher, Associations, Dialogs, Notifications, DataPath);
+        FileStore = new ManagedFileStore(DataPath);
     }
 
     public LiteDatabase Database { get; }
@@ -81,6 +82,9 @@ internal sealed class BacklogFixture : IDisposable
     public FakeFileAssociation Associations { get; }
 
     public TargetOpener Opener { get; }
+
+    // Deletes the managed files a Save leaves staged, over the same Data Path (real files in the temp folder).
+    public ManagedFileStore FileStore { get; }
 
     // The open Undo/Redo confirmation, or null when no confirmation is open.
     public ConfirmationDialogViewModel? ConfirmationDialog => Dialogs.Current as ConfirmationDialogViewModel;
@@ -139,7 +143,7 @@ internal sealed class BacklogFixture : IDisposable
     public ItemPageViewModel NewItemPage(Guid id) =>
         NewItemPage(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."));
 
-    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator, TagService, Opener);
+    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator, TagService, Opener, FileStore);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)

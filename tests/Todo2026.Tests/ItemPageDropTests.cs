@@ -231,7 +231,7 @@ public sealed class ItemPageDropTests
         var item = fixture.Seed("Pay rent")[0];
         using var page = new ItemPageViewModel(
             fixture.Items.FindById(item.Id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
-            fixture.TagService, fixture.Opener)
+            fixture.TagService, fixture.Opener, fixture.FileStore)
         {
             IsReadOnly = true,
         };

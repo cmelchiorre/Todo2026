@@ -156,7 +156,7 @@ public sealed class ItemPageLinksTests
         var item = fixture.Seed("Pay rent")[0];
         using var page = new ItemPageViewModel(
             fixture.Items.FindById(item.Id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
-            fixture.TagService, fixture.Opener)
+            fixture.TagService, fixture.Opener, fixture.FileStore)
         {
             IsReadOnly = true,
         };
@@ -290,7 +290,7 @@ public sealed class ItemPageLinksTests
         editable.Dispose();
         using var page = new ItemPageViewModel(
             fixture.Items.FindById(id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
-            fixture.TagService, fixture.Opener)
+            fixture.TagService, fixture.Opener, fixture.FileStore)
         {
             IsReadOnly = true,
         };

@@ -21,6 +21,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     private readonly PageNavigator _navigator;
     private readonly TagService _tagService;
     private readonly TargetOpener _opener;
+    private readonly ManagedFileStore _files;
     private ItemDraft _baseline;
 
     public ItemPageViewModel(
@@ -30,10 +31,12 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         NotificationCenter notifications,
         PageNavigator navigator,
         TagService tagService,
-        TargetOpener opener)
+        TargetOpener opener,
+        ManagedFileStore files)
     {
         _tagService = tagService;
         _opener = opener;
+        _files = files;
         _editService = editService;
         _dialogs = dialogs;
         _notifications = notifications;

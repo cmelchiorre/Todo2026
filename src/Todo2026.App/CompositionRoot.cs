@@ -45,6 +45,9 @@ public static class CompositionRoot
                 provider.GetRequiredService<DialogHost>(),
                 provider.GetRequiredService<NotificationCenter>(),
                 startup.DataPath));
+
+            // The managed LINK files under <DataPath>\Files\ that Save deletes after its commit (D-13, D-26).
+            services.AddSingleton(_ => new ManagedFileStore(startup.DataPath));
         }
 
         services.AddTransient<ArchivePageViewModel>();
@@ -86,7 +89,8 @@ public static class CompositionRoot
                     provider.GetRequiredService<NotificationCenter>(),
                     provider.GetRequiredService<PageNavigator>(),
                     provider.GetRequiredService<TagService>(),
-                    provider.GetRequiredService<TargetOpener>())
+                    provider.GetRequiredService<TargetOpener>(),
+                    provider.GetRequiredService<ManagedFileStore>())
                 : null;
 
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
