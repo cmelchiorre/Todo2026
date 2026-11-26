@@ -112,7 +112,10 @@ public partial class LinksView : UserControl
     }
 
     // The drop: the page reads the data object synchronously before its first await (INTEG-02), so the call is only started here;
-    // Drop returns while the dialog is open and the drag source is released at once. Nothing of the data object is kept.
+    // Drop returns while the dialog is open and the drag source is released at once. Nothing of the data object is kept. Reading a
+    // dragged mail calls into the source process (Outlook renders the message on request) and can take a moment, so the wait cursor
+    // is shown for exactly that synchronous part: when DropAsync returns its task, the read is over (research "Threading and slow
+    // sources", T-5-35).
     public DragDropEffects DropData(IDataObject data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -120,7 +123,16 @@ public partial class LinksView : UserControl
         LeaveDrag();
         if (_page is { } page)
         {
-            _ = page.DropAsync(data);
+            var previous = Mouse.OverrideCursor;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                _ = page.DropAsync(data);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = previous;
+            }
         }
 
         return effect;
