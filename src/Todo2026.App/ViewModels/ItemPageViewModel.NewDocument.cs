@@ -45,8 +45,14 @@ public sealed partial class ItemPageViewModel
             return; // 3b: Cancel creates nothing
         }
 
-        var caption = result.Caption;
+        // From here on the page is changed only after awaits: a leave (Close ITEM PAGE, the window close) waits for this operation
+        // first, so the note it creates is linked and in the created-files set before the USER decides Save or Discard (05-18).
+        await TrackPendingOperation(CreateAndLinkAsync(result.Caption));
+    }
 
+    // Steps 4 to 7 of Create FILE and add LINK, after the caption was confirmed.
+    private async Task CreateAndLinkAsync(string caption)
+    {
         // 4a: no application for .docx: nothing is created (an "Open with" chooser would follow otherwise, D-17).
         if (!_opener.HasApplicationFor(DocxExtension))
         {
