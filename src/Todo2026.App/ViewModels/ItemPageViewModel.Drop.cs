@@ -13,7 +13,7 @@ namespace Todo2026.App.ViewModels;
 // (LinksView) only routes the drag events here.
 //
 // A dragged email (D-22): its bytes are read into memory at the drop and its subject is read at once (a message that cannot become
-// an .eml is refused there, flow 5a, before any dialog). The dialog shows the read-only Target "Email (saved as an .eml copy)". Only
+// an .eml is refused there, flow 5a, before any dialog). The dialog shows the read-only Target EmailTargetDisplay. Only
 // Confirm converts the message to .eml and writes it, on a worker, as email-<yyyyMMdd-HHmmss>-<slug>.eml into
 // <DataPath>\Files\<YYYY>\<MM>\ (name computed then, atomic .tmp-then-move by ManagedFileStore.CreateUnique). Back on the UI thread
 // the file joins the page's created files (Discard deletes it, D-24, plan 05-18) and the LINK is appended, in one step, after the
