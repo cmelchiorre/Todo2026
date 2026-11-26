@@ -19,6 +19,8 @@ public sealed partial class ItemPageViewModel
     // True while such an operation is in flight. The window close asks this as well as HasChanges (MainWindow).
     public bool HasPendingOperations => _pendingOperations.Exists(operation => !operation.IsCompleted);
 
+    public bool HasUnlinkedCreatedFiles => _createdFiles.Count < 0;
+
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
     private async Task CloseAsync()

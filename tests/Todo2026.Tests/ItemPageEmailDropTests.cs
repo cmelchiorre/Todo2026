@@ -477,6 +477,115 @@ public sealed class ItemPageEmailDropTests
         Assert.AreEqual(0, ManagedFiles(fixture).Length);
     }
 
+    // ----- Integration of 05-13 with 05-18 (orchestrator, wave 11): no copy written by the page escapes the Save / Discard decision -----
+
+    // A close requested while a confirmed copy is still being written waits for it, like a New document in flight; the copy is then
+    // linked and in the created files, the unsaved-changes dialog asks, and Discard deletes it.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ACloseRequestedWhileTheCopyIsInFlight_WaitsForIt_ThenDiscardRemovesTheCopy()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var gate = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        fixture.EmailConverter = Gated(gate, entered);
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = NewPage(fixture);
+
+        var drop = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        Assert.IsTrue(entered.Wait(TimeSpan.FromSeconds(10)), "the conversion started");
+        Assert.IsTrue(page.HasPendingOperations, "the window close asks for the copy in flight too");
+
+        var closing = page.CloseCommand.ExecuteAsync(null);
+        Assert.IsFalse(closing.IsCompleted, "the page does not close while the copy is being written");
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no dialog yet: the change is not there yet");
+
+        gate.Set();
+        await drop.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.IsTrue(SpinWait.SpinUntil(() => fixture.UnsavedChangesDialog is not null, TimeSpan.FromSeconds(10)), "then it asks");
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+        await closing.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(1, closes);
+        Assert.AreEqual(0, ManagedFiles(fixture).Length, "Discard deletes the copy that was being written");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // D-24 concern of 05-13: Undo of "Add LINK" deletes no file, but the copy then belongs to nothing. Leaving the page (no changes
+    // left, so no dialog) removes it; the window close asks the page for it too.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AnUndoneMailLink_ThenClose_RemovesTheUnlinkedCopy()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+        var drop = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        await drop;
+
+        page.History.UndoCommand.Execute(null);
+        Assert.IsFalse(page.HasChanges);
+        CollectionAssert.AreEqual(RtfCopyOnly, ManagedFiles(fixture), "Undo deletes no file");
+        Assert.IsTrue(page.HasUnlinkedCreatedFiles, "the window close must not skip the page");
+
+        await page.CloseCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no changes: no dialog");
+        Assert.AreEqual(0, ManagedFiles(fixture).Length, "the unlinked copy is removed");
+        Assert.AreEqual(0, page.CreatedFiles.Count);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // The same through a Save: the copy whose LINK was undone is deleted after the commit, the saved ITEM has no LINK to it.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AnUndoneMailLink_ThenSave_RemovesTheUnlinkedCopy()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+        var drop = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        await drop;
+        page.History.UndoCommand.Execute(null);
+        page.Title = "Pay the rent";
+
+        Assert.IsTrue(page.TrySave());
+
+        Assert.AreEqual(0, ManagedFiles(fixture).Length, "the unlinked copy is removed after the commit");
+        Assert.AreEqual(0, page.CreatedFiles.Count);
+        Assert.IsFalse(page.HasUnlinkedCreatedFiles);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // "Remove link only" is the USER's explicit choice to keep the file: neither a Save nor a leave deletes it afterwards.
+    [TestMethod, TestCategory("Unit")]
+    public async Task RemoveLinkOnly_OfACreatedCopy_KeepsTheFile_OnSaveAndOnLeave()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+        var drop = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        await drop;
+        Assert.IsTrue(page.TrySave(), "the copy is saved with its LINK");
+
+        var second = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        await second;
+        Assert.AreEqual(2, ManagedFiles(fixture).Length);
+        var created = page.CreatedFiles.Single();
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[1]);
+        var remove = fixture.Dialogs.Current as RemoveLinkDialogViewModel
+            ?? throw new AssertFailedException("The three-choice dialog is not open.");
+        remove.RemoveOnlyCommand.Execute(null);
+        Assert.IsFalse(page.HasChanges, "back to the saved ITEM");
+        Assert.IsFalse(page.HasUnlinkedCreatedFiles, "the USER chose to keep it");
+
+        await page.CloseCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(File.Exists(Path.Combine(fixture.DataPath, created)), "the kept copy stays on disk");
+        Assert.AreEqual(2, ManagedFiles(fixture).Length);
+    }
+
     // A converter whose ToEml waits for the gate (the real conversion of the fixture runs afterwards).
     private static FakeEmailConverter Gated(ManualResetEventSlim gate, ManualResetEventSlim entered)
     {
