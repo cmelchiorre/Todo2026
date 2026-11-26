@@ -4,15 +4,15 @@ current_phase: 05
 current_phase_name: LINKs & Windows Integration
 status: executing
 stopped_at: Phase 5 paused after wave 5 (8/18 plans); resume /gsd-execute-phase 5 at wave 6 (05-07, USER licence checkpoint)
-last_updated: "2026-11-25T14:41:49.258Z"
-last_activity: 2026-11-25
+last_updated: "2026-11-26T09:45:38.457Z"
+last_activity: 2026-11-26
 last_activity_desc: Phase 05 execution started
-state_head: b01a5e48b1011156fc78e84a79ea157753dcfa0c
+state_head: 646f0f12428123d91215de5a54d6684fd3645ef5
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 63
-  completed_plans: 45
+  completed_plans: 53
   percent: 67
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 8 of 18 done (waves 1-5); next wave 6 = 05-07
-Status: PAUSED by the USER after wave 5 (2026-11-25); resume with /gsd-execute-phase 5
-Last activity: 2026-11-25 — Phase 05 execution started
+Plan: 7 of 18
+Status: Executing Phase 05
+Last activity: 2026-11-26 — Phase 05 execution started
 
 Progress: [███████░░░] 67% (4 of 6 phases; 45 plans complete)
 
@@ -172,3 +172,4 @@ Notes:
 - 2026-11-25 WAVE 5 DONE (05-05, 05-06, 05-16): merged eb637a1, 356e745, 6e6597f. Post-merge gate FIRST FAILED: test host crash from 05-05 (ContentsLinks.LinkAt -> RichTextBox.GetPositionFromPoint threw InvalidOperationException on a detached editor during PreviewMouseMove; would crash the app too). Fixed by the orchestrator in 3fb9041 (guard + catch, new test LinkAt_OnAnEditorOutsideAnyWindow_FindsNothingAndDoesNotThrow); verify.ps1 then PASSED 1498/0 failed/2 ignored. Spot-checks ok, gates clear. Advisory: 05-06 also edited TabStopTests.cs (Link.Grip non-stop). Spec items (NOT applied): 05-16 CONFLICT ui-ux-specs 2.1 primary button always has initial focus vs D-17 Cancel-first for 'Open this file?' (implemented as opt-in FocusCancelFirst); Open LINK 3d message wording; 05-06 ui-ux-specs 1.10 LINK drag feedback/cancel rules, 2.1 'Move LINK' step, 1.11 row order grip/icon/caption/pencil(/x); 05-05 2.4 EditItem.OpenLink read-only hand cursor + tooltip close rules. UAT (phase end): hand cursor with real pointer + Ctrl, tooltip look, plain click places caret in link caption; .cmd LINK asks with Cancel focused; real launches from 05-04.
 - 2026-11-25 SESSION PAUSED cleanly after wave 5: main clean, no worktrees alive, nothing lost. RESUME TOMORROW: /gsd-execute-phase 5 -> wave 6 = 05-07 (autonomous: false; its Task 3 asks the USER to confirm packages/licences MPL-2.0 OpenMcdf, MPL-1.1 UTF.Unknown, RtfPipe, or the D-20(4) alternative). Then 05-08+05-10, 05-17, 05-09, 05-11+05-12, 05-13+05-18, 05-14 (USER smoke). Leftover empty untracked folders under .claude/worktrees/ can be deleted by hand.
 - 2026-11-26 RESUMED via /gsd-resume-work. USER DECISION (asked up front so 05-07 Task 3 need not stop): D-20 packages "approved" -- MsgReader 6.2.1, MimeKitLite 4.18.1, OpenMcdf 3.4.0 (MPL-2.0), UTF.Unknown 2.8.0 (MPL-1.1), RtfPipe 2.0.7677.4303, Microsoft.IO.RecyclableMemoryStream 4.0.1, Microsoft.Maui.Graphics 10.0.120. 05-07 SUMMARY must quote this answer under "Package confirmation (D-20)"; 05-10 runs as written.
+- 2026-11-26 W6 DISPATCHED: base 646f0f1; 05-07 -> .claude/worktrees/agent-a17f042b79d59bfe3 (branch worktree-agent-a17f042b79d59bfe3), recorded in manifest .git/gsd-handoff/wave-manifest.json. Task 3 pre-answered by the USER (approved), passed to the executor; it must not stop. Merge routine as before.
