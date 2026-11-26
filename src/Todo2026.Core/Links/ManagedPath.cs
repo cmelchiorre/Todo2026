@@ -86,11 +86,29 @@ public static class ManagedPath
     // How two keys of Normalize are compared: ordinal, ignoring case.
     public static StringComparer KeyComparer => StringComparer.OrdinalIgnoreCase;
 
-    // The managed files of an ITEM (Delete or Archive ITEM 3a.2, Additional Information; D-13).
+    // The managed files of an ITEM (Delete or Archive ITEM 3a.2, Additional Information; D-13): the LINKs whose target
+    // TargetClassifier calls a managed file, each file once (several LINKs that name it, however spelled, share one Normalize
+    // key), in the order of their first LINK and with that LINK's caption. Every other target (addresses, the USER's own files
+    // and folders, refused text) is never listed, so it can never be deleted with the ITEM (T-5-30).
     public static IReadOnlyList<ManagedLinkFile> ManagedFilesOf(IEnumerable<Domain.Link> links)
     {
         ArgumentNullException.ThrowIfNull(links);
-        return [];
+        var seen = new HashSet<string>(KeyComparer);
+        var files = new List<ManagedLinkFile>();
+        foreach (var link in links)
+        {
+            if (TargetClassifier.Classify(link.Target).Kind != TargetKind.ManagedFile || Normalize(link.Target) is not { } key)
+            {
+                continue;
+            }
+
+            if (seen.Add(key))
+            {
+                files.Add(new ManagedLinkFile(key, key[(key.LastIndexOf('\\') + 1)..], link.Caption));
+            }
+        }
+
+        return files;
     }
 
     // ----- names (D-12): Files\<YYYY>\<MM>\<kind>-<yyyyMMdd-HHmmss>-<slug>[-<attempt>].<ext> -----
