@@ -1,7 +1,7 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2, 3 and 4 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents) send real keyboard and mouse input to the
+# The Phase 2 to 5 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links) send real keyboard and mouse input to the
 # Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse alone
 # while they run.
 param(
@@ -2289,6 +2289,194 @@ $Scenarios['Contents'] = {
         $secondColor = Get-RangeAttribute -Element $editor -Text 'Second' -Attribute $color
         if ($secondColor -isnot [int] -or $helloColor -isnot [int]) { throw "the text colors read '$helloColor' and '$secondColor', expected two colors" }
         if ($helloColor -eq $secondColor) { throw "'Second' has the color of 'Hello' ($secondColor), expected the color chosen on the toolbar" }
+        Send-Keys -Process $process -Keys '{ESC}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+        Wait-Gone -Process $process -AutomationId 'Page.Item'
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+# --- Phase 5 helpers: the Links control ------------------------------------------------
+
+function Get-LinkCaptions {
+    # The captions of the LINK rows of the open ITEM PAGE, top to bottom: the Names of the ItemPage.Link.Caption elements under
+    # ItemPage.Links, found with the raw-view walk (a search by id misses rows after an insert, as it does for the TAG badges).
+    param($Process)
+    $links = Find-ByAutomationId -Process $Process -AutomationId 'ItemPage.Links' -TimeoutSeconds 2
+    $found = New-Object System.Collections.Generic.List[object]
+    Add-MatchingDescendants -Element $links -AutomationId 'ItemPage.Link.Caption' -Into $found
+    $captions = New-Object System.Collections.Generic.List[string]
+    foreach ($element in $found) { $captions.Add([string]$element.Current.Name) }
+    return , @($captions)
+}
+
+function Wait-LinkCaptions {
+    # Polls until the LINK rows read exactly as expected, top to bottom; the failure names expected and seen.
+    param($Process, [string[]]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $captions = Get-LinkCaptions -Process $Process
+            $seen = '[' + ($captions -join ', ') + ']'
+            if (($captions -join "`n") -ceq ($Expected -join "`n")) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the LINK rows read $seen, expected [$($Expected -join ', ')]"
+}
+
+function Get-LinkRowPoint {
+    # A screen point on the LINK row with the caption (modelled on Get-BadgePoint). Without a Fraction: the centre of the row's grip,
+    # where a drag starts. With a Fraction: the grip's X and the point that far down the row (0.2: above the row's middle, where a
+    # drop puts the dragged row before this one; 0.8: below it). The row is the parent of the grip in the UI Automation tree (the
+    # item of the rows list), whose rectangle stays current after the rows were rebuilt. The grip of an earlier row can then report
+    # no rectangle (a stale child peer, as the "x" of a TAG badge does, 04-10 and 04-11 SUMMARY): all rows share one layout, so the
+    # grip's place inside its row is read from a row whose grip is current and applied to the row with the caption.
+    param($Process, [string]$Caption, [double]$Fraction = -1, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $links = Find-ByAutomationId -Process $Process -AutomationId 'ItemPage.Links' -TimeoutSeconds 2
+            $grips = New-Object System.Collections.Generic.List[object]
+            Add-MatchingDescendants -Element $links -AutomationId 'ItemPage.Link.Grip' -Into $grips
+            $listed = New-Object System.Collections.Generic.List[string]
+            $target = $null
+            $reference = $null
+            foreach ($grip in $grips) {
+                $row = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($grip)
+                $captions = New-Object System.Collections.Generic.List[object]
+                Add-MatchingDescendants -Element $row -AutomationId 'ItemPage.Link.Caption' -Into $captions
+                $name = if ($captions.Count -gt 0) { [string]$captions[0].Current.Name } else { '<no caption>' }
+                $gripRect = $grip.Current.BoundingRectangle
+                $rowRect = $row.Current.BoundingRectangle
+                $listed.Add("$name grip=$gripRect row=$rowRect")
+                $entry = [pscustomobject]@{ Grip = $gripRect; Row = $rowRect; Offscreen = $row.Current.IsOffscreen }
+                if ($null -eq $reference -and -not $gripRect.IsEmpty -and -not $rowRect.IsEmpty) { $reference = $entry }
+                if ($name -ceq $Caption) { $target = $entry }
+            }
+            $seen = '[' + ($listed -join '; ') + ']'
+            if ($null -ne $target -and $null -ne $reference -and -not $target.Offscreen -and -not $target.Row.IsEmpty) {
+                $gripCentreX = $reference.Grip.Left + $reference.Grip.Width / 2 - $reference.Row.Left
+                $gripCentreY = $reference.Grip.Top + $reference.Grip.Height / 2 - $reference.Row.Top
+                $x = [int]($target.Row.Left + $gripCentreX)
+                if ($Fraction -lt 0) {
+                    return [pscustomobject]@{ X = $x; Y = [int]($target.Row.Top + $gripCentreY) }
+                }
+                return [pscustomobject]@{ X = $x; Y = [int]($target.Row.Top + $target.Row.Height * $Fraction) }
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the LINK row '$Caption' is not on screen after $TimeoutSeconds seconds ($seen)"
+}
+
+function Add-LinkViaDialog {
+    # "Add link" opens the empty link dialog (heading "Link", the focus in the Caption); the caption, Tab, the target and Enter add
+    # the LINK. Real keys only; the dialog is gone afterwards.
+    param($Process, [string]$Caption, [string]$Target)
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'ItemPage.AddLink')
+    [void](Wait-NameText -Process $Process -AutomationId 'LinkDialog.Heading' -Text 'Link')
+    Wait-Focus -AutomationId 'LinkDialog.Caption'
+    Send-Text -Process $Process -Text $Caption
+    Send-Keys -Process $Process -Keys '{TAB}'
+    Wait-Focus -AutomationId 'LinkDialog.Target'
+    Send-Text -Process $Process -Text $Target
+    Wait-ElementValue -Process $Process -AutomationId 'LinkDialog.Target' -Expected $Target
+    Send-Keys -Process $Process -Keys '{ENTER}'
+    Wait-Gone -Process $Process -AutomationId 'Dialog.Overlay'
+}
+
+# --- Scenarios of Phase 5 -----------------------------------------------------------
+
+$Scenarios['Links'] = {
+    # Add, edit, reorder by a real grip drag, Esc during a drag, remove, a refused open and a restart (D-16). The only LINK that is
+    # opened points to a missing file, refused before anything is launched; the web address is never clicked. Nothing external starts.
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # Add LINK to ITEM (Manual): "Add link", a caption, Tab, a target, Enter (ITEM-11).
+        New-ItemViaKeys -Process $process -Title 'Collect links'
+        Add-LinkViaDialog -Process $process -Caption 'Docs' -Target 'C:\Todo2026-smoke-missing\nothing.txt'
+        Wait-LinkCaptions -Process $process -Expected @('Docs')
+
+        # Edit LINK: the pencil opens "Edit link" with the focus in the target (the caption is there); Shift+Tab, select all, a new caption.
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'ItemPage.Link.Edit' -Name "Edit LINK 'Docs'")
+        [void](Wait-NameText -Process $process -AutomationId 'LinkDialog.Heading' -Text 'Edit link')
+        Wait-ElementValue -Process $process -AutomationId 'LinkDialog.Target' -Expected 'C:\Todo2026-smoke-missing\nothing.txt'
+        Wait-Focus -AutomationId 'LinkDialog.Target'
+        Send-Keys -Process $process -Keys '+{TAB}'
+        Wait-Focus -AutomationId 'LinkDialog.Caption'
+        Send-Keys -Process $process -Keys '^a'
+        Send-Text -Process $process -Text 'Docs 2'
+        Wait-ElementValue -Process $process -AutomationId 'LinkDialog.Caption' -Expected 'Docs 2'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-LinkCaptions -Process $process -Expected @('Docs 2')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Edit LINK 'Docs 2'"
+
+        # A second LINK, a web address that is never opened.
+        Add-LinkViaDialog -Process $process -Caption 'Site' -Target 'https://example.invalid/'
+        Wait-LinkCaptions -Process $process -Expected @('Docs 2', 'Site')
+
+        # Order LINKS, Manual Ordering (ITEM-17): a real drag of the grip of "Site" to the upper part of the row "Docs 2" puts it first,
+        # as one page step.
+        $grab = Get-LinkRowPoint -Process $process -Caption 'Site'
+        $drop = Get-LinkRowPoint -Process $process -Caption 'Docs 2' -Fraction 0.2
+        Invoke-MouseDrag -Process $process -FromPoint $grab -ToX $drop.X -ToY $drop.Y
+        Wait-LinkCaptions -Process $process -Expected @('Site', 'Docs 2')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Move LINK 'Site'"
+
+        # An Esc in the middle of a second drag cancels it: the order stays, the Esc is consumed (the page stays open and asks
+        # nothing), and no step is added.
+        $grab = Get-LinkRowPoint -Process $process -Caption 'Site'
+        $drop = Get-LinkRowPoint -Process $process -Caption 'Docs 2' -Fraction 0.8
+        Invoke-MouseDrag -Process $process -FromPoint $grab -ToX $drop.X -ToY $drop.Y -WhileHeld {
+            Send-Keys -Process $process -Keys '{ESC}'
+        }
+        Wait-LinkCaptions -Process $process -Expected @('Site', 'Docs 2')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Move LINK 'Site'"
+
+        # Remove LINK from ITEM (ITEM-16): the "x" of "Site" asks "Remove link?"; "Remove link" removes it.
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'ItemPage.Link.Remove' -Name "Remove LINK 'Site'")
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Remove link?')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Confirm')
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-LinkCaptions -Process $process -Expected @('Docs 2')
+        Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Remove LINK 'Site'"
+
+        # Open LINK 2a: a real click on the caption "Docs 2", whose file does not exist, shows the notice and launches nothing.
+        Invoke-MouseClick -Process $process -Element (Find-ByIdAndName -Process $process -AutomationId 'ItemPage.Link.Open' -Name "Open LINK 'Docs 2'")
+        [void](Wait-NameText -Process $process -AutomationId 'Banner.Title' -Text 'The link could not be opened')
+        [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'nothing.txt' -Contains)
+        [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'Your data is unchanged.' -Contains)
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Banner.Dismiss')
+        Wait-Gone -Process $process -AutomationId 'Banner.Title'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+
+        # Save ITEM; a restart (Start APPLICATION): the reopened ITEM lists "Docs 2", and Esc closes the unchanged page at once.
+        Save-AndCloseItemPage -Process $process
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Set-Foreground -Process $process
+        Open-CardByDoubleClick -Process $process -Title 'Collect links'
+        Wait-LinkCaptions -Process $process -Expected @('Docs 2')
         Send-Keys -Process $process -Keys '{ESC}'
         [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
         Wait-Gone -Process $process -AutomationId 'Page.Item'
