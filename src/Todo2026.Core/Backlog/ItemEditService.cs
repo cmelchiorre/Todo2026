@@ -62,7 +62,10 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
         var (saved, written) = data.InTransaction(() =>
         {
             var current = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
-            if (ItemDraft.From(current) == normalized)
+            // The staged deletions are part of the draft but not of the record (D-24): a draft that differs only by them writes
+            // nothing and keeps LastModifiedDate (Pitfall 10). The staged files are deleted by the page after the commit (plan
+            // 05-09), never here (D-26).
+            if (ItemDraft.From(current) == normalized with { StagedDeletions = StagedDeletions.Empty })
             {
                 return (current, false);
             }

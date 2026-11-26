@@ -9,6 +9,7 @@ using System.Windows.Input;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Links;
 using Todo2026.Tests.Support;
@@ -121,28 +122,240 @@ public sealed class ItemPageRemoveLinkTests
         Assert.IsFalse(page.HasChanges);
     }
 
-    // ITEM-16 (managed target, this plan): a LINK to a file inside Files\ uses the same two-choice confirmation and leaves the
-    // file on disk; plan 05-17 puts the three-choice dialog in front of it.
-    [TestMethod, TestCategory("Unit")]
-    public void RemovingAManagedFileLink_UsesTheSameConfirmation_AndLeavesTheFileOnDisk()
+    // ----- A managed file (Remove LINK from ITEM 2a; D-24): three choices, the deletion staged in the draft -----
+
+    private const string MailFile = @"Files\2026\11\a.eml";
+    private static readonly string[] JustMailFile = [MailFile];
+    private static readonly string[] DocsAndMail = ["Docs", "Mail"];
+    private static readonly string[] JustCopy = ["Copy"];
+
+    private static RemoveLinkDialogViewModel RemoveLinkDialog(BacklogFixture fixture) =>
+        fixture.Dialogs.Current as RemoveLinkDialogViewModel ?? throw new AssertFailedException("The three-choice dialog is not open.");
+
+    private static string WriteManagedFile(BacklogFixture fixture, string relative)
     {
-        const string relative = @"Files\2026\11\note-1.docx";
-        var (fixture, page, _) = OpenWithLinks(("Note", relative));
-        using var f = fixture;
-        using var p = page;
         var file = Path.Combine(fixture.DataPath, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, "note");
+        File.WriteAllText(file, "managed");
+        return file;
+    }
+
+    // ITEM-16 tracer (2a, 2a.2a): the "x" of a LINK to a managed file asks with three choices, naming the caption and the file;
+    // "Delete file and remove link" removes the LINK and stages its file in ONE step "Remove LINK 'Mail'". Nothing touches the disk
+    // before Save (plan 05-09 deletes after the commit).
+    [TestMethod, TestCategory("Unit")]
+    public void Tracer_DeleteFileAndRemoveLink_RemovesTheLinkAndStagesTheFileInOneStep_AndTheFileStays()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Docs", @"C:\docs"), ("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[1]);
+
+        var dialog = RemoveLinkDialog(fixture);
+        Assert.AreEqual("Remove link?", dialog.Heading);
+        Assert.AreEqual("'Mail' points to a file the app manages: a.eml.", dialog.Message);
+        Assert.AreEqual("Mail", dialog.Caption);
+        Assert.AreEqual("a.eml", dialog.FileName);
+        Assert.AreEqual(2, page.Draft.Links.Count, "nothing changes before the answer");
+
+        dialog.DeleteFileCommand.Execute(null);
+
+        Assert.IsNull(fixture.Dialogs.Current);
+        Assert.AreEqual(LinkList.From([new LinkDraft("Docs", @"C:\docs")]), page.Draft.Links);
+        CollectionAssert.AreEqual(JustMailFile, page.Draft.StagedDeletions.Keys.ToArray());
+        Assert.AreEqual(1, page.PageUndoCount, "one page step for the removal and the staging");
+        Assert.AreEqual("Undo: Remove LINK 'Mail'", page.History.UndoToolTip);
+        Assert.IsTrue(page.HasChanges);
+        Assert.IsTrue(File.Exists(file), "the file is untouched until Save");
+    }
+
+    // Undo Last Change ("including the staging of a LINK removal"): a page Undo brings the LINK back and unstages its file; Redo
+    // stages it again.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfADeleteFileRemoval_BringsTheLinkBackAndUnstagesTheFile_AndRedoStagesItAgain()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Docs", @"C:\docs"), ("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[1]);
+        RemoveLinkDialog(fixture).DeleteFileCommand.Execute(null);
+
+        page.History.UndoCommand.Execute(null);
+        CollectionAssert.AreEqual(DocsAndMail, Captions(page));
+        Assert.AreSame(StagedDeletions.Empty, page.Draft.StagedDeletions, "the file is no longer staged");
+        Assert.IsFalse(page.HasChanges);
+
+        page.History.RedoCommand.Execute(null);
+        CollectionAssert.AreEqual(JustDocs, Captions(page));
+        CollectionAssert.AreEqual(JustMailFile, page.Draft.StagedDeletions.Keys.ToArray(), "Redo stages it again");
+    }
+
+    // 2a.2b: "Remove link only" removes the LINK as the same step and stages nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveLinkOnly_RemovesTheLink_AndStagesNothing()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Docs", @"C:\docs"), ("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[1]);
+        RemoveLinkDialog(fixture).RemoveOnlyCommand.Execute(null);
+
+        Assert.IsNull(fixture.Dialogs.Current);
+        CollectionAssert.AreEqual(JustDocs, Captions(page));
+        Assert.AreSame(StagedDeletions.Empty, page.Draft.StagedDeletions);
+        Assert.AreEqual("Undo: Remove LINK 'Mail'", page.History.UndoToolTip);
+        Assert.IsTrue(page.TrySave());
+        Assert.IsTrue(File.Exists(file), "the file stays on disk");
+    }
+
+    // 2a, Cancel (and Esc, every dismissal): nothing changes and nothing is recorded.
+    [TestMethod, TestCategory("Unit")]
+    public void CancellingTheThreeChoiceDialog_ChangesNothing_AndRecordsNothing()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Docs", @"C:\docs"), ("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[1]);
+        RemoveLinkDialog(fixture).CancelCommand.Execute(null);
+
+        Assert.IsNull(fixture.Dialogs.Current);
+        Assert.AreEqual(2, page.Draft.Links.Count);
+        Assert.AreSame(StagedDeletions.Empty, page.Draft.StagedDeletions);
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    // Adjacency edge (T-5-23): while another LINK of the draft still references the same managed file (any spelling: case,
+    // separators, dot segments), the file is in use: the two-choice confirmation of an ordinary LINK is shown and nothing is staged.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(MailFile, DisplayName = "the same text")]
+    [DataRow(@"files\2026\11\A.EML", DisplayName = "another case")]
+    [DataRow("Files/2026/11/a.eml", DisplayName = "forward slashes")]
+    [DataRow(@"Files\2026\.\11\a.eml", DisplayName = "a dot segment")]
+    public void AManagedFileThatAnotherLinkStillUses_GetsTheTwoChoiceConfirmation_AndNothingIsStaged(string otherSpelling)
+    {
+        var (fixture, page, _) = OpenWithLinks(("Mail", MailFile), ("Copy", otherSpelling));
+        using var f = fixture;
+        using var p = page;
 
         page.RemoveLinkCommand.Execute(page.LinkRows[0]);
         var dialog = Confirmation(fixture);
-        Assert.AreEqual("The link 'Note' will be removed from this ITEM.", dialog.Message);
+        Assert.AreEqual("The link 'Mail' will be removed from this ITEM.", dialog.Message);
         dialog.ConfirmCommand.Execute(null);
 
-        Assert.AreEqual(LinkList.Empty, page.Draft.Links);
-        Assert.AreEqual("Undo: Remove LINK 'Note'", page.History.UndoToolTip);
+        CollectionAssert.AreEqual(JustCopy, Captions(page));
+        Assert.AreSame(StagedDeletions.Empty, page.Draft.StagedDeletions, "the file is still in use");
+        Assert.AreEqual("Undo: Remove LINK 'Mail'", page.History.UndoToolTip);
+
+        // The last LINK to the file asks with three choices again.
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+        Assert.IsInstanceOfType<RemoveLinkDialogViewModel>(fixture.Dialogs.Current);
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+    }
+
+    // A managed file of another name is not "in use": the three-choice dialog shows.
+    [TestMethod, TestCategory("Unit")]
+    public void AnotherManagedFile_DoesNotCountAsInUse()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Mail", MailFile), ("Note", @"Files\2026\11\note-1.docx"));
+        using var f = fixture;
+        using var p = page;
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+
+        Assert.IsInstanceOfType<RemoveLinkDialogViewModel>(fixture.Dialogs.Current);
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
+    }
+
+    // Removes the managed LINK at row 0 with "Delete file and remove link", then adds a LINK with the same caption and target back
+    // through "Add link" (the link dialog), so the LINKs equal the stored ones and only the staging differs.
+    private static void StageThenAddTheSameLinkBack(BacklogFixture fixture, ItemPageViewModel page)
+    {
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+        RemoveLinkDialog(fixture).DeleteFileCommand.Execute(null);
+
+        page.AddLinkCommand.Execute(null);
+        var add = fixture.Dialogs.Current as LinkDialogViewModel ?? throw new AssertFailedException("The link dialog is not open.");
+        add.Caption = "Mail";
+        add.Target = MailFile;
+        add.ConfirmCommand.Execute(null);
+        Assert.IsNull(fixture.Dialogs.Current);
+    }
+
+    // Idempotency edge: staging the same file twice (remove, add the LINK back, remove again) keeps one key.
+    [TestMethod, TestCategory("Unit")]
+    public void StagingTheSameFileTwice_KeepsOneKey()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+
+        StageThenAddTheSameLinkBack(fixture, page);
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+        RemoveLinkDialog(fixture).DeleteFileCommand.Execute(null);
+
+        CollectionAssert.AreEqual(JustMailFile, page.Draft.StagedDeletions.Keys.ToArray());
+        Assert.AreEqual(0, page.LinkRows.Count);
+        Assert.AreEqual(3, page.PageUndoCount);
+    }
+
+    // D-13, Close ITEM PAGE 2 and Pitfall 10: a draft whose only difference is a staged deletion has unsaved changes (Save is on),
+    // and Save writes no record for it (LastModifiedDate kept). Afterwards the page has no unsaved change.
+    [TestMethod, TestCategory("Unit")]
+    public void ADraftThatDiffersOnlyByAStagedDeletion_HasChanges_AndSaveWritesNoRecord()
+    {
+        var (fixture, page, id) = OpenWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var storeBefore = fixture.StoreSnapshot();
+        var modifiedBefore = fixture.Items.FindById(id)!.LastModifiedDate;
+        fixture.Time.SetDate(Today.AddDays(3));
+
+        StageThenAddTheSameLinkBack(fixture, page);
+
+        Assert.AreEqual(ItemDraft.From(fixture.Items.FindById(id)!).Links, page.Draft.Links, "the LINKs are the stored ones");
+        Assert.AreEqual(1, page.Draft.StagedDeletions.Keys.Count);
+        Assert.IsTrue(page.HasChanges, "the staging is an unsaved change");
+        Assert.IsTrue(page.SaveCommand.CanExecute(null));
+
         Assert.IsTrue(page.TrySave());
-        Assert.IsTrue(File.Exists(file), "a removal never touches the disk");
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "no record is written");
+        Assert.AreEqual(modifiedBefore, fixture.Items.FindById(id)!.LastModifiedDate, "LastModifiedDate is kept");
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    // Close ITEM PAGE 2b.3: Discard after "Delete file and remove link" drops the staging; the file stays on disk and nothing is
+    // written.
+    [TestMethod, TestCategory("Unit")]
+    public void DiscardAfterDeleteFile_LeavesTheFileOnDisk_AndWritesNothing()
+    {
+        var (fixture, page, id) = OpenWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        var storeBefore = fixture.StoreSnapshot();
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+        RemoveLinkDialog(fixture).DeleteFileCommand.Execute(null);
+        Assert.IsTrue(page.HasChanges);
+
+        page.CloseCommand.Execute(null);
+        Assert.IsNotNull(fixture.UnsavedChangesDialog, "the staged deletion is an unsaved change");
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+
+        Assert.AreEqual(1, closes);
+        Assert.IsTrue(File.Exists(file), "Discard leaves the file on disk");
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "Discard writes nothing");
+        Assert.AreEqual(1, fixture.Items.FindById(id)!.Links.Count);
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -285,6 +498,71 @@ public sealed class ItemPageRemoveLinkTests
         Assert.IsNull(fixture.Dialogs.Current);
         Assert.AreEqual(3, page.Draft.Links.Count);
         Assert.AreEqual(0, page.PageUndoCount);
+    }
+
+    // ----- The three-choice dialog in the real window (ui-ux-specs 1.11 Dialogs) -----
+
+    // The overlay shows the dialog's own view: heading, the message naming the caption and the file, and the row Cancel,
+    // "Delete file and remove link" (neutral), "Remove link only" (primary, rightmost), the order of the other three-choice dialogs
+    // (ui-ux-specs 1.11: Archive/Delete, unsaved changes). A click on "Delete file and remove link" completes with DeleteFile.
+    [TestMethod, TestCategory("Wpf")]
+    public void TheThreeChoiceDialog_InTheRealWindow_ShowsItsTextsAndButtons_AndDeleteFileCompletes()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var pending = dashboard.Dialogs.ShowAsync(new RemoveLinkDialogViewModel("Mail", "a.eml"));
+            WpfTestHost.DoIdle();
+
+            Assert.AreEqual("Remove link?", WpfTestHost.Find<TextBlock>(window, "RemoveLinkDialog.Heading").Text);
+            Assert.AreEqual(
+                "'Mail' points to a file the app manages: a.eml.", WpfTestHost.Find<TextBlock>(window, "RemoveLinkDialog.Message").Text);
+
+            var cancel = WpfTestHost.Find<Button>(window, "RemoveLinkDialog.Cancel");
+            var removeOnly = WpfTestHost.Find<Button>(window, "RemoveLinkDialog.RemoveOnly");
+            var deleteFile = WpfTestHost.Find<Button>(window, "RemoveLinkDialog.DeleteFile");
+            Assert.AreEqual("Cancel", cancel.Content);
+            Assert.AreEqual("Remove link only", removeOnly.Content);
+            Assert.AreEqual("Delete file and remove link", deleteFile.Content);
+            Assert.AreSame(Application.Current.FindResource("Style.Button.Secondary"), cancel.Style);
+            Assert.AreSame(Application.Current.FindResource("Style.Button.Primary"), removeOnly.Style);
+            Assert.AreSame(Application.Current.FindResource("Style.Button.Neutral"), deleteFile.Style);
+            Assert.IsFalse(cancel.IsCancel || removeOnly.IsDefault || deleteFile.IsDefault, "no IsDefault or IsCancel");
+            var row = (StackPanel)removeOnly.Parent;
+            CollectionAssert.AreEqual(new[] { cancel, deleteFile, removeOnly }, row.Children.Cast<Button>().ToArray(), "primary rightmost");
+
+            WpfTestHost.Click(deleteFile);
+
+            Assert.IsTrue(pending.IsCompleted);
+            Assert.AreEqual(RemoveLinkChoice.DeleteFile, pending.Result);
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "the overlay is gone");
+        });
+    }
+
+    // "Remove link only", the choice that keeps the file, has the initial focus, so a reflex Enter never stages a deletion; Esc is
+    // Cancel (dialog-local, like the confirmation: ui-ux-specs 1.16 needs no registry row for it).
+    [TestMethod, TestCategory("Wpf")]
+    public void TheThreeChoiceDialog_FocusesRemoveLinkOnly_AndEscCancels()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var pending = dashboard.Dialogs.ShowAsync(new RemoveLinkDialogViewModel("Mail", "a.eml"));
+            WpfTestHost.DoIdle();
+
+            Assert.AreSame(
+                WpfTestHost.Find<Button>(window, "RemoveLinkDialog.RemoveOnly"),
+                FocusManager.GetFocusedElement(window),
+                "\"Remove link only\" has the initial focus");
+
+            WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
+
+            Assert.IsTrue(pending.IsCompleted, "Esc completed the dialog");
+            Assert.AreEqual(RemoveLinkChoice.Cancel, pending.Result);
+            WpfTestHost.DoIdle();
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "the overlay is gone");
+        });
     }
 
     // ----- The "x" in the real view (D-05) -----

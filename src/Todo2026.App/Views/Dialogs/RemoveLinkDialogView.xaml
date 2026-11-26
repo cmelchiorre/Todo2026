@@ -1,0 +1,36 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.RemoveLinkDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="RemoveLinkDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <!-- Remove LINK from ITEM 2a: the caption and the managed file it points to. -->
+    <TextBlock AutomationProperties.AutomationId="RemoveLinkDialog.Message"
+               Text="{Binding Message}"
+               TextWrapping="Wrap"
+               Style="{StaticResource Style.Text.Body}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <!-- The order of the other three-choice dialogs (ui-ux-specs 1.11): Cancel, the neutral choice, the primary rightmost. -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button AutomationProperties.AutomationId="RemoveLinkDialog.Cancel"
+              Content="Cancel"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding CancelCommand}" />
+      <Button AutomationProperties.AutomationId="RemoveLinkDialog.DeleteFile"
+              Content="Delete file and remove link"
+              Style="{StaticResource Style.Button.Neutral}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding DeleteFileCommand}" />
+      <Button x:Name="RemoveOnlyButton"
+              AutomationProperties.AutomationId="RemoveLinkDialog.RemoveOnly"
+              Content="Remove link only"
+              Style="{StaticResource Style.Button.Primary}"
+              Margin="{StaticResource Margin.IconGap}"
+              Command="{Binding RemoveOnlyCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
