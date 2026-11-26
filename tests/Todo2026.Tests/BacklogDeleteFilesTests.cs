@@ -16,6 +16,7 @@ public sealed class BacklogDeleteFilesTests
     private static readonly DateOnly Today = new(2026, 11, 10);
     private const string MailFile = @"Files\2026\11\email-x.eml";
     private static readonly string[] OthersLeft = ["one", "three"];
+    private static readonly string[] AllThree = ["one", "Pay rent", "three"];
     private static readonly string[] StoredCaptions = ["Mail", "Site"];
 
     // A BACKLOG of three ITEMs; the middle one ("Pay rent") carries the given LINKs. Returns the fixture, the page and its id.
@@ -140,5 +141,208 @@ public sealed class BacklogDeleteFilesTests
         Assert.IsFalse(fixture.Dialogs.IsOpen, "no further confirmation");
         Assert.IsNull(fixture.Items.FindById(id));
         Assert.AreEqual(2, page.Items.Count);
+    }
+
+    // ----- every other answer and edge (3a.3a, 3a.4, 3a.5, 3c) -----
+
+    // 3a.4: "Delete ITEM only" deletes the record and leaves every file on disk, unreferenced.
+    [TestMethod, TestCategory("Unit")]
+    public async Task DeleteItemOnly_DeletesTheRecord_AndLeavesTheFileOnDisk()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+        FilesDialog(fixture).ItemOnlyCommand.Execute(null);
+        await running;
+
+        Assert.IsNull(fixture.Items.FindById(id));
+        CollectionAssert.AreEqual(OthersLeft, page.Items.Select(card => card.Title).ToArray());
+        Assert.IsTrue(File.Exists(file), "the file stays on disk");
+        Assert.AreEqual(0, fixture.History.UndoCount, "Delete empties the session history");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // 3a.5: Cancel (also Esc and every dismissal, which complete with the default Cancel) changes nothing: the ITEM keeps its
+    // Status and position, the session history keeps its steps and no file is touched.
+    [TestMethod, TestCategory("Unit")]
+    public async Task Cancel_ChangesNothing_AndTouchesNoFile()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+        fixture.Service.ToggleStatus(id);
+        page.Refresh();
+        var before = fixture.StoreSnapshot();
+
+        var running = ChooseDelete(fixture, page, id);
+        FilesDialog(fixture).CancelCommand.Execute(null);
+        await running;
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(ItemStatus.Scheduled, fixture.Items.FindById(id)!.Status);
+        CollectionAssert.AreEqual(AllThree, page.Items.Select(card => card.Title).ToArray());
+        Assert.AreEqual(1, fixture.History.UndoCount, "the session history keeps its steps");
+        Assert.IsTrue(File.Exists(file));
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // 3a.3a: a listed file held open by another program is left on disk; the ITEM is deleted anyway, and one notice names the
+    // file with its cause and says the ITEM was deleted ("Your data is unchanged." would be false here).
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileHeldOpen_IsLeftOnDisk_TheItemIsDeleted_AndOneNoticeNamesIt()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            FilesDialog(fixture).ItemAndFilesCommand.Execute(null);
+            await running;
+        }
+
+        Assert.IsNull(fixture.Items.FindById(id), "the ITEM is deleted anyway");
+        CollectionAssert.AreEqual(OthersLeft, page.Items.Select(card => card.Title).ToArray());
+        Assert.IsTrue(File.Exists(file));
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("A file was left on disk", notice.Title);
+        Assert.AreEqual("email-x.eml: The file is open in another program. The ITEM was deleted.", notice.Detail);
+    }
+
+    // 3a.3a and the ordering edge: two files left on disk are named in one notice, in the order of their first LINK; the file
+    // between them that could be deleted is deleted.
+    [TestMethod, TestCategory("Unit")]
+    public async Task TwoFilesLeftOnDisk_AreNamedInOneNotice_InTheOrderOfTheirLinks()
+    {
+        const string NoteFile = @"Files\2026\11\note-b.docx";
+        const string OtherMail = @"Files\2026\10\email-a.eml";
+        var (fixture, page, id) = BacklogWithLinks(("Note", NoteFile), ("Old mail", OtherMail), ("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var note = WriteManagedFile(fixture, NoteFile);
+        var other = WriteManagedFile(fixture, OtherMail);
+        var mail = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+        using (new FileStream(mail, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (new FileStream(note, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            FilesDialog(fixture).ItemAndFilesCommand.Execute(null);
+            await running;
+        }
+
+        Assert.IsNull(fixture.Items.FindById(id));
+        Assert.IsFalse(File.Exists(other), "one failure does not stop the others");
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("Files were left on disk", notice.Title);
+        Assert.AreEqual(
+            "note-b.docx: The file is open in another program. email-x.eml: The file is open in another program. The ITEM was deleted.",
+            notice.Detail);
+    }
+
+    // 3a.3a and the idempotency edge: a listed file that no longer exists is ignored, with no notice.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileAlreadyGone_IsIgnored_WithNoNotice()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+
+        var running = ChooseDelete(fixture, page, id);
+        FilesDialog(fixture).ItemAndFilesCommand.Execute(null);
+        await running;
+
+        Assert.IsNull(fixture.Items.FindById(id));
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // 3c and the concurrency edge: the ITEM is removed from the store while the managed-files dialog is open; at the moment of the
+    // choice the deletion is rejected with the existing notice and no file is deleted.
+    [TestMethod, TestCategory("Unit")]
+    public async Task TheItemGoneAtTheMomentOfTheChoice_ShowsTheNotice_AndDeletesNoFile()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+        var dialog = FilesDialog(fixture);
+        fixture.Items.Delete(id);
+        dialog.ItemAndFilesCommand.Execute(null);
+        await running;
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The ITEM could not be deleted", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsTrue(File.Exists(file), "no file is deleted when the record was not");
+    }
+
+    // The adjacency edge: several LINKs to the same managed file (any spelling) list it once with the caption of its first LINK;
+    // "Delete ITEM and files" deletes it once and reports nothing.
+    [TestMethod, TestCategory("Unit")]
+    public async Task SeveralLinksToOneFile_ListItOnce_AndDeleteItOnce()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile), ("Site", "https://e.com"), ("Mail again", "files/2026/11/EMAIL-X.eml"));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+        var dialog = FilesDialog(fixture);
+        CollectionAssert.AreEqual(new[] { new ManagedLinkFile(MailFile, "email-x.eml", "Mail") }, dialog.Files.ToArray());
+        dialog.ItemAndFilesCommand.Execute(null);
+        await running;
+
+        Assert.IsNull(fixture.Items.FindById(id));
+        Assert.IsFalse(File.Exists(file));
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // T-5-30: a LINK to the USER's own file (a complete path, even one inside the Data Path) is not a managed file: it is never
+    // listed and never deleted, and with no managed file there is no second dialog.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ALinkToTheUsersOwnFile_IsNeverListedOrDeleted()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var own = Path.Combine(fixture.DataPath, "Files", "2026", "11", "mine.docx");
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+        File.WriteAllText(own, "mine");
+        var item = Item.Create("Pay rent", "", Today);
+        item.Links = [new Link { Caption = "Mine", Target = own }];
+        fixture.Seed(item);
+        using var page = fixture.NewPage();
+
+        await ChooseDelete(fixture, page, item.Id);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no managed file, no second dialog");
+        Assert.IsNull(fixture.Items.FindById(item.Id));
+        Assert.IsTrue(File.Exists(own), "the USER's own file is never deleted");
+    }
+
+    // Archiving never touches the managed files and never opens the managed-files dialog (Additional Information).
+    [TestMethod, TestCategory("Unit")]
+    public async Task Archive_NeverOpensTheFilesDialog_AndTouchesNoFile()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = page.ArchiveOrDeleteAsync(id);
+        ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).ArchiveCommand.Execute(null);
+        await running;
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+        Assert.AreEqual(ItemStatus.Archived, fixture.Items.FindById(id)!.Status);
+        Assert.IsTrue(File.Exists(file));
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
     }
 }

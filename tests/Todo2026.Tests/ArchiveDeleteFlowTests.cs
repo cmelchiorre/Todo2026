@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -121,6 +123,126 @@ public sealed class ArchiveDeleteFlowTests
         });
     }
 
+    // ----- Delete ITEM with managed files (BKLG-08; Delete or Archive ITEM 3a.2-3a.5) -----
+
+    private const string OfferMail = @"Files\2026\11\email-offer.eml";
+    private const string PlanNote = @"Files\2026\11\note-plan.docx";
+    private static readonly string[] FileRows = ["email-offer.eml - Offer mail", "note-plan.docx - Plan"];
+
+    // Gives the middle ITEM ("two") LINKs to two managed files (one of them twice, in another spelling) and writes both files.
+    private static (Guid Id, string Mail, string Note) GiveTheMiddleItemManagedFiles(MainWindow window, LiteDB.LiteDatabase database, string dataPath)
+    {
+        var items = new ItemRepository(database);
+        var id = ((BacklogCardViewModel)BacklogCardViewTests.Cards(window)[1].DataContext).Id;
+        var item = items.FindById(id)!;
+        item.Links =
+        [
+            new Link { Caption = "Offer mail", Target = OfferMail },
+            new Link { Caption = "Site", Target = "https://example.com" },
+            new Link { Caption = "Plan", Target = PlanNote },
+            new Link { Caption = "Offer again", Target = "files/2026/11/email-offer.eml" },
+        ];
+        Assert.IsTrue(items.Update(item));
+
+        var mail = Path.Combine(dataPath, OfferMail);
+        var note = Path.Combine(dataPath, PlanNote);
+        Directory.CreateDirectory(Path.GetDirectoryName(mail)!);
+        File.WriteAllText(mail, "mail");
+        File.WriteAllText(note, "note");
+        return (id, mail, note);
+    }
+
+    private static void OpenTheFilesDialog(MainWindow window)
+    {
+        WpfTestHost.Click(WpfTestHost.Find<Button>(BacklogCardViewTests.Cards(window)[1], "Card.ArchiveDelete"));
+        WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Delete"));
+        WpfTestHost.DoIdle();
+    }
+
+    private static List<TextBlock> FileRowsOf(DependencyObject root)
+    {
+        var rows = new List<TextBlock>();
+        var pending = new Stack<DependencyObject>([root]);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (current is TextBlock text && AutomationProperties.GetAutomationId(text) == "DeleteFilesDialog.File")
+            {
+                rows.Add(text);
+            }
+
+            for (var i = VisualTreeHelper.GetChildrenCount(current) - 1; i >= 0; i--)
+            {
+                pending.Push(VisualTreeHelper.GetChild(current, i));
+            }
+        }
+
+        return rows;
+    }
+
+    // The managed-files dialog in the real window: the heading, the message naming the ITEM, one row per file (listed once, in the
+    // order of the first LINK) with its file name and caption, and the row Cancel, "Delete ITEM and files" (neutral), "Delete ITEM
+    // only" (primary, rightmost, initial focus). "Delete ITEM and files" deletes the ITEM and both files.
+    [TestMethod, TestCategory("Wpf")]
+    public void DeleteWithManagedFiles_ShowsTheFilesDialog_AndDeleteItemAndFilesDeletesBoth()
+    {
+        Run(OneTwoThree, (window, database, dataPath) =>
+        {
+            var (id, mail, note) = GiveTheMiddleItemManagedFiles(window, database, dataPath);
+
+            OpenTheFilesDialog(window);
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ArchiveDialog.Archive"), "the Archive/Delete dialog closed");
+            Assert.AreEqual("Delete ITEM and its files?", WpfTestHost.Find<TextBlock>(window, "DeleteFilesDialog.Heading").Text);
+            Assert.AreEqual("'two' has files the app manages:", WpfTestHost.Find<TextBlock>(window, "DeleteFilesDialog.Message").Text);
+            CollectionAssert.AreEqual(FileRows, FileRowsOf(window).Select(row => row.Text).ToArray());
+
+            var cancel = WpfTestHost.Find<Button>(window, "DeleteFilesDialog.Cancel");
+            var itemOnly = WpfTestHost.Find<Button>(window, "DeleteFilesDialog.ItemOnly");
+            var itemAndFiles = WpfTestHost.Find<Button>(window, "DeleteFilesDialog.ItemAndFiles");
+            Assert.AreEqual("Cancel", cancel.Content);
+            Assert.AreEqual("Delete ITEM only", itemOnly.Content);
+            Assert.AreEqual("Delete ITEM and files", itemAndFiles.Content);
+            Assert.AreSame(Application.Current.FindResource("Style.Button.Secondary"), cancel.Style);
+            Assert.AreSame(Application.Current.FindResource("Style.Button.Primary"), itemOnly.Style);
+            Assert.AreSame(Application.Current.FindResource("Style.Button.Neutral"), itemAndFiles.Style);
+            Assert.IsFalse(cancel.IsCancel || itemOnly.IsDefault || itemAndFiles.IsDefault, "no IsDefault or IsCancel");
+            var row = (StackPanel)itemOnly.Parent;
+            CollectionAssert.AreEqual(new[] { cancel, itemAndFiles, itemOnly }, row.Children.Cast<Button>().ToArray(), "primary rightmost");
+            Assert.AreSame(itemOnly, FocusManager.GetFocusedElement(window), "\"Delete ITEM only\", the choice that keeps the files, has the initial focus");
+
+            WpfTestHost.Click(itemAndFiles);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "the overlay is gone");
+            CollectionAssert.AreEqual(OneThree, Titles(window));
+            Assert.IsNull(new ItemRepository(database).FindById(id));
+            Assert.IsFalse(File.Exists(mail));
+            Assert.IsFalse(File.Exists(note));
+        });
+    }
+
+    // Esc in the managed-files dialog is Cancel (3a.5): nothing is changed and both files stay.
+    [TestMethod, TestCategory("Wpf")]
+    public void EscInTheFilesDialog_ChangesNothing()
+    {
+        Run(OneTwoThree, (window, database, dataPath) =>
+        {
+            var (_, mail, note) = GiveTheMiddleItemManagedFiles(window, database, dataPath);
+            var before = Snapshot(database);
+            OpenTheFilesDialog(window);
+
+            WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "Esc closed the dialog");
+            Assert.AreEqual(before, Snapshot(database));
+            CollectionAssert.AreEqual(OneTwoThree, Titles(window));
+            Assert.IsTrue(File.Exists(mail));
+            Assert.IsTrue(File.Exists(note));
+        });
+    }
+
     private static string Snapshot(LiteDB.LiteDatabase database) =>
         StoreHelpers.Snapshot(database, StoreCollections.Items) + "\n--\n" + StoreHelpers.Snapshot(database, StoreCollections.BacklogOrder);
 
@@ -128,7 +250,11 @@ public sealed class ArchiveDeleteFlowTests
         [.. BacklogCardViewTests.Cards(window).Select(card => ((BacklogCardViewModel)card.DataContext).Title)];
 
     // The real composition over a fresh store; the titles are created through the service so the first title is first.
-    private static void Run(string[] titles, Action<MainWindow, LiteDB.LiteDatabase> body)
+    private static void Run(string[] titles, Action<MainWindow, LiteDB.LiteDatabase> body) =>
+        Run(titles, (window, database, _) => body(window, database));
+
+    // The same, with the Data Path the managed LINK files resolve against (<DataPath>\Files\).
+    private static void Run(string[] titles, Action<MainWindow, LiteDB.LiteDatabase, string> body)
     {
         using var appData = new TempFolder();
         using var baseDirectory = new TempFolder();
@@ -149,7 +275,7 @@ public sealed class ArchiveDeleteFlowTests
                 try
                 {
                     WpfTestHost.DoEvents();
-                    body(window, startup.Database!);
+                    body(window, startup.Database!, startup.DataPath);
                 }
                 finally
                 {
