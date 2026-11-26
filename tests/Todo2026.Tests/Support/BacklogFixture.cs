@@ -1,5 +1,6 @@
 using LiteDB;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Email;
 using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
@@ -87,6 +88,10 @@ internal sealed class BacklogFixture : IDisposable
     // in the temp folder).
     public ManagedFileStore FileStore { get; }
 
+    // The converter of dragged emails the ITEM PAGE gets (ITEM-13): the real one, which works in memory only; a test replaces it
+    // with a fake to make the subject read or the conversion fail (flow 5a). Set it before NewItemPage.
+    public IEmailConverter EmailConverter { get; set; } = new MsgEmailConverter();
+
     // The open Undo/Redo confirmation, or null when no confirmation is open.
     public ConfirmationDialogViewModel? ConfirmationDialog => Dialogs.Current as ConfirmationDialogViewModel;
 
@@ -144,7 +149,8 @@ internal sealed class BacklogFixture : IDisposable
     public ItemPageViewModel NewItemPage(Guid id) =>
         NewItemPage(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."));
 
-    public ItemPageViewModel NewItemPage(Item item) => new(item, EditService, Dialogs, Notifications, Navigator, TagService, Opener, FileStore);
+    public ItemPageViewModel NewItemPage(Item item) =>
+        new(item, EditService, Dialogs, Notifications, Navigator, TagService, Opener, FileStore, EmailConverter);
 
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)

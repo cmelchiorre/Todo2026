@@ -3,6 +3,7 @@ using LiteDB;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Email;
 using Todo2026.App.Services.Links;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
@@ -48,6 +49,9 @@ public static class CompositionRoot
 
             // The managed LINK files under <DataPath>\Files\ that Save deletes after its commit (D-13, D-26).
             services.AddSingleton(_ => new ManagedFileStore(startup.DataPath));
+
+            // The converter of dragged emails into the .eml copy (ITEM-13, D-20): stateless, in memory only.
+            services.AddSingleton<IEmailConverter, MsgEmailConverter>();
         }
 
         services.AddTransient<ArchivePageViewModel>();
@@ -90,7 +94,8 @@ public static class CompositionRoot
                     provider.GetRequiredService<PageNavigator>(),
                     provider.GetRequiredService<TagService>(),
                     provider.GetRequiredService<TargetOpener>(),
-                    provider.GetRequiredService<ManagedFileStore>())
+                    provider.GetRequiredService<ManagedFileStore>(),
+                    provider.GetRequiredService<IEmailConverter>())
                 : null;
 
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
