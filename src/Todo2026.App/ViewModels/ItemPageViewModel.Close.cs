@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
 
 namespace Todo2026.App.ViewModels;
@@ -7,6 +8,9 @@ namespace Todo2026.App.ViewModels;
 // D-05); with none the page closes at once. The dialog is awaited BEFORE any write, so no store transaction spans an await.
 public sealed partial class ItemPageViewModel
 {
+    // The created files a Discard could not delete (Word holds one open), reported once the page has closed.
+    private IReadOnlyList<FileLeftOnDisk> _discardLeftovers = [];
+
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
     private async Task CloseAsync()
@@ -14,6 +18,7 @@ public sealed partial class ItemPageViewModel
         if (await ConfirmLeaveAsync())
         {
             _navigator.CloseItem();
+            ShowDiscardLeftovers();
         }
     }
 
@@ -53,8 +58,26 @@ public sealed partial class ItemPageViewModel
     // each file lies inside the managed files folder (D-26); this page deletes nothing itself.
     private bool DiscardCreatedFiles()
     {
-        _files.DeleteFiles(_createdFiles);
+        _discardLeftovers = _files.DeleteFiles(_createdFiles);
         _createdFiles.Clear();
         return true;
+    }
+
+    // Close ITEM PAGE 2b.3a: the page closes anyway; afterwards one notice, on the page the USER returns to, names each file left
+    // on disk with its cause. A file that was already gone is no leftover (idempotency). On the application close there is no page
+    // to return to, so the window path (MainWindow) does not call this.
+    private void ShowDiscardLeftovers()
+    {
+        var leftovers = _discardLeftovers;
+        _discardLeftovers = [];
+        if (leftovers.Count == 0)
+        {
+            return;
+        }
+
+        var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause))
+            + " Your changes were discarded.";
+        _notifications.ShowError(title, detail);
     }
 }
