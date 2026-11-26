@@ -246,6 +246,12 @@ None - no external service configuration required.
 - Plan 05-17 can put `RemoveLinkDialogViewModel` (three choices) and `StagedDeletions` in front of `ConfirmOrdinaryRemovalAsync` inside the same `RemoveLinkCommand`.
 - Plan 05-09 performs the staged deletion at Save.
 
+## Self-Check: PASSED
+
+- The key files exist on disk: `ItemPageRemoveLinkTests.cs`, `LinkList.cs`, `LinksView.xaml.cs` and this SUMMARY.
+- The task commits `47366b0`, `6035894`, `7c89468` and `f29ef55` are all ancestors of HEAD on this branch.
+- The working tree is clean apart from the pre-existing `.claude/settings.local.json`, which is not part of this plan.
+
 ---
 *Phase: 05-links-windows-integration*
 *Completed: 2026-11-26*
