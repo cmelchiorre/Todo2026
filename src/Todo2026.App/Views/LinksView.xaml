@@ -12,101 +12,111 @@
        view model; the rows are the LINKs of the draft. The list itself is not focusable (only interactive controls are Tab stops,
        ui-ux-specs 1.10); the pencil of each row is a Tab stop. Each row starts with the outline icon of the kind of its target
        (D-06), decided from the target text only. -->
-  <StackPanel Margin="{StaticResource Margin.StackItem}">
-    <!-- The list has a reserved maximum height (240 DIP token) and scrolls beyond it (D-05, D-28). Never a Tab stop. Named so the
-         drag of a LINK row can scroll it (plan 05-06). -->
-    <ScrollViewer x:Name="Scroller"
-                  AutomationProperties.AutomationId="ItemPage.LinkScroller"
-                  Focusable="False"
-                  IsTabStop="False"
-                  HorizontalScrollBarVisibility="Disabled"
-                  VerticalScrollBarVisibility="Auto"
-                  MaxHeight="{StaticResource Size.LinkListMaxHeight}">
-      <ItemsControl x:Name="Rows"
-                    AutomationProperties.AutomationId="ItemPage.LinkRows"
+  <!-- The drop target of LINKs (Add LINK to ITEM (Drag and Drop); D-09: the Links control is the only one). The handlers live in
+       the code-behind and route to the page view model (CheckDrop, DropAsync). -->
+  <Border x:Name="DropTarget"
+          AllowDrop="True"
+          Background="{x:Static Brushes.Transparent}"
+          DragEnter="OnDragEnter"
+          DragOver="OnDragOver"
+          DragLeave="OnDragLeave"
+          Drop="OnDrop">
+    <StackPanel Margin="{StaticResource Margin.StackItem}">
+      <!-- The list has a reserved maximum height (240 DIP token) and scrolls beyond it (D-05, D-28). Never a Tab stop. Named so the
+           drag of a LINK row can scroll it (plan 05-06). -->
+      <ScrollViewer x:Name="Scroller"
+                    AutomationProperties.AutomationId="ItemPage.LinkScroller"
                     Focusable="False"
-                    ItemsSource="{Binding LinkRows}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <!-- The row body takes a Ctrl+Click as EditItem.EditLink (code-behind); the transparent fill makes all of it hit-testable. -->
-            <Grid Background="{x:Static Brushes.Transparent}"
-                  Margin="{StaticResource Margin.StackItemSmall}"
-                  PreviewMouseLeftButtonDown="OnRowPreviewMouseLeftButtonDown">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <!-- EditItem.MoveLink (ITEM-17, D-05, D-07): drag the row by this grip to reorder; the card grip's look. A Thumb takes the
-                   mouse capture itself; LinkReorderController turns its drag into a move. Never a Tab stop; disabled on a page opened
-                   for viewing. The pencil and the caption never start a drag. -->
-              <Thumb Grid.Column="0"
-                     AutomationProperties.AutomationId="ItemPage.Link.Grip"
-                     AutomationProperties.Name="Grip handle"
-                     ToolTip="Drag to reorder"
-                     Focusable="False">
-                <Thumb.Style>
-                  <Style TargetType="Thumb" BasedOn="{StaticResource Style.Card.Grip}">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding DataContext.IsReadOnly, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                   Value="True">
-                        <Setter Property="IsEnabled" Value="False" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Thumb.Style>
-              </Thumb>
-              <!-- The kind icon (D-06): web address, mail address or saved email, note, folder, file; Icon.Link when it cannot open. -->
-              <Path Grid.Column="1"
-                    AutomationProperties.AutomationId="ItemPage.Link.Icon"
-                    Focusable="False"
-                    Margin="{StaticResource Margin.IconGap}"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource Style.Icon.Small}"
-                    Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}" />
-              <!-- EditItem.OpenLink: the caption is a link-styled button; a click (or Space, Enter) hands the Target to the page's open
-                   command, which checks it before anything is launched (D-01, D-04). The tooltip is the Target, so the USER
-                   sees where a LINK points before opening it (T-5-10). A Ctrl+Click on it is the row's Edit gesture, taken by the
-                   row before the button sees it. -->
-              <Button Grid.Column="2"
-                      AutomationProperties.AutomationId="ItemPage.Link.Open"
-                      AutomationProperties.Name="{Binding OpenAutomationName}"
-                      ToolTip="{Binding Target}"
-                      VerticalAlignment="Center"
-                      Style="{StaticResource Style.Button.LinkCaption}"
-                      Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                      CommandParameter="{Binding Target}">
-                <TextBlock AutomationProperties.AutomationId="ItemPage.Link.Caption"
-                           AutomationProperties.Name="{Binding Caption}"
-                           Text="{Binding Caption}"
-                           TextDecorations="Underline"
-                           TextTrimming="CharacterEllipsis" />
-              </Button>
-              <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
-              <Button Grid.Column="3"
-                      AutomationProperties.AutomationId="ItemPage.Link.Edit"
-                      AutomationProperties.Name="{Binding EditAutomationName}"
-                      ToolTip="Edit link"
+                    IsTabStop="False"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    MaxHeight="{StaticResource Size.LinkListMaxHeight}">
+        <ItemsControl x:Name="Rows"
+                      AutomationProperties.AutomationId="ItemPage.LinkRows"
+                      Focusable="False"
+                      ItemsSource="{Binding LinkRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <!-- The row body takes a Ctrl+Click as EditItem.EditLink (code-behind); the transparent fill makes all of it hit-testable. -->
+              <Grid Background="{x:Static Brushes.Transparent}"
+                    Margin="{StaticResource Margin.StackItemSmall}"
+                    PreviewMouseLeftButtonDown="OnRowPreviewMouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- EditItem.MoveLink (ITEM-17, D-05, D-07): drag the row by this grip to reorder; the card grip's look. A Thumb takes the
+                     mouse capture itself; LinkReorderController turns its drag into a move. Never a Tab stop; disabled on a page opened
+                     for viewing. The pencil and the caption never start a drag. -->
+                <Thumb Grid.Column="0"
+                       AutomationProperties.AutomationId="ItemPage.Link.Grip"
+                       AutomationProperties.Name="Grip handle"
+                       ToolTip="Drag to reorder"
+                       Focusable="False">
+                  <Thumb.Style>
+                    <Style TargetType="Thumb" BasedOn="{StaticResource Style.Card.Grip}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding DataContext.IsReadOnly, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                     Value="True">
+                          <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Thumb.Style>
+                </Thumb>
+                <!-- The kind icon (D-06): web address, mail address or saved email, note, folder, file; Icon.Link when it cannot open. -->
+                <Path Grid.Column="1"
+                      AutomationProperties.AutomationId="ItemPage.Link.Icon"
+                      Focusable="False"
                       Margin="{StaticResource Margin.IconGap}"
                       VerticalAlignment="Center"
-                      Style="{StaticResource Style.IconButton.CircularSmall}"
-                      Command="{Binding DataContext.EditLinkRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                      CommandParameter="{Binding}">
-                <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
-              </Button>
-            </Grid>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+                      Style="{StaticResource Style.Icon.Small}"
+                      Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}" />
+                <!-- EditItem.OpenLink: the caption is a link-styled button; a click (or Space, Enter) hands the Target to the page's open
+                     command, which checks it before anything is launched (D-01, D-04). The tooltip is the Target, so the USER
+                     sees where a LINK points before opening it (T-5-10). A Ctrl+Click on it is the row's Edit gesture, taken by the
+                     row before the button sees it. -->
+                <Button Grid.Column="2"
+                        AutomationProperties.AutomationId="ItemPage.Link.Open"
+                        AutomationProperties.Name="{Binding OpenAutomationName}"
+                        ToolTip="{Binding Target}"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource Style.Button.LinkCaption}"
+                        Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        CommandParameter="{Binding Target}">
+                  <TextBlock AutomationProperties.AutomationId="ItemPage.Link.Caption"
+                             AutomationProperties.Name="{Binding Caption}"
+                             Text="{Binding Caption}"
+                             TextDecorations="Underline"
+                             TextTrimming="CharacterEllipsis" />
+                </Button>
+                <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
+                <Button Grid.Column="3"
+                        AutomationProperties.AutomationId="ItemPage.Link.Edit"
+                        AutomationProperties.Name="{Binding EditAutomationName}"
+                        ToolTip="Edit link"
+                        Margin="{StaticResource Margin.IconGap}"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource Style.IconButton.CircularSmall}"
+                        Command="{Binding DataContext.EditLinkRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        CommandParameter="{Binding}">
+                  <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
 
-    <!-- EditItem.AddLink:Manual: the empty link dialog. -->
-    <Button AutomationProperties.AutomationId="ItemPage.AddLink"
-            AutomationProperties.Name="Add link"
-            Content="Add link"
-            HorizontalAlignment="Left"
-            Style="{StaticResource Style.Button.Secondary}"
-            Command="{Binding AddLinkCommand}" />
-  </StackPanel>
+      <!-- EditItem.AddLink:Manual: the empty link dialog. -->
+      <Button AutomationProperties.AutomationId="ItemPage.AddLink"
+              AutomationProperties.Name="Add link"
+              Content="Add link"
+              HorizontalAlignment="Left"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding AddLinkCommand}" />
+    </StackPanel>
+  </Border>
 </UserControl>

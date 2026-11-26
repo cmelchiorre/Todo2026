@@ -21,6 +21,7 @@
              AutomationProperties.AutomationId="LinkDialog.Target"
              AutomationProperties.Name="File path or URL"
              Tag="{Binding TargetPrompt}"
+             IsReadOnly="{Binding IsTargetReadOnly, Mode=OneTime}"
              AcceptsReturn="False"
              MaxLines="1"
              Style="{StaticResource Style.Input.Text}"

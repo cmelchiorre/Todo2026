@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Todo2026.App.Services.Drops;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views.Reorder;
 
@@ -47,7 +48,39 @@ public partial class LinksView : UserControl
         return true;
     }
 
-    public static DragDropEffects EffectFor(Todo2026.App.Services.Drops.DropCheck check) => DragDropEffects.None;
+    // The drag effect of a check (D-18): Copy for an acceptable drop AND for a recognisable one the drop will refuse, so OLE still
+    // calls Drop and the D-09 notice can be shown (research Pitfall 6: None suppresses Drop); None only for data with none of the
+    // known formats. Public so a test calls it without a real drag (DragEventArgs cannot be constructed).
+    public static DragDropEffects EffectFor(DropCheck check) =>
+        check == DropCheck.Nothing ? DragDropEffects.None : DragDropEffects.Copy;
+
+    private void OnDragEnter(object sender, DragEventArgs e) => ShowEffect(e);
+
+    private void OnDragOver(object sender, DragEventArgs e) => ShowEffect(e);
+
+    private void OnDragLeave(object sender, DragEventArgs e) => e.Handled = true;
+
+    // The drop: the page reads the data object synchronously before its first await (INTEG-02), so the call is only started here;
+    // Drop returns while the dialog is open and the drag source is released at once. Nothing of the data object is kept.
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (_page is not { } page)
+        {
+            e.Effects = DragDropEffects.None;
+            return;
+        }
+
+        e.Effects = EffectFor(page.CheckDrop(e.Data)) & e.AllowedEffects;
+        _ = page.DropAsync(e.Data);
+    }
+
+    private void ShowEffect(DragEventArgs e)
+    {
+        var check = _page is { } page ? page.CheckDrop(e.Data) : DropCheck.Nothing;
+        e.Effects = EffectFor(check) & e.AllowedEffects;
+        e.Handled = true;
+    }
 
     private void OnRowPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
