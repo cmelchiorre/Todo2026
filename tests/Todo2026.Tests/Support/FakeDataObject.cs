@@ -37,7 +37,8 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
     // The WPF formats in the order they were added; byte[] values are handed out as a fresh MemoryStream each time (what WPF does
     // for a cross-process format it cannot convert).
     private readonly List<(string Format, object Value)> _formats = [];
-    private readonly Dictionary<int, (int Tymed, byte[] Bytes)> _contents = [];
+    // Per lindex: the medium, the bytes, and for an oversized entry the size the medium declares (its content is never written).
+    private readonly Dictionary<int, (int Tymed, byte[] Bytes, long OversizedTo)> _contents = [];
     private readonly List<int> _contentRequests = [];
     private readonly List<int> _contentQueries = [];
 
@@ -61,7 +62,15 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
 
     public FakeDataObject WithContents(int index, int tymed, byte[] bytes)
     {
-        _contents[index] = (tymed, bytes);
+        _contents[index] = (tymed, bytes, 0);
+        return this;
+    }
+
+    // A FileContents (HGLOBAL or IStream) whose medium declares the given size; the memory is reserved but never filled, so a test
+    // of the size cap costs no copy.
+    public FakeDataObject WithOversizedContents(int index, int tymed, long size)
+    {
+        _contents[index] = (tymed, [], size);
         return this;
     }
 
@@ -171,11 +180,13 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
             return;
         }
 
-        var (tymed, bytes) = _contents[format.lindex];
-        medium = tymed switch
+        var (tymed, bytes, oversizedTo) = _contents[format.lindex];
+        medium = (tymed, oversizedTo > 0) switch
         {
-            TymedIStorage => Medium(TymedIStorage, StorageOf(bytes)),
-            TymedIStream => Medium(TymedIStream, StreamOf(bytes)),
+            (TymedIStream, true) => Medium(TymedIStream, SizedStream(oversizedTo)),
+            (_, true) => Medium(TymedHGlobal, SizedHGlobal(oversizedTo)),
+            (TymedIStorage, _) => Medium(TymedIStorage, StorageOf(bytes)),
+            (TymedIStream, _) => Medium(TymedIStream, StreamOf(bytes)),
             _ => Medium(TymedHGlobal, HGlobalOf(bytes)),
         };
     }
@@ -286,15 +297,27 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
         return pointer;
     }
 
+    // A stream that declares the given size; its memory is reserved, never written.
+    private static IntPtr SizedStream(long size)
+    {
+        Marshal.ThrowExceptionForHR(NativeMethods.CreateStreamOnHGlobal(IntPtr.Zero, true, out var stream));
+        stream.SetSize(size);
+        var pointer = Marshal.GetComInterfaceForObject<ComTypes.IStream, ComTypes.IStream>(stream);
+        Marshal.ReleaseComObject(stream);
+        return pointer;
+    }
+
+    // A movable global memory block of the given size, never written.
+    private static IntPtr SizedHGlobal(long size)
+    {
+        var hGlobal = NativeMethods.GlobalAlloc(GmemMoveable, checked((nuint)size));
+        return hGlobal != IntPtr.Zero ? hGlobal : throw new InvalidOperationException("GlobalAlloc failed.");
+    }
+
     // A movable global memory block holding the bytes (released by the receiver with GlobalFree through ReleaseStgMedium).
     private static IntPtr HGlobalOf(byte[] bytes)
     {
-        var hGlobal = NativeMethods.GlobalAlloc(GmemMoveable, (UIntPtr)Math.Max(bytes.Length, 1));
-        if (hGlobal == IntPtr.Zero)
-        {
-            throw new InvalidOperationException("GlobalAlloc failed.");
-        }
-
+        var hGlobal = SizedHGlobal(Math.Max(bytes.Length, 1));
         var pointer = NativeMethods.GlobalLock(hGlobal);
         try
         {
