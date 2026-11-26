@@ -5,6 +5,7 @@ using Todo2026.App.Services;
 using Todo2026.App.Services.Links;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
@@ -21,6 +22,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     private readonly PageNavigator _navigator;
     private readonly TagService _tagService;
     private readonly TargetOpener _opener;
+    private readonly ManagedFileStore _files;
     private ItemDraft _baseline;
 
     public ItemPageViewModel(
@@ -30,10 +32,12 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         NotificationCenter notifications,
         PageNavigator navigator,
         TagService tagService,
-        TargetOpener opener)
+        TargetOpener opener,
+        ManagedFileStore files)
     {
         _tagService = tagService;
         _opener = opener;
+        _files = files;
         _editService = editService;
         _dialogs = dialogs;
         _notifications = notifications;
@@ -116,6 +120,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         // The text being typed is committed first, so a failed Save keeps it as a step and a successful one empties it with the rest.
         FlushTextEdit();
 
+        // The files the USER chose to delete, captured before the record is written (the rebase below empties the staging).
+        var staged = Draft.StagedDeletions;
+
         Item saved;
         try
         {
@@ -123,6 +130,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Save ITEM 2a: nothing was written, so no staged file is deleted; the draft keeps its staging.
             _notifications.ShowError("The ITEM could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
             return false;
         }
@@ -134,8 +142,33 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         _pageHistory.Clear();
         Draft = _baseline;
         RaiseDraftChanged();
+
+        // Save ITEM 3 (D-13, D-26): only now, after the commit, the staged files are deleted, in the order they were staged.
+        DeleteStagedFiles(staged, saved);
         Saved?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    // Deletes the staged files that no LINK of the saved ITEM still references (a LINK to the same file added back before Save
+    // keeps it). A file left on disk never fails the Save: one notice names each file with its cause (Save ITEM 3a).
+    private void DeleteStagedFiles(StagedDeletions staged, Item saved)
+    {
+        if (staged.Keys.Count == 0)
+        {
+            return;
+        }
+
+        var stillReferenced = new HashSet<string>(
+            saved.Links.Select(link => ManagedPath.Normalize(link.Target)).OfType<string>(), ManagedPath.KeyComparer);
+        var leftovers = _files.DeleteFiles(staged.Keys.Where(key => !stillReferenced.Contains(key)));
+        if (leftovers.Count == 0)
+        {
+            return;
+        }
+
+        var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause)) + " The ITEM was saved.";
+        _notifications.ShowError(title, detail);
     }
 
     partial void OnDraftChanged(ItemDraft value)

@@ -38,7 +38,7 @@ public sealed class LinkReorderControllerTests
         using var page = readOnly
             ? new ItemPageViewModel(
                 fixture.Items.FindById(item.Id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
-                fixture.TagService, fixture.Opener)
+                fixture.TagService, fixture.Opener, fixture.FileStore)
             {
                 IsReadOnly = true,
             }
