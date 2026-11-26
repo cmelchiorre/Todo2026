@@ -2380,6 +2380,51 @@ function Get-LinkRowPoint {
     throw "the LINK row '$Caption' is not on screen after $TimeoutSeconds seconds ($seen)"
 }
 
+function Get-LinkOpenPoint {
+    # A screen point on the caption of the LINK row with the caption, where a click opens the LINK. The caption's own peer can keep the
+    # rectangle of the row's earlier place after the rows were rebuilt (a removed row above it), so the click would land on the empty
+    # area below the list: Y comes from the row (the parent of the caption button in the UI Automation tree), which is current;
+    # X is the middle of the caption text, which no row change moves.
+    param($Process, [string]$Caption, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $open = Find-ByIdAndName -Process $Process -AutomationId 'ItemPage.Link.Open' -Name "Open LINK '$Caption'" -TimeoutSeconds 2
+            $row = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($open)
+            $texts = New-Object System.Collections.Generic.List[object]
+            Add-MatchingDescendants -Element $open -AutomationId 'ItemPage.Link.Caption' -Into $texts
+            $textRect = if ($texts.Count -gt 0) { $texts[0].Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+            $openRect = $open.Current.BoundingRectangle
+            $rowRect = $row.Current.BoundingRectangle
+            $seen = "caption=$textRect button=$openRect row=$rowRect"
+            $xRect = if (-not $textRect.IsEmpty) { $textRect } else { $openRect }
+            if (-not $row.Current.IsOffscreen -and -not $rowRect.IsEmpty -and -not $xRect.IsEmpty) {
+                return [pscustomobject]@{ X = [int]($xRect.Left + $xRect.Width / 2); Y = [int]($rowRect.Top + $rowRect.Height / 2) }
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the caption of the LINK row '$Caption' is not on screen after $TimeoutSeconds seconds ($seen)"
+}
+
+function Invoke-MouseClickAt {
+    # One real left click at a screen point inside the Todo2026 window, with the same guards as Invoke-MouseClick.
+    param($Process, $Point)
+    Assert-Foreground -Process $Process
+    Assert-PointInWindow -Process $Process -X $Point.X -Y $Point.Y
+    Assert-PointReachable -Process $Process -X $Point.X -Y $Point.Y
+    Move-Cursor -X $Point.X -Y $Point.Y
+    Start-Sleep -Milliseconds 100
+    Assert-Foreground -Process $Process
+    [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 50
+    [NativeInput]::mouse_event([NativeInput]::MOUSEEVENTF_LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
+}
+
 function Add-LinkViaDialog {
     # "Add link" opens the empty link dialog (heading "Link", the focus in the Caption); the caption, Tab, the target and Enter add
     # the LINK. Real keys only; the dialog is gone afterwards.
@@ -2463,7 +2508,8 @@ $Scenarios['Links'] = {
         Wait-HelpText -Process $process -AutomationId 'History.Undo' -Expected "Undo: Remove LINK 'Site'"
 
         # Open LINK 2a: a real click on the caption "Docs 2", whose file does not exist, shows the notice and launches nothing.
-        Invoke-MouseClick -Process $process -Element (Find-ByIdAndName -Process $process -AutomationId 'ItemPage.Link.Open' -Name "Open LINK 'Docs 2'")
+        Invoke-MouseClickAt -Process $process -Point (Get-LinkOpenPoint -Process $process -Caption 'Docs 2')
+        Wait-Shown -Process $process -AutomationId 'Banner.Title' -TimeoutSeconds 10
         [void](Wait-NameText -Process $process -AutomationId 'Banner.Title' -Text 'The link could not be opened')
         [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'nothing.txt' -Contains)
         [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'Your data is unchanged.' -Contains)
