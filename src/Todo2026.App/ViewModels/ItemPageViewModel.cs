@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Email;
 using Todo2026.App.Services.Links;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
@@ -23,6 +24,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     private readonly TagService _tagService;
     private readonly TargetOpener _opener;
     private readonly ManagedFileStore _files;
+    private readonly IEmailConverter _emailConverter;
     private ItemDraft _baseline;
 
     public ItemPageViewModel(
@@ -33,11 +35,16 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         PageNavigator navigator,
         TagService tagService,
         TargetOpener opener,
-        ManagedFileStore files)
+        ManagedFileStore files,
+        IEmailConverter? emailConverter = null)
     {
         _tagService = tagService;
         _opener = opener;
         _files = files;
+
+        // The converter of dragged emails (ITEM-13, D-20, D-22). The composition root passes the registered one; a page built
+        // without it (the tests of other features) gets the real converter, which is stateless and touches neither disk nor network.
+        _emailConverter = emailConverter ?? new MsgEmailConverter();
         _editService = editService;
         _dialogs = dialogs;
         _notifications = notifications;
