@@ -14,6 +14,9 @@ public sealed record LinkRowViewModel(int Index, string Caption, string Target)
     // The name of the row's caption button (EditItem.OpenLink), so a screen reader says what activating it does.
     public string OpenAutomationName => $"Open LINK '{Caption}'";
 
+    // RED skeleton (plan 05-08): not implemented yet.
+    public string RemoveAutomationName => Caption;
+
     // The icon resource of the row (D-06, D-27), from the target text only (LinkKinds never touches the disk). Derived from
     // Target, so it takes no part in the value equality of the record.
     public string IconKey => IconKeyOf(LinkKinds.Of(Target));

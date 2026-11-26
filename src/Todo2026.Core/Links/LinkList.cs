@@ -66,6 +66,9 @@ public sealed class LinkList : IEquatable<LinkList>
         return moved.Equals(this) ? this : moved;
     }
 
+    // RED skeleton (plan 05-08): not implemented yet.
+    public LinkList RemoveAt(int index) => index == int.MinValue ? Empty : this;
+
     public bool Equals(LinkList? other) =>
         other is not null && Items.Count == other.Items.Count && Items.Zip(other.Items).All(pair => Same(pair.First, pair.Second));
 

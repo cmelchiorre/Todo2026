@@ -128,6 +128,29 @@ public sealed class LinkListTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => list.Move(from, 0));
     }
 
+    // ----- Remove LINK from ITEM (ITEM-16): RemoveAt works by position; the gap closes and the rest keeps its order -----
+
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveAt_TheMiddleEntry_LeavesTheOthersInOrder()
+    {
+        var list = LinkList.From([Docs, Web, Mail]);
+
+        var removed = list.RemoveAt(1);
+
+        CollectionAssert.AreEqual(new[] { Docs, Mail }, removed.Items.ToArray());
+        CollectionAssert.AreEqual(new[] { Docs, Web, Mail }, list.Items.ToArray(), "the list itself is unchanged");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(-1)]
+    [DataRow(3)]
+    public void RemoveAt_AnIndexOutsideTheList_Throws(int index)
+    {
+        var list = LinkList.From([Docs, Web, Mail]);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => list.RemoveAt(index));
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Equality_IsOrdinal_AndBySequence()
     {

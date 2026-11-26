@@ -63,6 +63,10 @@ public sealed partial class ItemPageViewModel
             draft => draft with { Links = draft.Links.Replace(row.Index, new LinkDraft(result.Caption, result.Target)) });
     }
 
+    // RED skeleton (plan 05-08): not implemented yet.
+    [RelayCommand(CanExecute = nameof(CanModifyLinks))]
+    private Task RemoveLinkAsync(LinkRowViewModel? row) => row is null || _dialogs.IsOpen ? Task.CompletedTask : Task.Delay(0);
+
     // A click on the caption of a LINK (EditItem.OpenLink, Open LINK; ITEM-18, D-04): the opener checks the target and hands it to
     // the operating system, or shows a notice. Opening is never a page step and reads or writes no draft field: only the target
     // text goes to the opener, whatever the outcome. It is available on a page opened for viewing too (D-05); never behind an
