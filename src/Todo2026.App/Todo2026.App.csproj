@@ -6,14 +6,19 @@
     <AssemblyName>Todo2026</AssemblyName>
     <RootNamespace>Todo2026.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The UI is English only: no satellite resource folders of the packages (MsgReader brings 17) in the output. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Resources\Fonts\*.ttf" />
     <None Include="Resources\Fonts\LICENSE-*.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Resources\THIRD-PARTY-LICENSES.txt" Link="THIRD-PARTY-LICENSES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="MsgReader" />
+    <PackageReference Include="MimeKitLite" />
     <ProjectReference Include="..\Todo2026.Core\Todo2026.Core.csproj" />
   </ItemGroup>
 </Project>

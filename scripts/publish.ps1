@@ -18,7 +18,16 @@ $expectedFiles = @(
     'coreclr.dll',
     'hostfxr.dll',
     'PresentationFramework.dll',
-    'LICENSE-Inter.txt'
+    'LICENSE-Inter.txt',
+    # Outlook email conversion (D-20) and the licences of everything it ships.
+    'MsgReader.dll',
+    'MimeKitLite.dll',
+    'OpenMcdf.dll',
+    'UtfUnknown.dll',
+    'RtfPipe.dll',
+    'Microsoft.IO.RecyclableMemoryStream.dll',
+    'Microsoft.Maui.Graphics.dll',
+    'THIRD-PARTY-LICENSES.txt'
 )
 
 function Fail([string]$reason) {
@@ -41,6 +50,12 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $outDir $file))) {
             Fail "missing expected file $file in $outDir"
         }
+    }
+
+    # SatelliteResourceLanguages is en: no package may publish translated resources (MsgReader ships 17 languages).
+    $satellites = @(Get-ChildItem -LiteralPath $outDir -Recurse -Filter 'MsgReader.resources.dll' -ErrorAction SilentlyContinue)
+    if ($satellites.Count -gt 0) {
+        Fail "satellite resources published: $($satellites[0].FullName)"
     }
 
     $wpfGfx = @(Get-ChildItem -LiteralPath $outDir -Filter 'wpfgfx*.dll' -ErrorAction SilentlyContinue)
