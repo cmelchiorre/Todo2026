@@ -34,8 +34,11 @@ public partial class LinksView : UserControl
     // returns true, so the caller marks the press handled and nothing else on the row (the caption, the grip) sees
     // it. Without Ctrl it does nothing and returns false; the pencil keeps its own meaning. Public so a test calls it without real
     // input.
-    public static bool HandleRowPreviewMouseDown(ItemPageViewModel page, LinkRowViewModel row, ModifierKeys modifiers)
+    public static bool HandleRowPreviewMouseDown(
+        ItemPageViewModel page, LinkRowViewModel row, ModifierKeys modifiers, DependencyObject? source = null)
     {
+        // RED skeleton (plan 05-08): the source is not looked at yet.
+        _ = source;
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(row);
         if (!modifiers.HasFlag(ModifierKeys.Control))

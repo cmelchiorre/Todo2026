@@ -141,6 +141,31 @@ public sealed class LinkListTests
         CollectionAssert.AreEqual(new[] { Docs, Web, Mail }, list.Items.ToArray(), "the list itself is unchanged");
     }
 
+    // ITEM-16 adjacency edge: duplicates are allowed, so removing one of two identical LINKs leaves exactly the other one.
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveAt_OneOfTwoIdenticalLinks_LeavesExactlyOne()
+    {
+        var twins = LinkList.From([Docs, new LinkDraft("Docs", @"C:\docs")]);
+
+        var removed = twins.RemoveAt(0);
+
+        Assert.AreEqual(1, removed.Count);
+        Assert.AreEqual(Docs, removed.Items[0]);
+    }
+
+    // ITEM-16 empty edge: removing the last LINK gives the empty list, which is valid for saving.
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveAt_TheOnlyEntry_GivesEmpty()
+    {
+        Assert.AreSame(LinkList.Empty, LinkList.From([Web]).RemoveAt(0));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveAt_OnTheEmptyList_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => LinkList.Empty.RemoveAt(0));
+    }
+
     [TestMethod, TestCategory("Unit")]
     [DataRow(-1)]
     [DataRow(3)]
