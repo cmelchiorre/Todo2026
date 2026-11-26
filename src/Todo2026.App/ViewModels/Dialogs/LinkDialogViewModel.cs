@@ -42,6 +42,11 @@ public sealed partial class LinkDialogViewModel : DialogViewModel<LinkResult>
         return new LinkDialogViewModel(caption, targetDisplay);
     }
 
+    // RED skeleton.
+    public static LinkDialogViewModel ForNewDocument(string defaultCaption) => new(defaultCaption, "");
+
+    public bool ShowsTarget { get; } = true;
+
     // True for the dialog of a drop: the Target field cannot be edited and is not validated (LinkRules.DialogMessage).
     public bool IsTargetReadOnly { get; }
 
