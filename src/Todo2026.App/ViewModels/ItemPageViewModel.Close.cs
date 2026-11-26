@@ -40,9 +40,21 @@ public sealed partial class ItemPageViewModel
         var choice = await _dialogs.ShowAsync(new UnsavedChangesDialogViewModel(Draft.IsTitleValid));
         return choice switch
         {
-            UnsavedChangesChoice.Discard => true,
+            UnsavedChangesChoice.Discard => DiscardCreatedFiles(),
             UnsavedChangesChoice.Save => TrySave(),
             _ => false,
         };
+    }
+
+    // Close ITEM PAGE 2b.3 (D-13, ITEM-20): Discard throws the draft away, and with it the managed files this page created since the
+    // last successful Save (New document; their LINKs exist only in the discarded draft). Nothing else is deleted: a file a saved
+    // LINK references was removed from _createdFiles by that Save, a USER's own file is never in it, and files staged for deletion
+    // are simply dropped with the draft and stay on disk (D-24). The deletion is ManagedFileStore's, best effort, re-checking that
+    // each file lies inside the managed files folder (D-26); this page deletes nothing itself.
+    private bool DiscardCreatedFiles()
+    {
+        _files.DeleteFiles(_createdFiles);
+        _createdFiles.Clear();
+        return true;
     }
 }
