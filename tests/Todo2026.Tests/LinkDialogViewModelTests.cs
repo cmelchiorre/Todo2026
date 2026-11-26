@@ -174,6 +174,17 @@ public sealed class LinkDialogViewModelTests
         Assert.AreEqual(new LinkResult("x.pdf", @"C:\x.pdf"), result);
     }
 
+    // D-14 rule reused by D-10: a read-only Target is not validated (only the Caption is editable), so the hint about the target
+    // never shows on the drop dialog.
+    [TestMethod, TestCategory("Unit")]
+    public void TheDropDialog_DoesNotValidateItsReadOnlyTarget()
+    {
+        var dialog = LinkDialogViewModel.ForDrop("Notes", "relative\\notes.txt");
+
+        Assert.AreEqual("", dialog.Message);
+        Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void TheManualDialogs_HaveAnEditableTarget()
     {

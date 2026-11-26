@@ -54,6 +54,23 @@ public partial class LinksView : UserControl
     public static DragDropEffects EffectFor(DropCheck check) =>
         check == DropCheck.Nothing ? DragDropEffects.None : DragDropEffects.Copy;
 
+    public static readonly DependencyProperty IsDropHighlightedProperty = DependencyProperty.Register(
+        nameof(IsDropHighlighted), typeof(bool), typeof(LinksView), new PropertyMetadata(false));
+
+    public bool IsDropHighlighted
+    {
+        get => (bool)GetValue(IsDropHighlightedProperty);
+        private set => SetValue(IsDropHighlightedProperty, value);
+    }
+
+    public DragDropEffects EnterDrag(IDataObject data) => IsDropHighlighted ? DragDropEffects.None : EffectFor(DropCheck.Nothing);
+
+    public DragDropEffects OverDrag(IDataObject data) => IsDropHighlighted ? DragDropEffects.None : EffectFor(DropCheck.Nothing);
+
+    public void LeaveDrag() => IsDropHighlighted = false;
+
+    public void DropData(IDataObject data) => IsDropHighlighted = false;
+
     private void OnDragEnter(object sender, DragEventArgs e) => ShowEffect(e);
 
     private void OnDragOver(object sender, DragEventArgs e) => ShowEffect(e);

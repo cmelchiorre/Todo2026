@@ -63,6 +63,8 @@ public static class DropReader
         return new DropResult.LocalItem(full, Directory.Exists(full));
     }
 
+    public static IReadOnlyList<string> VirtualFileNames(IDataObject data) => data is null ? [] : [];
+
     private static string[]? FileDropPaths(IDataObject data) =>
         data.GetDataPresent(DataFormats.FileDrop) ? data.GetData(DataFormats.FileDrop) as string[] : null;
 }
