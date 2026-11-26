@@ -11,6 +11,10 @@ namespace Todo2026.App.ViewModels;
 // the drag events here.
 public sealed partial class ItemPageViewModel
 {
+    // The D-09 notice of a refused drop (title, then cause and the reassurance, ui-ux-specs 1.11 failure notices).
+    private const string RejectedTitle = "That item cannot be added as a LINK";
+    private const string RejectedDetail = "Drop one file, folder, web address or email at a time. Your data is unchanged.";
+
     // What a drag over the Links control would do (D-10, D-18): nothing on a page opened for viewing or behind an open dialog.
     public DropCheck CheckDrop(System.Windows.IDataObject data)
     {
@@ -29,14 +33,26 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
-        var read = DropReader.Read(data);
-        if (read is not DropResult.LocalItem item)
+        string caption;
+        string target;
+        switch (DropReader.Read(data))
         {
-            return;
-        }
+            case DropResult.LocalItem item:
+                target = item.FullPath;
+                caption = LocalCaption(target);
+                break;
 
-        var target = item.FullPath;
-        var caption = LocalCaption(target);
+            // The address is stored as the source provided it; the Caption is the title the source supplied, else the address.
+            case DropResult.Url url:
+                target = url.Address;
+                caption = url.Title ?? url.Address;
+                break;
+
+            // D-09: several items, or an item that is not a file, folder, URL or email, are refused with a notice, never silently.
+            default:
+                _notifications.ShowError(RejectedTitle, RejectedDetail);
+                return;
+        }
 
         FlushTextEdit();
         var result = await _dialogs.ShowAsync(LinkDialogViewModel.ForDrop(caption, target));

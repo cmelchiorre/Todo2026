@@ -15,6 +15,9 @@ public partial class LinksView : UserControl
 {
     private ItemPageViewModel? _page;
 
+    // The check of the drag over the control, computed when it enters; null while no drag is over it.
+    private DropCheck? _dragCheck;
+
     // The drag of the LINK rows by their grips (ITEM-17, D-07); null while no page is attached. Public so a test can detach it
     // and drive its own controller with a scripted pointer.
     public LinkReorderController? Reorder { get; private set; }
@@ -54,6 +57,8 @@ public partial class LinksView : UserControl
     public static DragDropEffects EffectFor(DropCheck check) =>
         check == DropCheck.Nothing ? DragDropEffects.None : DragDropEffects.Copy;
 
+    // D-10: true while an acceptable drag is over the Links control; a style trigger of the root Border then shows the accent border
+    // (in the reserved Border.Focus thickness, so nothing moves) and the pale blue fill.
     public static readonly DependencyProperty IsDropHighlightedProperty = DependencyProperty.Register(
         nameof(IsDropHighlighted), typeof(bool), typeof(LinksView), new PropertyMetadata(false));
 
@@ -63,39 +68,63 @@ public partial class LinksView : UserControl
         private set => SetValue(IsDropHighlightedProperty, value);
     }
 
-    public DragDropEffects EnterDrag(IDataObject data) => IsDropHighlighted ? DragDropEffects.None : EffectFor(DropCheck.Nothing);
+    // The drag event handlers delegate to these, which tests call directly (DragEventArgs cannot be constructed). The check is
+    // computed once when the drag enters and kept until it leaves or drops (the data does not change during a drag).
+    public DragDropEffects EnterDrag(IDataObject data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        _dragCheck = _page is { } page ? page.CheckDrop(data) : DropCheck.Nothing;
+        IsDropHighlighted = _dragCheck == DropCheck.Acceptable;
+        return EffectFor(_dragCheck.Value);
+    }
 
-    public DragDropEffects OverDrag(IDataObject data) => IsDropHighlighted ? DragDropEffects.None : EffectFor(DropCheck.Nothing);
+    public DragDropEffects OverDrag(IDataObject data) => _dragCheck is { } check ? EffectFor(check) : EnterDrag(data);
 
-    public void LeaveDrag() => IsDropHighlighted = false;
-
-    public void DropData(IDataObject data) => IsDropHighlighted = false;
-
-    private void OnDragEnter(object sender, DragEventArgs e) => ShowEffect(e);
-
-    private void OnDragOver(object sender, DragEventArgs e) => ShowEffect(e);
-
-    private void OnDragLeave(object sender, DragEventArgs e) => e.Handled = true;
+    public void LeaveDrag()
+    {
+        _dragCheck = null;
+        IsDropHighlighted = false;
+    }
 
     // The drop: the page reads the data object synchronously before its first await (INTEG-02), so the call is only started here;
     // Drop returns while the dialog is open and the drag source is released at once. Nothing of the data object is kept.
-    private void OnDrop(object sender, DragEventArgs e)
+    public DragDropEffects DropData(IDataObject data)
     {
-        e.Handled = true;
-        if (_page is not { } page)
+        ArgumentNullException.ThrowIfNull(data);
+        var effect = OverDrag(data);
+        LeaveDrag();
+        if (_page is { } page)
         {
-            e.Effects = DragDropEffects.None;
-            return;
+            _ = page.DropAsync(data);
         }
 
-        e.Effects = EffectFor(page.CheckDrop(e.Data)) & e.AllowedEffects;
-        _ = page.DropAsync(e.Data);
+        return effect;
     }
 
-    private void ShowEffect(DragEventArgs e)
+    private void OnDragEnter(object sender, DragEventArgs e)
     {
-        var check = _page is { } page ? page.CheckDrop(e.Data) : DropCheck.Nothing;
-        e.Effects = EffectFor(check) & e.AllowedEffects;
+        e.Effects = EnterDrag(e.Data) & e.AllowedEffects;
+        e.Handled = true;
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = OverDrag(e.Data) & e.AllowedEffects;
+        e.Handled = true;
+    }
+
+    // DragLeave and DragEnter also bubble up from the children as the pointer moves between them. WPF raises the leave of the old
+    // element and the enter of the new one in the same pass, so clearing here and checking again on the enter shows no flicker,
+    // and a drag that leaves the window always clears the highlight.
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        LeaveDrag();
+        e.Handled = true;
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Effects = DropData(e.Data) & e.AllowedEffects;
         e.Handled = true;
     }
 
@@ -126,6 +155,7 @@ public partial class LinksView : UserControl
 
     private void Release()
     {
+        LeaveDrag();
         Reorder?.Detach();
         Reorder = null;
         _page = null;
