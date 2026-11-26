@@ -218,8 +218,8 @@ public sealed class DropReaderTests
         Assert.AreEqual(new DropResult.LocalItem(file, false), DropReader.Read(data));
     }
 
-    // D-18: no known format is no drop at all (None); a virtual file alone (a dragged mail before plan 05-13) is recognisable and
-    // refused.
+    // D-18: no known format is no drop at all (None); a virtual mail alone, without the FileContents to read it from, is
+    // recognisable and refused as an email that cannot be read (flow 5a, plan 05-13).
     [TestMethod, TestCategory("Unit")]
     public void AnEmptyDrag_IsNothing_AndAVirtualFileAlone_IsRejectable()
     {
@@ -229,7 +229,7 @@ public sealed class DropReaderTests
 
         var mail = Formats((Descriptor, GroupDescriptor("Invoice.msg")));
         Assert.AreEqual(DropCheck.Rejectable, DropReader.Inspect(mail));
-        Assert.AreEqual(new DropResult.Rejected(DropRejection.Unsupported), DropReader.Read(mail));
+        Assert.AreEqual(new DropResult.Rejected(DropRejection.EmailUnreadable), DropReader.Read(mail));
     }
 
     // FILEGROUPDESCRIPTORW parsing (plan 05-13 reuses it); a count that does not fit the stream gives no names and never throws

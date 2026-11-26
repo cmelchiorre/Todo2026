@@ -107,6 +107,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
 
     public void Dispose()
     {
+        _disposed = true;
         _dialogs.PropertyChanged -= OnDialogsChanged;
         History.Dispose();
     }
