@@ -53,7 +53,7 @@ public sealed partial class ItemPageViewModel
         var result = await _dialogs.ShowAsync(new LinkDialogViewModel(new LinkContext(row.Caption, row.Target, true, null)));
         // The row must still be the LINK at its position (a row is identified by position; nothing should change the draft behind
         // the dialog, but a stale row never replaces another LINK).
-        if (result is null || row.Index >= Draft.Links.Count || Draft.Links.Items[row.Index] != new LinkDraft(row.Caption, row.Target))
+        if (result is null || !IsRowCurrent(row))
         {
             return;
         }
@@ -71,13 +71,14 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(CanEditLinkRow))]
     private async Task RemoveLinkAsync(LinkRowViewModel? row)
     {
-        if (row is null || !CanModifyLinks())
+        if (row is null || !CanModifyLinks() || !IsRowCurrent(row))
         {
             return;
         }
 
         FlushTextEdit();
-        if (!await ConfirmOrdinaryRemovalAsync(row))
+        // The row must still be the LINK at its position when the answer comes (T-5-43): a stale row never removes another LINK.
+        if (!await ConfirmOrdinaryRemovalAsync(row) || !IsRowCurrent(row))
         {
             return;
         }
@@ -124,6 +125,10 @@ public sealed partial class ItemPageViewModel
     private bool CanModifyLinks() => !IsReadOnly && !_dialogs.IsOpen;
 
     private bool CanEditLinkRow(LinkRowViewModel? row) => row is not null && CanModifyLinks();
+
+    // True while the row still shows the LINK at its position in the draft (a row is identified by position; duplicates allowed).
+    private bool IsRowCurrent(LinkRowViewModel row) =>
+        row.Index >= 0 && row.Index < Draft.Links.Count && Draft.Links.Items[row.Index] == new LinkDraft(row.Caption, row.Target);
 
     private void NotifyLinkCommandsChanged()
     {

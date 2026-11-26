@@ -1,6 +1,9 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using Todo2026.App.Services.Drops;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views.Reorder;
@@ -30,18 +33,20 @@ public partial class LinksView : UserControl
         Unloaded += (_, _) => Release();
     }
 
+    // The automation id of the row's "x" (EditItem.RemoveLink), so a press on it is told apart from a press on the row body.
+    public const string RemoveButtonId = "ItemPage.Link.Remove";
+
     // A left press on a row (EditItem.EditLink "Ctrl-click on the row", ui-ux-specs 2.4): with Ctrl down it edits that row and
     // returns true, so the caller marks the press handled and nothing else on the row (the caption, the grip) sees
-    // it. Without Ctrl it does nothing and returns false; the pencil keeps its own meaning. Public so a test calls it without real
-    // input.
+    // it. Without Ctrl it does nothing and returns false; the pencil keeps its own meaning. A press whose source is the row's "x"
+    // (EditItem.RemoveLink) is never the Edit gesture: it returns false and the "x" keeps its meaning (plan 05-08). Public so a
+    // test calls it without real input.
     public static bool HandleRowPreviewMouseDown(
         ItemPageViewModel page, LinkRowViewModel row, ModifierKeys modifiers, DependencyObject? source = null)
     {
-        // RED skeleton (plan 05-08): the source is not looked at yet.
-        _ = source;
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(row);
-        if (!modifiers.HasFlag(ModifierKeys.Control))
+        if (!modifiers.HasFlag(ModifierKeys.Control) || IsInsideRemoveButton(source))
         {
             return false;
         }
@@ -53,6 +58,23 @@ public partial class LinksView : UserControl
 
         return true;
     }
+
+    // True when the source of a press is the "x" of a row or lies inside it (its icon). The walk stops at the row's LinksView.
+    private static bool IsInsideRemoveButton(DependencyObject? source)
+    {
+        for (var node = source; node is not null and not LinksView; node = ParentOf(node))
+        {
+            if (node is ButtonBase button && AutomationProperties.GetAutomationId(button) == RemoveButtonId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject node) =>
+        node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
 
     // The drag effect of a check (D-18): Copy for an acceptable drop AND for a recognisable one the drop will refuse, so OLE still
     // calls Drop and the D-09 notice can be shown (research Pitfall 6: None suppresses Drop); None only for data with none of the
@@ -135,7 +157,7 @@ public partial class LinksView : UserControl
     {
         if (_page is { } page
             && sender is FrameworkElement { DataContext: LinkRowViewModel row }
-            && HandleRowPreviewMouseDown(page, row, Keyboard.Modifiers))
+            && HandleRowPreviewMouseDown(page, row, Keyboard.Modifiers, e.OriginalSource as DependencyObject))
         {
             e.Handled = true;
         }
