@@ -66,6 +66,15 @@ public sealed class LinkList : IEquatable<LinkList>
         return moved.Equals(this) ? this : moved;
     }
 
+    // Remove LINK from ITEM (ITEM-16): the LINK at index leaves the list, the gap closes and the others keep their order. It is
+    // chosen by position, so with duplicates only that entry goes. Removing the last LINK gives Empty, a valid list to save.
+    public LinkList RemoveAt(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Items.Count);
+        return From(Items.Where((_, position) => position != index));
+    }
+
     public bool Equals(LinkList? other) =>
         other is not null && Items.Count == other.Items.Count && Items.Zip(other.Items).All(pair => Same(pair.First, pair.Second));
 
