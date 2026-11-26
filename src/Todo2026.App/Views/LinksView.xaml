@@ -10,7 +10,7 @@
   </UserControl.Resources>
   <!-- The Links control closes the ITEM PAGE column, after the Contents (ui-ux-specs 1.11, D-05). The DataContext is the ITEM PAGE
        view model; the rows are the LINKs of the draft. The list itself is not focusable (only interactive controls are Tab stops,
-       ui-ux-specs 1.10); the pencil of each row is a Tab stop. Each row starts with the outline icon of the kind of its target
+       ui-ux-specs 1.10); the caption button, the pencil and the "x" of each row are Tab stops. Each row starts with the outline icon of the kind of its target
        (D-06), decided from the target text only. -->
   <!-- The drop target of LINKs (Add LINK to ITEM (Drag and Drop); D-09: the Links control is the only one). The handlers live in
        the code-behind and route to the page view model (CheckDrop, DropAsync). D-10: while an acceptable drag is over it the
@@ -61,6 +61,7 @@
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <!-- EditItem.MoveLink (ITEM-17, D-05, D-07): drag the row by this grip to reorder; the card grip's look. A Thumb takes the
@@ -119,6 +120,20 @@
                         Command="{Binding DataContext.EditLinkRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                         CommandParameter="{Binding}">
                   <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Pencil}" />
+                </Button>
+                <!-- EditItem.RemoveLink (ITEM-16, D-05): the circular small "x" after the pencil (Size.IconButtonSmall, 28 DIP, the look of
+                     the other small "x" buttons of the page) asks "Remove link?" for this row. A Tab stop with the focus ring; it never
+                     starts a drag, and a Ctrl+Click on it is not the row's Edit gesture (code-behind). -->
+                <Button Grid.Column="4"
+                        AutomationProperties.AutomationId="ItemPage.Link.Remove"
+                        AutomationProperties.Name="{Binding RemoveAutomationName}"
+                        ToolTip="Remove link"
+                        Margin="{StaticResource Margin.IconGap}"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource Style.IconButton.CircularSmall}"
+                        Command="{Binding DataContext.RemoveLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        CommandParameter="{Binding}">
+                  <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
                 </Button>
               </Grid>
             </DataTemplate>

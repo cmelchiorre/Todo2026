@@ -5,9 +5,9 @@ using Todo2026.Core.Links;
 
 namespace Todo2026.App.ViewModels;
 
-// The Links control of the ITEM PAGE (Add LINK to ITEM (Manual), Edit LINK; ITEM-11, ITEM-15, D-05, D-08, D-14). The rows are the
-// LINKs of the DRAFT: adding or editing one is one page-history step ("Add LINK '<caption>'", "Edit LINK '<caption>'"), Save writes
-// them. The dialog is the link dialog of the Contents (heading "Link" or "Edit link", button "Set link"), which validates the
+// The Links control of the ITEM PAGE (Add LINK to ITEM (Manual), Edit LINK, Remove LINK from ITEM; ITEM-11, ITEM-15, ITEM-16, D-05,
+// D-08, D-14). The rows are the LINKs of the DRAFT: adding, editing or removing one is one page-history step ("Add LINK
+// '<caption>'", "Edit LINK '<caption>'", "Remove LINK '<caption>'"), Save writes them. The dialog is the link dialog of the Contents (heading "Link" or "Edit link", button "Set link"), which validates the
 // caption and the target (D-02); a confirmed result is trusted here.
 public sealed partial class ItemPageViewModel
 {
@@ -63,9 +63,37 @@ public sealed partial class ItemPageViewModel
             draft => draft with { Links = draft.Links.Replace(row.Index, new LinkDraft(result.Caption, result.Target)) });
     }
 
-    // RED skeleton (plan 05-08): not implemented yet.
-    [RelayCommand(CanExecute = nameof(CanModifyLinks))]
-    private Task RemoveLinkAsync(LinkRowViewModel? row) => row is null || _dialogs.IsOpen ? Task.CompletedTask : Task.Delay(0);
+    // The "x" of a row (EditItem.RemoveLink, Remove LINK from ITEM; ITEM-16, D-05): the confirmation "Remove link?" opens; "Remove
+    // link" takes exactly that LINK out of the draft as one page step named with its caption (D-08). The LINK is chosen by the
+    // row's position, never by value, because identical LINKs are allowed (ITEM-11). Cancel or Esc changes nothing and records
+    // nothing (4a). A removal never touches the disk: plan 05-17 puts the three-choice dialog of a managed file (2a) in front of
+    // the confirmation, and the staged deletion happens at Save (plan 05-09).
+    [RelayCommand(CanExecute = nameof(CanEditLinkRow))]
+    private async Task RemoveLinkAsync(LinkRowViewModel? row)
+    {
+        if (row is null || !CanModifyLinks())
+        {
+            return;
+        }
+
+        FlushTextEdit();
+        if (!await ConfirmOrdinaryRemovalAsync(row))
+        {
+            return;
+        }
+
+        Edit(
+            $"Remove LINK '{ShortCaption(row.Caption)}'",
+            draft => draft with { Links = draft.Links.RemoveAt(row.Index) });
+    }
+
+    // The two-choice confirmation of an ordinary LINK (Remove LINK from ITEM 2): Cancel and "Remove link"; true only for "Remove
+    // link". Kept apart so plan 05-17 can branch to its three-choice dialog for a managed file in front of it.
+    private async Task<bool> ConfirmOrdinaryRemovalAsync(LinkRowViewModel row) =>
+        await _dialogs.ShowAsync(new ConfirmationDialogViewModel(
+            "Remove link?",
+            $"The link '{row.Caption}' will be removed from this ITEM.",
+            "Remove link"));
 
     // A click on the caption of a LINK (EditItem.OpenLink, Open LINK; ITEM-18, D-04): the opener checks the target and hands it to
     // the operating system, or shows a notice. Opening is never a page step and reads or writes no draft field: only the target
@@ -101,6 +129,7 @@ public sealed partial class ItemPageViewModel
     {
         AddLinkCommand.NotifyCanExecuteChanged();
         EditLinkRowCommand.NotifyCanExecuteChanged();
+        RemoveLinkCommand.NotifyCanExecuteChanged();
         OpenLinkCommand.NotifyCanExecuteChanged();
     }
 
