@@ -20,6 +20,8 @@ public sealed record FileLeftOnDisk(string FileName, string Cause);
 public sealed class ManagedFileStore(string dataPath)
 {
     public const string OutsideFilesFolder = "It is outside the managed files folder.";
+    public const string FileInUse = "The file is open in another program.";
+    public const string FileReadOnly = "The file is read-only.";
 
     private readonly string _dataPath = dataPath;
 
