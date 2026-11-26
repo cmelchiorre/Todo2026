@@ -1,3 +1,5 @@
+using System.IO;
+using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
@@ -9,6 +11,46 @@ namespace Todo2026.Tests;
 public sealed class ItemPageCloseTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
+
+    // Runs "New document" with the given caption (the fixture's launcher only records the hand-over, nothing is started) and
+    // returns the full path of the created .docx.
+    private static async Task<string> CreateDocumentAsync(BacklogFixture fixture, ItemPageViewModel page, string caption)
+    {
+        var run = page.NewDocumentCommand.ExecuteAsync(null);
+        var dialog = fixture.Dialogs.Current as LinkDialogViewModel
+            ?? throw new AssertFailedException("The New document dialog is not open.");
+        dialog.Caption = caption;
+        dialog.ConfirmCommand.Execute(null);
+        await run;
+        return Path.Combine(fixture.DataPath, page.CreatedFiles[^1]);
+    }
+
+    // ITEM-20 tracer (D-13, Close ITEM PAGE 2b.3): after "New document", Close then Discard deletes the created .docx, closes the
+    // page and writes nothing to the store; nothing is left in the page's created-files set.
+    [TestMethod, TestCategory("Unit")]
+    public async Task Tracer_NewDocumentThenDiscard_DeletesTheCreatedFile_ClosesAndWritesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        var file = await CreateDocumentAsync(fixture, page, "Meeting notes");
+        Assert.IsTrue(File.Exists(file), "the note was created");
+        var storeBefore = fixture.StoreSnapshot();
+
+        var closing = page.CloseCommand.ExecuteAsync(null);
+        Assert.IsNotNull(fixture.UnsavedChangesDialog, "the new LINK is an unsaved change");
+        fixture.AnswerUnsavedChanges(UnsavedChangesChoice.Discard);
+        await closing;
+
+        Assert.IsFalse(File.Exists(file), "Discard deletes the document created since the last save");
+        Assert.AreEqual(1, closes, "the page closes");
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "Discard writes nothing");
+        Assert.AreEqual(0, fixture.Items.FindById(item.Id)!.Links.Count, "no LINK was stored");
+        Assert.AreEqual(0, page.CreatedFiles.Count, "the created-files set is empty");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "a deleted file needs no notice");
+    }
 
     [TestMethod, TestCategory("Unit")]
     public void Discard_ClosesAndWritesNothing()
