@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 63
-  completed_plans: 62
+  completed_plans: 63
   percent: 67
 ---
 
@@ -32,7 +32,7 @@ Plan: 18 of 18 (wave 12: 05-14)
 Status: Executing Phase 05
 Last activity: 2026-11-26 — Phase 05 execution resumed (wave continue)
 
-Progress: [███████░░░] 67% (4 of 6 phases; 62 of 63 plans complete)
+Progress: [███████░░░] 67% (4 of 6 phases; 63 of 63 plans complete)
 
 ## Performance Metrics
 
@@ -191,3 +191,4 @@ Notes:
 - 2026-11-26 W12 DISPATCHED: 05-14 -> agent-a6001016344e6c776 (worktree; the isolation guard refuses a non-worktree executor, so unlike 03-09/04-11 the executor builds, publishes and smokes inside its worktree), base c8bc983, fresh manifest. It returns at Task 3 (USER hands-off verify/publish/smoke All on main after the merge). If the session dies: branch worktree-agent-a6001016344e6c776; merge with cleanup-wave, then the USER checkpoint.
 - 2026-11-26 SESSION PAUSED at the USER's request during wave 12. 05-14 executor STOPPED near the end of Task 2: branch worktree-agent-a6001016344e6c776 (worktree kept alive, in the manifest) has d3fbaa4 (Links scenario), 6bea2a8 (caption click fix) and a WIP commit of the SUMMARY draft (missing: -Scenario All output, timing, self-check). RESUME: /gsd-execute-phase 5 -> safe-resume gate shows 05-14 commits without a complete SUMMARY: CLOSE OUT by a continuation executor in the same worktree (finish Task 2: publish + -Scenario All if not recorded, complete the SUMMARY, commit), then merge (clear line-ending-only .claude/settings.local.json first; cleanup-wave), verify.ps1, then the USER checkpoint (Task 3: verify, publish, smoke All hands-off on main).
 - 2026-11-27 RESUMED wave 12: safe-resume gate -> close out (not re-execute). 05-14 branch merged 28e837a via cleanup-wave (worktree removed). Decided by the assistant (YOLO): the executor's Task 2 '-Scenario All' run on the published exe is folded into the Task 3 hands-off run (same command, same build, now on merged main) so the USER gives one idle-desktop session, not two; the USER may reply 'go' and leave the desktop idle while the orchestrator runs publish + smoke All (guide: _SCRATCHPAD/phase5-smoke-run.md). 05-14 stays incomplete (no ROADMAP progress) until that run passes. Post-merge verify.ps1 PASSED 1751/0/2.
+- 2026-11-27 WAVE 12 DONE (05-14): hands-off run by the orchestrator on the USER's 'go' (desktop idle): publish PASSED, smoke All PASSED 19/19 (11:33:49-11:37:46), clears the Phase 5 GATE smoke note. All 18 plans summarized. NEXT: phase verification (code review gate, regression gate, verifier), then USER: end-of-phase human checks + spec write-back confirmation (05-14-SUMMARY).

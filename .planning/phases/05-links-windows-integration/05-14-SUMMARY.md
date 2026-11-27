@@ -51,7 +51,7 @@ coverage:
     description: "Nineteen scenarios on the published exe (-Scenario All), the authoritative run by the USER hands-off"
     verification: []
     human_judgment: true
-    rationale: "Task 3: the authoritative run injects real input and must run on an idle desktop by the USER (D-16); pending"
+    rationale: "Task 3: authoritative hands-off run on an idle desktop (D-16), 2026-11-27: SMOKE PASSED, 19 scenarios, no FAIL"
   - id: D3
     description: "Phase spec write-back list (architectural-decisions 1.15 -> 1.16, system-use-cases 1.57 -> 1.58, ui-ux-specs 1.22 -> 1.23; entity-model unchanged)"
     verification: []
@@ -63,10 +63,9 @@ coverage:
     human_judgment: true
     rationale: "A mapping document for the verifier; it proves nothing by itself"
 
-duration: TBD
-completed: TBD
-status: halted
-halted_reason: "Task 3 (checkpoint:human-action, gate blocking-human) awaits the USER's hands-off run of verify.ps1, publish.ps1 and smoke All on the published exe"
+duration: "2 sessions (2026-11-26 tasks 1-2; 2026-11-27 merge, verify, hands-off run 11:33:44-11:37:46)"
+completed: 2026-11-27
+status: complete
 ---
 
 # Phase 5 Plan 14: Links smoke, USER run, phase spec write-back list
@@ -79,7 +78,7 @@ halted_reason: "Task 3 (checkpoint:human-action, gate blocking-human) awaits the
 |------|------|--------|--------|
 | 1 | Tracer: scenario Links | done | `d3fbaa4` |
 | 2 | Published runs, `-Scenario All`, SUMMARY sections | done | `6bea2a8` (script fix) and this SUMMARY's commit |
-| 3 | USER runs verify, publish and the smoke on the published build, hands off the desktop (checkpoint:human-action, blocking-human) | **awaiting the USER's run** | - |
+| 3 | USER runs verify, publish and the smoke on the published build, hands off the desktop (checkpoint:human-action, blocking-human) | done: SMOKE PASSED, 19 scenarios | this close-out commit |
 
 ## Accomplishments
 
@@ -114,17 +113,28 @@ SMOKE PASSED
 
 Published exe, `-Scenario All`:
 
-<!-- gsd:all-run -->
+Folded into the Task 3 hands-off run (same command, same published build, on merged main; see "USER smoke run").
 
 ## USER smoke run (Task 3)
 
-Awaiting the USER. Task 3 asks for three commands in a PowerShell window at `C:\Projects\Todo26`, run on an idle desktop with the pointer on the primary monitor, hands off for about ten minutes:
+2026-11-27, on main after the merge (`28e837a`). The USER chose to keep the desktop idle (pointer on the primary monitor, hands off) and let the orchestrator run the three commands; the USER confirmed with "ok, go".
 
-1. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1` (expect `VERIFY PASSED`)
-2. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1` (expect `PUBLISH PASSED`)
-3. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario All` (expect a `Scenarios run:` line ending `Filter, Tags, Contents, Links`, then `SMOKE PASSED`, no `FAIL` line)
+1. `scripts/verify.ps1` (post-merge gate): `VERIFY PASSED` (1751 passed, 0 failed, 2 ignored).
+2. `scripts/publish.ps1`: `PUBLISH PASSED` (11:33:49).
+3. `scripts/smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario All` (11:33:49-11:37:46), last lines:
 
-The continuation agent quotes the pasted lines here.
+```
+PASS Contents
+Scenarios run: Contents
+SMOKE PASSED
+PASS Links
+Scenarios run: Links
+SMOKE PASSED
+Scenarios run: Launch, FirstRun, SecondRun, Navigation, Theme, InvalidSettings, Unavailable, CreateItem, ArchiveDelete, Ordering, Reorder, UndoRedo, Persistence, ItemEdit, SettingsTags, Filter, Tags, Contents, Links
+SMOKE PASSED
+```
+
+No line starts with `FAIL`. This also clears the Phase 5 GATE note (smoke All not re-run since the Phase 4 UAT fixes): all 18 earlier scenarios pass on the Phase 5 build.
 
 ## Deviations from Plan
 
@@ -136,7 +146,9 @@ The continuation agent quotes the pasted lines here.
 
 **4. [Addition] More assertions than planned.** The help text "Undo: Edit LINK 'Docs 2'" after the edit, "Undo: Remove LINK 'Site'" after the removal, the Target value in the edit dialog, `Page.Item` still shown after Dismiss, and no unsaved-changes dialog after the restart. Helpers `Wait-LinkCaptions` and `Add-LinkViaDialog` keep the scenario readable. Commit `d3fbaa4`.
 
-**Total deviations:** 4 (1 blocking tooling issue, 1 script defect, 1 wording, 1 addition). **Impact:** none on the plan's assertions; no assertion weakened, more added.
+**5. [Process] Task 2 `-Scenario All` folded into Task 3.** The executor stopped before its own All run (desktop in use). The orchestrator merged first and ran the single authoritative hands-off run on main (same command, same build), so the USER gave one idle-desktop session instead of two.
+
+**Total deviations:** 5 (1 blocking tooling issue, 1 script defect, 1 wording, 1 addition). **Impact:** none on the plan's assertions; no assertion weakened, more added.
 
 ## Foreground-guard failures (environment, not the app)
 
@@ -320,8 +332,11 @@ The real classic-Outlook drag is UNVERIFIED on this machine (no Outlook licence,
 
 ## Next Phase Readiness
 
-Waiting for Task 3: the USER's hands-off run of `verify.ps1`, `publish.ps1` and the smoke `All` on the published exe. After it passes, the phase goes to verification: the verifier collects the human checks above and the USER's confirmation of the write-back list; the orchestrator applies the confirmed items to `.specs/` and bumps the versions.
+Task 3 passed (2026-11-27). The phase goes to verification: the verifier collects the human checks above and the USER's confirmation of the write-back list; the orchestrator applies the confirmed items to `.specs/` and bumps the versions.
 
 ## Self-Check
 
-<!-- gsd:self-check -->
+Self-Check: PASSED
+- `scripts/smoke-phase1.ps1` holds 19 `$Scenarios[...]` entries, `Get-LinkCaptions` and `Get-LinkRowPoint`; commits `d3fbaa4`, `6bea2a8` reachable from main.
+- `git diff --name-only c8bc983 HEAD -- .specs` prints nothing.
+- Headings "Phase spec write-back list", "Edge-coverage ledger", "End-of-phase human checks", "USER smoke run" present; UNVERIFIED stated for classic Outlook.
