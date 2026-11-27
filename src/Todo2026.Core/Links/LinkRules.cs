@@ -8,6 +8,12 @@ public static class LinkRules
     public const string CaptionRequired = "Enter a caption.";
     public const string TargetRequired = "Enter a target.";
     public const string TargetHint = "Enter a file path or an http, https or mailto address.";
+    public const string TargetTooLong = "The target is too long (at most 2048 characters).";
+
+    // The longest target the dialog confirms (code review WR-06, the architect's decision): the limit the Contents allowlist applies
+    // to an embedded link (ContentsXaml), applied to every target the dialog confirms, so a Save never refuses a link the dialog let
+    // through. Counted on the trimmed text, which is what the dialog returns.
+    public const int MaxTargetLength = 2048;
 
     // Null when the caption can be saved. Only blank text is refused: the stored text stays verbatim (D-02).
     public static string? CaptionError(string? caption) => string.IsNullOrWhiteSpace(caption) ? CaptionRequired : null;
@@ -28,6 +34,11 @@ public static class LinkRules
         if (CaptionError(caption) is not null || TargetError(target) is not null)
         {
             return BothRequired;
+        }
+
+        if (target.Trim().Length > MaxTargetLength)
+        {
+            return TargetTooLong;
         }
 
         return TargetClassifier.IsAcceptable(target) ? "" : TargetHint;

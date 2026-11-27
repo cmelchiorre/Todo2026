@@ -97,6 +97,25 @@ public sealed class LinkDialogViewModelTests
         Assert.IsFalse(dialog.HasMessage);
     }
 
+    // Code review WR-06 (architect's decision): a target longer than 2048 characters is refused in the dialog, with the validation
+    // text in the usual place, so the Contents can never get an embedded link its Save refuses. 2048 characters are accepted.
+    [TestMethod, TestCategory("Unit")]
+    public void ATargetLongerThan2048Characters_DisablesTheConfirmation_WithTheLengthText()
+    {
+        const string Start = "https://example.com/";
+        var dialog = NewLink("Portal", Start + new string('a', 2049 - Start.Length));
+
+        Assert.AreEqual("The target is too long (at most 2048 characters).", dialog.Message);
+        Assert.IsTrue(dialog.HasMessage);
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+        Capture(dialog, out var completed);
+        Assert.IsFalse(completed);
+
+        dialog.Target = "  " + Start + new string('a', 2048 - Start.Length) + "  ";
+        Assert.AreEqual("", dialog.Message, "2048 characters, the surrounding blanks trimmed as the result is");
+        Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void AnExistingLinkWithARefusedScheme_ShowsTheHint_AndCannotBeConfirmed()
     {

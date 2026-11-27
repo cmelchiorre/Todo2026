@@ -33,6 +33,21 @@ public sealed class LinkRulesTests
     public void DialogMessage_FollowsTheBehaviourRows(string caption, string target, bool targetReadOnly, string expected) =>
         Assert.AreEqual(expected, LinkRules.DialogMessage(caption, target, targetReadOnly));
 
+    // Code review WR-06 (architect's decision): one limit for every target the dialog confirms, the one the Contents allowlist
+    // applies to an embedded link (ContentsXaml), so a Save can never refuse a link the dialog let through. The length text comes
+    // before the D-02 hint; a read-only target (an email copy) is not validated.
+    [TestMethod, TestCategory("Unit")]
+    public void DialogMessage_RefusesATargetLongerThanTheLimit()
+    {
+        Assert.AreEqual(2048, LinkRules.MaxTargetLength);
+        Assert.AreEqual("The target is too long (at most 2048 characters).", LinkRules.TargetTooLong);
+
+        Assert.AreEqual(LinkRules.TargetTooLong, LinkRules.DialogMessage("c", @"C:\" + new string('a', 2046), false));
+        Assert.AreEqual(LinkRules.TargetTooLong, LinkRules.DialogMessage("c", "javascript:" + new string('a', 2048), false));
+        Assert.AreEqual("", LinkRules.DialogMessage("c", @"C:\" + new string('a', 2045), false), "2048 characters");
+        Assert.AreEqual("", LinkRules.DialogMessage("c", new string('a', 3000), true), "a read-only target is not validated");
+    }
+
     [TestMethod, TestCategory("Unit")]
     [DataRow(null, LinkRules.CaptionRequired)]
     [DataRow("", LinkRules.CaptionRequired)]

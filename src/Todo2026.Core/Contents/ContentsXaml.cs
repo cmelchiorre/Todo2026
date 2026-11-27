@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using Todo2026.Core.Links;
 
 namespace Todo2026.Core.Contents;
 
@@ -56,7 +57,8 @@ public static partial class ContentsXaml
         && parent == owner;
 
     // A NavigateUri longer than this is refused; the open-time check of the target (plan 05-04) is authoritative for its meaning.
-    private const int MaxNavigateUriLength = 2048;
+    // The link dialog refuses a longer target with the same limit (WR-06), so the USER cannot insert a link Save would refuse.
+    private const int MaxNavigateUriLength = LinkRules.MaxTargetLength;
 
     // The per-element attribute value allowlist (D-15): element name -> attribute name -> the check of its value. It is built from
     // what XamlWriter writes for the editor's toolbar, its standard shortcuts (Ctrl+B/I/U) and the RichTextBox shortcuts the
