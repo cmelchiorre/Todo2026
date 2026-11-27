@@ -106,6 +106,45 @@ public sealed class MsgEmailConverter : IEmailConverter
         });
     }
 
+    // One sender or recipient of the copy (code review WR-04). MsgReader falls back to PR_*EMAIL_ADDRESS when no SMTP address is
+    // stored, and for an Exchange address that is the legacy DN (/O=.../CN=...); a draft recipient that was never resolved is plain
+    // text ("john doe"). Neither is an internet address: MimeKit refuses most of them (which failed the whole conversion) and would
+    // write the others as an address without a domain. So only an address of the form local@domain is kept, with its display
+    // name; null otherwise, never a made-up address.
+    public static MailboxAddress? MailboxOf(string? name, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return null;
+        }
+
+        try
+        {
+            var mailbox = new MailboxAddress(name?.Trim() ?? "", email.Trim());
+            return mailbox.Address.IndexOf('@', StringComparison.Ordinal) is > 0 and var at && at < mailbox.Address.Length - 1
+                ? mailbox
+                : null;
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+    }
+
+    // A recipient of the copy (WR-04): its mailbox when the address is an internet address; else, so the copy still names who it
+    // went to, an empty group with the display name ("Wilson, Chris": ;), the RFC 5322 form of a name without an address; nothing
+    // when there is no display name either. The sender has no such fallback: From cannot hold a group, so a sender without an
+    // internet address leaves the copy without a From, as before.
+    public static InternetAddress? RecipientOf(string? name, string? email)
+    {
+        if (MailboxOf(name, email) is { } mailbox)
+        {
+            return mailbox;
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? null : new GroupAddress(name.Trim());
+    }
+
     // The HTML body of the copy. Outlook keeps the body in up to three forms: HTML (MsgReader also unwraps HTML encapsulated in
     // RTF), plain text, and RTF. A message written in Outlook's RTF editor can carry only RTF; then RtfPipe turns it into HTML so
     // the formatting survives. When plain text exists the text is used as is: RtfPipe's rendering of complex RTF may differ from
@@ -205,11 +244,11 @@ public sealed class MsgEmailConverter : IEmailConverter
             mime.Date = date;
         }
 
-        // A draft or a message from some Exchange setups has no SMTP sender address; the copy then has no From rather than a
-        // made-up one.
-        if (msg.Sender is { Email: { Length: > 0 } senderAddress } sender)
+        // A draft or a message from some Exchange setups has no SMTP sender address (none, or an Exchange DN); the copy then has no
+        // From rather than a made-up one (WR-04).
+        if (msg.Sender is { } sender && MailboxOf(sender.DisplayName, sender.Email) is { } from)
         {
-            mime.From.Add(new MailboxAddress(sender.DisplayName ?? "", senderAddress));
+            mime.From.Add(from);
         }
 
         foreach (var recipient in msg.Recipients)
@@ -220,7 +259,10 @@ public sealed class MsgEmailConverter : IEmailConverter
                 RecipientType.Bcc => mime.Bcc,
                 _ => mime.To,
             };
-            list.Add(new MailboxAddress(recipient.DisplayName ?? "", recipient.Email ?? ""));
+            if (RecipientOf(recipient.DisplayName, recipient.Email) is { } address)
+            {
+                list.Add(address);
+            }
         }
 
         // Outlook keeps the transport Message-Id as "<id>"; MimeKit wants the bare id and adds the brackets itself. A message that

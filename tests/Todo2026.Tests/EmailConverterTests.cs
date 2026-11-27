@@ -285,6 +285,77 @@ public sealed class EmailConverterTests
         return output.ToArray();
     }
 
+    // Code review WR-04: a recipient with no SMTP address keeps its Exchange legacy DN as its address (MsgReader falls back to
+    // PR_EMAIL_ADDRESS), which is no internet address. The message still converts: the recipient keeps its display name as an empty
+    // group ("Wilson, Chris": ;), the DN is never written, and the sender without an SMTP address has no From (the existing rule).
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_ARecipientWithAnExchangeDnOnly_StillConverts_KeepingTheDisplayName()
+    {
+        var msg = WithoutSmtpAddresses(Fixture("outlook-rtf.msg"));
+
+        var eml = new MsgEmailConverter().ToEml(msg, EmailFormat.Msg);
+
+        var parsed = Parse(eml);
+        Assert.AreEqual(RtfSubject, parsed.Subject);
+        var recipient = parsed.To.Single() as GroupAddress ?? throw new AssertFailedException("The recipient is not a named group.");
+        Assert.AreEqual("Wilson, Chris", recipient.Name);
+        Assert.AreEqual(0, recipient.Members.Count);
+        Assert.AreEqual(0, parsed.From.Count);
+        Assert.IsFalse(Encoding.ASCII.GetString(eml).Contains("/O=EXCHANGE", StringComparison.OrdinalIgnoreCase), "no DN in the copy");
+    }
+
+    // WR-04: the address rule on its own. Only local@domain is an address; anything else is no mailbox (no made-up address).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Ann Example", "ann@example.com", "Ann Example", DisplayName = "an SMTP address")]
+    [DataRow(null, " ann@example.com ", "", DisplayName = "an SMTP address without a name")]
+    public void MailboxOf_KeepsAnInternetAddress(string? name, string email, string expectedName)
+    {
+        var mailbox = MsgEmailConverter.MailboxOf(name, email) ?? throw new AssertFailedException("No mailbox.");
+
+        Assert.AreEqual(expectedName, mailbox.Name ?? "");
+        Assert.AreEqual("ann@example.com", mailbox.Address);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("John Doe", "john doe", DisplayName = "an unresolved draft recipient")]
+    [DataRow("Wilson, Chris", "/O=EXCHANGELABS/OU=X/CN=RECIPIENTS/CN=CW", DisplayName = "an Exchange DN without spaces")]
+    [DataRow("Wilson, Chris", "/O=EXCHANGE/OU=EXCHANGE ADMINISTRATIVE GROUP (FYDIBOHF23SPDLT)/CN=RECIPIENTS/CN=CW", DisplayName = "an Exchange DN")]
+    [DataRow("Ann", "ann@", DisplayName = "no domain")]
+    [DataRow("Ann", null, DisplayName = "no address")]
+    public void MailboxOf_IsNull_ForAnythingButAnInternetAddress(string? name, string? email) =>
+        Assert.IsNull(MsgEmailConverter.MailboxOf(name, email));
+
+    // WR-04: a recipient without an internet address keeps its display name as an empty group; without a name it is left out.
+    [TestMethod, TestCategory("Unit")]
+    public void RecipientOf_FallsBackToTheDisplayName_ElseNothing()
+    {
+        Assert.AreEqual("bob@example.com", (MsgEmailConverter.RecipientOf("Bob", "bob@example.com") as MailboxAddress)?.Address);
+        var named = MsgEmailConverter.RecipientOf(" John Doe ", "john doe") as GroupAddress;
+        Assert.AreEqual("John Doe", named?.Name);
+        Assert.AreEqual(0, named?.Members.Count);
+        Assert.IsNull(MsgEmailConverter.RecipientOf(null, "/O=EXCHANGELABS/OU=X/CN=RECIPIENTS/CN=CW"));
+        Assert.IsNull(MsgEmailConverter.RecipientOf(" ", null));
+    }
+
+    // The fixture with every SMTP address property removed (the sender's PR_SENDER_SMTP_ADDRESS, PR_SENT_REPRESENTING_SMTP_ADDRESS
+    // and 0x5D09, the recipient's PR_SMTP_ADDRESS): what a message from an Exchange setup that stored no SMTP address looks like.
+    private static byte[] WithoutSmtpAddresses(byte[] msg)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(msg);
+        using (var root = OpenMcdf.RootStorage.Open(stream, OpenMcdf.StorageModeFlags.LeaveOpen))
+        {
+            foreach (var name in new[] { "__substg1.0_5D01001F", "__substg1.0_5D02001F", "__substg1.0_5D09001F" })
+            {
+                root.Delete(name);
+            }
+
+            root.OpenStorage("__recip_version1.0_#00000000").Delete("__substg1.0_39FE001F");
+        }
+
+        return stream.ToArray();
+    }
+
     internal static byte[] Fixture(string name) =>
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Email", name));
 
