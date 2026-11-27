@@ -2,12 +2,12 @@
 id: architectural-decisions
 title: Todo26 Architectural Decisions Document
 status: consolidated     # draft | in-review | consolidated | frozen
-version: 1.15
+version: 1.16
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the technical choices of the project
-last-updated: 2026-11-23
+last-updated: 2026-11-27
 ---
 
 # 0. Document Scope
@@ -47,8 +47,9 @@ This document fixes only the **non-negotiable decisions and general directives**
 | Rich text (ITEM Contents) | WPF built-in `RichTextBox` (FlowDocument); no third-party editor |
 | Fuzzy filter (BACKLOG) | In-house token-based scorer in a single service; no library |
 | UI font | Inter, embedded as a WPF resource (OFL license); fallback `Segoe UI Variable` / `Segoe UI` |
+| Outlook email conversion | MsgReader 6.2.1 (MIT) reads the dragged `.msg`; MimeKitLite 4.18.1 (MIT) writes the `.eml`. Their dependencies OpenMcdf 3.4.0 (MPL-2.0), UTF.Unknown 2.8.0 (MPL-1.1) and RtfPipe 2.0.7677.4303 (MIT per its repository; the package carries no licence) are shipped unmodified; all licence texts and source links are in `THIRD-PARTY-LICENSES.txt` next to the executable. |
 
-Libraries not listed here (DOCX generation, Outlook email conversion) are to be selected during the implementation process, within the constraints of the use cases. No external database server or cloud service may be introduced.
+Libraries not listed here (DOCX generation) are to be selected during the implementation process, within the constraints of the use cases. No external database server or cloud service may be introduced.
 
 ## 1.3 Architecture and code principles
 
@@ -68,7 +69,7 @@ Libraries not listed here (DOCX generation, Outlook email conversion) are to be 
 - **Default Data Path.** It is relative to the executable folder, resolved with `AppContext.BaseDirectory` and not the current working directory. A path inside the executable folder is stored relative to it; any other path is stored absolute. The Data Path is not hardcoded elsewhere.
 - **Managed LINK files.** Created by the application under `<DataPath>\Files\<YYYY>\<MM>\` as specified in `system-use-cases.md` §3; LINKs to them store a path relative to the Data Path, so the data folder can be moved as a whole.
 - **Atomicity.** Multi-record changes are applied transactionally. Moving the data is all-or-nothing: the old data stays intact until the copy has fully succeeded.
-- **ITEM Contents format.** Rich text is stored as the XAML serialization of the FlowDocument, in a single string field of the ITEM document. Plain text for the BACKLOG filter is derived from it by walking the stored XAML (an XML document) and skipping `Hyperlink` elements, without parsing a FlowDocument (their captions and targets are not searched, per *Filter BACKLOG*); `TextRange.Text` is not used, because it includes link captions. Stored Contents are checked against an allowlist of FlowDocument elements before they are parsed; the allowlist also admits the `TextDecorations` property element of an inline (`<Run.TextDecorations><TextDecoration Location="Underline"/>...`), because that is how the editor's underline is serialized, and every other property element stays refused. Inline links are `Hyperlink` elements (caption as inline content, target as `NavigateUri` or a local path) and are opened through the operating system (§1.5). Any export (e.g. DOCX) converts from the FlowDocument and is the exporter's concern. The JSON export writes Contents as two fields: `text` (plain text, link captions included) and `html` (a minimal HTML fragment: `<b>`, `<i>`, `<u>`, `<span style="color:…;background-color:…">`, `<a href="…">caption</a>`, with link targets verbatim). The same FlowDocument walker feeds the DOCX export.
+- **ITEM Contents format.** Rich text is stored as the XAML serialization of the FlowDocument, in a single string field of the ITEM document. Plain text for the BACKLOG filter is derived from it by walking the stored XAML (an XML document) and skipping `Hyperlink` elements, without parsing a FlowDocument (their captions and targets are not searched, per *Filter BACKLOG*); `TextRange.Text` is not used, because it includes link captions. Stored Contents are checked against an allowlist of FlowDocument elements before they are parsed; the allowlist also admits the `TextDecorations` property element of an inline (`<Run.TextDecorations><TextDecoration Location="Underline"/>...`), because that is how the editor's underline is serialized, and every other property element stays refused. The allowlist also fixes, per element, which attributes may appear and the shape of their values: colours as #RGB, #ARGB, #RRGGBB, #AARRGGBB or one colour name; closed lists for font weights, font styles, typography variants, text alignment, list markers, decoration locations and the FlowDocument's `AllowDrop` and number-substitution source; plain numbers for font size, list start index and page padding; `xml:space` and a language tag in `xml:lang`; a `Hyperlink` carries only `NavigateUri` (at most 2048 characters). Any other attribute (`FontFamily`, `Command`, `TargetName`, `ToolTip`, `Style`, `Margin`, ...) is refused. Save checks a changed Contents against the same allowlist; unchanged stored Contents are written back as they are. Inline links are `Hyperlink` elements (caption as inline content, target as `NavigateUri` or a local path) and are opened through the operating system (§1.5). Any export (e.g. DOCX) converts from the FlowDocument and is the exporter's concern. The JSON export writes Contents as two fields: `text` (plain text, link captions included) and `html` (a minimal HTML fragment: `<b>`, `<i>`, `<u>`, `<span style="color:…;background-color:…">`, `<a href="…">caption</a>`, with link targets verbatim). The same FlowDocument walker feeds the DOCX export.
 
 ## 1.4a Fuzzy matching contract (Filter BACKLOG)
 
@@ -84,7 +85,9 @@ The scorer is a single service, with no index and no external library. Its contr
 
 - Targets are opened through the operating system (default browser, Windows Explorer, default associated application); no application is hardcoded. A target is opened only after a scheme and path check (URLs: http, https, mailto; a relative target must stay inside the `Files` folder of the Data Path; files of a type that runs code ask for confirmation first), as specified in *Open LINK*.
 - Explorer drag-and-drop uses the standard Windows file-drop mechanism.
-- Email items dragged from Outlook are persisted as a local `.eml` copy, as specified in the use cases (*Add LINK to ITEM (Drag and Drop)*).
+- Email items dragged from Outlook are persisted as a local `.eml` copy, as specified in the use cases (*Add LINK to ITEM (Drag and Drop)*). The `.eml` copy is rebuilt from the message (headers, bodies, attachments); it is not byte-identical to what the mail server delivered (transport headers other than the Message-Id are dropped).
+- Privacy: a generated Message-Id uses the reserved domain `todo2026.invalid`; the copy never contains this computer's name, and attachments that only reference a file elsewhere are left out, never read.
+- Classic Outlook is supported through its virtual `.msg` files; the new Outlook's drag data is undocumented and is reported as flow 5a of *Add LINK to ITEM (Drag and Drop)* until a format log shows otherwise. The real classic-Outlook drag was not verified on the development machine (no Outlook licence).
 
 ## 1.6 Authentication and security
 
