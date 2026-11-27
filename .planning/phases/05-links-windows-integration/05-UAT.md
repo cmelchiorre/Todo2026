@@ -3,7 +3,7 @@ status: complete
 phase: 05-links-windows-integration
 source: [05-VERIFICATION.md]
 started: 2026-11-27T13:44:32.783Z
-updated: 2026-11-27T14:40:30.738Z
+updated: 2026-11-27T14:50:21.591Z
 ---
 
 ## Current Test
@@ -23,7 +23,7 @@ result: pass
 ### 3. mailto with a packaged default mail app (code review CR-01). On a machine whose default mail app is the new Outlook or Mail, click a LINK with target mailto:someone@example.com.
 expected: The new message window opens; no 'No application is set up for mailto addresses.' notice.
 result: skipped
-reason: "no mail app set up on this PC (USER). Observed: clicking the mailto LINK opened the Windows app chooser instead of the app's notice. Diagnosis (assistant): HKCU UrlAssociations mailto UserChoice = AppXbx2ce4vcxjdhff3d1ms66qqzk12zn827, registered as the new Outlook (Microsoft.OutlookForWindows), whose package is not installed for this user (Windows 11 placeholder). The association check correctly finds a registered handler (CR-01) and hands the address to the shell, which shows its chooser. Windows behaviour, not an app defect."
+reason: "Deferred follow-up: run on a machine where the new Outlook or Mail is installed and set up as the default mail app. On this PC no mail app is set up; the mailto UserChoice points to a new-Outlook placeholder package that is not installed, so Windows showed its app chooser. The app side (CR-01 association check accepting a packaged default) is covered by ShellFileAssociationTests."
 
 ### 4. Files that run code (05-16, D-17). Click a LINK to an existing .cmd file.
 expected: 'Open this file?' names the file, Cancel has the focus; Enter or Esc on the fresh dialog starts nothing; Open runs it.
@@ -73,7 +73,7 @@ result: pass (reviewed by the assistant under the USER's 2026-11-27 delegation: 
 ### 14. OPTIONAL, new Outlook (05-13, D-21). With the new Outlook signed in, run powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\drop-format-logger.ps1, drag one mail onto its window and keep %TEMP%\Todo2026.DropFormats.log; also drag the same mail onto the Links control.
 expected: The log records the drag formats; on the Links control the mail either becomes a LINK or shows 'The email could not be added' (never a crash, never a partial .eml).
 result: skipped
-reason: "Optional evidence run (needs the new Outlook with a signed-in account, which this PC does not have, see test 3); decided by the assistant under the USER's delegation. The new Outlook drag stays reported as 5a (A5)."
+reason: "Deferred follow-up: optional new-Outlook drag-format log (needs the new Outlook with a signed-in account, not available on this PC). Until then the new Outlook drag stays reported as flow 5a (architectural-decisions 1.5)."
 
 ## Summary
 
@@ -83,5 +83,14 @@ issues: 0
 pending: 0
 skipped: 2
 blocked: 0
+
+## Deferred Follow-Ups
+
+- test: 3
+  idea: "Check a mailto LINK on a PC where the new Outlook or Mail is installed and is the default mail app."
+  deferred_at: 2026-11-27
+- test: 14
+  idea: "Run scripts/drop-format-logger.ps1 with the new Outlook signed in and drag a mail onto the Links control."
+  deferred_at: 2026-11-27
 
 ## Gaps
