@@ -1,43 +1,43 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 05
-current_phase_name: LINKs & Windows Integration
-status: executing
-stopped_at: Phase 5 paused in wave 12 (05-14 Tasks 1-2 on branch worktree-agent-a6001016344e6c776, SUMMARY draft WIP); resume /gsd-execute-phase 5
-last_updated: "2026-11-26T11:12:39.396Z"
-last_activity: 2026-11-26
-last_activity_desc: Phase 05 execution resumed (wave continue)
-state_head: 5b2684724c42a8437cf3445873518827560a6dce
+current_phase: 6
+current_phase_name: Archive & Settings Completion
+status: planning
+stopped_at: Phase 5 complete, ready to plan Phase 6
+last_updated: "2026-11-27T14:50:39.966Z"
+last_activity: 2026-11-27
+last_activity_desc: Phase 5 complete, transitioned to Phase 6
+state_head: ee7de960f2c7bed1d01d147fa7d2614919b25011
 progress:
   total_phases: 6
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 63
   completed_plans: 63
-  percent: 67
+  percent: 83
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-23)
+See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** An ITEM is only useful if it connects to the rest of the USER's work: files, folders, web pages and emails (Outlook) can be attached as links by drag and drop and opened with one click.
-**Current focus:** Phase 05 — LINKs & Windows Integration
+**Current focus:** Phase 06 — Archive & Settings Completion
 
 ## Current Position
 
-Phase: 05 (LINKs & Windows Integration) — EXECUTING
-Plan: 18 of 18 (wave 12: 05-14)
-Status: Executing Phase 05
-Last activity: 2026-11-26 — Phase 05 execution resumed (wave continue)
+Phase: 6 — Archive & Settings Completion
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-27 — Phase 5 complete, transitioned to Phase 6
 
-Progress: [███████░░░] 67% (4 of 6 phases; 63 of 63 plans complete)
+Progress: [████████░░] 83% (5 of 6 phases; 63 of 63 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 36
+- Total plans completed: 54
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -49,6 +49,7 @@ Progress: [███████░░░] 67% (4 of 6 phases; 63 of 63 plans co
 | 02 | 15 | - | - |
 | 03 | 8/9 | - | - |
 | 04 | 14 | - | - |
+| 5 | 18 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -95,11 +96,13 @@ None yet.
 - [Phase 2, product, open] On the USER's machine (primary 2560x1600 at 200%, secondary 4K at 200% placed to its right) the app's first window is created at DPI 96 and oversized (5120x3200 physical, partly off-screen) when the mouse pointer is on the secondary monitor at launch; with the pointer on the primary it opens normally (DPI 192, 2560x1600). Found by the plan 02-14 smoke (a real click landed outside every monitor); the smoke harness now launches with the pointer on the primary monitor. Product fix not made in the gap run (outside its plans, would stale the verification): candidates are clamping/re-centering the window on its monitor's work area after Loaded and handling the initial WM_DPICHANGED; decide in Phase 6 polish or as a gap plan. WindowStartupLocation is CenterScreen, 1280x800 DIPs, which is the exact size of that primary monitor.
 - [Phase 2, review, deferred to Phase 6 hardening] WR-06 (menu `IsActive` two-way binding flips the highlight when the page factory throws on a store failure, DashboardViewModel.cs:222-257), IN-06 (unguarded `OpenItem` from a card and `CloseItemPage`), IN-07 (`ChangeHistory.Changed` subscribers not isolated). IN-04 stays open: unit tests for the drag are synthetic, the real drag is covered by the 02-14 smoke (not part of verify.ps1). Security note N1 (02-SECURITY.md): `StoreFailure.Describe` and `SettingsFile` show raw exception messages, same class as the accepted Phase 1 risk AR-4.
 - [Phase 2, tests, open] Some WPF tests that depend on real keyboard focus or foreground state flake when `scripts/verify.ps1` runs on a live, in-use desktop (seen: DoubleClickOnTheBody_OpensTheItem, UndoOfACreatedItem_AsksFirst_EscKeepsIt_ConfirmRemovesIt, Focus_ReturnsToNewItem_AfterTwoOpenCancelRounds, ANewDialogOpenedBeforeTheRestore_KeepsItsInitialFocus; 3 of 6 runs failed during the Nyquist audit while the desktop was in use; all green on idle runs: 443/0 failed). Not a product defect as far as known. Candidates: make those tests independent of OS foreground state (explicit window activation, no reliance on the real pointer) or tag them for an idle-desktop run; schedule in Phase 6 hardening.
-- [Phase 5, GATE] The link opener must not open a stored target before a scheme / fully-qualified-path allowlist exists (04-REVIEW WR-02, 04-SECURITY R-2): a product decision for the USER when Phase 5 is planned. Same time: decide SC-3 (a click on an embedded link in the editable Contents places the caret; links follow with Ctrl+Click) and read `NavigateUri.OriginalString`, because targets are stored verbatim. Re-run `scripts/smoke-phase1.ps1 -Scenario All` at the start of Phase 5 (it was not re-run after the Phase 4 UAT fixes).
-- [Phase 6 hardening, from Phase 4] 04-SECURITY R-1 (medium): validate attribute VALUES of the stored Contents with a per-element allowlist (a stored `Foreground="ContextColor http://..."` makes XamlReader.Parse send a request and block the UI thread); do it before any import or link activation. Also WR-03/WR-04, IN-01..IN-05, IN-02 (Unicode format characters in TAG names), TAG badge accessible name and stale UIA peers (UI-07), keyboard access of the colour popups, and open question SC-10 (fuzzy scoring per field).
+- [Phase 6 hardening, from Phase 4] (04-SECURITY R-1, attribute VALUES of the stored Contents, was closed in Phase 5 by D-15.) Still open: WR-03/WR-04, IN-01..IN-05, IN-02 (Unicode format characters in TAG names), TAG badge accessible name and stale UIA peers (UI-07), keyboard access of the colour popups, and open question SC-10 (fuzzy scoring per field).
 - [Phase 4, advisory, not run] `04-VALIDATION.md` is still `draft` (Nyquist audit `/gsd-validate-phase 4` not run) and `/gsd-ui-review 4` was not run; both advisory.
 - [Phase 4, housekeeping] Delete the 24 `Todo2026.Smoke.*` folders in %TEMP% and the empty `.claude/worktrees/agent-a1afb2c7a333f926c`; `run.ps1` (repo root, launches the Debug app with `.\run`) is untracked and `_SCRATCHPAD/` is git-ignored.
-- [Phase 5/6] Libraries not fixed by the specs: Outlook email conversion (Phase 5) and DOCX generation (Phase 6). Choose during planning, then record in `architectural-decisions.md` after the USER confirms.
+- [Phase 6] DOCX generation library for export is not fixed by the specs (Outlook email conversion was settled in Phase 5: MsgReader + MimeKitLite, architectural-decisions 1.16). Choose during Phase 6 planning, record in architectural-decisions after the USER confirms.
+- [Phase 6 hardening, from Phase 5] 05-REVIEW-DISPOSITION deferred IN-01 (act on the verified final path when launching/deleting; 05-SECURITY R-1), IN-02 (.eml trailing bytes), IN-03 (disk access in the drop on the UI thread), IN-04 (.lnk asks then fails: decide whether shortcuts are openable), IN-06, IN-07, IN-08 (unobserved fire-and-forget drop task). UIA: stale child peers on LINK rows and the record-text announcement of a row (UI-07). UAT observation: after a mouse grip reorder the caret stays in the Contents editor, so Ctrl+Z goes to the editor (spec 2.1) and not to the move; consider moving the focus off a text field when a grip drag starts. Also: copy In-Reply-To/References into the .eml copy (COVERAGE partial, Q3).
+- [Phase 5, deferred UAT follow-ups] 05-UAT tests 3 and 14: a mailto LINK with the new Outlook/Mail installed and set as default; the new-Outlook drag-format log. Not runnable on this PC (no mail app set up).
+- [Phase 5, advisory, not run] `05-VALIDATION.md` is still `draft` (Nyquist audit `/gsd-validate-phase 5` not run); `/gsd-ui-review 5` not run (no UI-SPEC.md, standing decision). Leftover test files: two note-*.docx in the Debug Data\Files\2026\11 folder from UAT test 8 (harmless, deletable by hand).
 
 ## Deferred Items
 
@@ -111,9 +114,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27 (resumed via /gsd-resume-work after the code-review pause; proceeding to /gsd-execute-phase 5 phase gates: verify.ps1 rerun, review disposition, verifier)
-Stopped at: Phase 5 verification human_needed; 05-UAT.md persisted; waiting on USER manual checks, smoke go, spec batch approval
-Resume file: none. Next: /gsd-execute-phase 5 (non-autonomous checkpoints: 05-07 Task 3 package/licence confirmation, 05-14 USER-run smoke). Before executing, re-run `scripts/smoke-phase1.ps1 -Scenario All` (see Phase 5 GATE concern).
+Last session: 2026-11-27 (Phase 5 gates, UAT with the USER, spec write-back approved and applied, security verified, phase completed)
+Stopped at: Phase 5 complete, ready to plan Phase 6
+Resume file: none. Next: /gsd-discuss-phase 6 (or /gsd-plan-phase 6).
 Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
 Earlier pause, same day: paused by the USER during Phase 5 plan-phase revision loop. New planner run wrote 14 plans 05-01..05-14 (10 waves; checkpoints 05-07 package/licence, 05-14 smoke) + COVERAGE.md + ROADMAP Phase 5 plan list, ALL UNCOMMITTED (old partial drafts remain in git at 659cee8). Plan checker iteration 1 = ISSUES FOUND: BLOCKER 05-RESEARCH.md '## Open Questions' lacks (RESOLVED) markers (Q1 D-20+05-07, Q2 D-21, Q3 D-09/D-10/D-23, Q4/Q5 D-22, Q6 D-24, Q7 D-17, Q8 D-25); WARNING 05-07 Task 3 checkpoint says 05-09 installs packages, should be 05-10; WARNING files_modified 05-03=20, 05-04=17, 05-08=17, 05-12=15 (split 05-03 if over budget, else justify); INFO 05-07 checkpoint must say MPL-2.0/MPL-1.1/RtfPipe are outside the USER's listed licences and offer the D-20(4) alternative. The revision planner was stopped before editing. RESUME: /gsd-plan-phase 5, choose "add/keep existing plans" (do NOT replan from scratch), go to step 12 revision with the issues above, then checker -> requirements + decision coverage gates -> state.planned-phase -> commit plans, COVERAGE.md, ROADMAP, STATE. Previous pause, Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.
@@ -195,3 +198,4 @@ Notes:
 - 2026-11-27 CODE REVIEW + FIX, then SESSION PAUSED at the USER's request. 05-REVIEW.md (9a742ef): 2 critical, 7 warning, 8 info. Fixed on main by gsd-code-fixer (05-REVIEW-FIX.md 48d0ce8): CR-01 d8eecff (mailto with packaged default handler), CR-02 8f0a144 (architect decision: Edit LINK away from a created file KEEPS the old file, like 'Remove link only'), WR-01 2f4371d, WR-02 daa0de2, WR-03 a1124a3, WR-04 ad67511, WR-05 52cdb65, WR-06 d48d951 (link target max 2048 chars, text 'The target is too long (at most 2048 characters).'). NOT done: final verify.ps1 after the fixes (one run: 1788 passed, 1 failed = ItemPageRemoveLinkTests.TheThreeChoiceDialog_FocusesRemoveLinkOnly_AndEscCancels, focus test on an in-use desktop, probable flake, rerun was interrupted). OPEN for the USER: WR-07 = Q1 of 05-14-SUMMARY (managed file deleted while another LINK or a Contents link still references it); assistant recommendation now: never delete a managed file still referenced by any LINK or Contents link (store-wide check). New spec write-back items: CR-02 kept-file rule (Create FILE and add LINK, Edit LINK), WR-06 2048 limit, WR-05 temporary-folder rule (D-21). IN-* findings -> Phase 6 hardening. RESUME: /gsd-execute-phase 5 -> it routes to the phase gates: 1) rerun scripts/verify.ps1 on an idle desktop (rerun once on a focus flake); 2) write 05-REVIEW-DISPOSITION.md; 3) verifier (gsd-verifier) -> VERIFICATION.md; 4) USER: end-of-phase human checks + spec write-back confirmation incl. WR-07 decision; then /gsd-secure-phase 5.
 - 2026-11-27 RESUMED (/gsd-resume-work -> /gsd-execute-phase 5, phase gates). verify.ps1 after the review fixes PASSED 1789/0/2 (the earlier RemoveLink focus failure was a flake); regression gate clear (one suite covers all prior phases). DECISION (assistant, YOLO, USER mandate 2026-11-27 "decide yourself"): WR-07 = Q1 resolved the safe way, reversing the 05-14 Q1 recommendation: a managed file is never deleted while any LINK of any ITEM or any embedded Contents link still references it (store-wide check; Delete ITEM lists only unreferenced files, Remove LINK falls back to the two-choice dialog, Save keeps referenced staged/created files). IN-05 (managed folder targets) fixed alongside. Dispatched gsd-code-fixer (iteration 2, main checkout). Spec diff for WR-07 goes into the end-of-phase batch. NEXT: disposition, verifier, USER checkpoint (human checks + spec batch).
 - 2026-11-27 GATES DONE: gsd-code-fixer iteration 2 (2546b20 WR-07, 447cba5 IN-05, 218a892 report; verify 1820/0/2); 05-REVIEW-DISPOSITION.md (ea6dbff: 10 fixed, IN-01..04/06..08 deferred to Phase 6); gsd-verifier -> 05-VERIFICATION.md human_needed (613431d): 5/5 criteria, 13/13 requirements, no gaps. 05-UAT.md persisted (14 items; item 13 judgment-tier prohibitions passed by assistant spot-check). USER guides: _SCRATCHPAD/phase5-uat-checklist.md (sample files in _SCRATCHPAD/phase5-uat-files), _SCRATCHPAD/phase5-spec-writeback.md (05-14 list + N1-N5 from review fixes, Q1-Q7 decided). WAITING ON USER: manual checks 1-10 (+14 optional), "go" for the hands-off smoke re-run on HEAD (item 11), spec batch approval (item 12). Then: apply spec batch, /gsd-verify-work 5 closes UAT, /gsd-secure-phase 5, regenerate verification.
+- 2026-11-27 PHASE 5 COMPLETE: UAT with the USER 12 passed / 0 issues / 2 deferred follow-ups (tests 3, 14); smoke All 19/19 on a9aee72 (assistant-run, desktop idle); USER approved the spec batch -> applied 1bd89a1 (arch 1.16), caf8d36 (entity 1.7), 0127a4c (use cases 1.58), a087f5c (ui-ux 1.23), 6829dfc (COVERAGE Q3 partial); 05-SECURITY.md 4f69074 (46/46 closed, AR-1 = T-5-42 accepted, residuals R-1..R-4 to Phase 6); verification canonicalized to passed (ee7de96); phase.complete -> Phase 6 ready to plan.

@@ -34,7 +34,7 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **BKLG-05**: User can toggle an ITEM between OPEN and SCHEDULED without changing its position (UC *Toggle ITEM Status*)
 - [x] **BKLG-06**: User can archive an ITEM from a three-choice dialog (Archive, Delete, Cancel); it leaves the BACKLOG and appears on the ARCHIVE PAGE (UC *Delete or Archive ITEM*)
 - [x] **BKLG-07**: User can permanently delete an ITEM with no further confirmation when it has no managed files (UC *Delete or Archive ITEM* 3a.1)
-- [ ] **BKLG-08**: When deleting an ITEM with managed files, user chooses between deleting ITEM and files, ITEM only, or cancel; undeletable files are reported (UC *Delete or Archive ITEM* 3a.2-3a.5, 3a.3a)
+- [x] **BKLG-08**: When deleting an ITEM with managed files, user chooses between deleting ITEM and files, ITEM only, or cancel; undeletable files are reported (UC *Delete or Archive ITEM* 3a.2-3a.5, 3a.3a)
 - [x] **BKLG-09**: User can reset the order with *Default order* (SCHEDULED, expired Deadline, expired Reminder, Priority, then current order) (UC *Order BACKLOG, Default Ordering*)
 - [x] **BKLG-10**: User can drag a card by its grip handle to a new position, persisted as the current ordering (UC *Order BACKLOG, Manual Ordering*)
 - [x] **BKLG-11**: User can filter the BACKLOG with free text (fuzzy: typos, partial words, any word order) and `#tag` tokens (all must match), ranked by relevance with Title above Description/Contents (UC *Filter BACKLOG*; `architectural-decisions.md` §1.4a)
@@ -57,16 +57,16 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **ITEM-08**: User sets or clears a Deadline with a date selector or the "×" on the control (UC *Set ITEM Deadline*)
 - [x] **ITEM-09**: User sets, clears or edits a Reminder (date plus optional recurring interval in whole days), independently of the Deadline (UC *Set ITEM Reminder*)
 - [x] **ITEM-10**: User refreshes an expired recurring Reminder to the first `date + k × interval` strictly after today (UC *Set ITEM Reminder* 2c)
-- [ ] **ITEM-11**: User adds a LINK manually with required Caption and Target; duplicates are allowed (UC *Add LINK to ITEM (Manual)*)
-- [ ] **ITEM-12**: User adds a LINK by dropping one file, folder, URL or Outlook email on the Links control; multiple or unsupported drops are rejected with a message (UC *Add LINK to ITEM (Drag and Drop)*)
-- [ ] **ITEM-13**: A dropped Outlook email is saved as an `.eml` copy under `Files\<YYYY>\<MM>\` with a path relative to the Data Path; cancelling the dialog leaves no copy (UC *Add LINK to ITEM (Drag and Drop)*)
-- [ ] **ITEM-14**: User creates a new `.docx` note from the Links control; it is stored as a managed file, opened in the associated app and linked (UC *Create FILE and add LINK*)
-- [ ] **ITEM-15**: User edits an existing LINK's Caption and Target, keeping its position (UC *Edit LINK*)
-- [ ] **ITEM-16**: User removes a LINK; for managed files they choose to also delete the file (staged until Save) or keep it (UC *Remove LINK from ITEM*)
-- [ ] **ITEM-17**: User reorders LINKs by dragging the grip handle; `Esc` cancels (UC *Order LINKS, Manual Ordering*)
-- [ ] **ITEM-18**: User opens a LINK or embedded link with one click: URL in the default browser, folder in Explorer, file in its associated app; failures show an error (UC *Open LINK*)
-- [ ] **ITEM-19**: User saves the draft with `Ctrl+S`; it writes all fields, deletes staged files and sets LastModifiedDate; a failed save keeps the draft (UC *Save ITEM*)
-- [ ] **ITEM-20**: User closes the ITEM PAGE and, with unsaved changes, chooses Save, Discard or Cancel; Discard deletes managed files created since the last save (UC *Close ITEM PAGE*)
+- [x] **ITEM-11**: User adds a LINK manually with required Caption and Target; duplicates are allowed (UC *Add LINK to ITEM (Manual)*)
+- [x] **ITEM-12**: User adds a LINK by dropping one file, folder, URL or Outlook email on the Links control; multiple or unsupported drops are rejected with a message (UC *Add LINK to ITEM (Drag and Drop)*)
+- [x] **ITEM-13**: A dropped Outlook email is saved as an `.eml` copy under `Files\<YYYY>\<MM>\` with a path relative to the Data Path; cancelling the dialog leaves no copy (UC *Add LINK to ITEM (Drag and Drop)*)
+- [x] **ITEM-14**: User creates a new `.docx` note from the Links control; it is stored as a managed file, opened in the associated app and linked (UC *Create FILE and add LINK*)
+- [x] **ITEM-15**: User edits an existing LINK's Caption and Target, keeping its position (UC *Edit LINK*)
+- [x] **ITEM-16**: User removes a LINK; for managed files they choose to also delete the file (staged until Save) or keep it (UC *Remove LINK from ITEM*)
+- [x] **ITEM-17**: User reorders LINKs by dragging the grip handle; `Esc` cancels (UC *Order LINKS, Manual Ordering*)
+- [x] **ITEM-18**: User opens a LINK or embedded link with one click: URL in the default browser, folder in Explorer, file in its associated app; failures show an error (UC *Open LINK*)
+- [x] **ITEM-19**: User saves the draft with `Ctrl+S`; it writes all fields, deletes staged files and sets LastModifiedDate; a failed save keeps the draft (UC *Save ITEM*)
+- [x] **ITEM-20**: User closes the ITEM PAGE and, with unsaved changes, chooses Save, Discard or Cancel; Discard deletes managed files created since the last save (UC *Close ITEM PAGE*)
 - [x] **ITEM-21**: User can undo and redo draft edits through the page history; a focused text field uses its native undo (UC *Undo Last Change*; `ui-ux-specs.md` §2.1)
 - [x] **ITEM-22**: The ITEM PAGE shows a compact top bar (close, Priority, Deadline, Reminder, Undo, Redo, Save) above a single full-width column of Title, Description, Tags, Contents, Links with no field labels (`ui-ux-specs.md` §1.11)
 - [x] **ITEM-23**: Up and Down move focus between Title, Description, Tags and Contents as specified (`ui-ux-specs.md` §2.4 rules)
@@ -112,8 +112,8 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### Windows integration and packaging (INTEG)
 
-- [ ] **INTEG-01**: Targets open through the OS (default browser, Explorer, associated app) with no hardcoded application (`architectural-decisions.md` §1.5)
-- [ ] **INTEG-02**: Explorer file/folder drag and drop uses the standard Windows file-drop mechanism (`architectural-decisions.md` §1.5)
+- [x] **INTEG-01**: Targets open through the OS (default browser, Explorer, associated app) with no hardcoded application (`architectural-decisions.md` §1.5)
+- [x] **INTEG-02**: Explorer file/folder drag and drop uses the standard Windows file-drop mechanism (`architectural-decisions.md` §1.5)
 - [x] **INTEG-03**: The app builds as a self-contained `WinExe` on `net10.0-windows` (WPF, C# 14) (`architectural-decisions.md` §1.2)
 - [x] **INTEG-04**: The fuzzy scorer is a single in-house service with named threshold and weight constants (Title > Description >= Contents) (`architectural-decisions.md` §1.4a)
 
@@ -158,7 +158,7 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | BKLG-05 | Phase 2 | Complete |
 | BKLG-06 | Phase 2 | Complete |
 | BKLG-07 | Phase 2 | Complete |
-| BKLG-08 | Phase 5 | Pending |
+| BKLG-08 | Phase 5 | Complete |
 | BKLG-09 | Phase 2 | Complete |
 | BKLG-10 | Phase 2 | Complete |
 | BKLG-11 | Phase 4 | Complete |
@@ -178,16 +178,16 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | ITEM-08 | Phase 3 | Complete |
 | ITEM-09 | Phase 3 | Complete |
 | ITEM-10 | Phase 3 | Complete |
-| ITEM-11 | Phase 5 | Pending |
-| ITEM-12 | Phase 5 | Pending |
-| ITEM-13 | Phase 5 | Pending |
-| ITEM-14 | Phase 5 | Pending |
-| ITEM-15 | Phase 5 | Pending |
-| ITEM-16 | Phase 5 | Pending |
-| ITEM-17 | Phase 5 | Pending |
-| ITEM-18 | Phase 5 | Pending |
-| ITEM-19 | Phase 5 | Pending |
-| ITEM-20 | Phase 5 | Pending |
+| ITEM-11 | Phase 5 | Complete |
+| ITEM-12 | Phase 5 | Complete |
+| ITEM-13 | Phase 5 | Complete |
+| ITEM-14 | Phase 5 | Complete |
+| ITEM-15 | Phase 5 | Complete |
+| ITEM-16 | Phase 5 | Complete |
+| ITEM-17 | Phase 5 | Complete |
+| ITEM-18 | Phase 5 | Complete |
+| ITEM-19 | Phase 5 | Complete |
+| ITEM-20 | Phase 5 | Complete |
 | ITEM-21 | Phase 3 | Complete |
 | ITEM-22 | Phase 3 | Complete |
 | ITEM-23 | Phase 4 | Complete |
@@ -218,8 +218,8 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | UI-05 | Phase 4 | Complete |
 | UI-06 | Phase 6 | Pending |
 | UI-07 | Phase 6 | Pending |
-| INTEG-01 | Phase 5 | Pending |
-| INTEG-02 | Phase 5 | Pending |
+| INTEG-01 | Phase 5 | Complete |
+| INTEG-02 | Phase 5 | Complete |
 | INTEG-03 | Phase 1 | Complete |
 | INTEG-04 | Phase 4 | Complete |
 
