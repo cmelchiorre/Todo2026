@@ -109,6 +109,37 @@ public sealed class DropReaderEmailTests
         Assert.AreEqual(new DropResult.Rejected(DropRejection.TooLarge), DropReader.Read(drag));
     }
 
+    // Code review WR-03, T-5-35: a dragged .msg storage above the cap is refused BEFORE its streams are copied into this process. The
+    // size is the sum of the declared stream sizes of the storage tree (its directory); the stream data is never read.
+    [TestMethod, TestCategory("Unit")]
+    public void AStorageAboveTheSizeCap_IsRefusedBeforeItsStreamsAreCopied()
+    {
+        var drag = new FakeDataObject()
+            .WithGroup("Huge.msg")
+            .WithOversizedContents(0, FakeDataObject.TymedIStorage, DropReader.MaxEmailBytes + 1);
+
+        Assert.AreEqual(new DropResult.Rejected(DropRejection.TooLarge), DropReader.Read(drag));
+        Assert.IsTrue(
+            drag.StorageBytesRead < 4 * 1024 * 1024,
+            $"only the directory is read, not the {DropReader.MaxEmailBytes + 1} bytes of the stream (read {drag.StorageBytesRead})");
+    }
+
+    // WR-03: the size pre-check walks every sub-storage (recipients, attachments, an attached message) and lets a message within the
+    // cap through: the copy is the same Outlook message.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("outlook-rtf.msg")]
+    [DataRow("outlook-attachment.msg")]
+    [DataRow("outlook-nested.msg")]
+    public void AStorageWithinTheCap_WithSubStorages_IsCopiedAsTheSameMessage(string fixture)
+    {
+        var original = EmailConverterTests.Fixture(fixture);
+        var email = DropReader.Read(FakeDataObject.Mail("Mail.msg", original)) as DropResult.Email
+            ?? throw new AssertFailedException("Not an email.");
+
+        var converter = new MsgEmailConverter();
+        Assert.AreEqual(converter.ReadSubject(original, EmailFormat.Msg), converter.ReadSubject(email.Bytes, EmailFormat.Msg));
+    }
+
     // 5a: a source that offers FileContents but cannot render it, and a lone mail entry with no FileContents at all, are a mail that
     // cannot be read; never a crash, never a partial copy.
     [TestMethod, TestCategory("Unit")]

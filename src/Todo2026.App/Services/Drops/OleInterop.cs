@@ -23,7 +23,9 @@ internal static class OleInterop
     public const int TymedIStream = 4;
     public const int TymedIStorage = 8;
 
-    // STGM flags of the in-memory compound file the dragged storage is copied into (objbase.h).
+    // STGM flags of the in-memory compound file the dragged storage is copied into, and of a sub-storage opened to be measured
+    // (objbase.h; a child storage must be opened share-exclusive).
+    private const uint StgmRead = 0x00000000;
     private const uint StgmReadWrite = 0x00000002;
     private const uint StgmShareExclusive = 0x00000010;
     private const uint StgmCreate = 0x00001000;
@@ -33,6 +35,16 @@ internal static class OleInterop
 
     // STREAM_SEEK_SET.
     private const int StreamSeekSet = 0;
+
+    // STGTY_STORAGE and STGTY_STREAM: the element types of a storage tree (objidl.h).
+    private const int StgTyStorage = 1;
+    private const int StgTyStream = 2;
+
+    // Bounds of the walk that measures a dragged storage before it is copied (code review WR-03). A .msg nests a few levels
+    // (attachment, attached message, its attachments, ...; MsgEmailConverter.MaxNestingDepth bounds the messages) and holds a few
+    // thousand elements at most: a tree deeper or larger than this is not a mail anyone drags, and is never copied.
+    private const int MaxStorageDepth = 64;
+    private const int MaxStorageElements = 100_000;
 
     private const int ReadChunkBytes = 64 * 1024;
 
@@ -44,8 +56,10 @@ internal static class OleInterop
 
     // The bytes of a structured storage (an Outlook .msg) as one compound file. The source storage belongs to the drag source; its
     // whole tree (every stream and sub-storage) is copied into a new docfile whose backing store is an ILockBytes on an HGLOBAL,
-    // which is the only way to get the file bytes of an IStorage without writing a file. The size is read from the ILockBytes
-    // (Stat) after the copy and checked before the bytes are copied out into managed memory.
+    // which is the only way to get the file bytes of an IStorage without writing a file. The cap is checked BEFORE the copy (code
+    // review WR-03, T-5-35): the declared sizes of every stream of the tree are summed from the storage's directory, without reading
+    // any stream data, and a storage above the cap is never copied into this process. The size of the copy is then read from the
+    // ILockBytes (Stat) as a backstop and checked again before the bytes are copied out into managed memory.
     public static byte[]? StorageToBytes(IntPtr storage, long maxBytes)
     {
         if (storage == IntPtr.Zero)
@@ -59,6 +73,11 @@ internal static class OleInterop
         IStorage? copy = null;
         try
         {
+            if (!new StorageMeasure(maxBytes).Fits(source, depth: 0))
+            {
+                return null;
+            }
+
             // deleteOnRelease: the HGLOBAL is freed with the last reference to the ILockBytes.
             Marshal.ThrowExceptionForHR(NativeMethods.CreateILockBytesOnHGlobal(IntPtr.Zero, true, out lockBytes));
             Marshal.ThrowExceptionForHR(
@@ -90,6 +109,70 @@ internal static class OleInterop
             }
 
             Marshal.ReleaseComObject(source);
+        }
+    }
+
+    // Sums the declared sizes of the streams of a storage tree, and stops as soon as the cap or the element bound is passed. Only
+    // the directory of the storage is read (EnumElements, OpenStorage), never stream data. Every enumerator and sub-storage it
+    // opens is released in a finally block (T-5-38).
+    private sealed class StorageMeasure(long maxBytes)
+    {
+        private long _total;
+        private int _elements;
+
+        // False when the tree holds more than maxBytes of stream data or more than MaxStorageElements elements. Throws when the
+        // tree cannot be read or nests deeper than MaxStorageDepth: the drop reader then treats the mail as unreadable.
+        public bool Fits(IStorage storage, int depth)
+        {
+            if (depth > MaxStorageDepth)
+            {
+                throw new InvalidDataException("The dragged message nests too deeply.");
+            }
+
+            storage.EnumElements(0, IntPtr.Zero, 0, out var elements);
+            try
+            {
+                while (elements.Next(1, out var element, out var fetched) == 0 && fetched == 1)
+                {
+                    if (++_elements > MaxStorageElements)
+                    {
+                        return false;
+                    }
+
+                    if (element.type == StgTyStream)
+                    {
+                        if (element.cbSize < 0 || element.cbSize > maxBytes - _total)
+                        {
+                            return false;
+                        }
+
+                        _total += element.cbSize;
+                    }
+                    else if (element.type == StgTyStorage && !FitsChild(storage, element.pwcsName, depth))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(elements);
+            }
+        }
+
+        private bool FitsChild(IStorage parent, string name, int depth)
+        {
+            parent.OpenStorage(name, IntPtr.Zero, StgmRead | StgmShareExclusive, IntPtr.Zero, 0, out var child);
+            try
+            {
+                return Fits(child, depth + 1);
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(child);
+            }
         }
     }
 
@@ -178,8 +261,9 @@ internal static class OleInterop
         }
     }
 
-    // IStorage (objidl.h). The vtable order must match exactly, so every method is declared; only CopyTo, Commit and Stat are
-    // called. The ones never called take IntPtr arguments so no marshalling rule (strings as BSTR) can be wrong for them.
+    // IStorage (objidl.h). The vtable order must match exactly, so every method is declared; only OpenStorage, CopyTo, Commit,
+    // EnumElements and Stat are called. The ones never called take IntPtr arguments so no marshalling rule (strings as BSTR) can
+    // be wrong for them; the name OpenStorage takes is an LPWSTR.
     [ComImport]
     [Guid("0000000B-0000-0000-C000-000000000046")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -191,7 +275,8 @@ internal static class OleInterop
 
         void CreateStorage(IntPtr name, uint mode, uint reserved1, uint reserved2, out IntPtr storage);
 
-        void OpenStorage(IntPtr name, IntPtr priority, uint mode, IntPtr exclude, uint reserved, out IntPtr storage);
+        void OpenStorage(
+            [MarshalAs(UnmanagedType.LPWStr)] string name, IntPtr priority, uint mode, IntPtr exclude, uint reserved, out IStorage storage);
 
         void CopyTo(uint excludeCount, IntPtr excludeIids, IntPtr excludeNames, IStorage destination);
 
@@ -201,7 +286,7 @@ internal static class OleInterop
 
         void Revert();
 
-        void EnumElements(uint reserved1, IntPtr reserved2, uint reserved3, out IntPtr enumerator);
+        void EnumElements(uint reserved1, IntPtr reserved2, uint reserved3, out IEnumSTATSTG enumerator);
 
         void DestroyElement(IntPtr name);
 
@@ -214,6 +299,24 @@ internal static class OleInterop
         void SetStateBits(uint stateBits, uint mask);
 
         void Stat(out ComTypes.STATSTG stat, int statFlag);
+    }
+
+    // IEnumSTATSTG (objidl.h): the elements of a storage, one at a time. Next returns S_FALSE (1) at the end, so it keeps its
+    // HRESULT; the element name the callee allocates is freed by the marshaller.
+    [ComImport]
+    [Guid("0000000D-0000-0000-C000-000000000046")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IEnumSTATSTG
+    {
+        [PreserveSig]
+        int Next(uint count, out ComTypes.STATSTG element, out uint fetched);
+
+        [PreserveSig]
+        int Skip(uint count);
+
+        void Reset();
+
+        void Clone(out IntPtr enumerator);
     }
 
     // ILockBytes (objidl.h): the byte array under a compound file. Only Stat is called; the vtable is declared in full.

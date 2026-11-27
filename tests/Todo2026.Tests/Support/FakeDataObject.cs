@@ -48,6 +48,12 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
     // The lindex of every FileContents QueryGetData call, in order (asking is not reading).
     public IReadOnlyList<int> ContentQueries => _contentQueries;
 
+    // The bytes the receiver read from the backing store of the storage media handed out (an IStorage medium sits on a counting
+    // ILockBytes): the stream data of a compound file is read only by a copy; a size check reads the directory alone (WR-03).
+    public long StorageBytesRead => Interlocked.Read(ref _storageBytesRead);
+
+    private long _storageBytesRead;
+
     // Runs inside every FileContents GetData call, before the medium is built (a test observes the state during the read).
     public Action? ContentRequested { get; set; }
 
@@ -66,8 +72,8 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
         return this;
     }
 
-    // A FileContents (HGLOBAL or IStream) whose medium declares the given size; the memory is reserved but never filled, so a test
-    // of the size cap costs no copy.
+    // A FileContents (HGLOBAL, IStream or IStorage) whose medium declares the given size; the memory is reserved but never filled,
+    // so a test of the size cap costs no copy. An IStorage is a compound file with one stream of that size (code review WR-03).
     public FakeDataObject WithOversizedContents(int index, int tymed, long size)
     {
         _contents[index] = (tymed, [], size);
@@ -184,6 +190,7 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
         medium = (tymed, oversizedTo > 0) switch
         {
             (TymedIStream, true) => Medium(TymedIStream, SizedStream(oversizedTo)),
+            (TymedIStorage, true) => Medium(TymedIStorage, SizedStorage(oversizedTo)),
             (_, true) => Medium(TymedHGlobal, SizedHGlobal(oversizedTo)),
             (TymedIStorage, _) => Medium(TymedIStorage, StorageOf(bytes)),
             (TymedIStream, _) => Medium(TymedIStream, StreamOf(bytes)),
@@ -297,6 +304,32 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
         return pointer;
     }
 
+    // A compound file with one stream of the given size (an Outlook body stream name), opened read-only over a counting ILockBytes
+    // so the test sees how much of it the receiver reads. The stream's sectors are allocated, never written. The real ILockBytes is
+    // not released here: the counting one keeps using it for as long as the storage lives (the GC releases it afterwards).
+    private IntPtr SizedStorage(long size)
+    {
+        Marshal.ThrowExceptionForHR(NativeMethods.CreateILockBytesOnHGlobal(IntPtr.Zero, true, out var lockBytes));
+        Marshal.ThrowExceptionForHR(
+            NativeMethods.StgCreateDocfileOnILockBytes(lockBytes, StgmCreate | StgmReadWrite | StgmShareExclusive, 0, out var created));
+        try
+        {
+            created.CreateStream("__substg1.0_10090102", StgmCreate | StgmReadWrite | StgmShareExclusive, 0, 0, out var stream);
+            stream.SetSize(size);
+            Marshal.ReleaseComObject(stream);
+            created.Commit(0);
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(created);
+        }
+
+        var counting = new CountingLockBytes(lockBytes, read => Interlocked.Add(ref _storageBytesRead, read));
+        Marshal.ThrowExceptionForHR(
+            NativeMethods.StgOpenStorageOnILockBytes(counting, IntPtr.Zero, StgmRead | StgmShareDenyWrite, IntPtr.Zero, 0, out var storage));
+        return storage;
+    }
+
     // A stream that declares the given size; its memory is reserved, never written.
     private static IntPtr SizedStream(long size)
     {
@@ -335,6 +368,9 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
 
     private const uint StgmRead = 0x00000000;
     private const uint StgmShareDenyWrite = 0x00000020;
+    private const uint StgmReadWrite = 0x00000002;
+    private const uint StgmShareExclusive = 0x00000010;
+    private const uint StgmCreate = 0x00001000;
     private const uint GmemMoveable = 0x0002;
 
     // IEnumFORMATETC over a fixed list.
@@ -373,7 +409,66 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
         public void Clone(out ComTypes.IEnumFORMATETC newEnum) => newEnum = new FormatEnumerator(formats, _position);
     }
 
-    // ILockBytes (objidl.h), full vtable; only WriteAt is called.
+    // An ILockBytes that hands every call to the real one and reports the bytes each ReadAt returned.
+    private sealed class CountingLockBytes(ILockBytes inner, Action<long> onRead) : ILockBytes
+    {
+        public void ReadAt(ulong offset, IntPtr buffer, uint count, out uint read)
+        {
+            inner.ReadAt(offset, buffer, count, out read);
+            onRead(read);
+        }
+
+        public void WriteAt(ulong offset, IntPtr buffer, uint count, out uint written) => inner.WriteAt(offset, buffer, count, out written);
+
+        public void Flush() => inner.Flush();
+
+        public void SetSize(ulong size) => inner.SetSize(size);
+
+        public void LockRegion(ulong offset, ulong count, uint lockType) => inner.LockRegion(offset, count, lockType);
+
+        public void UnlockRegion(ulong offset, ulong count, uint lockType) => inner.UnlockRegion(offset, count, lockType);
+
+        public void Stat(out ComTypes.STATSTG stat, int statFlag) => inner.Stat(out stat, statFlag);
+    }
+
+    // IStorage (objidl.h), full vtable; only CreateStream and Commit are called (to build an oversized compound file).
+    [ComImport]
+    [Guid("0000000B-0000-0000-C000-000000000046")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IStorage
+    {
+        void CreateStream([MarshalAs(UnmanagedType.LPWStr)] string name, uint mode, uint reserved1, uint reserved2, out ComTypes.IStream stream);
+
+        void OpenStream(IntPtr name, IntPtr reserved1, uint mode, uint reserved2, out IntPtr stream);
+
+        void CreateStorage(IntPtr name, uint mode, uint reserved1, uint reserved2, out IntPtr storage);
+
+        void OpenStorage(IntPtr name, IntPtr priority, uint mode, IntPtr exclude, uint reserved, out IntPtr storage);
+
+        void CopyTo(uint excludeCount, IntPtr excludeIids, IntPtr excludeNames, IntPtr destination);
+
+        void MoveElementTo(IntPtr name, IntPtr destination, IntPtr newName, uint flags);
+
+        void Commit(uint commitFlags);
+
+        void Revert();
+
+        void EnumElements(uint reserved1, IntPtr reserved2, uint reserved3, out IntPtr enumerator);
+
+        void DestroyElement(IntPtr name);
+
+        void RenameElement(IntPtr oldName, IntPtr newName);
+
+        void SetElementTimes(IntPtr name, IntPtr creation, IntPtr access, IntPtr modification);
+
+        void SetClass(ref Guid classId);
+
+        void SetStateBits(uint stateBits, uint mask);
+
+        void Stat(out ComTypes.STATSTG stat, int statFlag);
+    }
+
+    // ILockBytes (objidl.h), full vtable: StorageOf calls WriteAt, CountingLockBytes forwards every method.
     [ComImport]
     [Guid("0000000A-0000-0000-C000-000000000046")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -400,6 +495,10 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern int CreateILockBytesOnHGlobal(
             IntPtr hGlobal, [MarshalAs(UnmanagedType.Bool)] bool deleteOnRelease, out ILockBytes lockBytes);
+
+        [DllImport("ole32.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern int StgCreateDocfileOnILockBytes(ILockBytes lockBytes, uint mode, uint reserved, out IStorage storage);
 
         [DllImport("ole32.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
