@@ -24,10 +24,11 @@ public sealed partial class ItemPageViewModel
     // ManagedPath keys: no Save or leave deletes them later.
     private readonly HashSet<string> _keptCreatedFiles = new(ManagedPath.KeyComparer);
 
-    // True when a file this page created since the last save is linked by no LINK of the draft any more (its "Add LINK" was undone)
-    // and the USER did not choose to keep it. Such a file belongs to nothing, so a leave without changes still removes it; the window
-    // close (MainWindow) asks this as well as HasChanges and HasPendingOperations.
-    public bool HasUnlinkedCreatedFiles => UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target)).Count > 0;
+    // True when a file this page created since the last save is linked by no LINK and no embedded link of the draft any more (its
+    // "Add LINK" was undone) and the USER did not choose to keep it. Such a file belongs to nothing, so a leave without changes still
+    // removes it; the window close (MainWindow) asks this as well as HasChanges and HasPendingOperations.
+    public bool HasUnlinkedCreatedFiles =>
+        UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target), Draft.Contents).Count > 0;
 
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
@@ -91,18 +92,26 @@ public sealed partial class ItemPageViewModel
         return true;
     }
 
-    // The created files (as ManagedPath keys) that none of `targets` references and the USER did not keep with "Remove link only".
-    private List<string> UnlinkedCreatedFiles(IEnumerable<string> targets)
+    // The created files (as ManagedPath keys) that none of the LINK `targets` and no embedded link of `contents` references (code
+    // review WR-07), and that the USER did not keep with "Remove link only". No other ITEM can reference a file created during this
+    // page session, so the store is not read here; Save checks the other ITEMs anyway before it deletes anything.
+    private List<string> UnlinkedCreatedFiles(IEnumerable<string> targets, string contents)
     {
-        var referenced = new HashSet<string>(targets.Select(ManagedPath.Normalize).OfType<string>(), ManagedPath.KeyComparer);
-        return [.. _createdFiles
+        List<string> candidates = [.. _createdFiles
             .Select(file => ManagedPath.Normalize(file) ?? file)
-            .Where(key => !referenced.Contains(key) && !_keptCreatedFiles.Contains(key))];
+            .Where(key => !_keptCreatedFiles.Contains(key))];
+        if (candidates.Count == 0)
+        {
+            return candidates;
+        }
+
+        var referenced = ManagedFileReferences.ReferencedIn(targets, contents, candidates);
+        return [.. candidates.Where(key => !referenced.Contains(key))];
     }
 
     private void RemoveUnlinkedCreatedFiles()
     {
-        var unlinked = UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target));
+        var unlinked = UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target), Draft.Contents);
         if (unlinked.Count > 0)
         {
             _discardLeftovers = _files.DeleteFiles(unlinked);

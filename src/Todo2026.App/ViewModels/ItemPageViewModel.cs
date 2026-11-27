@@ -155,7 +155,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         // the last save" any more; Discard (plan 05-18) deletes only what is still in the set.
         // A created file the saved ITEM does not link (its "Add LINK" was undone) belongs to nothing: it is deleted with the staged
         // files, unless the USER kept it with "Remove link only" or by editing its LINK to another target (CR-02).
-        var unlinked = UnlinkedCreatedFiles(saved.Links.Select(link => link.Target));
+        var unlinked = UnlinkedCreatedFiles(saved.Links.Select(link => link.Target), saved.Contents);
         _createdFiles.Clear();
         _keptCreatedFiles.Clear();
 
@@ -165,8 +165,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         return true;
     }
 
-    // Deletes the staged files that no LINK of the saved ITEM still references (a LINK to the same file added back before Save
-    // keeps it). A file left on disk never fails the Save: one notice names each file with its cause (Save ITEM 3a).
+    // Deletes the staged files and the unlinked created files that nothing still references (code review WR-07): no LINK and no
+    // embedded link of the saved ITEM (a LINK to the same file added back before Save keeps it), and no LINK and no embedded link of
+    // any other stored ITEM. A file left on disk never fails the Save: one notice names each file with its cause (Save ITEM 3a).
     private void DeleteStagedFiles(StagedDeletions staged, Item saved, List<string> unlinkedCreated)
     {
         if (staged.Keys.Count == 0 && unlinkedCreated.Count == 0)
@@ -174,9 +175,10 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
             return;
         }
 
-        var stillReferenced = new HashSet<string>(
-            saved.Links.Select(link => ManagedPath.Normalize(link.Target)).OfType<string>(), ManagedPath.KeyComparer);
-        var leftovers = _files.DeleteFiles(staged.Keys.Where(key => !stillReferenced.Contains(key)).Concat(unlinkedCreated));
+        List<string> candidates = [.. staged.Keys.Concat(unlinkedCreated).Distinct(ManagedPath.KeyComparer)];
+        var stillReferenced = ManagedFileReferences.ReferencedIn(saved.Links.Select(link => link.Target), saved.Contents, candidates);
+        stillReferenced.UnionWith(ManagedFilesReferencedByOtherItems([.. candidates.Where(key => !stillReferenced.Contains(key))]));
+        var leftovers = _files.DeleteFiles(candidates.Where(key => !stillReferenced.Contains(ManagedPath.Normalize(key) ?? key)));
         if (leftovers.Count == 0)
         {
             return;

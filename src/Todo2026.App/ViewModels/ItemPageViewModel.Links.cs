@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Backlog;
 using Todo2026.Core.Links;
 
 namespace Todo2026.App.ViewModels;
@@ -88,13 +89,16 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
+        // The Contents typed so far enter the draft first, so an embedded link just typed counts as a reference (WR-07).
+        SyncContents();
         FlushTextEdit();
         var stageFile = false;
         var keepFile = false;
-        // A managed file that another LINK of the draft still references is in use (T-5-23): the ordinary two-choice confirmation
-        // is shown and nothing can be staged, so a Save never deletes a file the ITEM still links to.
+        // A managed file that is still referenced elsewhere is in use (T-5-23; code review WR-07): by another LINK or an embedded
+        // link of the draft, or by a LINK or an embedded link of any other stored ITEM. The ordinary two-choice confirmation is shown
+        // and nothing can be staged, so a Save never deletes a file that something still links to.
         if (TargetClassifier.Classify(row.Target).Kind == TargetKind.ManagedFile
-            && !IsUsedByAnotherLink(Draft.Links, row.Index, row.Target))
+            && !IsManagedFileReferencedElsewhere(Draft, row.Index, row.Target))
         {
             var choice = await _dialogs.ShowAsync(new RemoveLinkDialogViewModel(row.Caption, ManagedFileName(row.Target)));
             if (choice == RemoveLinkChoice.Cancel)
@@ -122,7 +126,7 @@ public sealed partial class ItemPageViewModel
             draft => draft with
             {
                 Links = draft.Links.RemoveAt(row.Index),
-                StagedDeletions = stageFile && !IsUsedByAnotherLink(draft.Links, row.Index, row.Target)
+                StagedDeletions = stageFile && !IsReferencedByDraft(draft, row.Index, row.Target)
                     ? draft.StagedDeletions.Add(row.Target)
                     : draft.StagedDeletions,
             });
@@ -138,12 +142,38 @@ public sealed partial class ItemPageViewModel
     // The file name of a managed target (a.eml for Files\2026\11\a.eml), as the three-choice dialog names it.
     private static string ManagedFileName(string target) => Path.GetFileName(ManagedPath.Normalize(target) ?? target.Trim());
 
-    // True when a LINK other than the one at `index` names the same managed file (the same ManagedPath.Normalize key, compared
-    // ignoring case): the file is still in use.
-    private static bool IsUsedByAnotherLink(LinkList links, int index, string target) =>
+    // True when the managed file of `target` is still referenced by something other than the LINK at `index` of the draft (code
+    // review WR-07): the draft itself (IsReferencedByDraft), or a LINK or an embedded link of any other stored ITEM. The store is read
+    // only here, when a managed file is about to be offered for deletion.
+    private bool IsManagedFileReferencedElsewhere(ItemDraft draft, int index, string target) =>
+        IsReferencedByDraft(draft, index, target)
+        || (ManagedPath.Normalize(target) is { } key && ManagedFilesReferencedByOtherItems([key]).Count > 0);
+
+    // True when a LINK of the draft other than the one at `index`, or an embedded link of the draft's Contents, names the same
+    // managed file (the same ManagedPath.Normalize key, compared ignoring case): the file is still in use.
+    private static bool IsReferencedByDraft(ItemDraft draft, int index, string target) =>
         ManagedPath.Normalize(target) is { } key
-        && links.Items.Where((_, position) => position != index)
-            .Any(link => ManagedPath.Normalize(link.Target) is { } other && ManagedPath.KeyComparer.Equals(key, other));
+        && ManagedFileReferences.ReferencedIn(
+            draft.Links.Items.Where((_, position) => position != index).Select(link => link.Target), draft.Contents, [key]).Count > 0;
+
+    // The managed files among `keys` that any other stored ITEM references (WR-07). Fail-safe: when the store cannot be read, every
+    // key counts as referenced, so no file is offered for deletion or deleted on uncertainty.
+    private IReadOnlySet<string> ManagedFilesReferencedByOtherItems(IReadOnlyCollection<string> keys)
+    {
+        if (keys.Count == 0)
+        {
+            return new HashSet<string>(ManagedPath.KeyComparer);
+        }
+
+        try
+        {
+            return _editService.ManagedFilesReferencedByOtherItems(Id, keys);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new HashSet<string>(keys.Select(key => ManagedPath.Normalize(key) ?? key), ManagedPath.KeyComparer);
+        }
+    }
 
     // The two-choice confirmation of an ordinary LINK (Remove LINK from ITEM 2), and of a managed LINK whose file is still in use:
     // Cancel and "Remove link"; true only for "Remove link".

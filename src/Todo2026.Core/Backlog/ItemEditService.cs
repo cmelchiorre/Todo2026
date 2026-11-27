@@ -19,6 +19,12 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
     // page creates (D-12). Never DateTime.Now.
     public DateTime LocalNow() => time.GetLocalNow().DateTime;
 
+    // The managed files among `keys` that a LINK or an embedded link of any stored ITEM other than `id` references (code review
+    // WR-07), as ManagedPath.Normalize keys. The ITEM PAGE asks this only when a managed file is about to be offered for deletion or
+    // deleted (Remove LINK, Save); its own ITEM is left out because the draft, not the stored record, is what counts. Reads only.
+    public IReadOnlySet<string> ManagedFilesReferencedByOtherItems(Guid id, IEnumerable<string> keys) =>
+        ManagedFileReferences.ReferencedByOtherItems(items.GetAll(), id, keys);
+
     // Returns the stored ITEM. Rejects a blank Title, an interval below 1, Tags that repeat a TAG or hold an invalid name, and a
     // LINK without a caption or a target before any write; a draft equal to the stored ITEM writes nothing and keeps the history.
     public Item Save(Guid id, ItemDraft draft)

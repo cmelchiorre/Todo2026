@@ -295,7 +295,9 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         IReadOnlyList<ManagedLinkFile> managed;
         try
         {
-            managed = ManagedPath.ManagedFilesOf(_service.LinksOf(id));
+            // Only the files no other ITEM references (code review WR-07): a file another ITEM still links to is neither listed nor
+            // deleted, and an ITEM left with none is deleted through the plain flow (3a.1).
+            managed = _service.ManagedFilesToDeleteWith(id);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

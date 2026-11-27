@@ -186,6 +186,38 @@ public static partial class ContentsXaml
         return CollapseWhiteSpace(text);
     }
 
+    // The targets of the embedded links of the stored Contents (code review WR-07): every NavigateUri attribute value as written
+    // (XML entities decoded), in document order; empty for empty Contents. An XmlReader walk like ToPlainText, so no parse and no
+    // STA thread. It is not a whitelist check: a NavigateUri on any element counts, so a document the editor would refuse still
+    // reports what it names. Null when the Contents cannot be read (not well-formed, a DTD): the caller must then assume the worst.
+    public static IReadOnlyList<string>? LinkTargets(string xaml)
+    {
+        if (string.IsNullOrWhiteSpace(xaml))
+        {
+            return [];
+        }
+
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true };
+        var targets = new List<string>();
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(xaml), settings);
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.Element && reader.GetAttribute("NavigateUri") is { } target)
+                {
+                    targets.Add(target);
+                }
+            }
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+
+        return targets;
+    }
+
     private static string CollapseWhiteSpace(StringBuilder text)
     {
         var result = new StringBuilder(text.Length);

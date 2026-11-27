@@ -1,5 +1,6 @@
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 
 namespace Todo2026.Core.Backlog;
@@ -103,6 +104,28 @@ public sealed class BacklogService(
         items.FindById(id) is { } item
             ? [.. item.Links.Select(link => new Link { Caption = link.Caption, Target = link.Target })]
             : [];
+
+    // The managed files that Delete ITEM may list and delete with the ITEM (Delete or Archive ITEM 3a.2; D-13; code review WR-07):
+    // the managed files of its LINKs (ManagedPath.ManagedFilesOf) that no LINK and no embedded link of any OTHER stored ITEM, archived
+    // ones included, references. The ITEM's own Contents and LINKs go away with it, so they do not count. Empty when the ITEM no longer
+    // exists. Read before the managed-files dialog, like LinksOf. Reads only.
+    public IReadOnlyList<ManagedLinkFile> ManagedFilesToDeleteWith(Guid id)
+    {
+        var all = items.GetAll();
+        if (all.FirstOrDefault(item => item.Id == id) is not { } target)
+        {
+            return [];
+        }
+
+        var files = ManagedPath.ManagedFilesOf(target.Links);
+        if (files.Count == 0)
+        {
+            return files;
+        }
+
+        var shared = ManagedFileReferences.ReferencedByOtherItems(all, id, files.Select(file => file.RelativeTarget));
+        return [.. files.Where(file => !shared.Contains(file.RelativeTarget))];
+    }
 
     // Delete ITEM permanently (BKLG-07, BKLG-08; use case 3a.1, 3a.3, 3a.4). It deletes the record only: the managed files of
     // "Delete ITEM and files" are deleted by the page afterwards, best effort, and never inside this transaction (D-13, D-26).
