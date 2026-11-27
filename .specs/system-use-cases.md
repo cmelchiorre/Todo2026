@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.57
+version: 1.58
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-11-23
+last-updated: 2026-11-27
 ---
 
 # 0. Document Scope
@@ -295,10 +295,10 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 * 3a. The USER selects <Action:Backlog.ArchiveOrDelete:Delete> instead:
   1. If the ITEM has no LINK to a managed LINK file: the SYSTEM permanently deletes the ITEM and all its data; the ITEM appears in neither the BACKLOG nor the ARCHIVE PAGE and cannot be recovered; no further confirmation is requested, the choice in step 2 is the deliberate act.
   2. Otherwise, the SYSTEM first presents a dialog stating that the ITEM has managed files, listing them (file name and LINK Caption), and offering three choices: *Delete ITEM and files*, *Delete ITEM only*, *Cancel*.
-  3. *Delete ITEM and files*: the SYSTEM permanently deletes the ITEM, all its data and the listed files from disk.
+  3. *Delete ITEM and files*: the SYSTEM permanently deletes the ITEM and all its data, then the listed files from disk. When the ITEM cannot be deleted (3c), no file is deleted.
   4. *Delete ITEM only*: the SYSTEM permanently deletes the ITEM and all its data; the files stay on disk and are no longer referenced by any ITEM.
   5. *Cancel* or dismissal: as 3b; nothing is changed.
-* 3a.3a. A listed file cannot be deleted from disk (or no longer exists): the ITEM is deleted anyway; the SYSTEM shows an error naming the files left on disk. A file that no longer exists is ignored.
+* 3a.3a. A listed file cannot be deleted from disk: the ITEM is deleted anyway; the SYSTEM shows one notice naming each file left on disk with its cause and saying that the ITEM was deleted. A file that no longer exists is ignored.
 * 3b. The USER selects <Action:Backlog.ArchiveOrDelete:Cancel> or dismisses the dialog: the SYSTEM closes the dialog without changing anything; the ITEM keeps its Status and its position in the BACKLOG.
 * 3c. At the moment of the choice the ITEM is already ARCHIVED (Archive) or no longer exists (Delete): the SYSTEM rejects the action with a calm notice ("The ITEM could not be archived." / "The ITEM could not be deleted.", the cause, "Your data is unchanged."); nothing is changed.
 
@@ -313,6 +313,9 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 * Archiving can be reverted by *Undo Last Change*; Deleting cannot, and empties the session history (see *Undo Last Change*).
 * The BACKLOG never shows ARCHIVED ITEMs; the ARCHIVE PAGE is the page that lists them.
 * The managed files of an ITEM are those referenced by its LINKs through a Target relative to the Data Path (see §3 shared behavior); each file is listed once, even when several LINKs reference it. Archiving never touches them.
+* A managed file that a LINK or an embedded link in the Contents of another ITEM also references is neither listed nor deleted. If no managed file remains, the ITEM is deleted as in 3a.1, with no further dialog.
+* A LINK whose Target is a complete path is the USER's own file, even when it points into the managed files folder: it is never listed and never deleted with the ITEM.
+* A LINK whose managed Target is a folder (for example `Files\2026`) does not reference a managed LINK file: it is never listed and never deleted.
 * The application does not track, move or clean up unreferenced files: keeping track of them is the USER's responsibility, outside the application (a "clean up orphaned files" action is a possible future extension).
 
 
@@ -398,7 +401,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Page mode and origin:** the mode and the originating page always coincide. The ITEM PAGE is opened in editable mode only from the BACKLOG PAGE, through *Open ITEM for Editing* or *Create New ITEM*; it is opened in read-only mode only from the ARCHIVE PAGE, through *Open ITEM for Viewing*. *Close ITEM PAGE* returns to the BACKLOG PAGE from the editable mode and to the ARCHIVE PAGE from the read-only mode.
 
-**Managed LINK files:** files created by the SYSTEM for a LINK — for example, `.eml` copies of emails and `.docx` documents created from the ITEM PAGE — are stored under the Data Path in `Files\<YYYY>\<MM>\`, where `<YYYY>` and `<MM>` are the creation year and month. Each file has a unique name with a kind prefix (`email-` or `note-`), a timestamp, and a short slug. LINKs to these files store their path relative to the Data Path; all other local file LINKs store absolute paths, and URLs are stored as entered. The SYSTEM resolves relative LINK targets against the Data Path when opening them. Relative paths remain valid when the Data Path folder is moved as a whole.
+**Managed LINK files:** files created by the SYSTEM for a LINK — for example, `.eml` copies of emails and `.docx` documents created from the ITEM PAGE — are stored under the Data Path in `Files\<YYYY>\<MM>\`, where `<YYYY>` and `<MM>` are the creation year and month. Each file has a unique name with a kind prefix (`email-` or `note-`), a timestamp, and a short slug. The slug is the lower-case ASCII form of the Caption or subject (accents removed, other characters as single hyphens, at most 40 characters, "untitled" when empty); a name collision adds -2, -3. LINKs to these files store their path relative to the Data Path; all other local file LINKs store absolute paths, and URLs are stored as entered. The SYSTEM resolves relative LINK targets against the Data Path when opening them. Relative paths remain valid when the Data Path folder is moved as a whole. A managed LINK file is never deleted from disk while a LINK of any ITEM, or an embedded link in the Contents of any ITEM, still references it. A file counts as referenced however its relative path is spelled.
 
 ## Edit ITEM Title
 
@@ -782,7 +785,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
    - a file or folder: its absolute local path;
    - a URL: the URL as provided by the source;
    - an email: a new `.eml` copy stored in the managed LINK file storage (see §3 shared behavior), with a Target path relative to the Data Path.
-3. The SYSTEM presents the link dialog with the Target shown read-only and the Caption pre-filled:
+3. The SYSTEM presents the link dialog with the Target shown read-only (for an email, as "Email (saved as an .eml copy)") and the Caption pre-filled:
    - the file name including its extension, or the folder name, for a file or folder;
    - the email subject for an email;
    - the page title when available, otherwise the URL, for a URL.
@@ -793,9 +796,10 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Alternate Flows:**
 * 1a. The dropped item is not a single file, folder, URL, or email: the SYSTEM rejects the drop and shows a message; no LINK is added and the draft is unchanged.
 * 1b. The drop contains more than one item: the SYSTEM rejects the drop and shows a message; no LINK is added and the draft is unchanged.
+  * In 1a and 1b: while a recognisable item is dragged over the Links control the copy cursor is shown, with the accent highlight only when the drop would be accepted; an unacceptable drop is refused at the drop with the message, never silently.
 * 4a. The Caption is blank or whitespace-only: the SYSTEM keeps the link dialog open and rejects the confirmation; no LINK is added.
 * 4b. The USER cancels or dismisses the dialog: the SYSTEM closes the dialog without adding anything; no `.eml` copy is created; the draft is unchanged.
-* 5a. An email is dropped and the SYSTEM cannot create the `.eml` copy — e.g. the Data Path is unavailable, the copy cannot be written, or the message format cannot be converted: the SYSTEM shows an error; no LINK is added and the draft is unchanged.
+* 5a. An email is dropped and the SYSTEM cannot create the `.eml` copy — e.g. the Data Path is unavailable, the copy cannot be written, or the message format cannot be converted: the SYSTEM shows an error; no LINK is added and the draft is unchanged. The message is read when it is dropped, so a message that cannot be read is reported at once and no dialog opens.
 
 **Postconditions:**
 * The ITEM PAGE's draft contains the new LINK at the end of the Links list.
@@ -808,9 +812,12 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Additional Information:**
 * The Links control is the only area of the ITEM PAGE that accepts LINK drops. Drops elsewhere on the ITEM PAGE are outside this use case.
 * One LINK is created per drop. Drops containing multiple files, folders, URLs, or emails are rejected.
-* Files and folders are linked in place: their absolute local paths are stored as the Target, and no copy is made. An email file dragged from Explorer — e.g. an `.eml` or `.msg` file — is handled as a file, not as an email item.
-* URLs are stored as provided by the source. The SYSTEM does not normalize, validate, or check reachability.
+* Files and folders are linked in place: their absolute local paths are stored as the Target, and no copy is made. An email file dragged from Explorer — e.g. an `.eml` or `.msg` file — is handled as a file, not as an email item, except in the folders where mail clients place dragged messages (below).
+* An `.eml` or `.msg` file located in a folder where mail clients place dragged messages is handled as an email: it is copied into the managed storage, never linked in place. These folders are the USER's temporary folder, the per-app folders of packaged applications (`%LOCALAPPDATA%\Packages\`) and classic Outlook's secure temporary folder (`%LOCALAPPDATA%\Microsoft\Windows\INetCache\Content.Outlook\`). The file's real location is checked, not only its text.
+* A dropped file or folder must have a complete local path; plain text is accepted only when the whole text is one http or https address (no spaces, at most 2048 characters). The page title comes from the browser's link data (`text/x-moz-url`) or, failing that, from the name of the internet-shortcut file the browser offers.
+* URLs are stored as provided by the source; the SYSTEM does not normalize them or check their reachability. A dropped URL must use the scheme http, https or mailto (`entity-model.md` §2.3); the page title is taken only from what the drag source supplies, never fetched.
 * An email dropped from a mail client is saved as an `.eml` file in the managed LINK file storage (see §3 shared behavior). The Target is stored relative to the Data Path, so it remains valid when the Data Path moves as a whole.
+* Only emails convert. Appointments, contacts, tasks and notes, and encrypted or digitally signed (S/MIME) emails, are refused with flow 5a, as is an email larger than 100 MB. An Outlook item attached to the email that is not itself an email is kept inside the copy as an Outlook (`.msg`) file.
 * The `.eml` copy is created when the dialog is confirmed, after the Caption is validated. If the dialog is cancelled, no copy is created. If the USER discards the ITEM changes, the SYSTEM deletes the copies created for LINKs added in that draft.
 * The link dialog is the same dialog used by *Add LINK to ITEM (Manual)*, with the Target shown read-only. Only the Caption is editable. To use a different Target, the USER adds or edits the LINK through *Add LINK to ITEM (Manual)* or *Edit LINK*.
 * The Caption is pre-filled as described in the Main Flow, but remains editable. If no default is available — e.g. an email with an empty subject or a URL without a title — the Caption is empty and the USER must enter one.
@@ -835,7 +842,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 2. The SYSTEM presents a dialog with a single required field: Caption (pre-filled with a default value, e.g. "Note").
 3. The USER accepts or edits the Caption and confirms.
 4. The SYSTEM verifies that the operating system has an application associated with the `.docx` file extension.
-5. The SYSTEM creates a new empty `.docx` file in managed LINK file storage (see §3 shared behavior), with a unique filename using a `note-` prefix, timestamp, and slug derived from the Caption.
+5. The SYSTEM creates a new empty `.docx` file in managed LINK file storage (see §3 shared behavior), with a unique filename using a `note-` prefix, timestamp, and slug derived from the Caption. The empty document carries the settings that make Word open it in its current mode, not in Compatibility Mode.
 6. The SYSTEM opens the created `.docx` file in the foreground using the operating system's associated application.
 7. The SYSTEM adds the LINK (with the entered Caption and the Target path relative to the Data Path) to the ITEM PAGE's unsaved draft, at the end of the Links list, and displays it in the Links list as a clickable caption.
 8. The SYSTEM closes the dialog.
@@ -845,7 +852,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * 3b. The USER cancels or dismisses the dialog: the SYSTEM closes the dialog without creating a file or adding a LINK; the draft is unchanged.
 * 4a. No application is associated with `.docx` files on the machine: the SYSTEM displays an error message notifying the USER and aborts the operation; no file is created, no LINK is added, and the draft is unchanged.
 * 5a. The SYSTEM cannot create the file (e.g. Data Path unavailable, insufficient disk space, or write permission denied): the SYSTEM displays an error message and aborts the operation; no LINK is added and the draft is unchanged.
-* 6a. The SYSTEM fails to launch the external application: the SYSTEM displays an error message, deletes the newly created `.docx` file from storage, and aborts the operation; no LINK is added and the draft is unchanged.
+* 6a. The launch of the external application fails: the SYSTEM deletes the new file, adds no LINK and shows the cause; the draft is unchanged. If the file cannot be deleted (another program holds it), the notice names it as left on disk.
 
 **Postconditions:**
 * *Confirmed and Launched*:
@@ -864,7 +871,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * The SYSTEM creates the empty `.docx` file at the target path before launching the external application so the associated editor opens directly on that file and edits are saved directly to the managed storage location.
 * Opening the document relies on the operating system's file association for `.docx` (e.g. Microsoft Word, LibreOffice Writer, or another editor). If no application is associated, the operation aborts and displays an error message.
 * Adding the LINK does not persist anything to the ITEM by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*.
-* If the USER discards draft changes (see *Close ITEM PAGE*), the LINK is removed from the draft and the SYSTEM deletes the `.docx` file created for that LINK during the draft session.
+* If the USER discards draft changes (see *Close ITEM PAGE*), the LINK is removed from the draft and the SYSTEM deletes the `.docx` file created for that LINK during the draft session. If *Edit LINK* changes the Target of that LINK so that it no longer names the new file, the file is kept on disk (see *Edit LINK*).
 * In read-only mode the Links list is displayed, but <Action:EditItem.AddLink:CreateAndLink> is shown disabled (see §3 shared behavior).
 
 
@@ -907,6 +914,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * The dialog does not remove the LINK. Removing a LINK is specified in *Remove LINK from ITEM*.
 * The action that opens the dialog is distinct from <Action:EditItem.OpenLink>; how the USER triggers each action on a LINK is defined in the Action Registry.
 * Editing an embedded link in the Contents is part of *Edit ITEM Contents* and is not this use case.
+* When an edit changes the Target of a LINK to a managed file created on the ITEM PAGE so that it no longer names that file, the file is kept on disk, as with *Remove link only*: neither Save nor a leave without changes deletes it. Discard still deletes the files created since the last save.
 * The LINK being edited may be a LINK already persisted or one added earlier in the same unsaved draft.
 * Editing a LINK does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. Discarding the changes (see *Close ITEM PAGE*) restores the persisted Links.
 * In read-only mode the Links list is displayed, but <Action:EditItem.EditLink> is shown disabled (see §3 shared behavior).
@@ -939,6 +947,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
   2. The USER selects *Delete file and remove link*.
   3. The SYSTEM removes the LINK from the ITEM PAGE's unsaved draft and marks the referenced managed file for deletion upon save.
   4. The SYSTEM closes the confirmation dialog and updates the Links list display.
+* 2a.0. The LINK references a managed LINK file that is still referenced elsewhere: by another LINK or an embedded link in the Contents of the ITEM PAGE's draft, or by a LINK or an embedded link in the Contents of any other ITEM (BACKLOG or ARCHIVE). The SYSTEM shows the two-choice confirmation of step 3 (*Remove link*, *Cancel*), and no file is marked for deletion.
 * 2a.2a. The LINK references a managed LINK file and the USER selects *Remove link only*:
   1. The SYSTEM removes the LINK from the ITEM PAGE's unsaved draft without marking the file for deletion.
   2. The SYSTEM closes the confirmation dialog and updates the Links list display.
@@ -966,9 +975,10 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Additional Information:**
 * For non-managed LINKs (URLs and external files or folders), the confirmation dialog offers two choices: *Remove link* and *Cancel*.
-* For managed LINK files (e.g. `.eml` files from email drops or `.docx` notes created via *Create FILE and add LINK*), the confirmation dialog offers three choices: *Delete file and remove link*, *Remove link only*, and *Cancel*. Confirming file deletion stages the file for deletion: the physical file is deleted from disk only when the changes are committed through *Save ITEM* or the Save choice of *Close ITEM PAGE*.
+* For managed LINK files (e.g. `.eml` files from email drops or `.docx` notes created via *Create FILE and add LINK*) not referenced elsewhere (see 2a.0), the confirmation dialog offers three choices: *Delete file and remove link*, *Remove link only*, and *Cancel*. Confirming file deletion stages the file for deletion: the physical file is deleted from disk only when the changes are committed through *Save ITEM* or the Save choice of *Close ITEM PAGE*.
 * If the USER discards changes (see *Close ITEM PAGE*), the draft is abandoned: the persisted ITEM keeps the LINK, and any staged file deletion is discarded, leaving the file intact on disk.
 * Removing a LINK does not persist anything to the ITEM by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*.
+* A LINK whose managed Target is a folder (for example `Files\2026`) does not reference a managed LINK file: it is never listed and never deleted, and removing it shows the two-choice confirmation.
 * Duplicate LINKs are allowed in the list; removing one LINK removes only that specific entry and leaves any identical duplicate entries intact.
 * The USER can repeat removal until the Links list is empty. An empty Links list is valid for saving.
 * In read-only mode the Links list is displayed, but <Action:EditItem.RemoveLink> is shown disabled (see §3 shared behavior).
@@ -1025,10 +1035,10 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 2a. The Target is a local file or folder and does not exist at the target path (e.g. moved, renamed, or deleted externally): the SYSTEM displays an error notification and aborts the operation.
-* 3a. The Target is a file and no application is associated with its file extension on the operating system: the SYSTEM displays an error notification and aborts the operation.
+* 3a. The Target is a file, or a mailto address, and no application is associated with its file extension (or with mailto) on the operating system, or the file has no extension: the SYSTEM displays an error notification and aborts the operation. The SYSTEM checks the association before launching any file or non-web address; it never relies on the launch to report a missing application. Folders, http and https addresses are launched without this check.
 * 3b. The operating system fails to launch the target (e.g. invalid URL or execution failure): the SYSTEM displays an error notification and aborts the operation.
-* 3c. The Target is a URL whose scheme is not http, https or mailto, or a relative Target that resolves outside the `Files` folder of the Data Path: the SYSTEM displays an error notification and aborts the operation; nothing is launched.
-* 3d. The Target is a file of a type that can run code (for example .exe, .com, .bat, .cmd, .ps1, .vbs, .js, .msi, .scr, .lnk): the SYSTEM asks for confirmation, naming the file; if the USER cancels, nothing is launched.
+* 3c. The Target is a URL whose scheme is not http, https or mailto, or a relative Target that resolves outside the `Files` folder of the Data Path: the SYSTEM displays an error notification and aborts the operation; nothing is launched. Device paths (`\\?\`, `\\.\`), drive-relative paths (`C:x`) and rooted paths without a drive (`\x`) are refused like other targets that are not complete paths; a relative Target is accepted by the link dialog only inside the managed files folder. A mailto address without a recipient is refused.
+* 3d. The Target is a file of a type that can run code (for example .exe, .com, .bat, .cmd, .ps1, .vbs, .js, .msi, .scr, .lnk): the SYSTEM asks for confirmation, naming the file; if the USER cancels, nothing is launched. The confirmation reads "Open this file?" / "<file name> can run programs on this computer. Open it only if you trust it.", with the buttons Cancel and Open (initial focus: `ui-ux-specs.md` §1.11).
 
 **Postconditions:**
 * The Target is launched in the appropriate external application, browser, or file manager.
@@ -1039,7 +1049,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * <Action:EditItem.OpenLink> is available in both editable and read-only modes (see §3 shared behavior).
 * Opening a link is a navigation/external launch operation: it does not alter any ITEM field, does not modify the unsaved draft, and does not mark the page as changed.
 * Opening files relies on the operating system's file associations; no specific application is hardcoded.
-* A relative Target is resolved against the Data Path and must stay inside its `Files` folder. The Target is checked when it is opened, whatever was stored.
+* A relative Target is resolved against the Data Path and must stay inside its `Files` folder, also after following junctions and links on the way (its real location is checked, not only its text). The Target is checked when it is opened, whatever was stored.
+* The list of file types that run code is kept in one place in the code; it extends the examples of 3d with the widely published high-risk types; macro-enabled Office files are not in it.
 * Managed LINK files store their Target relative to the Data Path (see §3 shared behavior) and are resolved dynamically when opening.
 
 
@@ -1058,20 +1069,21 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Main Flow:**
 1. The USER triggers <Action:EditItem.Save> on the ITEM PAGE.
 2. The SYSTEM writes the draft to the persisted ITEM: Title, Description, Contents, Tags, Priority, Deadline, Reminder and Links.
-3. The SYSTEM deletes from disk the managed LINK files staged for deletion (see *Remove LINK from ITEM*).
-4. The SYSTEM sets the ITEM's LastModifiedDate to the current date.
+3. The SYSTEM deletes from disk the managed LINK files staged for deletion (see *Remove LINK from ITEM*), except any file that, after the save, is still referenced by a LINK or an embedded link in the Contents of this ITEM or of any other ITEM; such a file stays on disk. Staged file deletions do not count as a change to the ITEM's own data.
+4. The SYSTEM sets the ITEM's LastModifiedDate to the current date (a draft whose only change is a staged file deletion writes no ITEM record and keeps its LastModifiedDate; the file is still deleted).
 5. The SYSTEM takes the saved state as the new baseline of the page: the draft no longer differs from the persisted ITEM, and no file deletion remains staged.
 6. The ITEM PAGE remains the active view, in editable mode, on the same ITEM, with the saved data displayed.
 
 **Alternate Flows:**
 * 2a. The SYSTEM cannot persist the ITEM: the SYSTEM shows an error; the persisted ITEM is unchanged; no staged file is deleted; the draft is kept and the page remains open in editable mode.
-* 3a. A staged file cannot be deleted from disk: the ITEM is saved anyway; the SYSTEM shows an error naming the file left on disk.
+* 3a. A staged file cannot be deleted (it is open in another program, read-only, or not inside the managed files folder): the Save is not failed or rolled back. One notice names each file left on disk with its cause and says the ITEM was saved. A staged file that no longer exists, or whose folder is gone, is ignored.
 
 **Postconditions:**
 * The persisted ITEM equals the draft; its LastModifiedDate is the date of the action.
 * The ITEM's Status, CreatedDate, ArchivedDate and position in the BACKLOG ordering are unchanged.
 * The ITEM PAGE is still the active view, in editable mode.
 * Managed LINK files created in the page session before the save are no longer deleted when the changes are discarded (see *Close ITEM PAGE*); only changes made after this save can be discarded.
+* A file created on the ITEM PAGE (New document, an email copy) that no LINK references at Save, or at a leave without changes (for example its "Add LINK" was undone), is deleted after the commit, best effort, like a staged file. "Remove link only" of such a file is the USER's choice to keep it: it is then never deleted.
 * *Failed*: the persisted ITEM and the draft are as before the action.
 
 **Additional Information:**
@@ -1095,13 +1107,14 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 3. There are none: the SYSTEM closes the ITEM PAGE and makes the originating page the active view — the BACKLOG PAGE if the ITEM PAGE was opened in editable mode, the ARCHIVE PAGE if it was opened in read-only mode.
 
 **Alternate Flows:**
+* 1a. If the SYSTEM is still creating a file for the ITEM (New document: the file is being written or opened; a dropped email: its `.eml` copy is being written), it finishes that first. The file is then linked in the draft and counts as created since the last save; if creating it failed, nothing was added. The flow then continues with the check for unsaved changes.
 * 2a. The page is in read-only mode: no change is possible, so the check is skipped and the flow continues at step 3.
 * 2b. The draft has unsaved changes: the SYSTEM presents a dialog offering exactly three choices — Save, Discard, Cancel — which are the level-2 actions <Action:EditItem.Close:Save>, <Action:EditItem.Close:Discard> and <Action:EditItem.Close:Cancel>.
   * 2b.1 The draft Title is blank or whitespace-only: <Action:EditItem.Close:Save> is disabled and the dialog states that the Title is required; Discard and Cancel remain available.
   * 2b.2 The USER selects Save: the SYSTEM performs steps 2–5 of *Save ITEM*, then closes the ITEM PAGE and makes the originating page the active view. If the save fails (alternate flow 2a of *Save ITEM*), the page stays open in editable mode with the draft kept.
-  * 2b.3 The USER selects Discard: the SYSTEM abandons the draft — the persisted ITEM is left unchanged (including LastModifiedDate), staged file deletions are dropped (the files stay on disk), and the managed LINK files created since the last save (`.eml`, `.docx`) are deleted from disk — then closes the ITEM PAGE and makes the originating page the active view.
+  * 2b.3 The USER selects Discard: the SYSTEM abandons the draft — the persisted ITEM is left unchanged (including LastModifiedDate) — and deletes the managed LINK files created on the ITEM PAGE since the last save (`.eml`, `.docx`; a file already gone is ignored), then closes the ITEM PAGE without saving and makes the originating page the active view. Files marked for deletion with *Delete file and remove link* are not deleted: the marking is discarded with the other changes.
   * 2b.4 The USER selects Cancel or dismisses the dialog: the SYSTEM closes the dialog; the ITEM PAGE stays open, the draft unchanged.
-* 2b.3a. A created file cannot be deleted from disk on Discard: the page closes anyway and the SYSTEM shows an error naming the file left on disk.
+* 2b.3a. A created file cannot be deleted from disk on Discard: the page closes anyway and the SYSTEM shows an error naming the file left on disk. When the application is closing, a file that cannot be deleted is left on disk without a notice.
 
 **Postconditions:**
 * *No changes / Read-only*: the originating page is the active view; the ITEM is unchanged.
@@ -1109,6 +1122,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * *Discard*: the persisted ITEM is as it was at the last save (or at page opening); the originating page is the active view.
 * *Cancel*, or a failed save: the ITEM PAGE remains the active view; the draft is as before the action.
 * In all cases the BACKLOG ordering is unchanged by the closing itself.
+* A file created on the ITEM PAGE that no LINK references at Save or at a leave without changes is deleted after the commit, best effort, as in *Save ITEM* (Postconditions).
 
 **Additional Information:**
 * Closing without saving does not undo ITEM creation (see *Create New ITEM*): the ITEM remains in the BACKLOG with the data persisted so far.
