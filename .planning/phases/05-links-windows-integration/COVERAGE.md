@@ -27,7 +27,7 @@
 | msg:rtf-only-body-to-html (RtfPipe) | INTEGRATE | |
 | msg:attachments-and-inline-images | INTEGRATE | |
 | msg:nested-messages | INTEGRATE | |
-| msg:message-ids (Message-Id, In-Reply-To, References) | INTEGRATE | |
+| msg:message-ids (Message-Id, In-Reply-To, References) | INTEGRATE | PARTIAL: only Message-Id is kept (Q3, accepted for v1; In-Reply-To/References a Phase 6 candidate) |
 | msg:transport-headers (Received and similar) | OPT-OUT | not needed: the .eml copy is rebuilt from the message, not byte-identical (write-back for architectural-decisions 1.5) |
 | msg:encrypted-or-signed (S/MIME) | OPT-OUT | explicitly out of scope: no cryptography (architectural-decisions 1.6); mapped to flow 5a |
 | msg:non-email-items (appointments, contacts, tasks) | OPT-OUT | explicitly out of scope: the use case covers emails only; mapped to flow 5a |
