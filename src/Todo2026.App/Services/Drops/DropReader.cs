@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using Todo2026.App.Services.Email;
+using Todo2026.App.Services.Links;
 using Todo2026.Core.Links;
 using ComTypes = System.Runtime.InteropServices.ComTypes;
 
@@ -16,7 +17,7 @@ namespace Todo2026.App.Services.Drops;
 //       "<page>.url" internet shortcut) is not an email and falls through to the URL rules (research Pitfall 3). Several mails are
 //       refused before any FileContents is read;
 //   (2) the standard Windows file drop (FileDrop, a string[] of full paths): exactly one path is a file or folder (INTEG-02). An
-//       .eml or .msg file inside the USER's temp folder is an email instead (D-21, see IsTemporaryMail);
+//       .eml or .msg file inside a temporary folder of a mail client is an email instead (D-21, WR-05, see IsTemporaryMail);
 //   (3) the browser URL formats UniformResourceLocatorW (UTF-16), text/x-moz-url (UTF-16, "url\ntitle") and
 //       UniformResourceLocator (system ANSI code page); the address must be an http, https or mailto address (entity-model 2.3);
 //       then text that is, as a whole, one http or https address of at most 2048 characters;
@@ -295,7 +296,9 @@ public static class DropReader
             return new DropResult.Rejected(DropRejection.Unsupported);
         }
 
-        if (MailFormatOf(full) is { } format && IsTemporaryMail(full))
+        // The drag feedback compares the text only (no disk access on DragOver); a mail file is acceptable either way, as an email or
+        // as a plain file, so the answer cannot differ from the drop's.
+        if (MailFormatOf(full) is { } format && IsTemporaryMail(full, resolve: touchDisk))
         {
             return touchDisk ? ReadMailFile(full, format) : new DropResult.Email(Path.GetFileName(full), [], format);
         }
@@ -307,15 +310,53 @@ public static class DropReader
     // folder and deletes it later, so a LINK to that path would soon point at nothing. Such a file is copied into the managed
     // storage like a dragged mail, never linked in place. Every other .eml or .msg file (from Explorer, a mail archive folder) is a
     // file the USER keeps, and stays a plain file LINK as the spec says (Add LINK (Drag and Drop), Additional Information).
-    private static bool IsTemporaryMail(string fullPath)
+    //
+    // The temporary folders (code review WR-05): the USER's temp folder; the per-app folders of packaged apps
+    // (%LOCALAPPDATA%\Packages\<app>\..., where the new Outlook and other Store mail clients keep their virtualised temp files); and
+    // classic Outlook's secure temp folder (%LOCALAPPDATA%\Microsoft\Windows\INetCache\Content.Outlook\). Path.GetFullPath already
+    // expands the 8.3 short names of existing folders on .NET (verified: a mail dropped under its short path, or a TEMP in short
+    // form, matches); in addition the real paths of both sides are compared (FinalPath: junctions, subst drives and redirected
+    // folders followed). The plain text comparison is kept as well, and is the only one when the disk is not to be touched (the
+    // drag feedback).
+    private static bool IsTemporaryMail(string fullPath, bool resolve)
     {
-        var temp = Path.GetFullPath(Path.GetTempPath());
-        if (!Path.EndsInDirectorySeparator(temp))
+        var candidates = resolve && FinalPath.TryGet(fullPath, out var real) ? new[] { fullPath, real } : [fullPath];
+        foreach (var root in TemporaryMailRoots())
         {
-            temp += Path.DirectorySeparatorChar;
+            var roots = resolve && FinalPath.TryGet(root, out var realRoot) ? new[] { root, realRoot } : [root];
+            if (candidates.Any(candidate => roots.Any(folder => IsInside(candidate, folder))))
+            {
+                return true;
+            }
         }
 
-        return fullPath.StartsWith(temp, StringComparison.OrdinalIgnoreCase);
+        return false;
+    }
+
+    // WR-05: whether a full path lies in one of the temporary folders of a mail client (see IsTemporaryMail), its real path resolved
+    // when it exists. Public for the tests of the folder rule.
+    public static bool IsTemporaryMailLocation(string fullPath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fullPath);
+        return IsTemporaryMail(Path.GetFullPath(fullPath), resolve: true);
+    }
+
+    private static IEnumerable<string> TemporaryMailRoots()
+    {
+        yield return Path.GetFullPath(Path.GetTempPath());
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (local.Length > 0)
+        {
+            yield return Path.Combine(local, "Packages");
+            yield return Path.Combine(local, "Microsoft", "Windows", "INetCache", "Content.Outlook");
+        }
+    }
+
+    // True when path is below folder (ignoring case; a sibling with the same prefix is not inside).
+    private static bool IsInside(string path, string folder)
+    {
+        var prefix = Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar;
+        return path.Length > prefix.Length && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
     // The bytes of a temporary mail file (D-21), with the same cap as a virtual one; the original is only read, never kept.
@@ -331,7 +372,10 @@ public static class DropReader
 
             var bytes = new byte[file.Length];
             file.ReadExactly(bytes);
-            return new DropResult.Email(Path.GetFileName(fullPath), bytes, format);
+
+            // The name of the real file (WR-05).
+            var name = FinalPath.TryGet(fullPath, out var real) ? Path.GetFileName(real) : Path.GetFileName(fullPath);
+            return new DropResult.Email(name, bytes, format);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -203,6 +203,58 @@ public sealed class DropReaderEmailTests
         Assert.AreEqual(new DropResult.LocalItem(fixture, false), DropReader.Read(DropReaderTests.FileDrop(fixture)));
     }
 
+    // Code review WR-05 (regression guard): a mail dropped under its 8.3 short path is still a temporary mail, copied and named by
+    // its long name (Path.GetFullPath expands the short names of existing folders on .NET, and the rule compares real paths too).
+    [TestMethod, TestCategory("Unit")]
+    public void ATemporaryMailFile_GivenByItsShortPath_IsStillAnEmail()
+    {
+        using var temp = new TempFolder();
+        var eml = temp.Combine("Note from Ann with a long name.eml");
+        File.WriteAllBytes(eml, PlainEml);
+        var shortPath = ShortPathOf(eml);
+        if (shortPath is null || string.Equals(shortPath, eml, StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.Inconclusive("The volume of the temp folder has no 8.3 short names.");
+            return;
+        }
+
+        var email = DropReader.Read(DropReaderTests.FileDrop(shortPath)) as DropResult.Email
+            ?? throw new AssertFailedException("Not an email: " + shortPath);
+
+        Assert.AreEqual("Note from Ann with a long name.eml", email.Name);
+        CollectionAssert.AreEqual(PlainEml, email.Bytes);
+    }
+
+    // WR-05: besides the USER's temp folder, the folders where mail clients put a dragged or opened message are temporary too: the
+    // per-app folders of packaged apps (%LOCALAPPDATA%\Packages\<app>\..., where the new Outlook and other Store mail clients keep
+    // their virtualised temp files) and classic Outlook's secure temp folder (INetCache\Content.Outlook). Anything else is not.
+    [TestMethod, TestCategory("Unit")]
+    public void TheMailClientTempFolders_AreTemporary_AndNothingElse()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        Assert.IsTrue(DropReader.IsTemporaryMailLocation(Path.Combine(Path.GetTempPath(), "x", "a.eml")));
+        Assert.IsTrue(DropReader.IsTemporaryMailLocation(
+            Path.Combine(local, "Packages", "Microsoft.OutlookForWindows_8wekyb3d8bbwe", "AC", "Temp", "a.eml")));
+        Assert.IsTrue(DropReader.IsTemporaryMailLocation(
+            Path.Combine(local, "Microsoft", "Windows", "INetCache", "Content.Outlook", "AB12CD34", "a.msg")));
+        Assert.IsFalse(DropReader.IsTemporaryMailLocation(Path.Combine(local, "PackagesArchive", "a.eml")), "a sibling folder");
+        Assert.IsFalse(DropReader.IsTemporaryMailLocation(Path.Combine(local, "Mail archive", "a.eml")));
+        Assert.IsFalse(DropReader.IsTemporaryMailLocation(@"D:\Mail\a.eml"));
+    }
+
+    // The 8.3 short form of an existing path, or null when it cannot be read.
+    private static string? ShortPathOf(string path)
+    {
+        var buffer = new char[1024];
+        var length = GetShortPathNameW(path, buffer, (uint)buffer.Length);
+        return length is > 0 and < 1024 ? new string(buffer, 0, (int)length) : null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+    [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+    private static extern uint GetShortPathNameW(string longPath, [System.Runtime.InteropServices.Out] char[] shortPath, uint length);
+
     // T-5-35: a temporary mail file above the cap is refused before it is read.
     [TestMethod, TestCategory("Unit")]
     public void ATemporaryMailFileAboveTheCap_IsRefusedAsTooLarge()
