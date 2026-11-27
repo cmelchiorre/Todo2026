@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 6
 current_phase_name: Archive & Settings Completion
 status: planning
-stopped_at: Phase 5 complete, ready to plan Phase 6
-last_updated: "2026-11-27T14:50:39.966Z"
+stopped_at: Phase 6 context gathered
+last_updated: "2026-11-27T14:59:09.542Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 5 complete, transitioned to Phase 6
-state_head: ee7de960f2c7bed1d01d147fa7d2614919b25011
+state_head: 1eddb791132ebbc13619f56fa8400ce7a76a76e9
 progress:
   total_phases: 6
   completed_phases: 5
@@ -114,8 +114,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27 (Phase 5 gates, UAT with the USER, spec write-back approved and applied, security verified, phase completed)
-Stopped at: Phase 5 complete, ready to plan Phase 6
+Last session: 2026-11-27, session resumed, proceeding to /gsd-discuss-phase 6 (USER: decide autonomously, ask only when strictly necessary).
+Previous session: 2026-11-27 (Phase 5 gates, UAT with the USER, spec write-back approved and applied, security verified, phase completed)
+Stopped at: Phase 6 context gathered
 Resume file: none. Next: /gsd-discuss-phase 6 (or /gsd-plan-phase 6).
 Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
 Earlier pause, same day: paused by the USER during Phase 5 plan-phase revision loop. New planner run wrote 14 plans 05-01..05-14 (10 waves; checkpoints 05-07 package/licence, 05-14 smoke) + COVERAGE.md + ROADMAP Phase 5 plan list, ALL UNCOMMITTED (old partial drafts remain in git at 659cee8). Plan checker iteration 1 = ISSUES FOUND: BLOCKER 05-RESEARCH.md '## Open Questions' lacks (RESOLVED) markers (Q1 D-20+05-07, Q2 D-21, Q3 D-09/D-10/D-23, Q4/Q5 D-22, Q6 D-24, Q7 D-17, Q8 D-25); WARNING 05-07 Task 3 checkpoint says 05-09 installs packages, should be 05-10; WARNING files_modified 05-03=20, 05-04=17, 05-08=17, 05-12=15 (split 05-03 if over budget, else justify); INFO 05-07 checkpoint must say MPL-2.0/MPL-1.1/RtfPipe are outside the USER's listed licences and offer the D-20(4) alternative. The revision planner was stopped before editing. RESUME: /gsd-plan-phase 5, choose "add/keep existing plans" (do NOT replan from scratch), go to step 12 revision with the issues above, then checker -> requirements + decision coverage gates -> state.planned-phase -> commit plans, COVERAGE.md, ROADMAP, STATE. Previous pause, Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
