@@ -59,9 +59,19 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
+        var oldTarget = row.Target;
         Edit(
             $"Edit LINK '{ShortCaption(result.Caption)}'",
             draft => draft with { Links = draft.Links.Replace(row.Index, new LinkDraft(result.Caption, result.Target)) });
+
+        // A new target that no longer names the managed file of the old one keeps that file, exactly like "Remove link only" (code
+        // review CR-02, the architect's decision): a file this page created (New document, an email copy) may already hold the
+        // USER's work, so no later Save or leave removes it as unlinked (Discard still does, with the whole draft).
+        if (ManagedPath.Normalize(oldTarget) is { } oldKey
+            && !(ManagedPath.Normalize(result.Target) is { } newKey && ManagedPath.KeyComparer.Equals(oldKey, newKey)))
+        {
+            _keptCreatedFiles.Add(oldKey);
+        }
     }
 
     // The "x" of a row (EditItem.RemoveLink, Remove LINK from ITEM; ITEM-16, D-05): the confirmation "Remove link?" opens; "Remove

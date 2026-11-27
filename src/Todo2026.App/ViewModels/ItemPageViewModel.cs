@@ -154,7 +154,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         // Save ITEM postcondition (D-13): the files created on this page are now saved with the ITEM, so none was created "since
         // the last save" any more; Discard (plan 05-18) deletes only what is still in the set.
         // A created file the saved ITEM does not link (its "Add LINK" was undone) belongs to nothing: it is deleted with the staged
-        // files, unless the USER kept it with "Remove link only".
+        // files, unless the USER kept it with "Remove link only" or by editing its LINK to another target (CR-02).
         var unlinked = UnlinkedCreatedFiles(saved.Links.Select(link => link.Target));
         _createdFiles.Clear();
         _keptCreatedFiles.Clear();

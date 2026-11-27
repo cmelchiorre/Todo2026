@@ -586,6 +586,32 @@ public sealed class ItemPageEmailDropTests
         Assert.AreEqual(2, ManagedFiles(fixture).Length);
     }
 
+    // Code review CR-02 (architect's decision): an Edit LINK that changes the target of a LINK to an email copy made on this page
+    // keeps the copy, exactly like "Remove link only": neither the Save nor a later leave deletes it.
+    [TestMethod, TestCategory("Unit")]
+    public async Task EditingTheTargetOfACreatedCopy_KeepsTheCopy_OnSaveAndOnLeave()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+        var drop = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        await drop;
+        var created = page.CreatedFiles.Single();
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[0]);
+        var edit = LinkDialog(fixture);
+        edit.Target = "https://example.com/quarterly-report";
+        edit.ConfirmCommand.Execute(null);
+        Assert.IsFalse(page.HasUnlinkedCreatedFiles, "the copy is kept, not unlinked");
+
+        Assert.IsTrue(page.TrySave());
+        await page.CloseCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(File.Exists(Path.Combine(fixture.DataPath, created)), "the copy stays on disk");
+        Assert.AreEqual(1, ManagedFiles(fixture).Length);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
     // A converter whose ToEml waits for the gate (the real conversion of the fixture runs afterwards).
     private static FakeEmailConverter Gated(ManualResetEventSlim gate, ManualResetEventSlim entered)
     {

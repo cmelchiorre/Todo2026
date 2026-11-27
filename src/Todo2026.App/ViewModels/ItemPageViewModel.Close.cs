@@ -20,7 +20,8 @@ public sealed partial class ItemPageViewModel
     // True while such an operation is in flight. The window close asks this as well as HasChanges (MainWindow).
     public bool HasPendingOperations => _pendingOperations.Exists(operation => !operation.IsCompleted);
 
-    // Created files the USER chose to keep with "Remove link only" (their ManagedPath keys): no Save or leave deletes them later.
+    // Created files the USER chose to keep with "Remove link only", or whose LINK an Edit LINK pointed elsewhere (CR-02), as their
+    // ManagedPath keys: no Save or leave deletes them later.
     private readonly HashSet<string> _keptCreatedFiles = new(ManagedPath.KeyComparer);
 
     // True when a file this page created since the last save is linked by no LINK of the draft any more (its "Add LINK" was undone)

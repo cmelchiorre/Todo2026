@@ -8,6 +8,7 @@ using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.App.Views.Dialogs;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
 using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
@@ -406,6 +407,82 @@ public sealed class ItemPageNewDocumentTests
                 dialogWindow.Close();
             }
         });
+    }
+
+    // Code review CR-02 (architect's decision): an Edit LINK that changes the target of a LINK to a file created on this page keeps
+    // the old file, exactly like "Remove link only". The USER may already have written in the note: Save never deletes it.
+    [TestMethod, TestCategory("Unit")]
+    public async Task EditingTheTargetOfACreatedNote_KeepsTheNote_AtSave()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        await CreateAsync(fixture, page, "Meeting notes");
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[0]);
+        var dialog = NewDocumentDialog(fixture);
+        dialog.Target = @"C:\docs\moved-notes.docx";
+        dialog.ConfirmCommand.Execute(null);
+        Assert.AreEqual(new LinkDraft("Meeting notes", @"C:\docs\moved-notes.docx"), page.Draft.Links.Items[0]);
+        Assert.IsFalse(page.HasUnlinkedCreatedFiles, "the old note is kept, not unlinked");
+
+        Assert.IsTrue(page.TrySave());
+
+        Assert.IsTrue(File.Exists(Path.Combine(fixture.DataPath, MeetingNotes)), "the note stays on disk");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "no notice");
+        Assert.AreEqual(0, page.CreatedFiles.Count);
+    }
+
+    // CR-02: the same rule on a leave without changes. Here the edited LINK becomes exactly the saved one again, so the draft equals
+    // the saved ITEM and the page closes at once; the created note, linked by nothing now, is still kept.
+    [TestMethod, TestCategory("Unit")]
+    public async Task EditingTheTargetOfACreatedNote_KeepsTheNote_OnALeaveWithoutChanges()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = Item.Create("Pay rent", "", Today.AddDays(-1));
+        seeded.Links = [new Link { Caption = "Docs", Target = @"C:\docs" }];
+        var item = fixture.Seed(seeded)[0];
+        using var page = fixture.NewItemPage(item.Id);
+        await CreateAsync(fixture, page, "Meeting notes");
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+        (fixture.Dialogs.Current as ConfirmationDialogViewModel
+            ?? throw new AssertFailedException("The confirmation is not open.")).ConfirmCommand.Execute(null);
+        page.EditLinkRowCommand.Execute(page.LinkRows[0]);
+        var dialog = NewDocumentDialog(fixture);
+        dialog.Caption = "Docs";
+        dialog.Target = @"C:\docs";
+        dialog.ConfirmCommand.Execute(null);
+        Assert.IsFalse(page.HasChanges, "back to the saved ITEM");
+        Assert.IsFalse(page.HasUnlinkedCreatedFiles);
+
+        await page.CloseCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(File.Exists(Path.Combine(fixture.DataPath, MeetingNotes)), "the note stays on disk");
+    }
+
+    // CR-02 boundary: an edit that keeps naming the same file (another caption, another spelling of the path) is no change of
+    // target; the created file stays a created file, so a Discard still removes it with the draft.
+    [TestMethod, TestCategory("Unit")]
+    public async Task EditingOnlyTheCaptionOfACreatedNote_LeavesItACreatedFile_ThatDiscardRemoves()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        await CreateAsync(fixture, page, "Meeting notes");
+
+        page.EditLinkRowCommand.Execute(page.LinkRows[0]);
+        var dialog = NewDocumentDialog(fixture);
+        dialog.Caption = "Notes";
+        dialog.Target = MeetingNotes.Replace('\\', '/').ToUpperInvariant();
+        dialog.ConfirmCommand.Execute(null);
+
+        var closing = page.CloseCommand.ExecuteAsync(null);
+        (fixture.Dialogs.Current as UnsavedChangesDialogViewModel
+            ?? throw new AssertFailedException("The unsaved-changes dialog is not open.")).DiscardCommand.Execute(null);
+        await closing;
+
+        Assert.IsFalse(File.Exists(Path.Combine(fixture.DataPath, MeetingNotes)), "Discard removes the created note");
     }
 
     // A launcher that runs a check on the file it is handed (on the opener's worker) instead of starting anything. A failed
