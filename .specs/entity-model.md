@@ -2,12 +2,12 @@
 id: entity-model
 title: Todo26 Entity Model
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.6
+version: 1.7
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for terminology and business entities
-last-updated: 2026-11-23
+last-updated: 2026-11-27
 ---
 
 # 0. Document Scope
@@ -82,7 +82,7 @@ A Reminder is a date plus an optional recurring interval (a whole number of days
 | Field | Rules |
 | --- | --- |
 | Caption | Required, not blank. The clickable text. |
-| Target | Required, not blank. A URL (scheme http, https or mailto), a local file path or a local folder path. |
+| Target | Required, not blank. A URL (scheme http, https or mailto), a local file path or a local folder path. At most 2048 characters (the same limit applies to an embedded link in the Contents). |
 
 * A Target that points to a managed LINK file is stored relative to the Data Path. Any other local path is stored absolute, and a URL as entered.
 * The SYSTEM never verifies that a Target exists or is reachable.
