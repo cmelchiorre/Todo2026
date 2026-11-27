@@ -1,20 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 05-links-windows-integration
 source: [05-VERIFICATION.md]
 started: 2026-11-27T13:44:32.783Z
-updated: 2026-11-27T14:32:48.094Z
+updated: 2026-11-27T14:40:30.738Z
 ---
 
 ## Current Test
 
-number: 12
-name: Confirm the Phase 5 spec write-back
-expected: |
-  The desktop is yours again. Last step that needs you: confirm the spec changes made during Phase 5 (CLAUDE.md: nothing goes into .specs/ before you confirm).
-  1. Open C:\Projects\Todo26\_SCRATCHPAD\phase5-spec-writeback.md. Section 1 points to the base list (05-14-SUMMARY: A1-A5, S1-S24, U1-U25); section 2 has the 5 new items from the review fixes (N1 kept file on Edit LINK, N2 2048-character target limit, N3 temporary mail folders, N4 never delete a still-referenced managed file, N5 folders are not managed files); section 3 my decisions on the open questions Q1-Q7 (including the 3 conflicts between normative documents).
-  2. Reply "approved" to apply everything (one commit per document, versions bumped: architectural-decisions 1.16, entity-model 1.7, system-use-cases 1.58, ui-ux-specs 1.23), or "approved except <ids>: <what you want instead>".
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -69,7 +63,8 @@ note: "Run by the assistant on the USER's 'go' (desktop idle), 2026-11-27 ~15:2x
 
 ### 12. Confirm the Phase 5 spec write-back and have it applied (CLAUDE.md). Review the 05-14-SUMMARY 'Phase spec write-back list' (A1-A5, S1-S24, U1-U25, questions Q1-Q7) together with the spec follow-ups of 05-REVIEW-FIX.md (CR-02 Edit LINK kept-file rule, WR-05 temporary mail folders, WR-06 2048-character target limit, WR-07 shared-reference rule: Remove LINK 2a.0, Save ITEM 3, Delete or Archive ITEM Additional Information, section 3).
 expected: The USER confirms or amends each item; the orchestrator applies them and bumps architectural-decisions 1.15->1.16, system-use-cases 1.57->1.58, ui-ux-specs 1.22->1.23. Points to settle while doing so: (1) the three normative conflicts U1 (link-dialog hint), U3 (39 vs 40 characters), U12 (Cancel-first focus) are resolved; (2) WR-07 reverses the Q1 recommendation, so Q1's optional line must NOT be added; (3) S12 must name the three temporary folders of WR-05, not only the USER's temp folder; (4) optionally state that a folder inside Files\ is not a managed LINK file (IN-05 behaviour; see Anti-Patterns/Info).
-result: [pending]
+result: pass
+note: "USER replied 'approved' on 2026-11-27 to _SCRATCHPAD/phase5-spec-writeback.md (05-14 list A1-A5, S1-S24, U1-U25 with S12/S14/S16 replaced by N3/N4, plus N1-N5 and the Q1-Q7 decisions). Applied to .specs/ by the orchestrator in the same session."
 
 ### 13. Judgment-tier prohibitions (8 items, listed under prohibitions above). Read the LLM-judge verdicts.
 expected: The USER accepts each verdict or asks for a check.
@@ -77,15 +72,16 @@ result: pass (reviewed by the assistant under the USER's 2026-11-27 delegation: 
 
 ### 14. OPTIONAL, new Outlook (05-13, D-21). With the new Outlook signed in, run powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\drop-format-logger.ps1, drag one mail onto its window and keep %TEMP%\Todo2026.DropFormats.log; also drag the same mail onto the Links control.
 expected: The log records the drag formats; on the Links control the mail either becomes a LINK or shows 'The email could not be added' (never a crash, never a partial .eml).
-result: [pending]
+result: skipped
+reason: "Optional evidence run (needs the new Outlook with a signed-in account, which this PC does not have, see test 3); decided by the assistant under the USER's delegation. The new Outlook drag stays reported as 5a (A5)."
 
 ## Summary
 
 total: 14
-passed: 11
+passed: 12
 issues: 0
-pending: 2
-skipped: 1
+pending: 0
+skipped: 2
 blocked: 0
 
 ## Gaps
