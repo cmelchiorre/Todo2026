@@ -1,7 +1,7 @@
 # Phase 6: Archive & Settings Completion - Context
 
 **Gathered:** 2026-11-27
-**Status:** Ready for planning (all decisions taken autonomously under the USER's standing instruction; the spec write-backs listed at the end wait for the USER's confirmation in the end-of-phase spec batch, as in Phases 4 and 5)
+**Status:** Ready for planning. **D-01..D-30 approved by the USER on 2026-11-27** (decisions taken autonomously under the USER's standing instruction; the spec write-backs listed at the end wait for the USER's confirmation in the end-of-phase spec batch, as in Phases 4 and 5)
 
 <domain>
 ## Phase Boundary
