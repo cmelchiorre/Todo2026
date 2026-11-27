@@ -7,6 +7,10 @@ namespace Todo2026.Core.Links;
 // [ASSUMED] The list extends the examples of D-01 with the widely published high-risk sets (Attachment Manager, Outlook blocked
 // attachments; research Pattern 5): the official tables could not be read in machine-readable form. D-17 makes it a starting
 // list in one class with one test. Macro-enabled Office files (.docm, .xlsm, ...) are deliberately absent: Office asks itself.
+// Code review WR-02 completed it with the Outlook Level-1 types the first list missed (Python and Perl scripts, certificates,
+// disk images that bypass Mark-of-the-Web, Access databases and objects, update packages and cabinets, Windows Sandbox files,
+// ...) and with .rdp (a remote desktop that maps the USER's drives), .img and .one. Two Level-1 types stay absent on purpose:
+// .tmp and .pst are data files, not code, and a prompt on every temporary file or mail store would teach the USER to click through.
 //
 // Folder before extension is the caller's rule: a folder named x.exe never prompts (plan 05-04).
 public static class ExecutableTypes
@@ -20,6 +24,12 @@ public static class ExecutableTypes
         ".prg", ".ps1", ".ps1xml", ".ps2", ".ps2xml", ".psc1", ".psc2", ".psd1", ".psm1", ".reg", ".scf", ".scr", ".search-ms",
         ".searchconnector-ms", ".settingcontent-ms", ".sct", ".shb", ".shs", ".theme", ".themepack", ".url", ".vb", ".vbe",
         ".vbp", ".vbs", ".vsmacros", ".vsw", ".website", ".ws", ".wsc", ".wsf", ".wsh", ".xbap", ".xll", ".xnk",
+
+        // Code review WR-02.
+        ".appcontent-ms", ".asp", ".aspx", ".asx", ".bgi", ".cab", ".cer", ".cnt", ".crt", ".der", ".grp", ".hpj", ".htc",
+        ".img", ".iso", ".mad", ".maf", ".mag", ".mam", ".maq", ".mar", ".mas", ".mat", ".mau", ".mav", ".maw", ".mcf", ".mda",
+        ".mdb", ".mde", ".mdt", ".mdw", ".mdz", ".msu", ".one", ".osd", ".pcd", ".pl", ".printerexport", ".psdm1", ".pssc",
+        ".py", ".pyc", ".pyo", ".pyw", ".pyz", ".pyzw", ".rdp", ".udl", ".vhd", ".vhdx", ".webpnp", ".wsb",
     };
 
     public static IReadOnlyCollection<string> All => Extensions;

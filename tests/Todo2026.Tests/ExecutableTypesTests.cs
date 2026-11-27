@@ -31,6 +31,23 @@ public sealed class ExecutableTypesTests
         }
     }
 
+    // Code review WR-02: the Outlook Level-1 types the first list missed, and .rdp, .img and .one (well-known phishing vectors: a
+    // remote desktop that maps the USER's drives, disk images that bypass Mark-of-the-Web, OneNote embedding scripts).
+    private static readonly string[] Wr02List =
+    [
+        ".py", ".pyc", ".pyo", ".pyw", ".pyz", ".pyzw", ".pl", ".cer", ".crt", ".der", ".iso", ".vhd", ".vhdx", ".img", ".mdb",
+        ".mde", ".mda", ".mdt", ".mdw", ".mdz", ".msu", ".cab", ".wsb", ".appcontent-ms", ".grp", ".hpj", ".htc", ".mcf",
+        ".printerexport", ".webpnp", ".rdp", ".one",
+    ];
+
+    [TestMethod, TestCategory("Unit")]
+    public void TheWr02Types_RunCode()
+    {
+        var missing = Wr02List.Where(extension => !ExecutableTypes.RunsCode(@"C:\x\file" + extension)).ToList();
+
+        Assert.AreEqual(0, missing.Count, "missing from ExecutableTypes: " + string.Join(", ", missing));
+    }
+
     [TestMethod, TestCategory("Unit")]
     [DataRow(@"C:\x\a.docx")]
     [DataRow(@"C:\x\a.pdf")]
