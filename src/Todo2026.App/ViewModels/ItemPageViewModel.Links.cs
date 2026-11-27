@@ -96,8 +96,10 @@ public sealed partial class ItemPageViewModel
         var keepFile = false;
         // A managed file that is still referenced elsewhere is in use (T-5-23; code review WR-07): by another LINK or an embedded
         // link of the draft, or by a LINK or an embedded link of any other stored ITEM. The ordinary two-choice confirmation is shown
-        // and nothing can be staged, so a Save never deletes a file that something still links to.
+        // and nothing can be staged, so a Save never deletes a file that something still links to. A folder under Files\ is no
+        // managed file either (code review IN-05): it gets the same confirmation, so no Save reports a folder as deleted.
         if (TargetClassifier.Classify(row.Target).Kind == TargetKind.ManagedFile
+            && !_files.IsFolder(row.Target)
             && !IsManagedFileReferencedElsewhere(Draft, row.Index, row.Target))
         {
             var choice = await _dialogs.ShowAsync(new RemoveLinkDialogViewModel(row.Caption, ManagedFileName(row.Target)));

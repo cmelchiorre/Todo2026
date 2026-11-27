@@ -327,6 +327,46 @@ public sealed class BacklogDeleteFilesTests
         Assert.IsTrue(File.Exists(own), "the USER's own file is never deleted");
     }
 
+    // Code review IN-05: a LINK to a folder under Files\ (Files\2026) is not a managed file. It is never listed, so an ITEM whose
+    // only managed target is a folder is deleted through the plain flow, and the folder stays without a word.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFolderTarget_IsNotAManagedFile_SoTheItemIsDeletedWithNoSecondDialog()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Year", @"Files\2026"));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+
+        // Checked before the await: an open managed-files dialog would wait for an answer forever.
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "no managed-files dialog for a folder");
+        await running;
+        Assert.IsNull(fixture.Items.FindById(id));
+        Assert.IsTrue(File.Exists(file), "the folder and what it holds stay");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // IN-05: next to a managed file, a folder target is left out of the list and out of the deletion.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFolderTarget_IsLeftOutOfTheListedFiles()
+    {
+        var (fixture, page, id) = BacklogWithLinks(("Year", @"Files\2026\11\"), ("Mail", MailFile));
+        using var f = fixture;
+        using var p = page;
+        var file = WriteManagedFile(fixture, MailFile);
+
+        var running = ChooseDelete(fixture, page, id);
+        var dialog = FilesDialog(fixture);
+        CollectionAssert.AreEqual(new[] { new ManagedLinkFile(MailFile, "email-x.eml", "Mail") }, dialog.Files.ToArray());
+        dialog.ItemAndFilesCommand.Execute(null);
+        await running;
+
+        Assert.IsFalse(File.Exists(file), "the managed file is deleted");
+        Assert.IsTrue(Directory.Exists(Path.GetDirectoryName(file)), "the folder stays");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
     // Archiving never touches the managed files and never opens the managed-files dialog (Additional Information).
     [TestMethod, TestCategory("Unit")]
     public async Task Archive_NeverOpensTheFilesDialog_AndTouchesNoFile()

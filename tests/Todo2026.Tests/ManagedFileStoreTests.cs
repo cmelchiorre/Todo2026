@@ -35,6 +35,24 @@ public sealed class ManagedFileStoreTests
         Assert.IsNull(store.Resolve(""));
     }
 
+    // Code review IN-05: a managed target that names an existing folder (Files\2026) is a folder, not a managed file; a file, a
+    // missing target and text outside Files\ are not folders.
+    [TestMethod, TestCategory("Unit")]
+    public void IsFolder_IsTrueOnlyForAnExistingFolderInsideFiles()
+    {
+        using var folder = new TempFolder();
+        Write(folder, MailFile);
+        var store = new ManagedFileStore(folder.Path);
+
+        Assert.IsTrue(store.IsFolder(@"Files\2026"));
+        Assert.IsTrue(store.IsFolder("files/2026/11/"));
+        Assert.IsFalse(store.IsFolder(MailFile));
+        Assert.IsFalse(store.IsFolder(@"Files\2025"));
+        Assert.IsFalse(store.IsFolder(@"..\x"));
+        Assert.IsFalse(store.IsFolder("Files"));
+        Assert.IsFalse(store.IsFolder(""));
+    }
+
     // Tracer: DeleteFiles deletes an existing managed file and reports nothing.
     [TestMethod, TestCategory("Unit")]
     public void DeleteFiles_DeletesAnExistingManagedFile_AndReportsNothing()

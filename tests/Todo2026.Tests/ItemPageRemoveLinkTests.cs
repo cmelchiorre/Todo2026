@@ -259,6 +259,25 @@ public sealed class ItemPageRemoveLinkTests
         fixture.Dialogs.Current!.CancelCommand.Execute(null);
     }
 
+    // Code review IN-05: a LINK to a folder under Files\ (Files\2026) is not a managed file: its removal asks the ordinary two-choice
+    // confirmation and stages nothing, so no Save reports a folder as deleted.
+    [TestMethod, TestCategory("Unit")]
+    public void AFolderTarget_GetsTheTwoChoiceConfirmation_AndNothingIsStaged()
+    {
+        var (fixture, page, _) = OpenWithLinks(("Year", @"Files\2026"));
+        using var f = fixture;
+        using var p = page;
+        WriteManagedFile(fixture, MailFile);
+
+        page.RemoveLinkCommand.Execute(page.LinkRows[0]);
+        var dialog = Confirmation(fixture);
+        Assert.AreEqual("The link 'Year' will be removed from this ITEM.", dialog.Message);
+        dialog.ConfirmCommand.Execute(null);
+
+        Assert.AreEqual(0, page.LinkRows.Count);
+        Assert.AreSame(StagedDeletions.Empty, page.Draft.StagedDeletions);
+    }
+
     // A managed file of another name is not "in use": the three-choice dialog shows.
     [TestMethod, TestCategory("Unit")]
     public void AnotherManagedFile_DoesNotCountAsInUse()

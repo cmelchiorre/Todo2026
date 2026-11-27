@@ -296,8 +296,9 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         try
         {
             // Only the files no other ITEM references (code review WR-07): a file another ITEM still links to is neither listed nor
-            // deleted, and an ITEM left with none is deleted through the plain flow (3a.1).
-            managed = _service.ManagedFilesToDeleteWith(id);
+            // deleted, and an ITEM left with none is deleted through the plain flow (3a.1). A folder under Files\ is no managed file
+            // (code review IN-05): it is left out, so it is never listed and never reported as deleted.
+            managed = [.. _service.ManagedFilesToDeleteWith(id).Where(file => !_files.IsFolder(file.RelativeTarget))];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

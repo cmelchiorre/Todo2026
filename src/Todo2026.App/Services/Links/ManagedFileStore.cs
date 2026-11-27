@@ -41,6 +41,11 @@ public sealed class ManagedFileStore(string dataPath)
     public string? Resolve(string relativeTarget) =>
         ManagedPath.TryResolve(_dataPath, relativeTarget ?? "", out var full) ? full : null;
 
+    // True when the relative target resolves inside <DataPath>\Files\ and names an existing folder (Files\2026), which is not a managed
+    // file (code review IN-05): DeleteFiles deletes files only, so a folder is never listed or staged for deletion and can never be
+    // reported as deleted when it was not. A disk read; false for a file, a missing target and text outside Files\.
+    public bool IsFolder(string relativeTarget) => Resolve(relativeTarget) is { } full && Directory.Exists(full);
+
     // Creates a new managed file (Create FILE and add LINK 5, D-12) and returns its relative target Files\<YYYY>\<MM>\<name>. The
     // content is written by writeContent into <name>.tmp in the target folder (FileMode.CreateNew), the stream is closed, and only
     // then File.Move(tmp, final, overwrite: false) gives the file its name: the name is reserved atomically, an existing file is
