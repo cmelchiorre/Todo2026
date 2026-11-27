@@ -28,9 +28,6 @@ public static partial class TargetClassifier
     public const string NotAFullPath = "The path is not a complete file or folder path.";
     public const string OutsideManagedFiles = "The path points outside the managed files folder.";
 
-    // Device and NT object prefixes bypass path normalisation (STATE hardening note W1) although IsPathFullyQualified is true.
-    private static readonly string[] DevicePrefixes = [@"\\?\", @"\\.\", "//?/", "//./", @"\??\"];
-
     public static TargetClass Classify(string target)
     {
         var text = (target ?? "").Trim();
@@ -103,8 +100,32 @@ public static partial class TargetClassifier
         return (query < 0 ? address : address[..query]).Trim().Length > 0;
     }
 
+    // Device and NT object paths bypass path normalisation (STATE hardening note W1) although IsPathFullyQualified is true. The
+    // test is by shape, with the two separators in any mix, as .NET reads them (code review WR-01): \\?\ and \\.\ (also \/?\,
+    // //?/, /\.\ ...) and \??\ (also /??/ ...). A text whose normalised form is a device path is refused as well (defence in depth).
     private static bool HasDevicePrefix(string text) =>
-        DevicePrefixes.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal));
+        IsDeviceShape(text) || (NormalisedPath(text) is { } full && IsDeviceShape(full));
+
+    private static bool IsDeviceShape(string text) =>
+        text.Length >= 4
+        && IsSeparator(text[0])
+        && IsSeparator(text[3])
+        && ((IsSeparator(text[1]) && text[2] is '?' or '.') || (text[1] == '?' && text[2] == '?'));
+
+    private static bool IsSeparator(char c) => c is '\\' or '/';
+
+    // Path.GetFullPath is string work (no disk); null for text it cannot normalise (the other rules then decide).
+    private static string? NormalisedPath(string text)
+    {
+        try
+        {
+            return Path.IsPathFullyQualified(text) ? Path.GetFullPath(text) : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
 
     private static TargetClass Refused(string text, string reason) => new(TargetKind.Refused, text, null, reason);
 
