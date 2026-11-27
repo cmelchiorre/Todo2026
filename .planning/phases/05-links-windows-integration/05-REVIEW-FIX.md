@@ -1,32 +1,34 @@
 ---
 phase: 05-links-windows-integration
-fixed_at: 2026-11-27T12:30:00Z
+fixed_at: 2026-11-27T13:36:30Z
 review_path: .planning/phases/05-links-windows-integration/05-REVIEW.md
-iteration: 1
-findings_in_scope: 8
-fixed: 8
+iteration: 2
+findings_in_scope: 10
+fixed: 10
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 5: Code Review Fix Report
 
-**Fixed at:** 2026-11-27
+**Fixed at:** 2026-11-27 (iteration 1), 2026-11-27 (iteration 2)
 **Source review:** .planning/phases/05-links-windows-integration/05-REVIEW.md
-**Iteration:** 1
-**Scope:** CR-01, CR-02, WR-01 to WR-06, as the coordinator chose. WR-07 (a spec gap for the USER) and every IN-* finding were out of scope and were not touched.
-**Where the work ran:** the main checkout, on branch `main`, with no worktree. Nothing under `.specs/` was edited.
+**Iteration:** 2
+**Scope:** Iteration 1: CR-01, CR-02, WR-01 to WR-06, as the coordinator chose. Iteration 2: WR-07 (with the architect's decision, taken under the USER's standing autonomy mandate; the spec text is still to be confirmed by the USER) and IN-05.
+**Where the work ran:** the main checkout, on branch `main`, with no worktree, in both iterations. Nothing under `.specs/` was edited.
 
 **Summary:**
-- Findings in scope: 8
-- Fixed: 8
+- Findings in scope: 10 (8 in iteration 1, 2 in iteration 2)
+- Fixed: 10
 - Skipped: 0
-- Not started: none. The USER's stop request arrived after the last finding (WR-06) was already committed.
+- Not started: none.
 
 ## Verification
 
-- After each fix: the build passed with 0 warnings, and the test classes it touched passed.
-- One full `scripts/verify.ps1` ran after all 8 commits. The build passed. Tests: **1788 passed, 1 failed, 2 skipped** (1791 in total). The one failure was `ItemPageRemoveLinkTests.TheThreeChoiceDialog_FocusesRemoveLinkOnly_AndEscCancels` ("Esc completed the dialog": a real-keyboard-focus test). No fix touched the Remove-link dialog or its view. I started the allowed single rerun, then stopped it when the USER's stop request arrived ("do NOT run verify.ps1"), so it has no result. **The final verify result is therefore still open:** whether this was a flake is not confirmed. Run `scripts/verify.ps1` again on an idle desktop.
+- **Iteration 2 (final):** after each fix the build passed with 0 warnings and the touched test classes passed. Then one full `scripts/verify.ps1` in the main checkout: the build passed (0 warnings, 0 errors), tests **1820 passed, 0 failed, 2 skipped** (1822 in total), `VERIFY PASSED`. This also settles the open question of iteration 1: the Remove-link focus test passed this time, so its failure then was a flake.
+- Iteration 2 test-first: the WR-07 page and BACKLOG tests failed against the old code (5 failed and the Delete ITEM test hung on the managed-files dialog, which the old code opened; the test now asserts before it awaits). The WR-07 Core tests did not compile against the old code (the API did not exist). The three IN-05 behaviour tests failed with only `ManagedFileStore.IsFolder` added and not yet used; the `IsFolder` test itself was written with the method, so it was not seen failing.
+- Iteration 1: after each fix, the build passed with 0 warnings, and the test classes it touched passed.
+- Iteration 1: one full `scripts/verify.ps1` ran after all 8 commits. The build passed. Tests: **1788 passed, 1 failed, 2 skipped** (1791 in total). The one failure was `ItemPageRemoveLinkTests.TheThreeChoiceDialog_FocusesRemoveLinkOnly_AndEscCancels` ("Esc completed the dialog": a real-keyboard-focus test). No fix touched the Remove-link dialog or its view. I started the allowed single rerun, then stopped it when the USER's stop request arrived ("do NOT run verify.ps1"), so it has no result. **The final verify result is therefore still open:** whether this was a flake is not confirmed. Run `scripts/verify.ps1` again on an idle desktop.
 - Test-first: CR-01 (the real-machine test), CR-02, WR-01, WR-02, WR-03, WR-04 (the converter test) and WR-06 (the dialog test) were each seen to fail against the old code before the fix. Exceptions are noted under each finding below.
 
 ## Fixed Issues
@@ -106,17 +108,78 @@ At the drop, both the text paths and the real paths (`FinalPath`: junctions and 
 **Applied fix (the architect's decision):** New `LinkRules.MaxTargetLength = 2048` and `LinkRules.TargetTooLong`. `DialogMessage` refuses a trimmed target longer than 2048 characters. This check runs after the required-field check and before the D-02 hint. The text appears in the dialog's usual `LinkDialog.Message` line, and Confirm is disabled. `ContentsXaml` now takes its NavigateUri limit from the same constant. The rule covers the Links list (Add and Edit LINK) and the Contents link dialog. A read-only target (a drop) is not validated, as before.
 **Tests added:** 2. One tests the rule with 2048 accepted and 2049 refused; the other tests the dialog message and the disabled Confirm.
 
+### WR-07: Deleting managed files ignored references from the Contents and from other ITEMs
+
+**Status:** fixed: requires human verification (a logic rule, and its spec text still needs the USER's confirmation). **Commit:** 2546b20
+**Files modified:** `src/Todo2026.Core/Links/ManagedFileReferences.cs` (new file), `src/Todo2026.Core/Contents/ContentsXaml.cs`, `src/Todo2026.Core/Backlog/ItemEditService.cs`, `src/Todo2026.Core/Backlog/BacklogService.cs`, `src/Todo2026.App/ViewModels/ItemPageViewModel.Links.cs`, `ItemPageViewModel.cs`, `ItemPageViewModel.Close.cs`, `BacklogPageViewModel.cs`, `tests/Todo2026.Tests/ManagedFileReferencesTests.cs` (new file), `tests/Todo2026.Tests/ManagedFileSharedReferenceTests.cs` (new file)
+**The rule (architect's decision):** a managed LINK file is never deleted from disk while something still references it. These count as references, compared on the managed-file key (`ManagedPath.Normalize` / `KeyComparer`, so every spelling of the same file counts):
+- a LINK of any other stored ITEM, whether it is in the BACKLOG or the ARCHIVE;
+- an embedded link (Hyperlink NavigateUri) in the stored Contents of any other ITEM;
+- for the ITEM on the ITEM PAGE: another LINK of its draft, or an embedded link in its draft Contents.
+
+When Delete ITEM deletes an ITEM, that ITEM's own LINKs and Contents do not count.
+**Applied fix:**
+- **The query, in one place:** `Core.Links.ManagedFileReferences`, a pure class with no store or disk access.
+  - `ReferencedIn(linkTargets, contents, keys)` checks one ITEM. `ReferencedByOtherItems(items, excludedId, keys)` checks every ITEM except one.
+  - The embedded links come from the new `ContentsXaml.LinkTargets`. It is an XmlReader walk like `ToPlainText`: it collects every NavigateUri, whatever the whitelist would say, and returns null when the Contents cannot be read.
+  - **Fail-safe:** Contents that cannot be read are searched for the file name instead (ignoring case, as typed or XML-escaped), so a file is never deleted on uncertainty.
+- **Store access** goes through the existing services, so no DI change was needed:
+  - `ItemEditService.ManagedFilesReferencedByOtherItems(id, keys)` for the ITEM PAGE.
+  - `BacklogService.ManagedFilesToDeleteWith(id)` for Delete ITEM.
+  - Both read `ItemRepository.GetAll()`, and only when a managed file is about to be offered for deletion or deleted.
+- **Remove LINK:** `IsUsedByAnotherLink` is replaced by two checks:
+  - `IsManagedFileReferencedElsewhere`: the draft's other LINKs, the draft Contents, and the other ITEMs.
+  - `IsReferencedByDraft`: the re-check inside the edit step.
+
+  A referenced file gets the existing two-choice "Remove link?" dialog, and nothing is staged. The typed Contents are synced into the draft before the check (`SyncContents`, then `FlushTextEdit`, the same order as Save).
+- **Save ITEM:** a staged file, or an unlinked created file, is deleted only when none of these references it: the saved LINKs, the saved Contents, the other ITEMs. The candidate list is de-duplicated by key.
+- **Leave without changes and window close:** `UnlinkedCreatedFiles` / `HasUnlinkedCreatedFiles` now count the draft Contents too. The store is not read there, because no other ITEM can reference a file created during this page session.
+- **Discard:** unchanged.
+- **Delete ITEM:** the managed-files dialog lists, and "Delete ITEM and files" deletes, only the files that no other ITEM references. An ITEM left with none is deleted through the plain flow (3a.1), with no second dialog. The list is not re-checked at the moment of deletion, because nothing can change while the dialog is open.
+- **When the store cannot be read** on the ITEM PAGE, every candidate counts as referenced: no three-choice dialog is offered and nothing is deleted at Save. This is silent. Delete ITEM keeps its existing handling: a read failure shows "The ITEM could not be deleted", and nothing changes.
+
+**Tests added:** 27 test cases in two new classes.
+- `ManagedFileReferencesTests` (18): `LinkTargets` lists NavigateUri values, is empty without a link, and is null for unreadable Contents. `ReferencedIn` matches any spelling in a LINK or in the Contents, ignores mere text mentions in readable Contents, and falls back to the file name in unreadable Contents. `ReferencedByOtherItems` counts archived ITEMs and skips the excluded ITEM.
+- `ManagedFileSharedReferenceTests` (9):
+  - Remove LINK gets the two-choice dialog when the file is referenced by the draft Contents, by a LINK of an archived ITEM, or by another ITEM's Contents.
+  - Save keeps a staged file that the saved Contents or another ITEM references, and still deletes one that nothing references.
+  - Delete ITEM opens no files dialog when the only file is shared, and lists and deletes only the unshared file.
+
+**Deviation / open points:**
+- An absolute path (for example `C:\Data\Files\2026\11\a.eml`, or a `file:///` URI) that points into the managed folder is not counted as a reference. It is not a managed-file key, as the decision scopes it, and `TargetClassifier` treats it as the USER's own local path. If the USER wants such paths counted too, the check would have to resolve them against the Data Path.
+- A plain-text mention of the file name in readable Contents is not a reference. Only embedded links count.
+
+**Spec follow-up (proposals only, for the USER to confirm; nothing under `.specs/` was edited):**
+- *Remove LINK from ITEM*, new alternate flow **2a.0**: "2a.0. The LINK references a managed LINK file that is still referenced elsewhere: by another LINK or an embedded link in the Contents of the ITEM PAGE's draft, or by a LINK or an embedded link in the Contents of any other ITEM (BACKLOG or ARCHIVE). The SYSTEM presents the two-choice confirmation of step 3 (*Remove link*, *Cancel*), and no file is marked for deletion."
+- *Save ITEM*, step **3** reworded: "3. The SYSTEM deletes from disk the managed LINK files staged for deletion (see *Remove LINK from ITEM*), except any file that is still referenced, after the save, by a LINK or an embedded link in the Contents of this ITEM or of any other ITEM; such a file stays on disk and is no longer staged."
+- *Delete or Archive ITEM*, **Additional Information**, a new bullet after "The managed files of an ITEM are those referenced by its LINKs…": "A managed file that is also referenced by a LINK or an embedded link in the Contents of any other ITEM (BACKLOG or ARCHIVE) is not one of the ITEM's managed files for this use case: it is neither listed nor deleted. If no managed file remains, the ITEM is deleted as in 3a.1, with no further dialog."
+- Possibly also §3 "Managed LINK files": "A managed LINK file is never deleted from disk while a LINK, or an embedded link in the Contents of an ITEM, still references it."
+
+### IN-05: A managed folder target was reported as deleted when it was not
+
+**Status:** fixed. **Commit:** 447cba5
+**Files modified:** `src/Todo2026.App/Services/Links/ManagedFileStore.cs`, `src/Todo2026.App/ViewModels/BacklogPageViewModel.cs`, `src/Todo2026.App/ViewModels/ItemPageViewModel.Links.cs`, `tests/Todo2026.Tests/ManagedFileStoreTests.cs`, `tests/Todo2026.Tests/BacklogDeleteFilesTests.cs`, `tests/Todo2026.Tests/ItemPageRemoveLinkTests.cs`
+**Option chosen:** leave folders out of the deletion lists. This was the simpler option, and it needs no new text. `ManagedPath.ManagedFilesOf` stays pure and has no disk access. Instead, the new `ManagedFileStore.IsFolder(relativeTarget)` checks the disk: the target must resolve inside `Files\` and `Directory.Exists`.
+**Applied fix:**
+- Delete ITEM filters folders out of the listed managed files. An ITEM whose only managed target is a folder is deleted through the plain flow, and the folder stays.
+- Remove LINK on a folder target shows the ordinary two-choice confirmation and stages nothing.
+
+As a result, no Save and no "Delete ITEM and files" ever silently "deletes" a folder. `DeleteFiles` is unchanged: a folder can no longer reach it, except in a race where a file is replaced by a folder, and it still skips that without a report.
+**Behaviour note:** a target that names a folder which does not exist (yet) is still treated as a file. Deleting it is a no-op ("already gone"), as before.
+**Tests added:** 4. `IsFolder` is true only for an existing folder inside `Files\`. Delete ITEM with only a folder target opens no second dialog. Delete ITEM lists only the file next to a folder target. Remove LINK of a folder target shows the two-choice dialog.
+
 ## New user-visible text
 
 - WR-06: **"The target is too long (at most 2048 characters)."** (link dialog validation message).
 - WR-04, not a UI text but visible in the .eml copy: a recipient without an internet address appears as `"<Display Name>": ;`.
+- Iteration 2 (WR-07, IN-05): no new text. Both reuse the existing two-choice "Remove link?" confirmation and the existing Delete ITEM dialogs.
 
 ## Out of scope (untouched)
 
-WR-07 (a spec gap that needs a decision by the USER), and IN-01 to IN-08.
+IN-01 to IN-04, and IN-06 to IN-08.
 
 ---
 
 _Fixed: 2026-11-27_
 _Fixer: Claude (gsd-code-fixer)_
-_Iteration: 1_
+_Iteration: 2_
