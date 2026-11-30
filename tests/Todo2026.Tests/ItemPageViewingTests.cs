@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -215,6 +214,173 @@ public sealed class ItemPageViewingTests
         Assert.IsFalse(asked, "no dialog was opened");
         Assert.AreEqual(1, closes, "the page closed");
         Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing was written");
+    }
+
+    // D-10, T-06-06: in Viewing mode Save can never run, even with a changed draft or a Contents editor that reports its first load
+    // as a change; HasChanges, HasPendingOperations and HasUnlinkedCreatedFiles stay false, so nothing ever asks or writes.
+    [TestMethod, TestCategory("Unit")]
+    public void ViewingPage_CannotSave_AndReportsNothingToLose()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Archived(fixture, "Pay rent");
+        using var page = fixture.NewViewPage(item.Id);
+
+        page.MarkContentsDirty();
+        page.Title = "Pay the rent";
+
+        Assert.IsFalse(page.SaveCommand.CanExecute(null), "Save is disabled");
+        Assert.IsFalse(page.HasChanges);
+        Assert.IsFalse(page.HasPendingOperations);
+        Assert.IsFalse(page.HasUnlinkedCreatedFiles);
+    }
+
+    // D-10, T-06-07: the page Undo and Redo are disabled, and the Ctrl+Z / Ctrl+Y entry points change nothing, even when the page
+    // history holds a step.
+    [TestMethod, TestCategory("Unit")]
+    public void ViewingPage_PageUndoAndRedo_AreDisabled_AndTheShortcutsChangeNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Archived(fixture, "Pay rent");
+        using var page = fixture.NewViewPage(item.Id);
+        page.BeginTextEdit(ItemTextField.Title);
+        page.Title = "Pay the rent";
+        page.EndTextEdit();
+        var nativeUndos = 0;
+        var nativeRedos = 0;
+        page.NativeUndoRequested += (_, _) => nativeUndos++;
+        page.NativeRedoRequested += (_, _) => nativeRedos++;
+
+        Assert.IsFalse(page.History.UndoCommand.CanExecute(null), "Undo is disabled");
+        Assert.IsFalse(page.History.RedoCommand.CanExecute(null), "Redo is disabled");
+
+        page.UndoFromShortcut();
+        page.RedoFromShortcut();
+        page.BeginTextEdit(ItemTextField.Title);
+        page.UndoFromShortcut();
+        page.RedoFromShortcut();
+        page.EndTextEdit();
+
+        Assert.AreEqual("Pay the rent", page.Title, "no shortcut restored anything");
+        Assert.AreEqual(0, nativeUndos);
+        Assert.AreEqual(0, nativeRedos);
+    }
+
+    // D-11: the pill reads "Read only · archived <short date>" in Viewing mode only.
+    [TestMethod, TestCategory("Unit")]
+    public void ReadOnlyIndicator_ShowsTheArchivedDate_InViewingModeOnly()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Archived(fixture, "Pay rent");
+        using var viewing = fixture.NewViewPage(item.Id);
+        using var editable = fixture.NewItemPage(item.Id);
+
+        Assert.IsTrue(viewing.IsReadOnlyIndicatorVisible);
+        Assert.AreEqual("Read only · archived " + DateText.Format(item.ArchivedDate!.Value), viewing.ReadOnlyIndicatorText);
+        Assert.IsFalse(editable.IsReadOnlyIndicatorVisible);
+        Assert.AreEqual("", editable.ReadOnlyIndicatorText);
+    }
+
+    // In the real window (D-10, D-11): the pill is shown with its text, Title and Description are read-only but focusable, Ctrl+T
+    // focuses the read-only Title, Save, Undo and Redo are disabled and Ctrl+S does nothing.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedPage_InTheWindow_ShowsThePill_ReadOnlyFields_AndDisabledPageActions()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var item = CreateArchived(provider, "Pay rent")[0];
+            var dashboard = (DashboardViewModel)window.DataContext;
+            ShowArchive(window);
+            DoubleClick((Border)CardOf(window, item.Id).FindName("CardRoot"));
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.ReadOnly"), "the read-only pill is shown");
+            Assert.AreEqual(
+                "Read only · archived " + DateText.Format(item.ArchivedDate!.Value),
+                WpfTestHost.Find<TextBlock>(window, "ItemPage.ReadOnly").Text);
+
+            var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(window, "ItemPage.Description");
+            Assert.IsTrue(title.IsReadOnly, "Title is read-only");
+            Assert.IsTrue(description.IsReadOnly, "Description is read-only");
+            Assert.IsTrue(title.IsEnabled && title.Focusable, "Title stays focusable for selecting and copying");
+            Assert.IsTrue(description.IsEnabled && description.Focusable);
+
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "ItemPage.Save").IsEnabled, "Save is disabled");
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "History.Undo").IsEnabled, "Undo is disabled");
+            Assert.IsFalse(WpfTestHost.Find<Button>(window, "History.Redo").IsEnabled, "Redo is disabled");
+            Assert.IsFalse(dashboard.CommandsByActionId[ActionRegistry.EditItemSave.Id].CanExecute(null), "Ctrl+S does nothing");
+
+            dashboard.CommandsByActionId[ActionRegistry.EditItemEditTitle.Id].Execute(null);
+            WpfTestHost.DoEvents();
+            Assert.AreSame(title, FocusManager.GetFocusedElement(window), "Ctrl+T focuses the read-only Title");
+        });
+    }
+
+    // An editable ITEM PAGE has no pill and editable fields.
+    [TestMethod, TestCategory("Wpf")]
+    public void EditablePage_InTheWindow_HasNoPill_AndEditableFields()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var item = provider.GetRequiredService<BacklogService>().Create("Pay rent", "");
+            ((DashboardViewModel)window.DataContext).ShowItemPage(item.Id);
+            WpfTestHost.DoEvents();
+
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.ReadOnly"), "no pill on an editable page");
+            Assert.IsFalse(WpfTestHost.Find<TextBox>(window, "ItemPage.Title").IsReadOnly);
+            Assert.IsFalse(WpfTestHost.Find<TextBox>(window, "ItemPage.Description").IsReadOnly);
+        });
+    }
+
+    // ARCH-02 empty edge: an archived ITEM with empty Description, Contents, Tags and Links opens for viewing without error, and the
+    // pill still shows its archived date.
+    [TestMethod, TestCategory("Wpf")]
+    public void EmptyArchivedItem_OpensForViewing_AndThePillShowsItsDate()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var backlog = provider.GetRequiredService<BacklogService>();
+            var created = backlog.Create("Bare", "");
+            backlog.Archive(created.Id);
+            var item = provider.GetRequiredService<ItemRepository>().FindById(created.Id)!;
+            Assert.AreEqual("", item.Contents);
+            Assert.AreEqual(0, item.Tags.Count);
+            Assert.AreEqual(0, item.Links.Count);
+            var dashboard = (DashboardViewModel)window.DataContext;
+            ShowArchive(window);
+
+            DoubleClick((Border)CardOf(window, item.Id).FindName("CardRoot"));
+
+            Assert.IsTrue(((ItemPageViewModel)dashboard.ActivePage!).IsReadOnly);
+            Assert.AreEqual(0, dashboard.Notifications.Count, "no error");
+            Assert.IsTrue(WpfTestHost.Exists(window, "ItemPage.ReadOnly"), "the pill is shown");
+            Assert.AreEqual(
+                "Read only · archived " + DateText.Format(item.ArchivedDate!.Value),
+                WpfTestHost.Find<TextBlock>(window, "ItemPage.ReadOnly").Text);
+        });
+    }
+
+    // Pitfall 9: closing the window while an ITEM is open for viewing closes it at once, with no dialog, even when the Contents
+    // editor reported a change.
+    [TestMethod, TestCategory("Wpf")]
+    public void ClosingTheWindow_FromAViewedItem_ClosesAtOnce()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var item = CreateArchived(provider, "Pay rent")[0];
+            var dashboard = (DashboardViewModel)window.DataContext;
+            ShowArchive(window);
+            DoubleClick((Border)CardOf(window, item.Id).FindName("CardRoot"));
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            page.MarkContentsDirty();
+
+            window.Close();
+            WpfTestHost.DoIdle();
+
+            Assert.IsNull(dashboard.Dialogs.Current, "no dialog was opened");
+            Assert.IsNull(PresentationSource.FromVisual(window), "the window closed at once");
+        });
     }
 
     // Inserts one ARCHIVED ITEM straight into the store.

@@ -70,6 +70,11 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     // it already (D-05): "Add link" and the pencil are then unavailable.
     public bool IsReadOnly { get; init; }
 
+    // The pill of the top bar in Viewing mode (D-11).
+    public string ReadOnlyIndicatorText => IsReadOnly ? "" : "";
+
+    public bool IsReadOnlyIndicatorVisible => IsReadOnly && Id == Guid.Empty;
+
     [ObservableProperty]
     public partial ItemDraft Draft { get; private set; }
 
