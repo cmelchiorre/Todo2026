@@ -6,11 +6,11 @@ using Todo2026.Core.Domain;
 namespace Todo2026.App.ViewModels;
 
 // One card of the ARCHIVE (Show ARCHIVE PAGE, D-03): Title, Description, the TAG badges and the ArchivedDate. A calm, neutral
-// card: no Status, no expiry, no grip, no Status or Archive/Delete button. The id is the identity: the page reconciles cards by
+// card: no Status, no expiry, no grip, no Status or Archive/Delete button; its one control is the Reopen button. The id is the identity: the page reconciles cards by
 // id and calls Update on survivors, so a recycled container always shows the current values.
 public sealed partial class ArchiveCardViewModel : ObservableObject
 {
-    // The page the card belongs to; the card actions (Open for viewing, and Reopen of a later plan) go through it.
+    // The page the card belongs to; the card actions (Open for viewing, Reopen) go through it.
     private readonly ArchivePageViewModel _owner;
 
     public ArchiveCardViewModel(Item item, ArchivePageViewModel owner, IReadOnlyDictionary<string, string> tagColors)
@@ -52,6 +52,7 @@ public sealed partial class ArchiveCardViewModel : ObservableObject
     [RelayCommand]
     private void Open() => _owner.OpenItem(Id);
 
+    // Archive.ReopenItem: the circular Reopen button of the card asks first, then puts the ITEM back on the BACKLOG (Reopen ITEM).
     [RelayCommand]
     private Task Reopen() => _owner.ReopenAsync(Id);
 

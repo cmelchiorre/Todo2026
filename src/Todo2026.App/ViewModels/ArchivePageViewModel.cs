@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Archive;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
@@ -16,9 +17,12 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 {
     private readonly ArchiveService _archive;
     private readonly TagService _tags;
+    // The name rule of every dialog and step text: a name longer than 40 characters is cut to 39 plus an ellipsis.
+    private const int NameLimit = 40;
+
     private readonly NotificationCenter _notifications;
 
-    // The View flow opens the ITEM PAGE through the navigator; Reopen (plan 06-06) opens the confirmation dialog through these.
+    // The View flow opens the ITEM PAGE through the navigator; Reopen opens its confirmation dialog through the dialog host.
     private readonly DialogHost _dialogs;
     private readonly PageNavigator _navigator;
 
@@ -73,7 +77,69 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
         }
     }
 
-    public Task ReopenAsync(Guid id) => _dialogs.IsOpen && id == Guid.Empty ? Task.CompletedTask : Task.CompletedTask;
+    // Reopen ITEM (ARCH-03, D-13, D-14): one confirmation, then one Core transaction puts the ITEM first on the BACKLOG as OPEN and
+    // creates its missing TAGs again. The card leaves the list; the other cards keep their order (no re-sort, no re-read). Cancel
+    // or a dismissal changes nothing. A Reopen the store refuses gives one calm notice, and nothing was written. While a dialog is
+    // open nothing happens. The confirmation is awaited before the write, so no store transaction ever spans an await.
+    public async Task ReopenAsync(Guid id)
+    {
+        if (_dialogs.IsOpen || Items.FirstOrDefault(candidate => candidate.Id == id) is not { } card)
+        {
+            return;
+        }
+
+        IReadOnlyList<string> missing;
+        try
+        {
+            missing = _archive.MissingTagsOf(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ShowReopenFailed(ex);
+            return;
+        }
+
+        if (!await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Reopen ITEM?", ReopenMessage(card.Title, missing), "Reopen")))
+        {
+            return;
+        }
+
+        try
+        {
+            _archive.Reopen(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ShowReopenFailed(ex);
+            return;
+        }
+
+        var index = Items.IndexOf(card);
+        if (index >= 0)
+        {
+            Items.RemoveAt(index);
+        }
+
+        TotalCount = Math.Max(0, TotalCount - 1);
+    }
+
+    // D-13: "'Pay rent' will go back to the top of the BACKLOG as open." plus, when TAGs are created again,
+    // " The TAG(s) 'a', 'b' will be created again." Names longer than 40 characters are cut as everywhere else (ui-ux-specs 2.1).
+    private static string ReopenMessage(string title, IReadOnlyList<string> missingTags)
+    {
+        var message = $"'{Shorten(title)}' will go back to the top of the BACKLOG as open.";
+        if (missingTags.Count > 0)
+        {
+            message += " The TAG(s) " + string.Join(", ", missingTags.Select(name => $"'{Shorten(name)}'")) + " will be created again.";
+        }
+
+        return message;
+    }
+
+    private static string Shorten(string name) => name.Length > NameLimit ? name[..(NameLimit - 1)] + "…" : name;
+
+    private void ShowReopenFailed(Exception ex) =>
+        _notifications.ShowError("The ITEM could not be reopened", StoreFailure.Describe(ex) + " Your data is unchanged.");
 
     // Reads the ARCHIVE and reconciles the card list against it: cards are moved, inserted or removed, never rebuilt, so the
     // scroll position and the recycled containers survive. Reads only; nothing is written.
