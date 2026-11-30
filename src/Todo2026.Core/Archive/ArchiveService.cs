@@ -23,5 +23,8 @@ public sealed class ArchiveService(
 
     public DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
-    public IReadOnlyList<Item> GetArchive() => items.GetAll().Count < 0 ? [] : [];
+    // Show ARCHIVE PAGE (ARCH-01, D-06): every ARCHIVED ITEM in ARCHIVE order, read in one query. The ITEMs are copies, so a
+    // caller can never change the store through them. Reads only; nothing is written.
+    public IReadOnlyList<Item> GetArchive() =>
+        ArchiveOrdering.Order(items.GetAll().Where(item => item.Status == ItemStatus.Archived).Select(item => item.Clone()));
 }

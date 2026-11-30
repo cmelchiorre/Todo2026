@@ -3,9 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Todo2026.App.Views"
              AutomationProperties.AutomationId="Page.Archive">
-  <StackPanel>
+  <!-- A Grid, never a StackPanel: the list row must get a finite height, or the virtualized list would realize every card. -->
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
     <!-- Header (D-20): page title left, the shared Undo/Redo control right. -->
-    <Grid Margin="{StaticResource Margin.StackItem}">
+    <Grid Grid.Row="0" Margin="{StaticResource Margin.StackItem}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
@@ -16,5 +23,44 @@
                  VerticalAlignment="Center" />
       <views:HistoryButtonsView Grid.Column="1" DataContext="{Binding History}" VerticalAlignment="Center" />
     </Grid>
-  </StackPanel>
+
+    <!-- Row 1 is the filtering area (filter field, sort control) and the Export button of later plans; empty for now. -->
+
+    <!-- The card list (ARCH-01, D-06): full width, single column (§1.11), ArchivedDate most recent first. The ARCHIVE only
+         grows, so the list is virtualized: the ItemsControl carries its own ScrollViewer (CanContentScroll) around a recycling
+         VirtualizingStackPanel, and no outer ScrollViewer wraps it (an outer one gives the panel infinite height and every
+         card would be realized, Pitfall 6). An ItemsControl is a container: never a Tab stop itself. -->
+    <ItemsControl x:Name="CardList"
+                  Grid.Row="2"
+                  Focusable="False"
+                  AutomationProperties.AutomationId="Archive.Cards"
+                  ItemsSource="{Binding Items}"
+                  ScrollViewer.CanContentScroll="True"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Pixel">
+      <ItemsControl.Template>
+        <ControlTemplate TargetType="ItemsControl">
+          <ScrollViewer x:Name="Scroller"
+                        AutomationProperties.AutomationId="Archive.Scroll"
+                        CanContentScroll="True"
+                        Focusable="False"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter Margin="{StaticResource Inset.CardList}" />
+          </ScrollViewer>
+        </ControlTemplate>
+      </ItemsControl.Template>
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <views:ArchiveCardView Margin="{StaticResource Margin.StackItem}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Grid>
 </UserControl>

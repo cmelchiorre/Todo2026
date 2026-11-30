@@ -7,5 +7,9 @@ namespace Todo2026.Core.Archive;
 // one deterministic order on every refresh (06-RESEARCH assumption A5). Nothing is merged or dropped.
 public static class ArchiveOrdering
 {
-    public static IReadOnlyList<Item> Order(IEnumerable<Item> items) => [.. items];
+    public static IReadOnlyList<Item> Order(IEnumerable<Item> items) =>
+        [.. items
+            .OrderByDescending(item => item.ArchivedDate)
+            .ThenByDescending(item => item.CreatedDate)
+            .ThenBy(item => item.Id)];
 }
