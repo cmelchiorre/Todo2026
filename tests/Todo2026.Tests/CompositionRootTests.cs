@@ -119,6 +119,51 @@ public sealed class CompositionRootTests
         }
     }
 
+    // Open ITEM for Viewing (ARCH-02, Pitfall 8): the ready root's view-page factory builds a read-only page, Close returns to a
+    // fresh ARCHIVE PAGE, and the BACKLOG path still builds an editable one.
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_DashboardCanShowAndCloseAViewedItem()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+            var backlog = provider.GetRequiredService<BacklogService>();
+            var item = backlog.Create("Pay rent", "Monthly");
+            backlog.Archive(item.Id);
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+            dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].Execute(null);
+            var archiveBefore = dashboard.ActivePage as ArchivePageViewModel;
+            Assert.IsNotNull(archiveBefore);
+
+            dashboard.ShowItemPage(item.Id, ItemPageMode.Viewing);
+
+            var page = dashboard.ActivePage as ItemPageViewModel;
+            Assert.IsNotNull(page);
+            Assert.IsTrue(page.IsReadOnly, "the view-page factory builds a read-only page");
+            Assert.AreEqual("Pay rent", page.Title);
+            Assert.IsFalse(dashboard.IsMenuVisible);
+
+            dashboard.CloseItemPage();
+
+            var archive = dashboard.ActivePage as ArchivePageViewModel;
+            Assert.IsNotNull(archive);
+            Assert.AreNotSame(archiveBefore, archive, "a fresh ARCHIVE PAGE");
+            Assert.AreEqual(item.Id, archive.Items.Single().Id);
+            Assert.IsTrue(dashboard.IsMenuVisible);
+
+            var open = backlog.Create("Call the bank", "");
+            dashboard.ShowItemPage(open.Id);
+            Assert.IsFalse(((ItemPageViewModel)dashboard.ActivePage!).IsReadOnly, "the editable factory is unchanged");
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void Ready_ResolvesBacklogServiceAndDialogHost()
     {

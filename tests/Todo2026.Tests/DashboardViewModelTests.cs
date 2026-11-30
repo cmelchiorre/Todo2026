@@ -720,4 +720,109 @@ public sealed class DashboardViewModelTests
         Assert.IsTrue(entries[1].IsActive);
         Assert.AreEqual(ActionRegistry.DashboardShowSetting.Id, ((TestPage)viewModel.ActivePage!).ActionId);
     }
+
+    // Open ITEM for Viewing (ARCH-02, D-09, Pitfall 8): one DASHBOARD with both ITEM PAGE factories. Each factory records the ids it
+    // was asked for and returns a real page, so the test sees which factory a request reached.
+    private sealed class ViewRig : IDisposable
+    {
+        public ViewRig(bool withViewFactory = true)
+        {
+            Fixture = BacklogFixture.Create(Today);
+            Item = Fixture.Seed("Pay rent")[0];
+            Entries =
+            [
+                Entry(ActionRegistry.DashboardShowBacklog),
+                new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", true, () =>
+                {
+                    ArchiveCreated++;
+                    return new TestPage(ActionRegistry.DashboardShowArchive.Id);
+                }),
+                Entry(ActionRegistry.DashboardShowSetting),
+            ];
+            Dashboard = new DashboardViewModel(
+                Entries,
+                ActionRegistry.DashboardShowArchive.Id,
+                Fixture.Notifications,
+                Fixture.Dialogs,
+                Fixture.Navigator,
+                id =>
+                {
+                    Edited.Add(id);
+                    return Fixture.NewItemPage(id);
+                },
+                new SessionHistoryCommands(new ChangeHistory(), Fixture.Dialogs, Fixture.Notifications),
+                withViewFactory
+                    ? id =>
+                    {
+                        Viewed.Add(id);
+                        return Fixture.NewViewPage(id);
+                    }
+                    : null);
+        }
+
+        public BacklogFixture Fixture { get; }
+
+        public Item Item { get; }
+
+        public List<NavigationEntry> Entries { get; }
+
+        public DashboardViewModel Dashboard { get; }
+
+        public List<Guid> Edited { get; } = [];
+
+        public List<Guid> Viewed { get; } = [];
+
+        public int ArchiveCreated { get; private set; }
+
+        public void Dispose() => Fixture.Dispose();
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ViewItem_ReachesTheViewPageFactory_HidesTheMenu_AndCloseReturnsToAFreshArchive()
+    {
+        using var rig = new ViewRig();
+        var archiveBefore = rig.Dashboard.ActivePage;
+
+        rig.Fixture.Navigator.ViewItem(rig.Item.Id);
+
+        CollectionAssert.AreEqual(new[] { rig.Item.Id }, rig.Viewed, "the view-page factory built the page");
+        Assert.AreEqual(0, rig.Edited.Count, "the editable factory was not asked");
+        var page = rig.Dashboard.ActivePage as ItemPageViewModel;
+        Assert.IsNotNull(page);
+        Assert.IsTrue(page.IsReadOnly);
+        Assert.IsFalse(rig.Dashboard.IsMenuVisible, "the DASHBOARD menu is hidden");
+
+        rig.Dashboard.CloseItemPage();
+
+        Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+        Assert.AreEqual(2, rig.ArchiveCreated, "a fresh ARCHIVE page was built");
+        Assert.AreNotSame(archiveBefore, rig.Dashboard.ActivePage);
+        Assert.AreEqual(ActionRegistry.DashboardShowArchive.Id, ((TestPage)rig.Dashboard.ActivePage!).ActionId);
+        Assert.IsTrue(rig.Entries[1].IsActive);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void OpenItem_StillReachesTheEditableFactory_WhenAViewFactoryExists()
+    {
+        using var rig = new ViewRig();
+
+        rig.Fixture.Navigator.OpenItem(rig.Item.Id);
+
+        CollectionAssert.AreEqual(new[] { rig.Item.Id }, rig.Edited);
+        Assert.AreEqual(0, rig.Viewed.Count);
+        Assert.IsFalse(((ItemPageViewModel)rig.Dashboard.ActivePage!).IsReadOnly, "the BACKLOG path stays editable");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ShowItemPage_Viewing_WithoutAViewFactory_Throws_AndChangesNothing()
+    {
+        using var rig = new ViewRig(withViewFactory: false);
+        var pageBefore = rig.Dashboard.ActivePage;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => rig.Dashboard.ShowItemPage(rig.Item.Id, ItemPageMode.Viewing));
+
+        Assert.AreEqual(0, rig.Edited.Count, "Viewing never falls back to the editable factory");
+        Assert.IsTrue(rig.Dashboard.IsMenuVisible);
+        Assert.AreSame(pageBefore, rig.Dashboard.ActivePage);
+    }
 }

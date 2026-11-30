@@ -159,6 +159,14 @@ internal sealed class BacklogFixture : IDisposable
     public ItemPageViewModel NewItemPage(Item item) =>
         new(item, EditService, Dialogs, Notifications, Navigator, TagService, Opener, FileStore, EmailConverter);
 
+    // The ITEM PAGE in Viewing mode (Open ITEM for Viewing), built as the composition root's view-page factory builds it.
+    public ItemPageViewModel NewViewPage(Guid id) =>
+        new(Items.FindById(id) ?? throw new AssertFailedException($"The ITEM {id} is not in the store."),
+            EditService, Dialogs, Notifications, Navigator, TagService, Opener, FileStore, EmailConverter)
+        {
+            IsReadOnly = true,
+        };
+
     // Inserts ITEMs dated today and saves the ordering as given: the first title is first on the BACKLOG.
     public IReadOnlyList<Item> Seed(params string[] titles)
     {

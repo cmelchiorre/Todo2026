@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.Core.Domain;
 
@@ -46,6 +47,10 @@ public sealed partial class ArchiveCardViewModel : ObservableObject
     // "Archived <short date>" in the USER's short date format (D-03, DateText).
     [ObservableProperty]
     public partial string ArchivedText { get; private set; } = "";
+
+    // Archive.OpenItem: a double-click on the card body opens the ITEM for viewing (Open ITEM for Viewing 1).
+    [RelayCommand]
+    private void Open() => _owner.OpenItem(Id);
 
     // The colors are the TAG colors keyed by Tag.KeyOf(name).
     public void Update(Item item, IReadOnlyDictionary<string, string> tagColors)

@@ -54,7 +54,8 @@ public sealed partial class DashboardViewModel : ObservableObject
         DialogHost dialogs,
         PageNavigator navigator,
         Func<Guid, ObservableObject>? itemPageFactory,
-        SessionHistoryCommands sessionHistory)
+        SessionHistoryCommands sessionHistory,
+        Func<Guid, ObservableObject>? viewPageFactory = null)
     {
         SessionHistory = sessionHistory;
         Entries = entries;
@@ -204,7 +205,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     // Opens the ITEM PAGE for an ITEM (Create New ITEM step 7). The page is created first: if the factory throws,
     // the menu and the page stay as they were.
-    public void ShowItemPage(Guid itemId)
+    public void ShowItemPage(Guid itemId, ItemPageMode mode = ItemPageMode.Editable)
     {
         if (_itemPageFactory is null)
         {
