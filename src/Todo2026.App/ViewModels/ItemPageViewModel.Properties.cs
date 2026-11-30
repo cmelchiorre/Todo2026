@@ -34,6 +34,13 @@ public sealed partial class ItemPageViewModel
     // draft becomes the new value and ONE named step is pushed.
     private void Edit(string stepName, Func<ItemDraft, ItemDraft> change)
     {
+        // Defence in depth (D-10, T-06-11): a page opened for viewing never changes its draft, even when a command is run past
+        // its CanExecute.
+        if (IsReadOnly)
+        {
+            return;
+        }
+
         FlushTextEdit();
 
         var before = Draft;
@@ -49,8 +56,14 @@ public sealed partial class ItemPageViewModel
         PushStep(stepName, before, after);
     }
 
+    // False on a page opened for viewing (D-10): the Priority, Deadline and Reminder controls and their small buttons are then
+    // disabled (muted, not Tab stops) while they keep showing the stored values.
+    public bool CanModifyProperties => !IsReadOnly;
+
     // True while the draft has a Deadline: the small "x" and the in-selector "Clear" are shown only then (ITEM-08).
     public bool HasDeadline => Draft.Deadline is not null;
+
+    private bool CanClearDeadline() => CanModifyProperties && HasDeadline;
 
     // The Deadline control's text: the date, or nothing at all (icon only, ui-ux-specs §1.11) when there is none.
     public string DeadlineText => Draft.Deadline is { } deadline ? DateText.Format(deadline) : "";
@@ -62,11 +75,11 @@ public sealed partial class ItemPageViewModel
     public DateTime TodayDisplayDate => _editService.Today().ToDateTime(TimeOnly.MinValue);
 
     // *Set ITEM Deadline*: today and past dates are accepted (the Deadline is then expired); the same date is no change.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanModifyProperties))]
     private void SetDeadline(DateOnly date) => Edit("Set deadline", draft => draft with { Deadline = date });
 
     // *Set ITEM Deadline* 3b: only while a Deadline is set; it never touches the Reminder.
-    [RelayCommand(CanExecute = nameof(HasDeadline))]
+    [RelayCommand(CanExecute = nameof(CanClearDeadline))]
     private void ClearDeadline() => Edit("Clear deadline", draft => draft with { Deadline = null });
 
     // The Priority control's text: there is no unset Priority, so the control always shows the icon and this value (ITEM-07).
@@ -82,7 +95,7 @@ public sealed partial class ItemPageViewModel
     ];
 
     // *Edit ITEM Priority*: the step is named with the NEW value (D-03); the same value is no change and no step.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanModifyProperties))]
     private void SetPriority(Priority value) => Edit($"Set priority '{value}'", draft => draft with { Priority = value });
 
     // True while the draft has a Reminder: the control then shows its text (icon only otherwise, ui-ux-specs §1.11).
@@ -94,10 +107,10 @@ public sealed partial class ItemPageViewModel
     // *Set ITEM Reminder*: the editor opens on the DRAFT Reminder (D-02) and its answer is awaited BEFORE anything changes, so no
     // edit spans an await. Cancel (null) changes nothing (3d); Clear (a null Reminder) clears it (2a); a Reminder equal to the
     // draft one is no change and no step (3c, decided by Edit). The Deadline is never touched.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanModifyProperties))]
     private async Task EditReminderAsync()
     {
-        if (_dialogs.IsOpen)
+        if (IsReadOnly || _dialogs.IsOpen)
         {
             return;
         }
@@ -124,9 +137,11 @@ public sealed partial class ItemPageViewModel
     // time the draft changes or a command runs.
     public bool IsRefreshAvailable => ReminderRules.IsRefreshable(Draft.Reminder, _editService.Today());
 
+    private bool CanRefreshReminder() => CanModifyProperties && IsRefreshAvailable;
+
     // *Set ITEM Reminder* 2c: the date becomes the next occurrence after today, the interval stays; the draft only, nothing is
     // written before Save. The availability is checked again here, because the day may have changed since the icon was shown.
-    [RelayCommand(CanExecute = nameof(IsRefreshAvailable))]
+    [RelayCommand(CanExecute = nameof(CanRefreshReminder))]
     private void RefreshReminder()
     {
         var today = _editService.Today();
@@ -143,8 +158,10 @@ public sealed partial class ItemPageViewModel
     }
 
     // *Set ITEM Reminder* 1a: the small "x" clears date and interval of the draft, only while there is a Reminder; never the Deadline.
-    [RelayCommand(CanExecute = nameof(HasReminder))]
+    [RelayCommand(CanExecute = nameof(CanClearReminder))]
     private void ClearReminder() => Edit("Clear reminder", draft => draft with { Reminder = null });
+
+    private bool CanClearReminder() => CanModifyProperties && HasReminder;
 
     private void RaisePropertiesChanged()
     {
