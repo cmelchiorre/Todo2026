@@ -132,15 +132,46 @@ public sealed class TagBadgeRenderingTests
         });
     }
 
+    // ARCH-08, D-04 on the read-only ITEM PAGE: a viewed ITEM whose TAG name has no TAG shows that badge on the neutral
+    // Color.Pastel.Lavender, through the same badge style and converters as the archive card; an existing TAG keeps its color.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedItemPage_BadgeOfAMissingTag_RendersTheNeutralLavenderBadge()
+    {
+        using var fixture = BacklogFixture.Create(ArchiveToday);
+        fixture.SeedTag("work", "#2E3A6E");
+        var item = InsertArchivedWithTags(fixture, "gone", "work");
+        using var page = fixture.NewViewPage(item.Id);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var badges = BadgeTexts(view, "ItemPage.TagBadge")
+                    .ToDictionary(text => text.Text, text => (Border)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(text)));
+                Assert.AreEqual(2, badges.Count);
+                Assert.AreEqual(TokenColor("Brush.Pastel.Lavender"), ColorOf(badges["gone"].Background), "no TAG: neutral");
+                Assert.AreEqual(TokenColor("Brush.TextPrimary"), ColorOf(TextElement.GetForeground(badges["gone"])));
+                Assert.AreEqual(Color.FromRgb(0x2E, 0x3A, 0x6E), ColorOf(badges["work"].Background), "an existing TAG keeps its color");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     private static readonly DateOnly ArchiveToday = new(2026, 11, 30);
 
-    private static void InsertArchivedWithTags(BacklogFixture fixture, params string[] tags)
+    private static Item InsertArchivedWithTags(BacklogFixture fixture, params string[] tags)
     {
         var item = Item.Create("Archived", "", ArchiveToday);
         item.Status = ItemStatus.Archived;
         item.ArchivedDate = ArchiveToday;
         item.Tags = [.. tags];
         fixture.Items.Insert(item);
+        return item;
     }
 
     // Shows one archive card in a real window and hands the rendered badge borders to the checks.
@@ -155,7 +186,7 @@ public sealed class TagBadgeRenderingTests
         var window = WpfTestHost.Show(view, 600, 300);
         try
         {
-            var badges = BadgeTexts(view).Select(text => (Border)VisualTreeHelper.GetParent(text)).ToList();
+            var badges = BadgeTexts(view, "Archive.Card.TagBadge").Select(text => (Border)VisualTreeHelper.GetParent(text)).ToList();
             check(badges);
         }
         finally
@@ -164,18 +195,18 @@ public sealed class TagBadgeRenderingTests
         }
     }
 
-    private static IEnumerable<TextBlock> BadgeTexts(DependencyObject root)
+    private static IEnumerable<TextBlock> BadgeTexts(DependencyObject root, string automationId)
     {
         var count = VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
-            if (child is TextBlock text && AutomationProperties.GetAutomationId(text) == "Archive.Card.TagBadge")
+            if (child is TextBlock text && AutomationProperties.GetAutomationId(text) == automationId)
             {
                 yield return text;
             }
 
-            foreach (var nested in BadgeTexts(child))
+            foreach (var nested in BadgeTexts(child, automationId))
             {
                 yield return nested;
             }
