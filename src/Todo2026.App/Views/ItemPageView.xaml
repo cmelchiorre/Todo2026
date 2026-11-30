@@ -162,6 +162,24 @@
                 Visibility="{Binding HasReminder, Converter={StaticResource Converter.BoolToVisibility}}">
           <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
         </Button>
+
+        <!-- Viewing mode (D-11): after the properties, a calm pill with the lock-closed icon and "Read only · archived <date>" in
+             secondary text on a neutral pastel. Not a control: no Tab stop. Collapsed on an editable page. -->
+        <Border Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Background="{StaticResource Brush.Pastel.Lavender}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Padding="{StaticResource Inset.Pill}"
+                Visibility="{Binding IsReadOnlyIndicatorVisible, Mode=OneTime, Converter={StaticResource Converter.BoolToVisibility}}">
+          <StackPanel Orientation="Horizontal" TextElement.Foreground="{StaticResource Brush.TextSecondary}">
+            <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Lock}" VerticalAlignment="Center" />
+            <TextBlock AutomationProperties.AutomationId="ItemPage.ReadOnly"
+                       Text="{Binding ReadOnlyIndicatorText, Mode=OneTime}"
+                       Margin="{StaticResource Margin.IconGap}"
+                       VerticalAlignment="Center"
+                       Style="{StaticResource Style.Text.Secondary}" />
+          </StackPanel>
+        </Border>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal">
         <!-- The page history (D-10 order: Undo, Redo, Save). Always the page's own history, never the session one. -->
@@ -178,7 +196,8 @@
     </Grid>
 
     <!-- Full-width single column, no labels, no max-width container (§1.11). The fields bind on every keystroke so
-         Ctrl+S saves what is being typed. -->
+         Ctrl+S saves what is being typed. In Viewing mode Title and Description are read-only, not disabled (D-10): normal
+         text color, focusable, the text can be selected and copied. -->
     <StackPanel Grid.Row="1">
       <TextBox x:Name="TitleBox"
                AutomationProperties.AutomationId="ItemPage.Title"
@@ -189,6 +208,7 @@
                Style="{StaticResource Style.Input.Text}"
                FontSize="{StaticResource FontSize.Title}"
                FontWeight="{StaticResource FontWeight.Title}"
+               IsReadOnly="{Binding IsReadOnly, Mode=OneTime}"
                Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
 
       <!-- D-01: a blank Title is accepted in the draft; a calm peach pill says why Save is disabled. -->
@@ -210,6 +230,7 @@
                AcceptsReturn="False"
                MaxLines="1"
                Style="{StaticResource Style.Input.Text}"
+               IsReadOnly="{Binding IsReadOnly, Mode=OneTime}"
                Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
 
       <!-- The tag bar (ITEM-03): between the Description and the Contents (§1.11 column order). -->

@@ -17,8 +17,9 @@ public sealed partial class ItemPageViewModel
     // to no draft and no created-files set, an orphan neither Save nor Discard accounts for.
     private readonly List<Task> _pendingOperations = [];
 
-    // True while such an operation is in flight. The window close asks this as well as HasChanges (MainWindow).
-    public bool HasPendingOperations => _pendingOperations.Exists(operation => !operation.IsCompleted);
+    // True while such an operation is in flight. The window close asks this as well as HasChanges (MainWindow). Never in Viewing
+    // mode: no such operation can start there (Pitfall 9).
+    public bool HasPendingOperations => !IsReadOnly && _pendingOperations.Exists(operation => !operation.IsCompleted);
 
     // Created files the USER chose to keep with "Remove link only", or whose LINK an Edit LINK pointed elsewhere (CR-02), as their
     // ManagedPath keys: no Save or leave deletes them later.
@@ -26,9 +27,10 @@ public sealed partial class ItemPageViewModel
 
     // True when a file this page created since the last save is linked by no LINK and no embedded link of the draft any more (its
     // "Add LINK" was undone) and the USER did not choose to keep it. Such a file belongs to nothing, so a leave without changes still
-    // removes it; the window close (MainWindow) asks this as well as HasChanges and HasPendingOperations.
+    // removes it; the window close (MainWindow) asks this as well as HasChanges and HasPendingOperations. Never in Viewing mode: a
+    // page opened for viewing creates no file (Pitfall 9).
     public bool HasUnlinkedCreatedFiles =>
-        UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target), Draft.Contents).Count > 0;
+        !IsReadOnly && UnlinkedCreatedFiles(Draft.Links.Items.Select(link => link.Target), Draft.Contents).Count > 0;
 
     // The generated CloseCommand is an AsyncRelayCommand: it refuses a second execution while one is running.
     [RelayCommand]
