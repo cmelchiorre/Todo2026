@@ -5,6 +5,7 @@ using Todo2026.App.Services;
 using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Archive;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.History;
 using Todo2026.Core.Settings;
@@ -195,7 +196,9 @@ public sealed class CompositionRootTests
 
             Assert.AreSame(shared, dashboard.SessionHistory);
             Assert.AreSame(shared, ((BacklogPageViewModel)dashboard.ActivePage!).History);
-            Assert.AreSame(shared, provider.GetRequiredService<ArchivePageViewModel>().History);
+            using var archive = (ArchivePageViewModel)dashboard.Entries
+                .Single(entry => entry.ActionId == ActionRegistry.DashboardShowArchive.Id).CreatePage!();
+            Assert.AreSame(shared, archive.History);
             Assert.AreSame(shared, provider.GetRequiredService<SettingsPageViewModel>().History);
             // D-04/D-15: the Undo shortcut is a router, no longer the session command object; on the BACKLOG it follows it.
             var undoShortcut = dashboard.CommandsByActionId["Undo"];
@@ -249,6 +252,52 @@ public sealed class CompositionRootTests
         var dashboard = provider.GetRequiredService<DashboardViewModel>();
         var settings = (SettingsPageViewModel)dashboard.ActivePage!;
         Assert.AreSame(dashboard.SessionHistory, settings.History);
+    }
+
+    // Pitfall 7: the ARCHIVE page is disposable (it listens to the session history), so the root never resolves it (the root
+    // would keep every page alive); each activation creates a fresh page through ActivatorUtilities, which the DASHBOARD disposes.
+    [TestMethod, TestCategory("Unit")]
+    public void Ready_ArchivePage_IsCreatedPerActivation_NeverResolvedFromTheRoot()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var startup = new StartupCoordinator(new SettingsLocator(appData.Path), baseDirectory.Path).Run();
+        try
+        {
+            using var provider = CompositionRoot.Build(startup);
+            var dashboard = provider.GetRequiredService<DashboardViewModel>();
+            var factory = dashboard.Entries.Single(entry => entry.ActionId == ActionRegistry.DashboardShowArchive.Id).CreatePage!;
+
+            using var first = (ArchivePageViewModel)factory();
+            using var second = (ArchivePageViewModel)factory();
+
+            Assert.AreNotSame(first, second);
+            Assert.IsNull(provider.GetService<ArchivePageViewModel>(), "no root registration of the ARCHIVE page");
+            Assert.AreSame(provider.GetRequiredService<ArchiveService>(), provider.GetRequiredService<ArchiveService>());
+            Assert.IsTrue(first.IsEmpty, "a new store has no ARCHIVED ITEM");
+        }
+        finally
+        {
+            startup.Database?.Dispose();
+        }
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Unavailable_HasNoArchiveService_AndNoArchivePageFactory()
+    {
+        using var appData = new TempFolder();
+        using var baseDirectory = new TempFolder();
+        var locator = new SettingsLocator(appData.Path);
+        var missing = baseDirectory.Combine("gone");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, missing).Outcome);
+        var startup = new StartupCoordinator(locator, baseDirectory.Path).Run();
+
+        using var provider = CompositionRoot.Build(startup);
+
+        Assert.IsNull(provider.GetService<ArchiveService>());
+        var archive = provider.GetRequiredService<DashboardViewModel>().Entries
+            .Single(entry => entry.ActionId == ActionRegistry.DashboardShowArchive.Id);
+        Assert.IsNull(archive.CreatePage);
     }
 
     [TestMethod, TestCategory("Unit")]

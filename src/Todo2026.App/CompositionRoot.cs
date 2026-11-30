@@ -7,6 +7,7 @@ using Todo2026.App.Services.Email;
 using Todo2026.App.Services.Links;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Archive;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.History;
 using Todo2026.Core.Startup;
@@ -34,6 +35,7 @@ public static class CompositionRoot
             services.AddSingleton<TagService>();
             services.AddSingleton<BacklogService>();
             services.AddSingleton<ItemEditService>();
+            services.AddSingleton<ArchiveService>();
             services.AddTransient<BacklogPageViewModel>();
 
             // Opening LINK targets (Open LINK, D-01, D-04, D-17): the shell launcher and the association query are the only
@@ -54,7 +56,6 @@ public static class CompositionRoot
             services.AddSingleton<IEmailConverter, MsgEmailConverter>();
         }
 
-        services.AddTransient<ArchivePageViewModel>();
         services.AddTransient<SettingsPageViewModel>();
         services.AddSingleton<NotificationCenter>();
         services.AddSingleton<DialogHost>();
@@ -71,7 +72,8 @@ public static class CompositionRoot
             // ActivatorUtilities, not a transient resolution: the root provider would keep every disposable page alive.
             // The DASHBOARD disposes a replaced page itself.
             Func<ObservableObject>? backlogPage = ready ? () => ActivatorUtilities.CreateInstance<BacklogPageViewModel>(provider) : null;
-            Func<ObservableObject>? archivePage = ready ? () => provider.GetRequiredService<ArchivePageViewModel>() : null;
+            // The ARCHIVE page listens to the session history too (it re-reads after Undo and Redo), so it is created the same way.
+            Func<ObservableObject>? archivePage = ready ? () => ActivatorUtilities.CreateInstance<ArchivePageViewModel>(provider) : null;
 
             // The SETTINGS page is disposable too (it listens to the session history), so it is created the same way. Its
             // TagService is optional: it is not registered while the store is unavailable.
