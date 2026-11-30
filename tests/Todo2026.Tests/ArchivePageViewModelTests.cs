@@ -16,6 +16,10 @@ public sealed class ArchivePageViewModelTests
 
     private static readonly string[] CarriedTags = ["Work", "gone", "home"];
 
+    private static readonly int[] IndexOneTwice = [1, 1];
+
+    private static readonly string[] PayRentThenOlder = ["Pay rent", "older"];
+
     private static Item Archived(string title, DateOnly archivedDate, DateOnly createdDate, params string[] tags)
     {
         var item = Item.Create(title, "", createdDate);
@@ -175,6 +179,7 @@ public sealed class ArchivePageViewModelTests
         Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
         Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status, "the Undo itself committed");
     }
+
     // ARCH-03, D-13: the Reopen button asks first; the text names the TAGs the Reopen creates again. Cancel changes nothing.
     [TestMethod, TestCategory("Unit")]
     public void Reopen_AsksWithTheReopenText_AndCancelChangesNothing()
@@ -306,5 +311,50 @@ public sealed class ArchivePageViewModelTests
         Assert.AreSame(first, fixture.ConfirmationDialog, "the open dialog is not replaced");
         fixture.AnswerConfirmation(false);
         Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    // D-14: after the card left, the view is asked to focus the Reopen button of the card now at the index the reopened card had
+    // (the next one), and the view falls back to the previous card or the page. The index is the one the card had in the list.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_AsksTheViewToFocus_AtTheIndexTheCardLeft()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("oldest", new(2026, 11, 20), new(2026, 11, 1)));
+        fixture.Items.Insert(Archived("middle", new(2026, 11, 25), new(2026, 11, 2)));
+        fixture.Items.Insert(Archived("newest", new(2026, 11, 25), new(2026, 11, 10)));
+        using var page = fixture.NewArchivePage();
+        var requests = new List<int>();
+        page.ReopenFocusRequested += (_, index) => requests.Add(index);
+
+        page.Items[1].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(false);
+        Assert.AreEqual(0, requests.Count, "Cancel moves nothing");
+
+        page.Items[1].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        page.Items[1].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        CollectionAssert.AreEqual(IndexOneTwice, requests, "the middle card, then the last one, left at index 1");
+        Assert.AreEqual("newest", page.Items.Single().Title);
+    }
+
+    // Through the real ChangeHistory: Undo of the Reopen on the ARCHIVE PAGE re-reads the list, and the card is back in place.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAReopen_BringsTheCardBack()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("older", new(2026, 11, 20), new(2026, 11, 1)));
+        fixture.Items.Insert(Archived("Pay rent", new(2026, 11, 25), new(2026, 11, 2)));
+        using var page = fixture.NewArchivePage();
+        page.Items[0].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        Assert.AreEqual("Reopen 'Pay rent'", fixture.History.NextUndo!.Description);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        CollectionAssert.AreEqual(PayRentThenOlder, page.Items.Select(card => card.Title).ToArray());
+        Assert.AreEqual(2, page.TotalCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
     }
 }

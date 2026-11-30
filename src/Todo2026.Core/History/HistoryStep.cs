@@ -14,8 +14,13 @@ public enum RemovedEntityKind
     Tag,
 }
 
-// What an Undo or a Redo removes from the store. Name is the short display name, without quotes.
-public sealed record RemovedEntity(RemovedEntityKind Kind, string Name);
+// What an Undo or a Redo removes from the store. Name is the short display name, without quotes. Names, when set, lists every
+// entity of the same kind the step removes (the TAGs a Reopen re-created, Pitfall 10), in order, Name being the first; null for
+// a step that removes one entity, so every one-name confirmation text stays as it is.
+public sealed record RemovedEntity(RemovedEntityKind Kind, string Name)
+{
+    public IReadOnlyList<string>? Names { get; init; }
+}
 
 // One reversible change: Undo restores the state before it, Redo applies it again.
 // AffectedItemId names the ITEM whose card the view reveals after the step ran (D-17).

@@ -63,6 +63,11 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 
     public void Dispose() => History.Applied -= OnHistoryApplied;
 
+    // RED stub (plan 06-06 Task 2).
+#pragma warning disable CS0067
+    public event EventHandler<int>? ReopenFocusRequested;
+#pragma warning restore CS0067
+
     // Open ITEM for Viewing (ARCH-02): the ITEM PAGE opens in Viewing mode. An ITEM that cannot be opened (it vanished, or its
     // record is damaged) gives one calm notice and the ARCHIVE PAGE stays as it is (IN-06 pattern): nothing was written.
     public void OpenItem(Guid id)
