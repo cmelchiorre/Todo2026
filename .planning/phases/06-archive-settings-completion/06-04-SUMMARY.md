@@ -288,3 +288,9 @@ None. No external service configuration is required.
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-11-30*
+
+## Self-Check: PASSED
+
+- Files present: DocxArchiveWriter.cs, DocxArchiveWriterTests.cs, 06-04-SUMMARY.md
+- Commits present on the branch: fe9a4c0, 2bf0989, 19cfdbf, f008cf1, 995f6d2
+- Acceptance greps: all pass (pins 1/1, Core 0, publish 1, licence 1, AddHyperlinkRelationship 1, IsXmlChar 1, OpenXmlValidator 2); publish.ps1 PUBLISH PASSED; verify.ps1 not passed in this worktree because of the focus-test flake described under Issues Encountered
