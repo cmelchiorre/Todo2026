@@ -26,10 +26,21 @@
 
     <!-- Row 1 is the filtering area (filter field, sort control) and the Export button of later plans; empty for now. -->
 
+    <!-- No ARCHIVED ITEM (Show ARCHIVE PAGE 3a, D-05): the SETTINGS empty-state pattern, in place of the list. -->
+    <StackPanel Grid.Row="2"
+                AutomationProperties.AutomationId="Archive.Empty"
+                Visibility="{Binding IsEmpty, Converter={StaticResource Converter.BoolToVisibility}}">
+      <TextBlock Text="No archived items."
+                 Style="{StaticResource Style.Text.Subtitle}" />
+      <TextBlock Text="ITEMs you archive on the BACKLOG appear here."
+                 Style="{StaticResource Style.Text.Secondary}" />
+    </StackPanel>
+
     <!-- The card list (ARCH-01, D-06): full width, single column (§1.11), ArchivedDate most recent first. The ARCHIVE only
          grows, so the list is virtualized: the ItemsControl carries its own ScrollViewer (CanContentScroll) around a recycling
          VirtualizingStackPanel, and no outer ScrollViewer wraps it (an outer one gives the panel infinite height and every
-         card would be realized, Pitfall 6). An ItemsControl is a container: never a Tab stop itself. -->
+         card would be realized, Pitfall 6). An ItemsControl is a container: never a Tab stop itself. Collapsed while the
+         ARCHIVE is empty, so the empty state stands alone. -->
     <ItemsControl x:Name="CardList"
                   Grid.Row="2"
                   Focusable="False"
@@ -39,6 +50,15 @@
                   VirtualizingPanel.IsVirtualizing="True"
                   VirtualizingPanel.VirtualizationMode="Recycling"
                   VirtualizingPanel.ScrollUnit="Pixel">
+      <ItemsControl.Style>
+        <Style TargetType="ItemsControl">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </ItemsControl.Style>
       <ItemsControl.Template>
         <ControlTemplate TargetType="ItemsControl">
           <ScrollViewer x:Name="Scroller"
