@@ -240,3 +240,10 @@ None. No external service configuration is required.
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-11-30*
+
+## Self-Check: PASSED
+
+- Files: ArchiveSnapshot.cs, ArchiveReopenTests.cs and this SUMMARY exist.
+- Commits b4c7c3e, 083acba, 7ba4e69 and 80516b7 are on HEAD (4 commits measured from plan_head_before).
+- Acceptance greps: `public void Reopen` 1, `Reopen ITEM?` 1, `SessionPage.Archive` 1, `Names` in HistoryStep.cs 2, `TAG(s)` in SessionHistoryCommands.cs 2, `.Delete(` in ArchiveService.cs 0.
+- `scripts/verify.ps1`: VERIFY PASSED.
