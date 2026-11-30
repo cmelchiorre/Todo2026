@@ -5,6 +5,7 @@ using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Domain;
@@ -185,6 +186,112 @@ public sealed class DataPathReloadTests
             Assert.AreEqual("Work", reloader.Services!.GetRequiredService<TagRepository>().GetAll().Single().Name, "the committed data is kept");
         });
     }
+
+    // D-24: Browse opens the folder picker at the text of the field; the chosen folder fills the field, a cancel changes nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void Browse_StartsAtTheFieldText_AndFillsTheFieldWithTheChosenFolder()
+    {
+        using var fixture = BacklogFixture.Create(new DateOnly(2026, 11, 30));
+        var dialogs = new FakeFileDialogs { FolderAnswer = @"E:\Chosen" };
+        using var page = new SettingsPageViewModel(
+            UnavailableStartup(@"D:\Gone"), fixture.SessionHistory, fixture.Dialogs, fixture.Notifications, fileDialogs: dialogs);
+        page.DataPathText = @"D:\Typed";
+
+        Assert.IsTrue(page.BrowseCommand.CanExecute(null));
+        page.BrowseCommand.Execute(null);
+
+        Assert.AreEqual(1, dialogs.FolderPicks.Count);
+        Assert.AreEqual(@"D:\Typed", dialogs.FolderPicks[0].InitialFolder);
+        Assert.AreEqual(@"E:\Chosen", page.DataPathText);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Browse_Cancelled_LeavesTheFieldUnchanged()
+    {
+        using var fixture = BacklogFixture.Create(new DateOnly(2026, 11, 30));
+        var dialogs = new FakeFileDialogs { FolderAnswer = null };
+        using var page = new SettingsPageViewModel(
+            UnavailableStartup(@"D:\Gone"), fixture.SessionHistory, fixture.Dialogs, fixture.Notifications, fileDialogs: dialogs);
+
+        page.BrowseCommand.Execute(null);
+
+        Assert.AreEqual(1, dialogs.FolderPicks.Count);
+        Assert.AreEqual(@"D:\Gone", page.DataPathText, "the field still shows the full current Data Path");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Browse_WithoutAFileDialogSeam_IsDisabled()
+    {
+        using var fixture = BacklogFixture.Create(new DateOnly(2026, 11, 30));
+        using var page = new SettingsPageViewModel(UnavailableStartup(@"D:\Gone"), fixture.SessionHistory, fixture.Dialogs, fixture.Notifications);
+
+        Assert.IsFalse(page.BrowseCommand.CanExecute(null));
+    }
+
+    // ui-ux-specs 2.6 / D-24: the row is field, Browse (folder-open icon, tooltip "Browse"), Change.
+    [TestMethod, TestCategory("Wpf")]
+    public void DataPathRow_IsTheField_ThenBrowse_ThenChange()
+    {
+        using var root = new TempFolder();
+
+        RunReloader(root, root.Combine("gone"), (reloader, _) =>
+        {
+            var window = reloader.Window!;
+            var field = WpfTestHost.Find<TextBox>(window, "Settings.DataPath");
+            var browse = WpfTestHost.Find<Button>(window, "Settings.Browse");
+            var change = WpfTestHost.Find<Button>(window, "Settings.ChangeDataPath");
+
+            Assert.AreEqual("Data Path", field.Tag, "the placeholder");
+            Assert.IsFalse(field.IsReadOnly);
+            Assert.AreEqual("Browse", browse.ToolTip);
+            Assert.AreEqual("Browse", System.Windows.Automation.AutomationProperties.GetName(browse));
+            Assert.IsTrue(browse.IsEnabled);
+            Assert.AreEqual("Change", change.Content);
+            var fieldRight = field.TranslatePoint(new Point(field.ActualWidth, 0), window).X;
+            var browseLeft = browse.TranslatePoint(new Point(0, 0), window).X;
+            var browseRight = browse.TranslatePoint(new Point(browse.ActualWidth, 0), window).X;
+            var changeLeft = change.TranslatePoint(new Point(0, 0), window).X;
+            Assert.IsTrue(fieldRight <= browseLeft && browseRight <= changeLeft, "field, Browse, Change from left to right");
+        });
+    }
+
+    // Assumption delta (one Data Path per root, D-28): after a switch the new root resolves managed files under the new Data
+    // Path, and the old root cannot be used any more.
+    [TestMethod, TestCategory("Wpf")]
+    public void AfterASwitch_TheNewRootResolvesUnderTheNewDataPath_AndTheOldRootIsDisposed()
+    {
+        using var root = new TempFolder();
+        var first = root.Combine("first");
+        var second = root.Combine("second");
+        Directory.CreateDirectory(first);
+        Directory.CreateDirectory(second);
+        const string Managed = @"Files\2026\11\a.txt";
+
+        RunReloader(root, first, (reloader, _) =>
+        {
+            var oldServices = reloader.Services!;
+            Assert.AreEqual(Path.Combine(first, Managed), oldServices.GetRequiredService<ManagedFileStore>().Resolve(Managed));
+
+            var written = reloader.SwitchDataPath(second);
+
+            Assert.AreEqual(SettingsWriteOutcome.Replaced, written.Outcome);
+            Assert.AreNotSame(oldServices, reloader.Services);
+            Assert.AreEqual(Path.Combine(second, Managed), reloader.Services!.GetRequiredService<ManagedFileStore>().Resolve(Managed));
+            Assert.AreEqual(second, reloader.Services!.GetRequiredService<StartupResult>().DataPath);
+            Assert.ThrowsExactly<ObjectDisposedException>(() => oldServices.GetRequiredService<ManagedFileStore>());
+        });
+    }
+
+    private static StartupResult UnavailableStartup(string dataPath) => new()
+    {
+        SettingsFilePath = "settings.yaml",
+        StoredDataPath = dataPath,
+        DataPath = dataPath,
+        IsFirstRun = false,
+        Status = StoreStatus.Unavailable,
+        UnavailableCause = StoreFailure.FolderMissing,
+        Notices = [],
+    };
 
     private static NavigationEntry Entry(DashboardViewModel dashboard, ActionDefinition action) =>
         dashboard.Entries.Single(entry => entry.ActionId == action.Id);

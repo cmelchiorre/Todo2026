@@ -36,7 +36,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         DialogHost dialogs,
         NotificationCenter notifications,
         TagService? tags = null,
-        AppReloader? reloader = null)
+        AppReloader? reloader = null,
+        IFileDialogs? fileDialogs = null)
     {
         _startup = startup;
         _dialogs = dialogs;
@@ -236,6 +237,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
         // On success the reload has replaced this page: nothing of it is touched any more.
     }
+
+    [RelayCommand]
+    private void Browse() => _ = DataPathText;
 
     private bool CanChangeDataPath() => IsDataPathUnavailable && _reloader is not null && !_dialogs.IsOpen;
 
