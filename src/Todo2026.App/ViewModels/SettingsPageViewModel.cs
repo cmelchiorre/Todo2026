@@ -27,6 +27,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
     private readonly NotificationCenter _notifications;
     private readonly TagService? _tags;
     private readonly AppReloader? _reloader;
+    private readonly IFileDialogs? _fileDialogs;
 
     // The TagService is null when the store is unavailable (it is registered only when the store is ready); the TAG
     // section is then not shown.
@@ -44,6 +45,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         _notifications = notifications;
         _tags = tags;
         _reloader = reloader;
+        _fileDialogs = fileDialogs;
         History = history;
         DataPathText = startup.DataPath;
 
@@ -238,8 +240,18 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         // On success the reload has replaced this page: nothing of it is touched any more.
     }
 
-    [RelayCommand]
-    private void Browse() => _ = DataPathText;
+    // The browse control of the Data Path field (D-24): the folder picker opens at the text of the field; the chosen folder
+    // fills the field and nothing else happens until Change. A cancel leaves the field as it was.
+    [RelayCommand(CanExecute = nameof(CanBrowse))]
+    private void Browse()
+    {
+        if (_fileDialogs?.PickFolder(DataPathText, "Choose the Data Path folder") is { } folder)
+        {
+            DataPathText = folder;
+        }
+    }
+
+    private bool CanBrowse() => _fileDialogs is not null && !_dialogs.IsOpen;
 
     private bool CanChangeDataPath() => IsDataPathUnavailable && _reloader is not null && !_dialogs.IsOpen;
 
@@ -277,6 +289,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
             EditTagCommand.NotifyCanExecuteChanged();
             DeleteTagCommand.NotifyCanExecuteChanged();
             ChangeDataPathCommand.NotifyCanExecuteChanged();
+            BrowseCommand.NotifyCanExecuteChanged();
         }
     }
 

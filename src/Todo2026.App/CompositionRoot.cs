@@ -65,6 +65,9 @@ public static class CompositionRoot
         }
 
         services.AddTransient<SettingsPageViewModel>();
+        // The folder and Save As dialogs: outside the ready block, because the SETTINGS PAGE browses for a Data Path while the
+        // store is unavailable (D-24); the archive export reuses the Save As dialog.
+        services.AddSingleton<IFileDialogs, WindowsFileDialogs>();
         services.AddSingleton<NotificationCenter>();
         services.AddSingleton<DialogHost>();
         services.AddSingleton<PageNavigator>();

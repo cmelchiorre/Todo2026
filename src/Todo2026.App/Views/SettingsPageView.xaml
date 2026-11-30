@@ -28,11 +28,12 @@
                   Focusable="False"
                   VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <!-- The Data Path row (D-24): the editable field (full width), then "Change" (Settings.ChangeDataPath; Enter in the field
-             is bound from the registry in code-behind, never in XAML). -->
+        <!-- The Data Path row (D-24): the editable field (full width), the circular browse button, then "Change"
+             (Settings.ChangeDataPath; Enter in the field is bound from the registry in code-behind, never in XAML). -->
         <Grid Margin="{StaticResource Margin.StackItem}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBox x:Name="DataPathBox"
@@ -46,6 +47,16 @@
                    Style="{StaticResource Style.Input.Text}"
                    Text="{Binding DataPathText, UpdateSourceTrigger=PropertyChanged}" />
           <Button Grid.Column="1"
+                  AutomationProperties.AutomationId="Settings.Browse"
+                  AutomationProperties.Name="Browse"
+                  ToolTip="Browse"
+                  Margin="{StaticResource Margin.IconGap}"
+                  VerticalAlignment="Center"
+                  Style="{StaticResource Style.IconButton.Circular}"
+                  Command="{Binding BrowseCommand}">
+            <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.FolderOpen}" />
+          </Button>
+          <Button Grid.Column="2"
                   AutomationProperties.AutomationId="Settings.ChangeDataPath"
                   AutomationProperties.Name="Change"
                   Content="Change"
