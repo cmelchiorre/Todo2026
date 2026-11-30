@@ -11,7 +11,7 @@
   </UserControl.InputBindings>
 
   <!-- One ARCHIVE card (D-03): the BACKLOG card style, badge template and text styles on a neutral surface. No Status
-       background, no expiry pill, no grip, no Status or Archive/Delete button. The list recycles containers (D-06), so every
+       background, no expiry pill, no grip, no Status or Archive/Delete button; the one control is Reopen. The list recycles containers (D-06), so every
        visual is bound to the card view model or to a property of this element, never left in a state set by an event. -->
   <Grid>
     <!-- Hover lift (§1.4): the stronger shadow layer cross-fades in while the pointer is over the card. A property trigger,
@@ -55,58 +55,79 @@
     </Border>
 
     <Border x:Name="CardRoot" Style="{StaticResource Style.Card}">
-      <StackPanel>
-        <TextBlock AutomationProperties.AutomationId="Archive.Card.Title"
-                   Text="{Binding Title}"
-                   ToolTip="{Binding Title}"
-                   Style="{StaticResource Style.Card.Title}" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
 
-        <TextBlock AutomationProperties.AutomationId="Archive.Card.Description"
-                   Text="{Binding Description}"
-                   ToolTip="{Binding DescriptionToolTip}"
-                   Margin="{StaticResource Margin.Section}"
-                   Style="{StaticResource Style.Card.Description}"
-                   Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+        <StackPanel Grid.Column="0">
+          <TextBlock AutomationProperties.AutomationId="Archive.Card.Title"
+                     Text="{Binding Title}"
+                     ToolTip="{Binding Title}"
+                     Style="{StaticResource Style.Card.Title}" />
 
-        <!-- TAG area: no space while the ITEM has no TAGs. A name whose TAG no longer exists renders on the neutral color
-             (ARCH-08, D-04). A badge has no action: the left button is handled here, so a click on it never reaches the card. -->
-        <ItemsControl AutomationProperties.AutomationId="Archive.Card.Tags"
-                      Focusable="False"
-                      ItemsSource="{Binding Badges}"
+          <TextBlock AutomationProperties.AutomationId="Archive.Card.Description"
+                     Text="{Binding Description}"
+                     ToolTip="{Binding DescriptionToolTip}"
+                     Margin="{StaticResource Margin.Section}"
+                     Style="{StaticResource Style.Card.Description}"
+                     Visibility="{Binding HasDescription, Converter={StaticResource Converter.BoolToVisibility}}" />
+
+          <!-- TAG area: no space while the ITEM has no TAGs. A name whose TAG no longer exists renders on the neutral color
+               (ARCH-08, D-04). A badge has no action: the left button is handled here, so a click on it never reaches the card. -->
+          <ItemsControl AutomationProperties.AutomationId="Archive.Card.Tags"
+                        Focusable="False"
+                        ItemsSource="{Binding Badges}"
+                        Margin="{StaticResource Margin.Section}"
+                        Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}"
+                        MouseLeftButtonDown="OnTagsMouseLeftButtonDown">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Style.TagBadge}">
+                  <!-- No text style here: the badge sets the foreground and the name inherits it. -->
+                  <TextBlock AutomationProperties.AutomationId="Archive.Card.TagBadge"
+                             AutomationProperties.Name="{Binding Name}"
+                             AutomationProperties.ItemStatus="{Binding AutomationStatus}"
+                             Text="{Binding Name}"
+                             FontSize="{StaticResource FontSize.Secondary}" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- "Archived <short date>" in secondary text with the archive-box icon (D-03). The icon takes the secondary text color. -->
+          <StackPanel Orientation="Horizontal"
                       Margin="{StaticResource Margin.Section}"
-                      Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}"
-                      MouseLeftButtonDown="OnTagsMouseLeftButtonDown">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Style="{StaticResource Style.TagBadge}">
-                <!-- No text style here: the badge sets the foreground and the name inherits it. -->
-                <TextBlock AutomationProperties.AutomationId="Archive.Card.TagBadge"
-                           AutomationProperties.Name="{Binding Name}"
-                           AutomationProperties.ItemStatus="{Binding AutomationStatus}"
-                           Text="{Binding Name}"
-                           FontSize="{StaticResource FontSize.Secondary}" />
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <!-- "Archived <short date>" in secondary text with the archive-box icon (D-03). The icon takes the secondary text color. -->
-        <StackPanel Orientation="Horizontal"
-                    Margin="{StaticResource Margin.Section}"
-                    TextElement.Foreground="{StaticResource Brush.TextSecondary}">
-          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Archive}" VerticalAlignment="Center" />
-          <TextBlock AutomationProperties.AutomationId="Archive.Card.ArchivedDate"
-                     Text="{Binding ArchivedText}"
-                     Margin="{StaticResource Margin.IconGap}"
-                     VerticalAlignment="Center"
-                     Style="{StaticResource Style.Text.Secondary}" />
+                      TextElement.Foreground="{StaticResource Brush.TextSecondary}">
+            <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Archive}" VerticalAlignment="Center" />
+            <TextBlock AutomationProperties.AutomationId="Archive.Card.ArchivedDate"
+                       Text="{Binding ArchivedText}"
+                       Margin="{StaticResource Margin.IconGap}"
+                       VerticalAlignment="Center"
+                       Style="{StaticResource Style.Text.Secondary}" />
+          </StackPanel>
         </StackPanel>
-      </StackPanel>
+
+        <!-- Archive.ReopenItem (ARCH-03, C-4, D-03): the card's one control, a circular icon button with the Heroicons
+             arrow-uturn-left icon, the BACKLOG card's button style. A Button marks the left button down handled, so a click or a
+             double-click on it never opens the ITEM (Open ITEM for Viewing 1a). -->
+        <Button Grid.Column="1"
+                AutomationProperties.AutomationId="Archive.Card.Reopen"
+                AutomationProperties.Name="Reopen"
+                Style="{StaticResource Style.IconButton.Circular}"
+                Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Top"
+                ToolTip="Reopen"
+                Command="{Binding ReopenCommand}">
+          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Undo}" />
+        </Button>
+      </Grid>
     </Border>
   </Grid>
 </UserControl>

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
@@ -115,6 +116,56 @@ public sealed class ArchivePageViewTests
             }
         });
     }
+
+    // D-14: after a Reopen the keyboard focus goes to the Reopen button of the card now at the index the reopened card had, else
+    // to the previous card's Reopen button, else to the first focusable element of the page. The focus is set after the dialog's
+    // own focus restore (ContextIdle), so DoIdle runs it.
+    [TestMethod, TestCategory("Wpf")]
+    public void Reopen_MovesFocusToTheNextCard_ThenToThePreviousOne_ThenToThePage()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        InsertArchived(fixture, 3);
+        using var page = fixture.NewArchivePage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ArchivePageView { DataContext = page };
+            var window = WpfTestHost.Show(view, 1000, 900);
+            window.Activate();
+            try
+            {
+                ReopenAt(fixture, page, 1);
+                Assert.AreSame(ReopenButtonOf(view, page.Items[1]), FocusManager.GetFocusedElement(window), "the next card, now at index 1");
+
+                ReopenAt(fixture, page, 1);
+                Assert.AreSame(ReopenButtonOf(view, page.Items[0]), FocusManager.GetFocusedElement(window), "the last card left: the previous one");
+
+                ReopenAt(fixture, page, 0);
+                Assert.AreSame(
+                    WpfTestHost.Find<Button>(view, "History.Undo"),
+                    FocusManager.GetFocusedElement(window),
+                    "no card left: the first focusable element of the page");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Reopens the card at the index through its command and the confirmation, then lets the deferred focus run.
+    private static void ReopenAt(BacklogFixture fixture, ArchivePageViewModel page, int index)
+    {
+        page.Items[index].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        WpfTestHost.DoIdle();
+    }
+
+    private static Button ReopenButtonOf(ArchivePageView view, ArchiveCardViewModel card) =>
+        Descendants<ArchiveCardView>(view)
+            .Where(cardView => cardView.IsVisible && ReferenceEquals(cardView.DataContext, card))
+            .Select(cardView => WpfTestHost.Find<Button>(cardView, "Archive.Card.Reopen"))
+            .Single();
 
     private static IEnumerable<DependencyObject> Ancestors(DependencyObject start, DependencyObject stopAt)
     {

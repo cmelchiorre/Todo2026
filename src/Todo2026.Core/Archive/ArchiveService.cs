@@ -1,25 +1,29 @@
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
 
 namespace Todo2026.Core.Archive;
 
-// Owns the ARCHIVE: the read of the ARCHIVED ITEMs in ARCHIVE order (Show ARCHIVE PAGE). Later plans of Phase 6 add Reopen,
-// the date ranges and the deletion after an export to this class; their writes run inside one DataStore.InTransaction and
-// push one snapshot step on the session history, the BacklogService pattern.
+// Owns the ARCHIVE: the read of the ARCHIVED ITEMs in ARCHIVE order (Show ARCHIVE PAGE) and Reopen ITEM. Later plans of Phase 6
+// add the date ranges and the deletion after an export to this class; every write runs inside one DataStore.InTransaction and
+// pushes one snapshot step on the session history, the BacklogService pattern.
 public sealed class ArchiveService(
     DataStore data,
     ItemRepository items,
     BacklogRepository backlog,
     TagRepository tags,
     ChangeHistory history,
-    TimeProvider time)
+    TimeProvider time,
+    Random? random = null)
 {
-    // The write side of the ARCHIVE (Reopen, the deletion after an export) uses these; the read below needs only the ITEMs.
     private readonly DataStore _data = data;
     private readonly BacklogRepository _backlog = backlog;
     private readonly TagRepository _tags = tags;
     private readonly ChangeHistory _history = history;
+
+    // The source of the colors of re-created TAGs; tests pass a seeded one, the application the shared one (as TagService).
+    private readonly Random _random = random ?? Random.Shared;
 
     public DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
@@ -27,4 +31,130 @@ public sealed class ArchiveService(
     // caller can never change the store through them. Reads only; nothing is written.
     public IReadOnlyList<Item> GetArchive() =>
         ArchiveOrdering.Order(items.GetAll().Where(item => item.Status == ItemStatus.Archived).Select(item => item.Clone()));
+
+    // The TAG names the ITEM carries that no TAG has any more (matched ignoring case, Tag.KeyOf): the TAGs Reopen ITEM creates
+    // again, in carried order, one per name ignoring case (the first spelling). Empty when the ITEM no longer exists. The ARCHIVE
+    // page reads it for the confirmation text (D-13) before the dialog opens. Reads only.
+    public IReadOnlyList<string> MissingTagsOf(Guid id) =>
+        items.FindById(id) is { } item ? MissingNames(item.Tags, _tags.GetAll()) : [];
+
+    // Reopen ITEM (ARCH-03, D-14): in ONE transaction the ITEM becomes OPEN, loses its ArchivedDate, is dated today and goes first
+    // on the BACKLOG (the others keep their order, shifted by one), and each TAG it carries that no longer exists is created again
+    // with a color no TAG uses. Only Status, ArchivedDate, LastModifiedDate and the BACKLOG position change; existing TAGs are
+    // never renamed or recolored. The names are stored data: they are created as carried, never through the TAG name rules
+    // (Pitfall 11). An ITEM that is not ARCHIVED any more is refused and nothing is written.
+    public void Reopen(Guid id)
+    {
+        var (before, after) = _data.InTransaction(() =>
+        {
+            var current = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
+            if (current.Status != ItemStatus.Archived)
+            {
+                throw new InvalidOperationException("The ITEM is no longer archived.");
+            }
+
+            Guid[] ordering = [.. _backlog.GetOrderedBacklog().Select(existing => existing.Id)];
+            var existingTags = _tags.GetAll();
+
+            // Each new color joins the used ones, so two re-created TAGs never share a color while the palette has room.
+            var used = existingTags.Select(tag => tag.Color).ToList();
+            var created = new List<Tag>();
+            foreach (var name in MissingNames(current.Tags, existingTags))
+            {
+                var tag = Tag.Create(name, TagColors.PickUnused(used, _random));
+                used.Add(tag.Color);
+                created.Add(tag);
+            }
+
+            var target = current.Clone();
+            target.Status = ItemStatus.Open;
+            target.ArchivedDate = null;
+            target.LastModifiedDate = Today();
+
+            var beforeState = new ArchiveSnapshot(current.Clone(), ordering, []);
+            var afterState = new ArchiveSnapshot(target, [id, .. ordering], [.. created.Select(tag => tag.Clone())]);
+            Restore(afterState, beforeState);
+            return (beforeState, afterState);
+        });
+
+        // Pushed only after the commit succeeded: a failed Reopen leaves the history untouched. The step is made on the ARCHIVE
+        // page (flow 1b(a)); its Undo removes the re-created TAGs, so Undo asks first and names them (flow 1b(b), D-15).
+        string[] removedNames = [.. after.CreatedTags.Select(tag => StepNames.Shorten(tag.Name))];
+        var description = "Reopen " + StepNames.Quote(after.Item.Title);
+        _history.Push(new HistoryStep(description, () => Restore(before, after), () => Restore(after, before), id)
+        {
+            OriginPage = SessionPage.Archive,
+            UndoRemoves = removedNames.Length == 0
+                ? null
+                : new RemovedEntity(RemovedEntityKind.Tag, removedNames[0]) { Names = removedNames },
+        });
+    }
+
+    // The carried names whose key no TAG has, distinct by key, in carried order. A blank name has no key and is never created.
+    private static List<string> MissingNames(IEnumerable<string> carried, IEnumerable<Tag> existing)
+    {
+        var known = existing.Select(tag => tag.NameKey).ToHashSet(StringComparer.Ordinal);
+        var missing = new List<string>();
+        foreach (var name in carried)
+        {
+            var key = Tag.KeyOf(name);
+            if (key.Length > 0 && known.Add(key))
+            {
+                missing.Add(name);
+            }
+        }
+
+        return missing;
+    }
+
+    // Writes the target state in ONE transaction: the ITEM, the BACKLOG ordering and the re-created TAGs, or nothing. TAGs the
+    // target has and the current state has not are inserted; TAGs the current state has and the target has not are removed, but
+    // only while they still look exactly as the step left them. A step whose data moved on (the ITEM is gone, a TAG was renamed,
+    // recolored or created again outside the history) throws and rolls back, and the history keeps the step.
+    private void Restore(ArchiveSnapshot target, ArchiveSnapshot current)
+    {
+        _data.InTransaction(() =>
+        {
+            RequireItem(items.Update(target.Item.Clone()));
+            _backlog.SaveCurrentOrdering(target.Ordering);
+
+            var currentIds = current.CreatedTags.Select(tag => tag.Id).ToHashSet();
+            foreach (var tag in target.CreatedTags.Where(tag => !currentIds.Contains(tag.Id)))
+            {
+                // A TAG created again outside the history must not be overwritten or duplicated.
+                if (_tags.FindById(tag.Id) is not null || _tags.FindByName(tag.Name) is not null)
+                {
+                    throw new InvalidOperationException("A TAG named '" + tag.Name + "' exists again.");
+                }
+
+                _tags.Insert(tag.Clone());
+            }
+
+            var targetIds = target.CreatedTags.Select(tag => tag.Id).ToHashSet();
+            foreach (var tag in current.CreatedTags.Where(tag => !targetIds.Contains(tag.Id)))
+            {
+                var stored = _tags.FindById(tag.Id);
+                RequireTag(stored is not null
+                    && string.Equals(stored.Name, tag.Name, StringComparison.Ordinal)
+                    && string.Equals(stored.Color, tag.Color, StringComparison.Ordinal));
+                RequireTag(_tags.Remove(tag.Id));
+            }
+        });
+    }
+
+    private static void RequireItem(bool matched)
+    {
+        if (!matched)
+        {
+            throw new InvalidOperationException("The ITEM no longer matches the session history.");
+        }
+    }
+
+    private static void RequireTag(bool matched)
+    {
+        if (!matched)
+        {
+            throw new InvalidOperationException("The TAG no longer matches the session history.");
+        }
+    }
 }

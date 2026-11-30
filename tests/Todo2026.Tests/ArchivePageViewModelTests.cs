@@ -16,6 +16,10 @@ public sealed class ArchivePageViewModelTests
 
     private static readonly string[] CarriedTags = ["Work", "gone", "home"];
 
+    private static readonly int[] IndexOneTwice = [1, 1];
+
+    private static readonly string[] PayRentThenOlder = ["Pay rent", "older"];
+
     private static Item Archived(string title, DateOnly archivedDate, DateOnly createdDate, params string[] tags)
     {
         var item = Item.Create(title, "", createdDate);
@@ -174,5 +178,183 @@ public sealed class ArchivePageViewModelTests
         Assert.AreEqual("The list could not be refreshed", notice.Title);
         Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
         Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status, "the Undo itself committed");
+    }
+
+    // ARCH-03, D-13: the Reopen button asks first; the text names the TAGs the Reopen creates again. Cancel changes nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_AsksWithTheReopenText_AndCancelChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", "#C9D6F5");
+        var item = Archived("Pay rent", new(2026, 11, 20), new(2026, 11, 1), "work", "home");
+        fixture.Items.Insert(item);
+        using var page = fixture.NewArchivePage();
+        var before = fixture.StoreSnapshot();
+
+        page.Items.Single().ReopenCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "Reopen asks first");
+        Assert.AreEqual("Reopen ITEM?", dialog.Heading);
+        Assert.AreEqual("'Pay rent' will go back to the top of the BACKLOG as open. The TAG(s) 'home' will be created again.", dialog.Message);
+        Assert.AreEqual("Reopen", dialog.ConfirmLabel);
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing changes while the dialog is open");
+
+        fixture.AnswerConfirmation(false);
+
+        Assert.AreEqual(before, fixture.StoreSnapshot(), "Cancel changes nothing");
+        Assert.AreEqual(item.Id, page.Items.Single().Id, "the ITEM stays on the ARCHIVE PAGE");
+        Assert.IsFalse(fixture.History.CanUndo);
+    }
+
+    // D-13: several TAGs are named in carried order; an ITEM whose TAGs all exist has no TAG sentence.
+    [TestMethod, TestCategory("Unit")]
+    public void ReopenText_NamesSeveralTags_AndHasNoTagSentenceWhenNoneIsMissing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", "#C9D6F5");
+        fixture.Items.Insert(Archived("two missing", new(2026, 11, 25), new(2026, 11, 1), "zeta", "work", "alpha"));
+        fixture.Items.Insert(Archived("none missing", new(2026, 11, 20), new(2026, 11, 1), "Work"));
+        using var page = fixture.NewArchivePage();
+
+        page.Items[0].ReopenCommand.Execute(null);
+        Assert.AreEqual(
+            "'two missing' will go back to the top of the BACKLOG as open. The TAG(s) 'zeta', 'alpha' will be created again.",
+            fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(false);
+
+        page.Items[1].ReopenCommand.Execute(null);
+        Assert.AreEqual("'none missing' will go back to the top of the BACKLOG as open.", fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(false);
+    }
+
+    // D-14, ordering edge: Confirm removes the card; the other cards keep their order, nothing is re-sorted.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_Confirmed_RemovesTheCard_AndKeepsTheOtherCardsInTheirOrder()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var backlog = fixture.Seed("on the backlog");
+        fixture.Items.Insert(Archived("oldest", new(2026, 11, 20), new(2026, 11, 1)));
+        fixture.Items.Insert(Archived("middle", new(2026, 11, 25), new(2026, 11, 2)));
+        fixture.Items.Insert(Archived("newest", new(2026, 11, 25), new(2026, 11, 10)));
+        using var page = fixture.NewArchivePage();
+        var newest = page.Items[0];
+        var middle = page.Items[1];
+        var oldest = page.Items[2];
+
+        middle.ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        CollectionAssert.AreEqual(new[] { newest, oldest }, page.Items.ToArray(), "the same cards, in the same order");
+        Assert.AreEqual(2, page.TotalCount);
+        Assert.IsFalse(page.IsEmpty);
+        CollectionAssert.AreEqual(
+            new[] { middle.Id, backlog[0].Id },
+            fixture.Backlog.GetOrderedBacklog().Select(item => item.Id).ToArray(),
+            "the reopened ITEM is first on the BACKLOG");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // Empty edge: reopening the only ARCHIVED ITEM leaves the empty-ARCHIVE state.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_OfTheOnlyArchivedItem_LeavesTheEmptyState()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("only", new(2026, 11, 20), new(2026, 11, 1)));
+        using var page = fixture.NewArchivePage();
+
+        page.Items.Single().ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(0, page.Items.Count);
+        Assert.AreEqual(0, page.TotalCount);
+        Assert.IsTrue(page.IsEmpty);
+    }
+
+    // A Reopen the store refuses (the ITEM was reopened elsewhere meanwhile) gives one calm notice; the data is unchanged.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_Refused_ShowsOneNotice_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Archived("Pay rent", new(2026, 11, 20), new(2026, 11, 1));
+        fixture.Items.Insert(item);
+        using var page = fixture.NewArchivePage();
+
+        page.Items.Single().ReopenCommand.Execute(null);
+        var reopenedElsewhere = fixture.Items.FindById(item.Id)!;
+        reopenedElsewhere.Status = ItemStatus.Open;
+        reopenedElsewhere.ArchivedDate = null;
+        fixture.Items.Update(reopenedElsewhere);
+        var before = fixture.StoreSnapshot();
+        fixture.AnswerConfirmation(true);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The ITEM could not be reopened", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.IsFalse(fixture.History.CanUndo);
+    }
+
+    // While a dialog is open a second Reopen does nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_WhileADialogIsOpen_DoesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("first", new(2026, 11, 25), new(2026, 11, 1)));
+        fixture.Items.Insert(Archived("second", new(2026, 11, 20), new(2026, 11, 1)));
+        using var page = fixture.NewArchivePage();
+
+        page.Items[0].ReopenCommand.Execute(null);
+        var first = fixture.ConfirmationDialog;
+        page.Items[1].ReopenCommand.Execute(null);
+
+        Assert.AreSame(first, fixture.ConfirmationDialog, "the open dialog is not replaced");
+        fixture.AnswerConfirmation(false);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    // D-14: after the card left, the view is asked to focus the Reopen button of the card now at the index the reopened card had
+    // (the next one), and the view falls back to the previous card or the page. The index is the one the card had in the list.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_AsksTheViewToFocus_AtTheIndexTheCardLeft()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("oldest", new(2026, 11, 20), new(2026, 11, 1)));
+        fixture.Items.Insert(Archived("middle", new(2026, 11, 25), new(2026, 11, 2)));
+        fixture.Items.Insert(Archived("newest", new(2026, 11, 25), new(2026, 11, 10)));
+        using var page = fixture.NewArchivePage();
+        var requests = new List<int>();
+        page.ReopenFocusRequested += (_, index) => requests.Add(index);
+
+        page.Items[1].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(false);
+        Assert.AreEqual(0, requests.Count, "Cancel moves nothing");
+
+        page.Items[1].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        page.Items[1].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        CollectionAssert.AreEqual(IndexOneTwice, requests, "the middle card, then the last one, left at index 1");
+        Assert.AreEqual("newest", page.Items.Single().Title);
+    }
+
+    // Through the real ChangeHistory: Undo of the Reopen on the ARCHIVE PAGE re-reads the list, and the card is back in place.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAReopen_BringsTheCardBack()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("older", new(2026, 11, 20), new(2026, 11, 1)));
+        fixture.Items.Insert(Archived("Pay rent", new(2026, 11, 25), new(2026, 11, 2)));
+        using var page = fixture.NewArchivePage();
+        page.Items[0].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        Assert.AreEqual("Reopen 'Pay rent'", fixture.History.NextUndo!.Description);
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        CollectionAssert.AreEqual(PayRentThenOlder, page.Items.Select(card => card.Title).ToArray());
+        Assert.AreEqual(2, page.TotalCount);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
     }
 }

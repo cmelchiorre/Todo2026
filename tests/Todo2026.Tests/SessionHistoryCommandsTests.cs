@@ -788,4 +788,138 @@ public sealed class SessionHistoryCommandsTests
         Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
         Assert.AreEqual(1, fixture.History.UndoCount);
     }
+
+    // An ARCHIVED ITEM carrying the given TAG names, archived on 2026-11-01 and last modified on 2026-10-20.
+    private static Todo2026.Core.Domain.Item ArchivedItem(string title, params string[] tags)
+    {
+        var item = Todo2026.Core.Domain.Item.Create(title, "", new DateOnly(2026, 10, 1));
+        item.Tags = [.. tags];
+        item.Status = Todo2026.Core.Domain.ItemStatus.Archived;
+        item.ArchivedDate = new DateOnly(2026, 11, 1);
+        item.LastModifiedDate = new DateOnly(2026, 10, 20);
+        return item;
+    }
+
+    // D-15, flow 1b(b): the Undo of a Reopen removes the re-created TAG, so it asks first and names it; confirming puts the ITEM
+    // back in the ARCHIVE exactly as it was. The Redo removes nothing and, on the same page, asks nothing.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAReopen_OnTheArchivePage_AsksNamingTheTag_AndRestoresTheArchivedItem()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var other = fixture.Seed("other");
+        var item = ArchivedItem("Pay rent", "home");
+        fixture.Items.Insert(item);
+        var storeBefore = fixture.StoreSnapshot();
+        fixture.ArchiveService.Reopen(item.Id);
+        var home = fixture.Tags.FindByName("home")!;
+        fixture.SessionHistory.ActivePage = SessionPage.Archive;
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        var dialog = fixture.ConfirmationDialog;
+        Assert.IsNotNull(dialog, "the Undo removes a TAG, so it asks first");
+        Assert.AreEqual("Undo?", dialog.Heading);
+        Assert.AreEqual(
+            "Undo \"Reopen 'Pay rent'\"? The TAG(s) 'home' will be removed. Redo can bring it back until your next change.",
+            dialog.Message);
+
+        fixture.AnswerConfirmation(true);
+
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot(), "ARCHIVED again with the old dates, out of the BACKLOG, TAG removed");
+        CollectionAssert.AreEqual(new[] { other[0].Id }, fixture.Backlog.GetOrderedBacklog().Select(candidate => candidate.Id).ToArray());
+        Assert.AreEqual(1, fixture.History.RedoCount);
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "the Redo of a Reopen removes nothing");
+        Assert.AreEqual(home.Color, fixture.Tags.FindByName("home")!.Color, "the Redo uses the same color");
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Open, fixture.Items.FindById(item.Id)!.Status);
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // Flow 1b(a) and 1b(b) together: from the BACKLOG page the page sentence comes first, then the TAG sentence.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAReopen_FromTheBacklogPage_NamesTheArchivePage_AndTheTag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = ArchivedItem("Pay rent", "home");
+        fixture.Items.Insert(item);
+        fixture.ArchiveService.Reopen(item.Id);
+        fixture.SessionHistory.ActivePage = SessionPage.Backlog;
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(
+            "Undo \"Reopen 'Pay rent'\"? This change was made on the ARCHIVE page. The TAG(s) 'home' will be removed. "
+            + "Redo can bring it back until your next change.",
+            fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(false);
+    }
+
+    // Empty edge: a Reopen that re-created no TAG is undone on the ARCHIVE page without a question, and from another page with
+    // the page sentence only.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAReopenWithoutTags_AsksNothingAboutTags()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = ArchivedItem("Pay rent");
+        fixture.Items.Insert(item);
+        fixture.ArchiveService.Reopen(item.Id);
+
+        fixture.SessionHistory.ActivePage = SessionPage.Backlog;
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        Assert.AreEqual("Undo \"Reopen 'Pay rent'\"? This change was made on the ARCHIVE page.", fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(false);
+
+        fixture.SessionHistory.ActivePage = SessionPage.Archive;
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen, "nothing to ask on the page the change was made on");
+        Assert.AreEqual(Todo2026.Core.Domain.ItemStatus.Archived, fixture.Items.FindById(item.Id)!.Status);
+    }
+
+    // Pitfall 10: several removed TAGs are named together, and "them" replaces "it".
+    [TestMethod, TestCategory("Unit")]
+    public void AStepRemovingSeveralTags_NamesThemTogether()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.History.Push(new HistoryStep("Reopen 'Pay rent'", () => { }, () => { })
+        {
+            OriginPage = SessionPage.Archive,
+            UndoRemoves = new RemovedEntity(RemovedEntityKind.Tag, "zeta") { Names = ["zeta", "alpha"] },
+        });
+        fixture.SessionHistory.ActivePage = SessionPage.Archive;
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        Assert.AreEqual(
+            "Undo \"Reopen 'Pay rent'\"? The TAG(s) 'zeta', 'alpha' will be removed. Redo can bring them back until your next change.",
+            fixture.ConfirmationDialog!.Message);
+        fixture.AnswerConfirmation(false);
+    }
+
+    // T-06-13: the re-created TAG was recolored after the Reopen: the confirmed Undo fails calmly and the step stays.
+    [TestMethod, TestCategory("Unit")]
+    public void UndoOfAReopen_AfterTheTagWasRecolored_ShowsUndoFailed_AndKeepsTheStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = ArchivedItem("Pay rent", "home");
+        fixture.Items.Insert(item);
+        fixture.ArchiveService.Reopen(item.Id);
+        var home = fixture.Tags.FindByName("home")!;
+        home.Color = "#000000";
+        fixture.Tags.Update(home);
+        fixture.SessionHistory.ActivePage = SessionPage.Archive;
+        var storeBefore = fixture.StoreSnapshot();
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("Undo failed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        Assert.AreEqual(storeBefore, fixture.StoreSnapshot());
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
 }
