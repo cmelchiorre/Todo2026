@@ -131,9 +131,15 @@ public sealed partial class ItemPageViewModel
 
     public event EventHandler? NativeRedoRequested;
 
-    // Ctrl+Z on the ITEM PAGE: the focused text field's native undo, or the page history when no text field has focus.
+    // Ctrl+Z on the ITEM PAGE: the focused text field's native undo, or the page history when no text field has focus. Nothing in
+    // Viewing mode (D-10, T-06-07): there is nothing to undo, in a field or on the page.
     public void UndoFromShortcut()
     {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
         if (IsTextFieldFocused)
         {
             NativeUndoRequested?.Invoke(this, EventArgs.Empty);
@@ -144,9 +150,14 @@ public sealed partial class ItemPageViewModel
         }
     }
 
-    // Ctrl+Y and Ctrl+Shift+Z on the ITEM PAGE, the same way.
+    // Ctrl+Y and Ctrl+Shift+Z on the ITEM PAGE, the same way; nothing in Viewing mode.
     public void RedoFromShortcut()
     {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
         if (IsTextFieldFocused)
         {
             NativeRedoRequested?.Invoke(this, EventArgs.Empty);

@@ -26,6 +26,8 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     private readonly ManagedFileStore _files;
     private readonly IEmailConverter _emailConverter;
     private ItemDraft _baseline;
+    private readonly bool _isReadOnly;
+    private readonly DateOnly? _archivedDate;
 
     public ItemPageViewModel(
         Item item,
@@ -57,6 +59,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         Suggestions.PropertyChanged += OnSuggestionsChanged;
 
         Id = item.Id;
+        _archivedDate = item.ArchivedDate;
         LoadTagColors();
         _baseline = ItemDraft.From(item);
         Draft = _baseline;
@@ -66,16 +69,34 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
 
     public Guid Id { get; }
 
-    // True when the page shows the ITEM for viewing only (Open ITEM for Viewing, Phase 6, sets it). The Links commands consult
-    // it already (D-05): "Add link" and the pencil are then unavailable.
-    public bool IsReadOnly { get; init; }
+    // True when the page shows the ITEM for viewing only (Open ITEM for Viewing, D-09): the view-page factory sets it. The Links
+    // commands consult it (D-05), Save and the change flags ignore everything (D-10, D-12), and the page history is unavailable,
+    // so the page Undo and Redo buttons are disabled.
+    public bool IsReadOnly
+    {
+        get => _isReadOnly;
+        init
+        {
+            _isReadOnly = value;
+            History.IsAvailable = !value;
+        }
+    }
+
+    // The pill of the top bar in Viewing mode (D-11), with the ArchivedDate in the USER's short date format; empty on an editable
+    // page. A record written by another program without an ArchivedDate still says it is read only.
+    public string ReadOnlyIndicatorText => !IsReadOnly
+        ? ""
+        : _archivedDate is { } archived ? "Read only · archived " + DateText.Format(archived) : "Read only";
+
+    public bool IsReadOnlyIndicatorVisible => IsReadOnly;
 
     [ObservableProperty]
     public partial ItemDraft Draft { get; private set; }
 
     // True when the draft differs from the persisted values by value (typing the persisted text back is no change), or the
-    // Contents editor holds typing that is not in the draft yet (it is synced before any decision that matters).
-    public bool HasChanges => Draft != _baseline || ContentsDirty;
+    // Contents editor holds typing that is not in the draft yet (it is synced before any decision that matters). Never in Viewing
+    // mode (Pitfall 9): nothing there can change the ITEM, and the Contents editor may report its first load as a change.
+    public bool HasChanges => !IsReadOnly && (Draft != _baseline || ContentsDirty);
 
     public string Title
     {
@@ -115,8 +136,9 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save() => TrySave();
 
-    // Never behind an open dialog (the Phase 2 rule); only a changed draft with a valid Title can be saved.
-    private bool CanSave() => HasChanges && Draft.IsTitleValid && !_dialogs.IsOpen;
+    // Never behind an open dialog (the Phase 2 rule); only a changed draft with a valid Title can be saved; never in Viewing mode
+    // (D-10, T-06-06).
+    private bool CanSave() => !IsReadOnly && HasChanges && Draft.IsTitleValid && !_dialogs.IsOpen;
 
     // Writes the draft. On success the saved (normalized) values become the draft and the baseline. On failure one calm
     // notice is shown and the draft stays exactly as the USER typed it.
