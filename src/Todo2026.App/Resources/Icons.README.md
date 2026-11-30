@@ -60,6 +60,18 @@ Same source, same rules and same hash method as the Phase 4 table. Before use, e
 
 Their use: the kind icon before the caption of each row of the ITEM PAGE Links control (D-06). `Icon.Globe` is a web address, `Icon.Envelope` a mail address or a saved email, `Icon.DocumentText` a note, `Icon.Folder` a folder, `Icon.Document` any other file; a target that cannot be opened shows `Icon.Link`. Each source SVG is one path stroked at width 1.5.
 
+## Icons added in Phase 6 (pinned source)
+
+Same source, same rules and same hash method as the Phase 4 table. The Phase 6 research recorded no hashes for these icons; the Phase 5 `folder` hash was reproduced as a control.
+
+| Key | Heroicons name | Tag | SHA-256 of the source SVG |
+|-----|----------------|-----|---------------------------|
+| Icon.Export | arrow-up-tray | v2.2.0 | 184600e56c56c0b0c99a2231d00d15f333fa5a27710a5469bfdabbb2c53494f0 |
+| Icon.Lock | lock-closed | v2.2.0 | 660f510f2cf02958299bc8665e04389f9fac6b7736be9588118a0a6aac575ad1 |
+| Icon.FolderOpen | folder-open | v2.2.0 | 99dded36c154fb3188a7ebdede16e8611f9bce08de8394a41d451cebb011b22e |
+
+Their use: `Icon.Export` is the Export button of the ARCHIVE PAGE (D-01), `Icon.Lock` the read-only pill of the ITEM PAGE of an archived ITEM (D-11), `Icon.FolderOpen` the Browse button of the Data Path in SETTINGS (D-24). The Reopen button reuses `Icon.Undo` (arrow-uturn-left). Each source SVG is one path stroked at width 1.5.
+
 License: MIT License, Copyright (c) Tailwind Labs, Inc. Full text as published at https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/LICENSE:
 
 ```
