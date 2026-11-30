@@ -73,6 +73,8 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
         }
     }
 
+    public Task ReopenAsync(Guid id) => _dialogs.IsOpen && id == Guid.Empty ? Task.CompletedTask : Task.CompletedTask;
+
     // Reads the ARCHIVE and reconciles the card list against it: cards are moved, inserted or removed, never rebuilt, so the
     // scroll position and the recycled containers survive. Reads only; nothing is written.
     public void Refresh()

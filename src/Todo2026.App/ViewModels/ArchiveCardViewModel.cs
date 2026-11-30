@@ -52,6 +52,9 @@ public sealed partial class ArchiveCardViewModel : ObservableObject
     [RelayCommand]
     private void Open() => _owner.OpenItem(Id);
 
+    [RelayCommand]
+    private Task Reopen() => _owner.ReopenAsync(Id);
+
     // The colors are the TAG colors keyed by Tag.KeyOf(name).
     public void Update(Item item, IReadOnlyDictionary<string, string> tagColors)
     {
