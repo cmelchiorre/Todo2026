@@ -160,7 +160,8 @@ public sealed partial class SessionHistoryCommands : ObservableObject, IDisposab
 
     // Example: Undo "Create 'Pay rent'"? [page sentence] The ITEM 'Pay rent' will be removed. Redo can bring it back until
     // your next change. The page sentence appears when the step's origin and the active page are both known and differ
-    // (flow 1b(a)); the removal sentence appears when the step removes an entity (flow 1b(b)).
+    // (flow 1b(a)); the removal sentence appears when the step removes an entity (flow 1b(b)), naming every one when the step
+    // removes several TAGs ("The TAG(s) 'a', 'b' will be removed.").
     private string ConfirmationMessage(HistoryStep step, bool isUndo)
     {
         var verb = isUndo ? "Undo" : "Redo";
@@ -175,7 +176,17 @@ public sealed partial class SessionHistoryCommands : ObservableObject, IDisposab
         if ((isUndo ? step.UndoRemoves : step.RedoRemoves) is { } removed)
         {
             var kind = removed.Kind == RemovedEntityKind.Tag ? "TAG" : "ITEM";
-            message += $" The {kind} '{removed.Name}' will be removed. {otherVerb} can bring it back until your next change.";
+            if (removed.Names is { Count: > 0 } names)
+            {
+                // Several entities of one kind (the TAGs a Reopen re-created, D-15): "The TAG(s) 'a', 'b' will be removed."
+                var pronoun = names.Count > 1 ? "them" : "it";
+                message += $" The {kind}(s) {string.Join(", ", names.Select(name => $"'{name}'"))} will be removed. "
+                    + $"{otherVerb} can bring {pronoun} back until your next change.";
+            }
+            else
+            {
+                message += $" The {kind} '{removed.Name}' will be removed. {otherVerb} can bring it back until your next change.";
+            }
         }
 
         return message;

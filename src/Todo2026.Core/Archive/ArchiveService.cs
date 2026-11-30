@@ -77,7 +77,17 @@ public sealed class ArchiveService(
             return (beforeState, afterState);
         });
 
-        _ = (before, after, _history);
+        // Pushed only after the commit succeeded: a failed Reopen leaves the history untouched. The step is made on the ARCHIVE
+        // page (flow 1b(a)); its Undo removes the re-created TAGs, so Undo asks first and names them (flow 1b(b), D-15).
+        string[] removedNames = [.. after.CreatedTags.Select(tag => StepNames.Shorten(tag.Name))];
+        var description = "Reopen " + StepNames.Quote(after.Item.Title);
+        _history.Push(new HistoryStep(description, () => Restore(before, after), () => Restore(after, before), id)
+        {
+            OriginPage = SessionPage.Archive,
+            UndoRemoves = removedNames.Length == 0
+                ? null
+                : new RemovedEntity(RemovedEntityKind.Tag, removedNames[0]) { Names = removedNames },
+        });
     }
 
     // The carried names whose key no TAG has, distinct by key, in carried order. A blank name has no key and is never created.

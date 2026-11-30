@@ -64,9 +64,9 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     public void Dispose() => History.Applied -= OnHistoryApplied;
 
     // RED stub (plan 06-06 Task 2).
-#pragma warning disable CS0067
+    // Raised after a reopened card left the list, with the index the card had (D-14): the view focuses the Reopen button of the
+    // card now at that index, else of the previous card, else the first focusable element of the page.
     public event EventHandler<int>? ReopenFocusRequested;
-#pragma warning restore CS0067
 
     // Open ITEM for Viewing (ARCH-02): the ITEM PAGE opens in Viewing mode. An ITEM that cannot be opened (it vanished, or its
     // record is damaged) gives one calm notice and the ARCHIVE PAGE stays as it is (IN-06 pattern): nothing was written.
@@ -126,6 +126,7 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
         }
 
         TotalCount = Math.Max(0, TotalCount - 1);
+        ReopenFocusRequested?.Invoke(this, Math.Max(0, index));
     }
 
     // D-13: "'Pay rent' will go back to the top of the BACKLOG as open." plus, when TAGs are created again,
