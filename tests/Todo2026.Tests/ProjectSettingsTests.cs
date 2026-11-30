@@ -112,6 +112,9 @@ public sealed class ProjectSettingsTests
             ["RtfPipe"] = "2.0.7677.4303",
             ["Microsoft.IO.RecyclableMemoryStream"] = "4.0.1",
             ["Microsoft.Maui.Graphics"] = "10.0.120",
+            // DOCX export (D-16), App project only, and its transitive framework package.
+            ["DocumentFormat.OpenXml"] = "3.5.1",
+            ["DocumentFormat.OpenXml.Framework"] = "3.5.1",
         };
 
         Assert.AreEqual(expected.Count, pins.Count);

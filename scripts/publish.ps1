@@ -27,6 +27,9 @@ $expectedFiles = @(
     'RtfPipe.dll',
     'Microsoft.IO.RecyclableMemoryStream.dll',
     'Microsoft.Maui.Graphics.dll',
+    # DOCX export of the ARCHIVE (D-16).
+    'DocumentFormat.OpenXml.dll',
+    'DocumentFormat.OpenXml.Framework.dll',
     'THIRD-PARTY-LICENSES.txt'
 )
 
