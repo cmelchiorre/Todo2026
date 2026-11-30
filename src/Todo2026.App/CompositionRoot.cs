@@ -19,10 +19,18 @@ namespace Todo2026.App;
 // The only composition root (arch §1.2). Registers the LiteDatabase instance that startup opened (DC-08).
 public static class CompositionRoot
 {
-    public static ServiceProvider Build(StartupResult startup)
+    // reloader: the App-level owner of this root (D-28), offered to the SETTINGS PAGE for Change Data Path; null in tests that
+    // build a root on their own. initialActionId: the page to show first when it is usable (a reload asks for SETTINGS);
+    // otherwise BACKLOG when the store is ready, else SETTINGS.
+    public static ServiceProvider Build(StartupResult startup, AppReloader? reloader = null, string? initialActionId = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(startup);
+        if (reloader is not null)
+        {
+            // An instance registration: disposing this root never disposes the reloader that owns it.
+            services.AddSingleton(reloader);
+        }
 
         var ready = startup.Status == StoreStatus.Ready && startup.Database is not null;
         if (ready)
@@ -57,6 +65,9 @@ public static class CompositionRoot
         }
 
         services.AddTransient<SettingsPageViewModel>();
+        // The folder and Save As dialogs: outside the ready block, because the SETTINGS PAGE browses for a Data Path while the
+        // store is unavailable (D-24); the archive export reuses the Save As dialog.
+        services.AddSingleton<IFileDialogs, WindowsFileDialogs>();
         services.AddSingleton<NotificationCenter>();
         services.AddSingleton<DialogHost>();
         services.AddSingleton<PageNavigator>();
@@ -105,7 +116,9 @@ public static class CompositionRoot
             Func<Guid, ObservableObject>? itemPage = ready ? id => CreateItemPage(id, readOnly: false) : null;
             Func<Guid, ObservableObject>? viewPage = ready ? id => CreateItemPage(id, readOnly: true) : null;
 
-            var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
+            var initial = entries.Any(entry => entry.ActionId == initialActionId && entry.IsEnabled)
+                ? initialActionId!
+                : ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
             return new DashboardViewModel(
                 entries,
                 initial,
@@ -117,6 +130,7 @@ public static class CompositionRoot
                 viewPage);
         });
 
+        // The first build creates the window; a reload resolves only the DASHBOARD and rebinds the same window to it (D-28).
         services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));
 
         return services.BuildServiceProvider(new ServiceProviderOptions

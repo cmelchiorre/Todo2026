@@ -34,6 +34,7 @@ public enum SettingsWriteOutcome
 {
     Created,
     AlreadyExists,
+    Replaced,
     Failed,
 }
 
@@ -110,19 +111,7 @@ public static class SettingsFile
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-
-            var serializer = new SerializerBuilder()
-                .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                .Build();
-            // The file contract uses LF line endings on every platform.
-            var yaml = serializer.Serialize(new SettingsDocument { DataPath = storedDataPath })
-                .Replace("\r\n", "\n", StringComparison.Ordinal);
-            if (!yaml.EndsWith('\n'))
-            {
-                yaml += "\n";
-            }
-
-            File.WriteAllText(tempPath, yaml, Utf8NoBom);
+            File.WriteAllText(tempPath, Serialize(storedDataPath), Utf8NoBom);
 
             try
             {
@@ -145,6 +134,43 @@ public static class SettingsFile
             TryDelete(tempPath);
             return new SettingsWriteResult(SettingsWriteOutcome.Failed, ex.Message);
         }
+    }
+
+    // Change Data Path 6 (T-06-15): the CreateNew format, written to a temp file in the same folder and moved over the existing
+    // file. A failed write leaves the old settings.yaml intact and no temp file behind; the cause is a plain sentence.
+    public static SettingsWriteResult Replace(string path, string storedDataPath)
+    {
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(tempPath, Serialize(storedDataPath), Utf8NoBom);
+            File.Move(tempPath, path, overwrite: true);
+            return new SettingsWriteResult(SettingsWriteOutcome.Replaced, null);
+        }
+        catch (IOException)
+        {
+            TryDelete(tempPath);
+            return new SettingsWriteResult(
+                SettingsWriteOutcome.Failed,
+                $"the settings file {path} could not be saved because another program may be using it");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            TryDelete(tempPath);
+            return new SettingsWriteResult(SettingsWriteOutcome.Failed, $"the settings file {path} could not be saved: access to it is denied");
+        }
+    }
+
+    // The file contract uses LF line endings on every platform.
+    private static string Serialize(string storedDataPath)
+    {
+        var serializer = new SerializerBuilder()
+            .WithNamingConvention(CamelCaseNamingConvention.Instance)
+            .Build();
+        var yaml = serializer.Serialize(new SettingsDocument { DataPath = storedDataPath })
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
+        return yaml.EndsWith('\n') ? yaml : yaml + "\n";
     }
 
     private static void TryDelete(string path)

@@ -28,11 +28,44 @@
                   Focusable="False"
                   VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBox AutomationProperties.AutomationId="Settings.DataPath"
-                 AutomationProperties.Name="Data Path"
-                 ToolTip="Data Path"
-                 Style="{StaticResource Style.Input.ReadOnly}"
-                 Text="{Binding DataPath, Mode=OneWay}" />
+        <!-- The Data Path row (D-24): the editable field (full width), the circular browse button, then "Change"
+             (Settings.ChangeDataPath; Enter in the field is bound from the registry in code-behind, never in XAML). -->
+        <Grid Margin="{StaticResource Margin.StackItem}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="DataPathBox"
+                   Grid.Column="0"
+                   AutomationProperties.AutomationId="Settings.DataPath"
+                   AutomationProperties.Name="Data Path"
+                   ToolTip="Data Path"
+                   Tag="Data Path"
+                   Margin="0"
+                   VerticalAlignment="Center"
+                   Style="{StaticResource Style.Input.Text}"
+                   Text="{Binding DataPathText, UpdateSourceTrigger=PropertyChanged}" />
+          <Button Grid.Column="1"
+                  AutomationProperties.AutomationId="Settings.Browse"
+                  AutomationProperties.Name="Browse"
+                  ToolTip="Browse"
+                  Margin="{StaticResource Margin.IconGap}"
+                  VerticalAlignment="Center"
+                  Style="{StaticResource Style.IconButton.Circular}"
+                  Command="{Binding BrowseCommand}">
+            <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.FolderOpen}" />
+          </Button>
+          <Button Grid.Column="2"
+                  AutomationProperties.AutomationId="Settings.ChangeDataPath"
+                  AutomationProperties.Name="Change"
+                  Content="Change"
+                  ToolTip="Change (Enter)"
+                  Margin="{StaticResource Margin.IconGap}"
+                  VerticalAlignment="Center"
+                  Style="{StaticResource Style.Button.Secondary}"
+                  Command="{Binding ChangeDataPathCommand}" />
+        </Grid>
 
         <!-- The automation id sits on the heading: a Border has no automation peer, so it would not be visible to UI Automation. -->
         <Border Style="{StaticResource Style.Banner}"
@@ -43,7 +76,10 @@
                        Style="{StaticResource Style.Text.Subtitle}" />
             <TextBlock Text="{Binding UnavailableCause}"
                        Style="{StaticResource Style.Text.Body}" />
-            <TextBlock Text="{Binding RecoveryHint}"
+            <!-- D-24: the field and Change above are the recovery path; reconnecting and restarting still works (Start APPLICATION). -->
+            <TextBlock AutomationProperties.AutomationId="Settings.DataPathHint"
+                       Text="Reconnect the drive or restore the folder and restart Todo2026, or choose another folder above and click Change."
+                       TextWrapping="Wrap"
                        Style="{StaticResource Style.Text.Secondary}" />
           </StackPanel>
         </Border>

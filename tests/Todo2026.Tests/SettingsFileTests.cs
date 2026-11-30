@@ -138,4 +138,59 @@ public sealed class SettingsFileTests
         CollectionAssert.AreEqual(bytes, File.ReadAllBytes(path));
         Assert.AreEqual(0, Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp").Length);
     }
+
+    // Change Data Path 6 (T-06-15): the existing file is replaced as a whole, in the CreateNew format (UTF-8 without BOM, LF).
+    [TestMethod, TestCategory("Unit")]
+    public void Replace_RewritesAnExistingFile_InTheCreateNewFormat_AndLeavesNoTempFile()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("Todo2026", "settings.yaml");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(path, "Data").Outcome);
+
+        var replaced = SettingsFile.Replace(path, "D:\\Other");
+
+        Assert.AreEqual(SettingsWriteOutcome.Replaced, replaced.Outcome);
+        Assert.IsNull(replaced.Problem);
+        var load = SettingsFile.Load(path);
+        Assert.AreEqual(SettingsLoadStatus.Valid, load.Status);
+        Assert.AreEqual("D:\\Other", load.StoredDataPath);
+        var bytes = File.ReadAllBytes(path);
+        Assert.AreNotEqual(0xEF, bytes[0], "no byte order mark");
+        Assert.IsFalse(Encoding.UTF8.GetString(bytes).Contains('\r', StringComparison.Ordinal), "LF line endings only");
+        Assert.AreEqual(0, Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp").Length);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Replace_OfAMissingFile_CreatesIt()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("Todo2026", "settings.yaml");
+
+        var replaced = SettingsFile.Replace(path, "Data");
+
+        Assert.AreEqual(SettingsWriteOutcome.Replaced, replaced.Outcome);
+        Assert.AreEqual("Data", SettingsFile.Load(path).StoredDataPath);
+    }
+
+    // A failed write leaves the old file intact and no temp file behind; the cause is a plain sentence.
+    [TestMethod, TestCategory("Unit")]
+    public void Replace_WhileTheFileIsLocked_Fails_KeepsTheOldContent_AndLeavesNoTempFile()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("Todo2026", "settings.yaml");
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(path, "Data").Outcome);
+        var before = File.ReadAllBytes(path);
+
+        SettingsWriteResult result;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = SettingsFile.Replace(path, "D:\\Other");
+        }
+
+        Assert.AreEqual(SettingsWriteOutcome.Failed, result.Outcome);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(result.Problem));
+        StringAssert.StartsWith(result.Problem!, "the settings file");
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        Assert.AreEqual(0, Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp").Length);
+    }
 }
