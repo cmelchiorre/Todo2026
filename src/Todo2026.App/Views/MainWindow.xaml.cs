@@ -15,13 +15,20 @@ public partial class MainWindow : Window
     public MainWindow(DashboardViewModel viewModel)
     {
         InitializeComponent();
+        Rebind(viewModel);
+        Closing += OnClosing;
+    }
+
+    // Shows a DASHBOARD in this window: its view model and the window-level keys of its commands. A reload (D-28) calls this
+    // with the DASHBOARD of the new composition root, so the window object, its position, size and state are kept.
+    public void Rebind(DashboardViewModel viewModel)
+    {
+        InputBindings.Clear();
         DataContext = viewModel;
         foreach (var binding in ActionKeyBindings.Create(ActionRegistry.WindowLevel, viewModel.CommandsByActionId))
         {
             InputBindings.Add(binding);
         }
-
-        Closing += OnClosing;
     }
 
     // D-08: closing the application (title bar, Alt+F4, CloseMainWindow) while the ITEM PAGE has unsaved changes is

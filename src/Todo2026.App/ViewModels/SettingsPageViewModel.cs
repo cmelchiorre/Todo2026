@@ -6,14 +6,15 @@ using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.History;
+using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
 
-// Shows the Data Path read-only (and why it cannot be used when it is unavailable) and the global TAG set below it.
-// Change Data Path itself arrives in a later version.
+// Shows the Data Path in an editable field with Change (D-24), why it cannot be used when it is unavailable, and the global TAG
+// set below it. While the Data Path is unavailable the field and Change are the recovery path (Change Data Path 3b).
 //
 // Disposable because it subscribes to the singleton session history: the DASHBOARD disposes a replaced page, which
 // unsubscribes it so a page nobody sees no longer reacts to Undo or Redo.
@@ -25,6 +26,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
     private readonly DialogHost _dialogs;
     private readonly NotificationCenter _notifications;
     private readonly TagService? _tags;
+    private readonly AppReloader? _reloader;
 
     // The TagService is null when the store is unavailable (it is registered only when the store is ready); the TAG
     // section is then not shown.
@@ -33,13 +35,16 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         SessionHistoryCommands history,
         DialogHost dialogs,
         NotificationCenter notifications,
-        TagService? tags = null)
+        TagService? tags = null,
+        AppReloader? reloader = null)
     {
         _startup = startup;
         _dialogs = dialogs;
         _notifications = notifications;
         _tags = tags;
+        _reloader = reloader;
         History = history;
+        DataPathText = startup.DataPath;
 
         Tags.CollectionChanged += OnTagsChanged;
         TryRefresh(dataChanged: true);
@@ -62,8 +67,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
     public string SettingsFilePath => _startup.SettingsFilePath;
 
-    public string RecoveryHint =>
-        $"Reconnect the drive or restore the folder, or set dataPath in {SettingsFilePath} to another folder, then restart Todo2026.";
+    // The editable Data Path field (D-24): the full current path at first, then whatever the USER types or browses to.
+    [ObservableProperty]
+    public partial string DataPathText { get; set; }
 
     // False while the store is unavailable: the TAG section is not shown (Show SETTINGS PAGE 4).
     public bool HasTagList => _tags is not null;
@@ -203,6 +209,42 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         TryRefresh(dataChanged: true);
     }
 
+    // Change Data Path while the Data Path is unavailable (3b, 7a; D-24, D-25): 2a prepares the target (created if missing,
+    // probed for writing), then the reloader stores it in settings.yaml and reloads the app in the same window, which disposes
+    // this page. A refusal, or a settings.yaml that cannot be written, changes nothing and shows the three-part notice; a folder
+    // the check created is taken back. Plan 06-10 opens this command for an available Data Path (the move).
+    [RelayCommand(CanExecute = nameof(CanChangeDataPath))]
+    private void ChangeDataPath()
+    {
+        if (_reloader is null)
+        {
+            return;
+        }
+
+        if (!DataPathChange.TryPrepareTarget(DataPathText, _reloader.BaseDirectory, out var target, out var cause))
+        {
+            ShowDataPathNotChanged(cause);
+            return;
+        }
+
+        var written = _reloader.SwitchDataPath(target.FullPath);
+        if (written.Outcome == SettingsWriteOutcome.Failed)
+        {
+            DataPathChange.RemoveCreatedFolder(target);
+            ShowDataPathNotChanged(written.Problem ?? "the settings file could not be saved");
+        }
+
+        // On success the reload has replaced this page: nothing of it is touched any more.
+    }
+
+    private bool CanChangeDataPath() => IsDataPathUnavailable && _reloader is not null && !_dialogs.IsOpen;
+
+    private void ShowDataPathNotChanged(string cause) =>
+        _notifications.ShowError("The Data Path was not changed", Capitalized(cause) + ". Your data is unchanged.");
+
+    private static string Capitalized(string text) =>
+        text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
     // A long name is cut to 39 characters plus an ellipsis in a sentence, as in the step names of the history (P2-07).
     private static string Shorten(string name) => name.Length > StepNameLimit ? name[..(StepNameLimit - 1)] + "…" : name;
 
@@ -230,6 +272,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
             NewTagCommand.NotifyCanExecuteChanged();
             EditTagCommand.NotifyCanExecuteChanged();
             DeleteTagCommand.NotifyCanExecuteChanged();
+            ChangeDataPathCommand.NotifyCanExecuteChanged();
         }
     }
 
