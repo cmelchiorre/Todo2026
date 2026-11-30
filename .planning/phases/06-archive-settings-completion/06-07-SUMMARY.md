@@ -262,3 +262,7 @@ None.
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-11-30*
+
+## Self-Check: PASSED
+
+All 6 created files exist; commits e00be60, 023555c, 0f74595, a58829f, 2aad221 are on this branch; acceptance greps (AppReloader 1, Replace 1, Rebind 2, OpenFolderDialog 1, AddSingleton<IFileDialogs, WindowsFileDialogs> 1, Settings.Browse 1, AppReloader in App.xaml.cs 2) pass; scripts/verify.ps1 printed VERIFY PASSED.
