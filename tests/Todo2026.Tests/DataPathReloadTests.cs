@@ -1,0 +1,225 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Extensions.DependencyInjection;
+using Todo2026.App;
+using Todo2026.App.Services;
+using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
+using Todo2026.Core.Domain;
+using Todo2026.Core.History;
+using Todo2026.Core.Settings;
+using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
+using Todo2026.Tests.Support;
+
+namespace Todo2026.Tests;
+
+// Change Data Path 3b, 7a and the D-28 reload: the switch writes settings.yaml, then the same MainWindow shows a freshly built
+// composition root on the new Data Path, with the SETTINGS PAGE active. Every folder is a temp folder; the USER's settings.yaml
+// and Data Path are never touched.
+[TestClass]
+public sealed class DataPathReloadTests
+{
+    // SETT-04 tracer (D-24, D-28): unavailable Data Path, a folder typed in the field, Enter.
+    [TestMethod, TestCategory("Wpf")]
+    public void Tracer_UnavailableDataPath_TypeAFolderWithData_Enter_ReplacesSettings_AndReloadsInTheSameWindow()
+    {
+        using var root = new TempFolder();
+        var missing = root.Combine("gone", "Data");
+        var target = root.Combine("restored");
+        SeedStoreWithTag(target, "Kept", "#3F4FA0");
+
+        RunReloader(root, missing, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            var firstServices = reloader.Services!;
+            Assert.IsInstanceOfType<SettingsPageViewModel>(firstDashboard.ActivePage, "an unavailable Data Path starts on SETTINGS");
+            Assert.IsFalse(Entry(firstDashboard, ActionRegistry.DashboardShowBacklog).IsEnabled);
+            var bounds = (window.Left, window.Top, window.Width, window.Height, window.WindowState);
+
+            var field = WpfTestHost.Find<TextBox>(window, "Settings.DataPath");
+            field.Text = target;
+            WpfTestHost.PressKey(field, Key.Enter);
+
+            Assert.AreSame(window, reloader.Window, "the same window object is kept");
+            Assert.AreEqual(bounds, (window.Left, window.Top, window.Width, window.Height, window.WindowState));
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.AreNotSame(firstDashboard, dashboard, "the window shows the new composition root");
+            Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage, "SETTINGS stays the active page (7a)");
+            Assert.IsTrue(Entry(dashboard, ActionRegistry.DashboardShowBacklog).IsEnabled, "BACKLOG is usable again");
+            Assert.IsTrue(Entry(dashboard, ActionRegistry.DashboardShowArchive).IsEnabled, "ARCHIVE is usable again");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Settings"));
+
+            var settings = SettingsFile.Load(locator.SettingsFilePath);
+            Assert.AreEqual(SettingsLoadStatus.Valid, settings.Status);
+            Assert.AreEqual(target, settings.StoredDataPath, "a folder outside the executable folder is stored absolute");
+            Assert.AreEqual(target, reloader.Startup!.DataPath);
+
+            Assert.ThrowsExactly<ObjectDisposedException>(() => firstServices.GetService(typeof(NotificationCenter)), "the old root is disposed");
+            var tags = reloader.Services!.GetRequiredService<TagRepository>().GetAll();
+            Assert.AreEqual(1, tags.Count, "the data of the new folder is loaded");
+            Assert.AreEqual("Kept", tags[0].Name);
+            Assert.AreEqual("#3F4FA0", tags[0].Color);
+            Assert.IsFalse(Directory.Exists(missing), "nothing is created at the old location");
+
+            // The window keys now run the commands of the new DASHBOARD.
+            var commands = dashboard.CommandsByActionId.Values.ToHashSet();
+            Assert.IsTrue(window.InputBindings.Count > 0);
+            Assert.IsTrue(window.InputBindings.OfType<KeyBinding>().All(binding => commands.Contains(binding.Command)));
+        });
+    }
+
+    // Change Data Path 3b: a new folder without data becomes an empty data store; a missing folder is created (Pitfall 21).
+    [TestMethod, TestCategory("Wpf")]
+    public void Switch_ToAFolderThatDoesNotExist_CreatesIt_AndAnEmptyStore()
+    {
+        using var root = new TempFolder();
+        var missing = root.Combine("gone", "Data");
+        var target = root.Combine("new", "Todo");
+
+        RunReloader(root, missing, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var field = WpfTestHost.Find<TextBox>(window, "Settings.DataPath");
+            field.Text = target;
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.ChangeDataPath"));
+
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.IsTrue(Entry(dashboard, ActionRegistry.DashboardShowBacklog).IsEnabled);
+            Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage);
+            Assert.IsTrue(File.Exists(Path.Combine(target, StoreFile.FileName)), "an empty store is created in the new folder");
+            Assert.AreEqual(0, reloader.Services!.GetRequiredService<TagRepository>().GetAll().Count);
+            Assert.AreEqual(target, SettingsFile.Load(locator.SettingsFilePath).StoredDataPath);
+            Assert.AreEqual(0, Directory.GetFiles(target, "*.tmp").Length, "the write probe is gone");
+            Assert.IsFalse(Directory.Exists(missing));
+        });
+    }
+
+    // Change Data Path 7a: the new Data Path is kept, BACKLOG and ARCHIVE stay disabled and the cause is shown.
+    [TestMethod, TestCategory("Wpf")]
+    public void Switch_ToAFolderWhoseDataCannotBeRead_KeepsTheNewPath_AndStaysUnavailable_WithTheCause()
+    {
+        using var root = new TempFolder();
+        var missing = root.Combine("gone", "Data");
+        var target = root.Combine("damaged");
+        Directory.CreateDirectory(target);
+        var garbage = new byte[8192];
+        new Random(20261130).NextBytes(garbage);
+        File.WriteAllBytes(Path.Combine(target, StoreFile.FileName), garbage);
+
+        RunReloader(root, missing, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var field = WpfTestHost.Find<TextBox>(window, "Settings.DataPath");
+            field.Text = target;
+            WpfTestHost.PressKey(field, Key.Enter);
+
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.AreEqual(target, SettingsFile.Load(locator.SettingsFilePath).StoredDataPath, "the new Data Path is kept");
+            Assert.IsFalse(Entry(dashboard, ActionRegistry.DashboardShowBacklog).IsEnabled);
+            Assert.IsFalse(Entry(dashboard, ActionRegistry.DashboardShowArchive).IsEnabled);
+            var page = (SettingsPageViewModel)dashboard.ActivePage!;
+            Assert.IsTrue(page.IsDataPathUnavailable);
+            Assert.AreEqual(StoreFailure.Damaged, page.UnavailableCause);
+            Assert.AreEqual(target, page.DataPath);
+            Assert.IsTrue(
+                dashboard.Notifications.Any(notice => notice.Title == "Data Path unavailable" && notice.Detail.Contains(target, StringComparison.Ordinal)),
+                "the unavailable notice names the new path");
+            CollectionAssert.AreEqual(garbage, File.ReadAllBytes(Path.Combine(target, StoreFile.FileName)), "the foreign file is not touched");
+        });
+    }
+
+    // D-25 2a: a refused target shows the three-part notice; settings.yaml and the session are untouched.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_WithABlankField_ShowsTheThreePartNotice_AndChangesNothing()
+    {
+        using var root = new TempFolder();
+        var missing = root.Combine("gone", "Data");
+
+        RunReloader(root, missing, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            var before = File.ReadAllBytes(locator.SettingsFilePath);
+            var field = WpfTestHost.Find<TextBox>(window, "Settings.DataPath");
+            field.Text = "   ";
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.ChangeDataPath"));
+
+            Assert.AreSame(firstDashboard, window.DataContext, "no reload");
+            var notice = firstDashboard.Notifications.Last();
+            Assert.AreEqual("The Data Path was not changed", notice.Title);
+            Assert.AreEqual("The Data Path is blank. Your data is unchanged.", notice.Detail);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(locator.SettingsFilePath));
+        });
+    }
+
+    // D-28: the reload starts a new, empty session history and posts its notices to the NEW NotificationCenter (Pitfall 23).
+    [TestMethod, TestCategory("Wpf")]
+    public void Reload_StartsAnEmptySessionHistory_AndPostsItsNoticesToTheNewNotificationCenter()
+    {
+        using var root = new TempFolder();
+        var dataFolder = root.Combine("data");
+        Directory.CreateDirectory(dataFolder);
+
+        RunReloader(root, dataFolder, (reloader, _) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            Assert.IsInstanceOfType<BacklogPageViewModel>(firstDashboard.ActivePage, "a ready store starts on the BACKLOG");
+            reloader.Services!.GetRequiredService<TagService>().CreateOrRecolor("Work", "#3F4FA0");
+            Assert.IsTrue(reloader.Services!.GetRequiredService<ChangeHistory>().CanUndo);
+
+            reloader.Reload(ActionRegistry.DashboardShowSetting.Id, [new StartupNotice("Reloaded", "A notice of the reload.")]);
+
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage, "the requested initial page is shown");
+            var history = reloader.Services!.GetRequiredService<ChangeHistory>();
+            Assert.IsFalse(history.CanUndo, "a reload starts an empty session history");
+            Assert.IsFalse(history.CanRedo);
+            Assert.IsTrue(dashboard.Notifications.Any(notice => notice.Title == "Reloaded" && notice.Detail == "A notice of the reload."));
+            Assert.IsFalse(firstDashboard.Notifications.Any(notice => notice.Title == "Reloaded"), "nothing is posted to the old root");
+            Assert.AreEqual("Work", reloader.Services!.GetRequiredService<TagRepository>().GetAll().Single().Name, "the committed data is kept");
+        });
+    }
+
+    private static NavigationEntry Entry(DashboardViewModel dashboard, ActionDefinition action) =>
+        dashboard.Entries.Single(entry => entry.ActionId == action.Id);
+
+    private static void SeedStoreWithTag(string folder, string name, string color)
+    {
+        using var seed = StoreFile.OpenOrCreate(folder, mayCreateFolder: true);
+        new TagRepository(seed.Database!).Insert(Tag.Create(name, color));
+    }
+
+    // A started reloader on the WPF thread: settings.yaml under a temp APPDATA root points at storedDataPath, the base directory is
+    // a temp folder. The window is closed and the reloader disposed afterwards, so the temp folders can be deleted.
+    internal static void RunReloader(TempFolder root, string storedDataPath, Action<AppReloader, SettingsLocator> body)
+    {
+        var locator = new SettingsLocator(root.Combine("appdata"));
+        var baseDirectory = root.Combine("base");
+        Directory.CreateDirectory(baseDirectory);
+        Assert.AreEqual(SettingsWriteOutcome.Created, SettingsFile.CreateNew(locator.SettingsFilePath, storedDataPath).Outcome);
+
+        WpfTestHost.Run(() =>
+        {
+            using var reloader = new AppReloader(locator, baseDirectory);
+            reloader.Start();
+            try
+            {
+                WpfTestHost.DoEvents();
+                body(reloader, locator);
+            }
+            finally
+            {
+                if (reloader.Window is { } window && PresentationSource.FromVisual(window) is not null)
+                {
+                    window.Close();
+                }
+            }
+        });
+    }
+}

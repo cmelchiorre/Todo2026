@@ -34,6 +34,7 @@ public enum SettingsWriteOutcome
 {
     Created,
     AlreadyExists,
+    Replaced,
     Failed,
 }
 
@@ -146,6 +147,9 @@ public static class SettingsFile
             return new SettingsWriteResult(SettingsWriteOutcome.Failed, ex.Message);
         }
     }
+
+    public static SettingsWriteResult Replace(string path, string storedDataPath) =>
+        new(SettingsWriteOutcome.Failed, "not implemented");
 
     private static void TryDelete(string path)
     {
