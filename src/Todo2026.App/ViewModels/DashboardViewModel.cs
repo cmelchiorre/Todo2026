@@ -15,6 +15,10 @@ public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly NotificationCenter _notifications;
     private readonly Func<Guid, ObservableObject>? _itemPageFactory;
+
+    // The ITEM PAGE in Viewing mode (Open ITEM for Viewing, D-09): the same page type, built by its own factory that sets the
+    // mode, so the BACKLOG path can never open a page for viewing nor the ARCHIVE one for editing (Pitfall 8).
+    private readonly Func<Guid, ObservableObject>? _viewPageFactory;
     private readonly List<RelayCommand> _windowCommands = [];
     private readonly bool _initialized;
     private bool _synchronizing;
@@ -61,6 +65,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         Entries = entries;
         _notifications = notifications;
         _itemPageFactory = itemPageFactory;
+        _viewPageFactory = viewPageFactory;
         Dialogs = dialogs;
 
         var commands = new Dictionary<string, ICommand>(StringComparer.Ordinal);
@@ -164,6 +169,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         };
 
         navigator.ItemOpenRequested += (_, itemId) => ShowItemPage(itemId);
+        navigator.ItemViewRequested += (_, itemId) => ShowItemPage(itemId, ItemPageMode.Viewing);
         navigator.ItemCloseRequested += (_, _) => CloseItemPage();
 
         var initial = entries.Single(entry => entry.ActionId == initialActionId);
@@ -203,16 +209,18 @@ public sealed partial class DashboardViewModel : ObservableObject
         ActivateCore(entry);
     }
 
-    // Opens the ITEM PAGE for an ITEM (Create New ITEM step 7). The page is created first: if the factory throws,
-    // the menu and the page stay as they were.
+    // Opens the ITEM PAGE for an ITEM, editable (Create New ITEM step 7, Open ITEM for Editing) or for viewing (Open ITEM for
+    // Viewing). The page is created first: if the factory throws, the menu and the page stay as they were. Close returns to the
+    // entry the USER came from, so a viewed ITEM returns to a fresh ARCHIVE PAGE (filter and sort reset, D-12).
     public void ShowItemPage(Guid itemId, ItemPageMode mode = ItemPageMode.Editable)
     {
-        if (_itemPageFactory is null)
+        var factory = mode == ItemPageMode.Viewing ? _viewPageFactory : _itemPageFactory;
+        if (factory is null)
         {
             throw new InvalidOperationException("No ITEM PAGE factory is available.");
         }
 
-        var page = _itemPageFactory(itemId);
+        var page = factory(itemId);
         var replaced = ActivePage;
         if (!IsItemPageOpen)
         {

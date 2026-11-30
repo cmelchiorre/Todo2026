@@ -34,6 +34,14 @@ public sealed partial class ItemPageViewModel
     [RelayCommand]
     private async Task CloseAsync()
     {
+        // Viewing mode (D-12, Pitfall 9): nothing on the page can change the ITEM, so Close never asks, syncs or saves. It does not
+        // rely on HasChanges: the Contents editor may report its first load as a change.
+        if (IsReadOnly)
+        {
+            _navigator.CloseItem();
+            return;
+        }
+
         if (await ConfirmLeaveAsync())
         {
             _navigator.CloseItem();
@@ -45,6 +53,12 @@ public sealed partial class ItemPageViewModel
     // False for Cancel (also every dismissal) and for a Save that failed (its notice is TrySave's, the draft is kept).
     public async Task<bool> ConfirmLeaveAsync()
     {
+        // A page opened for viewing has nothing to lose: leaving it never asks (the window close reaches here too).
+        if (IsReadOnly)
+        {
+            return true;
+        }
+
         // An operation in flight finishes first (orchestrator decision for ITEM-20): afterwards its file is linked and in the
         // created-files set, or already removed by its own failure path, so the usual Save / Discard / Cancel decision covers it.
         if (HasPendingOperations)

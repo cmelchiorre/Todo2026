@@ -10,7 +10,7 @@ namespace Todo2026.App.ViewModels;
 // id and calls Update on survivors, so a recycled container always shows the current values.
 public sealed partial class ArchiveCardViewModel : ObservableObject
 {
-    // The page the card belongs to; the card actions of later plans (View, Reopen) go through it.
+    // The page the card belongs to; the card actions (Open for viewing, and Reopen of a later plan) go through it.
     private readonly ArchivePageViewModel _owner;
 
     public ArchiveCardViewModel(Item item, ArchivePageViewModel owner, IReadOnlyDictionary<string, string> tagColors)

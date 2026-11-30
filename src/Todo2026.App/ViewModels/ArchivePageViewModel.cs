@@ -4,6 +4,7 @@ using Todo2026.App.Services;
 using Todo2026.Core.Archive;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
+using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
 namespace Todo2026.App.ViewModels;
@@ -17,7 +18,7 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     private readonly TagService _tags;
     private readonly NotificationCenter _notifications;
 
-    // The View and Reopen flows of later plans (06-03, 06-06) open the ITEM PAGE and the confirmation dialog through these.
+    // The View flow opens the ITEM PAGE through the navigator; Reopen (plan 06-06) opens the confirmation dialog through these.
     private readonly DialogHost _dialogs;
     private readonly PageNavigator _navigator;
 
@@ -58,8 +59,19 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 
     public void Dispose() => History.Applied -= OnHistoryApplied;
 
-    // Open ITEM for Viewing (ARCH-02): the ITEM PAGE opens in Viewing mode.
-    public void OpenItem(Guid id) => _navigator.ViewItem(id);
+    // Open ITEM for Viewing (ARCH-02): the ITEM PAGE opens in Viewing mode. An ITEM that cannot be opened (it vanished, or its
+    // record is damaged) gives one calm notice and the ARCHIVE PAGE stays as it is (IN-06 pattern): nothing was written.
+    public void OpenItem(Guid id)
+    {
+        try
+        {
+            _navigator.ViewItem(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be opened", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+    }
 
     // Reads the ARCHIVE and reconciles the card list against it: cards are moved, inserted or removed, never rebuilt, so the
     // scroll position and the recycled containers survive. Reads only; nothing is written.

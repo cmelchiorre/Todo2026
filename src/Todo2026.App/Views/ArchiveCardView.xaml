@@ -3,6 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Archive.Card"
              AutomationProperties.Name="{Binding Title}">
+  <UserControl.InputBindings>
+    <!-- Archive.OpenItem (ARCH-02): a double-click on the card body opens the ITEM for viewing, as the BACKLOG card opens it
+         for editing. A click on a control of the card is that control's action (Open ITEM for Viewing 1a): such a control marks
+         the left button down handled, so its double-click never reaches this binding. -->
+    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenCommand}" />
+  </UserControl.InputBindings>
+
   <!-- One ARCHIVE card (D-03): the BACKLOG card style, badge template and text styles on a neutral surface. No Status
        background, no expiry pill, no grip, no Status or Archive/Delete button. The list recycles containers (D-06), so every
        visual is bound to the card view model or to a property of this element, never left in a state set by an event. -->

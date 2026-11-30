@@ -86,19 +86,24 @@ public static class CompositionRoot
                 new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true, settingsPage),
             };
 
-            Func<Guid, ObservableObject>? itemPage = ready
-                ? id => new ItemPageViewModel(
-                    provider.GetRequiredService<ItemRepository>().FindById(id)
-                        ?? throw new InvalidOperationException("The ITEM no longer exists."),
-                    provider.GetRequiredService<ItemEditService>(),
-                    provider.GetRequiredService<DialogHost>(),
-                    provider.GetRequiredService<NotificationCenter>(),
-                    provider.GetRequiredService<PageNavigator>(),
-                    provider.GetRequiredService<TagService>(),
-                    provider.GetRequiredService<TargetOpener>(),
-                    provider.GetRequiredService<ManagedFileStore>(),
-                    provider.GetRequiredService<IEmailConverter>())
-                : null;
+            // One ITEM PAGE type with a mode (D-09): the BACKLOG opens it editable, the ARCHIVE for viewing (Pitfall 8).
+            ItemPageViewModel CreateItemPage(Guid id, bool readOnly) => new(
+                provider.GetRequiredService<ItemRepository>().FindById(id)
+                    ?? throw new InvalidOperationException("The ITEM no longer exists."),
+                provider.GetRequiredService<ItemEditService>(),
+                provider.GetRequiredService<DialogHost>(),
+                provider.GetRequiredService<NotificationCenter>(),
+                provider.GetRequiredService<PageNavigator>(),
+                provider.GetRequiredService<TagService>(),
+                provider.GetRequiredService<TargetOpener>(),
+                provider.GetRequiredService<ManagedFileStore>(),
+                provider.GetRequiredService<IEmailConverter>())
+            {
+                IsReadOnly = readOnly,
+            };
+
+            Func<Guid, ObservableObject>? itemPage = ready ? id => CreateItemPage(id, readOnly: false) : null;
+            Func<Guid, ObservableObject>? viewPage = ready ? id => CreateItemPage(id, readOnly: true) : null;
 
             var initial = ready ? ActionRegistry.DashboardShowBacklog.Id : ActionRegistry.DashboardShowSetting.Id;
             return new DashboardViewModel(
@@ -108,7 +113,8 @@ public static class CompositionRoot
                 provider.GetRequiredService<DialogHost>(),
                 provider.GetRequiredService<PageNavigator>(),
                 itemPage,
-                provider.GetRequiredService<SessionHistoryCommands>());
+                provider.GetRequiredService<SessionHistoryCommands>(),
+                viewPage);
         });
 
         services.AddSingleton(provider => new MainWindow(provider.GetRequiredService<DashboardViewModel>()));
