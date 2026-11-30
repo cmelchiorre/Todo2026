@@ -1,5 +1,8 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -381,6 +384,122 @@ public sealed class ItemPageViewingTests
             Assert.IsNull(dashboard.Dialogs.Current, "no dialog was opened");
             Assert.IsNull(PresentationSource.FromVisual(window), "the window closed at once");
         });
+    }
+
+    // The property controls of the top bar, with their small buttons (D-10).
+    private static readonly string[] PropertyControls =
+    [
+        "ItemPage.Priority",
+        "ItemPage.Deadline",
+        "ItemPage.Deadline.Clear",
+        "ItemPage.Reminder",
+        "ItemPage.Reminder.Refresh",
+        "ItemPage.Reminder.Clear",
+    ];
+
+    // Tracer (ARCH-02, D-10): on a viewed ITEM with Priority High, a Deadline and an expired recurring Reminder, the page shows the
+    // stored values and none of the property commands can execute; running them anyway changes nothing and opens no dialog.
+    [TestMethod, TestCategory("Unit")]
+    public async Task Tracer_ViewingPage_PropertyCommandsCannotExecute_AndTheStoredValuesAreShown()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = WithEveryProperty(Archived(fixture, "Pay rent"), Today);
+        fixture.Items.Update(item);
+        using var page = fixture.NewViewPage(item.Id);
+        var draft = page.Draft;
+
+        Assert.AreEqual("High", page.PriorityText);
+        Assert.AreEqual(DateText.Format(item.Deadline!.Value), page.DeadlineText);
+        Assert.AreEqual(DateText.FormatReminder(new ReminderDraft(item.Reminder!.Date, 7)), page.ReminderText);
+        Assert.IsTrue(page.HasDeadline && page.HasReminder && page.IsRefreshAvailable, "the stored values, an expired recurring Reminder");
+
+        Assert.IsFalse(page.SetPriorityCommand.CanExecute(Priority.Low), "SetPriority");
+        Assert.IsFalse(page.SetDeadlineCommand.CanExecute(Today), "SetDeadline");
+        Assert.IsFalse(page.ClearDeadlineCommand.CanExecute(null), "ClearDeadline");
+        Assert.IsFalse(page.EditReminderCommand.CanExecute(null), "EditReminder");
+        Assert.IsFalse(page.RefreshReminderCommand.CanExecute(null), "RefreshReminder");
+        Assert.IsFalse(page.ClearReminderCommand.CanExecute(null), "ClearReminder");
+
+        // Defence in depth (T-06-11): a command run past its CanExecute changes nothing and opens nothing.
+        page.SetPriorityCommand.Execute(Priority.Low);
+        page.SetDeadlineCommand.Execute(Today);
+        page.ClearDeadlineCommand.Execute(null);
+        page.RefreshReminderCommand.Execute(null);
+        page.ClearReminderCommand.Execute(null);
+        var editing = page.EditReminderCommand.ExecuteAsync(null);
+        var asked = fixture.Dialogs.Current is not null;
+        fixture.Dialogs.Current?.CancelCommand.Execute(null);
+        await editing;
+
+        Assert.IsFalse(asked, "the Reminder editor did not open");
+        Assert.AreEqual(draft, page.Draft, "the draft never changed");
+        Assert.AreEqual(0, page.PageUndoCount, "no step");
+    }
+
+    // ARCH-02, D-10: an editable page keeps every property command (the gate is the mode, nothing else).
+    [TestMethod, TestCategory("Unit")]
+    public void EditablePage_PropertyCommandsStillExecute()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = WithEveryProperty(Item.Create("Pay rent", "", Today), Today);
+        fixture.Items.Insert(item);
+        using var page = fixture.NewItemPage(item.Id);
+
+        Assert.IsTrue(page.SetPriorityCommand.CanExecute(Priority.Low));
+        Assert.IsTrue(page.SetDeadlineCommand.CanExecute(Today));
+        Assert.IsTrue(page.ClearDeadlineCommand.CanExecute(null));
+        Assert.IsTrue(page.EditReminderCommand.CanExecute(null));
+        Assert.IsTrue(page.RefreshReminderCommand.CanExecute(null));
+        Assert.IsTrue(page.ClearReminderCommand.CanExecute(null));
+    }
+
+    // In the real window (D-10): the property controls and their small buttons are shown with the stored values, muted, and can
+    // be reached neither by the keyboard (no focus) nor by the pointer or UI Automation (disabled): no popup, no editor, no change.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedPage_InTheWindow_PropertyControlsAreDisabled_AndShowTheStoredValues()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var today = DateOnly.FromDateTime(provider.GetRequiredService<TimeProvider>().GetLocalNow().DateTime);
+            var item = CreateArchived(provider, "Pay rent")[0];
+            provider.GetRequiredService<ItemRepository>().Update(WithEveryProperty(item, today));
+            var dashboard = (DashboardViewModel)window.DataContext;
+            dashboard.ShowItemPage(item.Id, ItemPageMode.Viewing);
+            WpfTestHost.DoEvents();
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            var draft = page.Draft;
+
+            Assert.AreEqual("High", AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Priority")));
+            Assert.AreEqual(DateText.Format(item.Deadline!.Value), AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Deadline")));
+            Assert.AreEqual(
+                DateText.FormatReminder(new ReminderDraft(item.Reminder!.Date, 7)),
+                AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Reminder")));
+
+            foreach (var id in PropertyControls)
+            {
+                Assert.IsTrue(WpfTestHost.Exists(window, id), id + " is shown");
+                var button = WpfTestHost.Find<Button>(window, id);
+                Assert.IsFalse(button.IsEnabled, id + " is disabled");
+                Assert.IsFalse(button.Focus(), id + " cannot take the keyboard focus");
+                var invoke = (IInvokeProvider)UIElementAutomationPeer.CreatePeerForElement(button).GetPattern(PatternInterface.Invoke);
+                Assert.ThrowsExactly<ElementNotEnabledException>(() => invoke.Invoke(), id + " cannot be invoked");
+                WpfTestHost.DoIdle();
+            }
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.High"), "the Priority popup did not open");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the date selector did not open");
+            Assert.IsNull(dashboard.Dialogs.Current, "the Reminder editor did not open");
+            Assert.AreEqual(draft, page.Draft, "the draft never changed");
+        });
+    }
+
+    // Gives the ITEM Priority High, a Deadline in two days and an expired Reminder every 7 days (the widest top bar).
+    private static Item WithEveryProperty(Item item, DateOnly today)
+    {
+        item.Priority = Priority.High;
+        item.Deadline = today.AddDays(2);
+        item.Reminder = new Reminder { Date = today.AddDays(-10), IntervalDays = 7 };
+        return item;
     }
 
     // Inserts one ARCHIVED ITEM straight into the store.
