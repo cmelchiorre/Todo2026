@@ -1,6 +1,11 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using LiteDB;
@@ -381,6 +386,350 @@ public sealed class ItemPageViewingTests
             Assert.IsNull(dashboard.Dialogs.Current, "no dialog was opened");
             Assert.IsNull(PresentationSource.FromVisual(window), "the window closed at once");
         });
+    }
+
+    // The property controls of the top bar, with their small buttons (D-10).
+    private static readonly string[] PropertyControls =
+    [
+        "ItemPage.Priority",
+        "ItemPage.Deadline",
+        "ItemPage.Deadline.Clear",
+        "ItemPage.Reminder",
+        "ItemPage.Reminder.Refresh",
+        "ItemPage.Reminder.Clear",
+    ];
+
+    // Tracer (ARCH-02, D-10): on a viewed ITEM with Priority High, a Deadline and an expired recurring Reminder, the page shows the
+    // stored values and none of the property commands can execute; running them anyway changes nothing and opens no dialog.
+    [TestMethod, TestCategory("Unit")]
+    public async Task Tracer_ViewingPage_PropertyCommandsCannotExecute_AndTheStoredValuesAreShown()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = WithEveryProperty(Archived(fixture, "Pay rent"), Today);
+        fixture.Items.Update(item);
+        using var page = fixture.NewViewPage(item.Id);
+        var draft = page.Draft;
+
+        Assert.AreEqual("High", page.PriorityText);
+        Assert.AreEqual(DateText.Format(item.Deadline!.Value), page.DeadlineText);
+        Assert.AreEqual(DateText.FormatReminder(new ReminderDraft(item.Reminder!.Date, 7)), page.ReminderText);
+        Assert.IsTrue(page.HasDeadline && page.HasReminder && page.IsRefreshAvailable, "the stored values, an expired recurring Reminder");
+
+        Assert.IsFalse(page.SetPriorityCommand.CanExecute(Priority.Low), "SetPriority");
+        Assert.IsFalse(page.SetDeadlineCommand.CanExecute(Today), "SetDeadline");
+        Assert.IsFalse(page.ClearDeadlineCommand.CanExecute(null), "ClearDeadline");
+        Assert.IsFalse(page.EditReminderCommand.CanExecute(null), "EditReminder");
+        Assert.IsFalse(page.RefreshReminderCommand.CanExecute(null), "RefreshReminder");
+        Assert.IsFalse(page.ClearReminderCommand.CanExecute(null), "ClearReminder");
+
+        // Defence in depth (T-06-11): a command run past its CanExecute changes nothing and opens nothing.
+        page.SetPriorityCommand.Execute(Priority.Low);
+        page.SetDeadlineCommand.Execute(Today);
+        page.ClearDeadlineCommand.Execute(null);
+        page.RefreshReminderCommand.Execute(null);
+        page.ClearReminderCommand.Execute(null);
+        var editing = page.EditReminderCommand.ExecuteAsync(null);
+        var asked = fixture.Dialogs.Current is not null;
+        fixture.Dialogs.Current?.CancelCommand.Execute(null);
+        await editing;
+
+        Assert.IsFalse(asked, "the Reminder editor did not open");
+        Assert.AreEqual(draft, page.Draft, "the draft never changed");
+        Assert.AreEqual(0, page.PageUndoCount, "no step");
+    }
+
+    // ARCH-02, D-10: an editable page keeps every property command (the gate is the mode, nothing else).
+    [TestMethod, TestCategory("Unit")]
+    public void EditablePage_PropertyCommandsStillExecute()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = WithEveryProperty(Item.Create("Pay rent", "", Today), Today);
+        fixture.Items.Insert(item);
+        using var page = fixture.NewItemPage(item.Id);
+
+        Assert.IsTrue(page.SetPriorityCommand.CanExecute(Priority.Low));
+        Assert.IsTrue(page.SetDeadlineCommand.CanExecute(Today));
+        Assert.IsTrue(page.ClearDeadlineCommand.CanExecute(null));
+        Assert.IsTrue(page.EditReminderCommand.CanExecute(null));
+        Assert.IsTrue(page.RefreshReminderCommand.CanExecute(null));
+        Assert.IsTrue(page.ClearReminderCommand.CanExecute(null));
+    }
+
+    // In the real window (D-10): the property controls and their small buttons are shown with the stored values, muted, and can
+    // be reached neither by the keyboard (no focus) nor by the pointer or UI Automation (disabled): no popup, no editor, no change.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedPage_InTheWindow_PropertyControlsAreDisabled_AndShowTheStoredValues()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var today = DateOnly.FromDateTime(provider.GetRequiredService<TimeProvider>().GetLocalNow().DateTime);
+            var item = CreateArchived(provider, "Pay rent")[0];
+            provider.GetRequiredService<ItemRepository>().Update(WithEveryProperty(item, today));
+            var dashboard = (DashboardViewModel)window.DataContext;
+            dashboard.ShowItemPage(item.Id, ItemPageMode.Viewing);
+            WpfTestHost.DoEvents();
+            var page = (ItemPageViewModel)dashboard.ActivePage!;
+            var draft = page.Draft;
+
+            Assert.AreEqual("High", AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Priority")));
+            Assert.AreEqual(DateText.Format(item.Deadline!.Value), AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Deadline")));
+            Assert.AreEqual(
+                DateText.FormatReminder(new ReminderDraft(item.Reminder!.Date, 7)),
+                AutomationProperties.GetItemStatus(WpfTestHost.Find<Button>(window, "ItemPage.Reminder")));
+
+            foreach (var id in PropertyControls)
+            {
+                Assert.IsTrue(WpfTestHost.Exists(window, id), id + " is shown");
+                var button = WpfTestHost.Find<Button>(window, id);
+                Assert.IsFalse(button.IsEnabled, id + " is disabled");
+                Assert.IsFalse(button.Focus(), id + " cannot take the keyboard focus");
+                var invoke = (IInvokeProvider)UIElementAutomationPeer.CreatePeerForElement(button).GetPattern(PatternInterface.Invoke);
+                Assert.ThrowsExactly<ElementNotEnabledException>(() => invoke.Invoke(), id + " cannot be invoked");
+                WpfTestHost.DoIdle();
+            }
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.Priority.High"), "the Priority popup did not open");
+            Assert.IsFalse(WpfTestHost.Exists(window, "DateSelector.Calendar"), "the date selector did not open");
+            Assert.IsNull(dashboard.Dialogs.Current, "the Reminder editor did not open");
+            Assert.AreEqual(draft, page.Draft, "the draft never changed");
+        });
+    }
+
+    // A real ITEM PAGE view over a page opened for viewing: an ARCHIVED ITEM with the TAGs "work" (an existing TAG) and "gone" (no
+    // TAG), Contents with one embedded web link "last link", and two LINKs. The fixture's fake launcher records what opens.
+    private sealed class ViewHost : IDisposable
+    {
+        private ViewHost(BacklogFixture fixture, Item item, ItemPageViewModel page, ItemPageView view, Window window)
+        {
+            Fixture = fixture;
+            Item = item;
+            Page = page;
+            View = view;
+            Window = window;
+            Editor = WpfTestHost.Find<RichTextBox>(view, "ItemPage.Contents");
+            ContentsView = Descendants<ContentsEditorView>(view).Single();
+        }
+
+        public BacklogFixture Fixture { get; }
+
+        public Item Item { get; }
+
+        public ItemPageViewModel Page { get; }
+
+        public ItemPageView View { get; }
+
+        public Window Window { get; }
+
+        public RichTextBox Editor { get; }
+
+        public ContentsEditorView ContentsView { get; }
+
+        public static ViewHost Open(BacklogFixture fixture)
+        {
+            fixture.SeedTag("work", "#2E3A6E");
+            var item = Archived(fixture, "Pay rent");
+            item.Tags = ["work", "gone"];
+            var document = new FlowDocument();
+            document.Blocks.Add(new Paragraph(new Run("See the ")) { Inlines = { WebLink("last link", "https://example.com/last") } });
+            item.Contents = ContentsCodec.Serialize(document);
+            item.Links = [new Link { Caption = "Docs", Target = @"C:\docs" }, new Link { Caption = "Web", Target = "https://example.com" }];
+            fixture.Items.Update(item);
+
+            var page = fixture.NewViewPage(item.Id);
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            var host = new ViewHost(fixture, item, page, view, window);
+            host.Editor.UpdateLayout();
+            return host;
+        }
+
+        // A point inside the caption of the embedded link, in the editor's coordinates.
+        public Point InsideTheLinkCaption()
+        {
+            var link = ContentsLinksOf(Editor.Document).Single();
+            var rect = link.ContentStart.GetPositionAtOffset(2)!.GetCharacterRect(LogicalDirection.Forward);
+            return new Point(rect.X + 1, rect.Y + (rect.Height / 2));
+        }
+
+        // Waits (pumping the dispatcher) until the fake launcher started something or the time is up.
+        public void WaitForLaunch(TimeSpan limit)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (Fixture.Launcher.Started.Count == 0 && clock.Elapsed < limit)
+            {
+                WpfTestHost.DoEvents();
+            }
+        }
+
+        public void Dispose()
+        {
+            Window.Close();
+            Page.Dispose();
+        }
+
+        private static Hyperlink WebLink(string caption, string target) =>
+            new(new Run(caption)) { NavigateUri = new Uri(target, UriKind.RelativeOrAbsolute) };
+
+        private static List<Hyperlink> ContentsLinksOf(FlowDocument document) =>
+            [.. document.Blocks.OfType<Paragraph>().SelectMany(paragraph => paragraph.Inlines.OfType<Hyperlink>())];
+    }
+
+    // D-10, T-06-11: on a viewed ITEM no tag command can change anything. Removing, committing, pasting, accepting a suggestion and
+    // moving a badge leave the draft, the page history and the store (no TAG is created) as they were; "#w" opens no suggestion
+    // list and Esc has nothing to cancel.
+    [TestMethod, TestCategory("Unit")]
+    public void ViewingPage_TagCommandsDoNothing_AndTypingOpensNoSuggestions()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.SeedTag("work", "#2E3A6E");
+        var item = Archived(fixture, "Pay rent");
+        item.Tags = ["work"];
+        fixture.Items.Update(item);
+        using var page = fixture.NewViewPage(item.Id);
+        var draft = page.Draft;
+        var store = fixture.StoreSnapshot();
+
+        Assert.IsFalse(page.RemoveTagCommand.CanExecute("work"), "RemoveTag");
+        Assert.IsFalse(page.SelectSuggestionOrCommitCommand.CanExecute(null), "SelectSuggestionOrCommit");
+
+        page.TagEntryText = "#w";
+        Assert.IsFalse(page.Suggestions.IsOpen, "typing opens no suggestion list");
+        Assert.IsFalse(page.CancelTagEntryCommand.CanExecute(null), "CancelTagEntry");
+
+        page.TagEntryText = "#home";
+        page.CommitTagEntry();
+        page.SelectSuggestionOrCommitCommand.Execute(null);
+        page.PasteTagText("#one #two ");
+        page.RemoveTagCommand.Execute("work");
+        page.MoveTag("work", 0);
+        page.CancelTagEntryCommand.Execute(null);
+
+        Assert.AreEqual(draft, page.Draft, "the draft never changed");
+        Assert.AreEqual(0, page.PageUndoCount, "no step");
+        Assert.AreEqual(store, fixture.StoreSnapshot(), "no TAG was created, nothing was written");
+    }
+
+    // D-10, Pitfall 9: the Contents of a viewed ITEM never become dirty, whatever the editor reports, and are never synced.
+    [TestMethod, TestCategory("Unit")]
+    public void ViewingPage_ContentsNeverBecomeDirty()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Archived(fixture, "Pay rent");
+        using var page = fixture.NewViewPage(item.Id);
+        var draft = page.Draft;
+
+        page.MarkContentsDirty();
+        page.SyncContents();
+
+        Assert.IsFalse(page.ContentsDirty, "a viewed page never marks itself dirty");
+        Assert.AreEqual(draft, page.Draft);
+    }
+
+    // D-10 in the real view: the tag entry and every badge "x" are disabled; the Contents editor is read-only, its toolbar is
+    // disabled and Ctrl+K cannot run; typing and the formatting commands change nothing and the Contents stay clean.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedPage_TagBarAndContents_AreReadOnly()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = ViewHost.Open(fixture);
+            var draft = host.Page.Draft;
+            var stored = host.ContentsView.Serialize();
+
+            Assert.IsFalse(WpfTestHost.Find<TextBox>(host.View, "ItemPage.TagEntry").IsEnabled, "the tag entry is disabled");
+            var removes = Descendants<Button>(host.View).Where(button => AutomationProperties.GetAutomationId(button) == "ItemPage.RemoveTag").ToList();
+            Assert.AreEqual(2, removes.Count, "one x per badge");
+            Assert.IsTrue(removes.All(button => !button.IsEnabled), "every badge x is disabled");
+
+            Assert.IsTrue(host.Editor.IsReadOnly, "the Contents editor is read-only");
+            foreach (var id in ContentsToolbar)
+            {
+                Assert.IsFalse(WpfTestHost.Find<ButtonBase>(host.View, id).IsEnabled, id + " is disabled");
+            }
+
+            Assert.IsFalse(host.Page.EditLinkCommand.CanExecute(null), "Ctrl+K cannot run");
+
+            host.Editor.Focus();
+            host.Editor.SelectAll();
+            EditingCommands.ToggleBold.Execute(null, host.Editor);
+            EditingCommands.ToggleItalic.Execute(null, host.Editor);
+            EditingCommands.ToggleUnderline.Execute(null, host.Editor);
+            host.Editor.CaretPosition = host.Editor.Document.ContentStart;
+            host.Editor.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, host.Editor, "x"))
+            {
+                RoutedEvent = TextCompositionManager.TextInputEvent,
+            });
+            WpfTestHost.DoEvents();
+            host.ContentsView.RunSyncTick();
+
+            Assert.AreEqual(stored, host.ContentsView.Serialize(), "typing and formatting changed nothing");
+            Assert.IsFalse(host.Page.ContentsDirty, "the Contents stay clean");
+            Assert.AreEqual(draft, host.Page.Draft, "the draft never changed");
+        });
+    }
+
+    // Phase 5 D-03 on a viewed ITEM: a plain click on an embedded link opens it through the TargetOpener.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedPage_PlainClickOnAnEmbeddedLink_OpensIt()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = ViewHost.Open(fixture);
+
+            var opened = host.ContentsView.TryOpenLinkAt(host.InsideTheLinkCaption(), ModifierKeys.None);
+            host.WaitForLaunch(TimeSpan.FromSeconds(5));
+
+            Assert.IsTrue(opened, "a plain click is the open gesture on a read-only editor");
+            Assert.AreEqual("https://example.com/last", string.Join("|", host.Fixture.Launcher.Started));
+        });
+    }
+
+    // D-10, ITEM-23: Up and Down still walk Title, Description, Contents on a viewed ITEM; the disabled tag entry is skipped.
+    [TestMethod, TestCategory("Wpf")]
+    public void ViewedPage_UpAndDown_MoveBetweenTheFields_SkippingTheDisabledTagEntry()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        WpfTestHost.Run(() =>
+        {
+            using var host = ViewHost.Open(fixture);
+            var title = WpfTestHost.Find<TextBox>(host.View, "ItemPage.Title");
+            var description = WpfTestHost.Find<TextBox>(host.View, "ItemPage.Description");
+
+            title.Focus();
+            WpfTestHost.PressKey(title, Key.Down);
+            Assert.AreSame(description, Keyboard.FocusedElement, "Down from the Title: the Description");
+
+            WpfTestHost.PressKey(description, Key.Down);
+            Assert.AreSame(host.Editor, Keyboard.FocusedElement, "Down from the Description: the Contents (the tag entry is skipped)");
+
+            host.Editor.CaretPosition = host.Editor.Document.ContentStart;
+            WpfTestHost.PressKey(host.Editor, Key.Up);
+            Assert.AreSame(description, Keyboard.FocusedElement, "Up from the first line of the Contents: the Description");
+
+            WpfTestHost.PressKey(description, Key.Up);
+            Assert.AreSame(title, Keyboard.FocusedElement, "Up from the Description: the Title");
+        });
+    }
+
+    private static readonly string[] ContentsToolbar =
+    [
+        "ItemPage.Contents.Bold",
+        "ItemPage.Contents.Italic",
+        "ItemPage.Contents.Underline",
+        "ItemPage.Contents.TextColor",
+        "ItemPage.Contents.Background",
+        "ItemPage.Contents.Link",
+    ];
+
+    // Gives the ITEM Priority High, a Deadline in two days and an expired Reminder every 7 days (the widest top bar).
+    private static Item WithEveryProperty(Item item, DateOnly today)
+    {
+        item.Priority = Priority.High;
+        item.Deadline = today.AddDays(2);
+        item.Reminder = new Reminder { Date = today.AddDays(-10), IntervalDays = 7 };
+        return item;
     }
 
     // Inserts one ARCHIVED ITEM straight into the store.

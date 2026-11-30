@@ -26,13 +26,17 @@
         </Button>
 
         <!-- Priority (ITEM-07, D-07): the flag icon plus the value, always (there is no unset Priority). It opens the four
-             choices as a popup anchored under it; the choice of the draft is marked (D-02). -->
+             choices as a popup anchored under it; the choice of the draft is marked (D-02). On a page opened for viewing the
+             Priority, Deadline and Reminder controls and their small buttons are disabled (D-10): muted, not Tab stops, the
+             stored values still shown. The Priority and Deadline controls have no command, so they bind the page gate; the
+             others are disabled by their commands. -->
         <Button x:Name="PriorityButton"
                 Margin="{StaticResource Margin.IconGap}"
                 AutomationProperties.AutomationId="ItemPage.Priority"
                 AutomationProperties.Name="Priority"
                 AutomationProperties.ItemStatus="{Binding PriorityText}"
                 ToolTip="Priority"
+                IsEnabled="{Binding CanModifyProperties, Mode=OneTime}"
                 Style="{StaticResource Style.Button.Toolbar}">
           <StackPanel Orientation="Horizontal">
             <Path Style="{StaticResource Style.Icon.Small}"
@@ -80,6 +84,7 @@
                 AutomationProperties.Name="Deadline"
                 AutomationProperties.ItemStatus="{Binding DeadlineText}"
                 ToolTip="Deadline"
+                IsEnabled="{Binding CanModifyProperties, Mode=OneTime}"
                 Style="{StaticResource Style.Button.Toolbar}">
           <StackPanel Orientation="Horizontal">
             <Path Style="{StaticResource Style.Icon.Small}"

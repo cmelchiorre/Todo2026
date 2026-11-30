@@ -4,11 +4,15 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Extensions.DependencyInjection;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -107,6 +111,58 @@ public sealed class TabStopTests
                 .Select(stop => AutomationProperties.GetAutomationId(stop))
                 .ToList();
             CollectionAssert.AreEquivalent(LinksStopsWithTwoRows, stops);
+        });
+    }
+
+    // The controls a viewed ITEM PAGE keeps in place but disabled (D-10): none of them may be a Tab stop.
+    private static readonly string[] ViewedPageNonStops =
+    [
+        "ItemPage.Priority", "ItemPage.Deadline", "ItemPage.Deadline.Clear", "ItemPage.Reminder", "ItemPage.Reminder.Refresh",
+        "ItemPage.Reminder.Clear", "History.Undo", "History.Redo", "ItemPage.Save", "ItemPage.TagEntry", "ItemPage.RemoveTag",
+        "ItemPage.Link.Edit", "ItemPage.Link.Remove", "ItemPage.AddLink", "ItemPage.NewDocument",
+    ];
+
+    // The fields of a viewed ITEM PAGE that stay focusable for reading and copying (D-10).
+    private static readonly string[] ViewedPageReadableStops = ["ItemPage.Title", "ItemPage.Description", "ItemPage.Contents"];
+
+    // UI-07, ui-ux-specs 1.10, D-10: on a viewed ITEM PAGE with every property, two TAGs and two LINKs the Tab cycle visits only
+    // enabled interactive controls: Close, the read-only Title and Description, the Contents editor and the LINK captions.
+    [TestMethod, TestCategory("Wpf")]
+    public void TabCycle_OnAViewedItemPage_VisitsOnlyInteractiveControls()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var today = DateOnly.FromDateTime(provider.GetRequiredService<TimeProvider>().GetLocalNow().DateTime);
+            var item = Item.Create("Viewed", "About it", today.AddDays(-10));
+            item.Status = ItemStatus.Archived;
+            item.ArchivedDate = today.AddDays(-1);
+            item.Priority = Priority.High;
+            item.Deadline = today.AddDays(2);
+            item.Reminder = new Reminder { Date = today.AddDays(-10), IntervalDays = 7 };
+            item.Tags = ["work", "gone"];
+            item.Links = [new Link { Caption = "Docs", Target = @"C:\docs" }, new Link { Caption = "Web", Target = "https://example.com" }];
+            provider.GetRequiredService<ItemRepository>().Insert(item);
+            var dashboard = (DashboardViewModel)window.DataContext;
+            dashboard.ShowItemPage(item.Id, ItemPageMode.Viewing);
+            WpfTestHost.DoIdle();
+            Assert.IsTrue(((ItemPageViewModel)dashboard.ActivePage!).IsReadOnly, "the page is open for viewing");
+
+            var visited = WalkOneTabCycle(window, WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+
+            AssertOnlyInteractive(visited, "viewed ITEM PAGE");
+            var disabled = visited.OfType<UIElement>().Where(element => !element.IsEnabled).Select(Describe).ToList();
+            Assert.AreEqual(0, disabled.Count, $"disabled Tab stops: {string.Join(", ", disabled)}");
+            var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
+            foreach (var id in ViewedPageReadableStops)
+            {
+                CollectionAssert.Contains(ids, id, $"{id} is a Tab stop: {string.Join(", ", ids)}");
+            }
+
+            Assert.AreEqual(2, ids.Count(id => id == "ItemPage.Link.Open"), $"the caption of each LINK is a Tab stop: {string.Join(", ", ids)}");
+            foreach (var id in ViewedPageNonStops)
+            {
+                CollectionAssert.DoesNotContain(ids, id, $"{id} is not a Tab stop on a viewed page");
+            }
         });
     }
 

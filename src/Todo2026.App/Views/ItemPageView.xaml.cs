@@ -41,7 +41,8 @@ public partial class ItemPageView : UserControl
     // like the arrows of the calendar: no modifier, and only for a key that comes from one of the four fields. The focus moves by
     // explicit Focus() on the named controls, never MoveFocus: the "x" of each badge is a Tab stop and traversal would land on it.
     // The tag entry leaves its arrows to the suggestion list while it is open (the tag bar moves the highlight), and the
-    // editor keeps them for the caret except at its first line (Up) and last line (Down).
+    // editor keeps them for the caret except at its first line (Up) and last line (Down). A field that cannot take the focus
+    // (the disabled tag entry of a page opened for viewing, D-10) is skipped: the focus goes on to the next field.
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key is not (Key.Up or Key.Down) || Keyboard.Modifiers != ModifierKeys.None)
@@ -65,7 +66,10 @@ public partial class ItemPageView : UserControl
         {
             if (down)
             {
-                TagBar.FocusEntry();
+                if (!TagBar.FocusEntry())
+                {
+                    ContentsEditor.FocusEditor();
+                }
             }
             else
             {
@@ -100,7 +104,11 @@ public partial class ItemPageView : UserControl
             }
             else if (!down && ContentsEditor.IsCaretOnFirstLine())
             {
-                TagBar.FocusEntry();
+                if (!TagBar.FocusEntry())
+                {
+                    DescriptionBox.Focus();
+                }
+
                 e.Handled = true;
             }
         }
