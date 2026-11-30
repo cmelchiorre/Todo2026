@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
+using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -86,6 +88,98 @@ public sealed class TagBadgeRenderingTests
                 Assert.IsNotNull(foreground.Convert(value, typeof(Brush), null!, CultureInfo.InvariantCulture), $"foreground for '{value}'");
             }
         });
+    }
+
+    // ARCH-08, D-04: an archive card badge whose TAG name has no TAG renders on the neutral Color.Pastel.Lavender with the
+    // TagContrast text color; no new color token exists for it.
+    [TestMethod, TestCategory("Wpf")]
+    public void ArchiveCard_BadgeOfAMissingTag_RendersTheNeutralLavenderBadge()
+    {
+        using var fixture = BacklogFixture.Create(ArchiveToday);
+        InsertArchivedWithTags(fixture, "gone");
+        using var page = fixture.NewArchivePage();
+
+        WpfTestHost.Run(() =>
+        {
+            RenderArchiveCard(page.Items.Single(), badges =>
+            {
+                var badge = badges.Single();
+                Assert.AreEqual(TokenColor("Brush.Pastel.Lavender"), ColorOf(badge.Background));
+                Assert.AreEqual(TokenColor("Brush.TextPrimary"), ColorOf(TextElement.GetForeground(badge)));
+            });
+        });
+    }
+
+    // ARCH-08 adjacency and encoding edges: a carried name differing from an existing TAG only in case takes that TAG's color
+    // (Tag.KeyOf), and the badge shows the name as the ITEM carries it.
+    [TestMethod, TestCategory("Wpf")]
+    public void ArchiveCard_BadgeOfACaseDifferentTag_TakesThatTagColor_AndKeepsTheCarriedName()
+    {
+        using var fixture = BacklogFixture.Create(ArchiveToday);
+        fixture.SeedTag("work", "#2E3A6E");
+        InsertArchivedWithTags(fixture, "WORK");
+        using var page = fixture.NewArchivePage();
+
+        WpfTestHost.Run(() =>
+        {
+            RenderArchiveCard(page.Items.Single(), badges =>
+            {
+                var badge = badges.Single();
+                Assert.AreEqual(Color.FromRgb(0x2E, 0x3A, 0x6E), ColorOf(badge.Background));
+                Assert.AreEqual(TokenColor("Brush.SurfaceRaised"), ColorOf(TextElement.GetForeground(badge)));
+                Assert.AreEqual("WORK", ((TextBlock)badge.Child).Text);
+            });
+        });
+    }
+
+    private static readonly DateOnly ArchiveToday = new(2026, 11, 30);
+
+    private static void InsertArchivedWithTags(BacklogFixture fixture, params string[] tags)
+    {
+        var item = Item.Create("Archived", "", ArchiveToday);
+        item.Status = ItemStatus.Archived;
+        item.ArchivedDate = ArchiveToday;
+        item.Tags = [.. tags];
+        fixture.Items.Insert(item);
+    }
+
+    // Shows one archive card in a real window and hands the rendered badge borders to the checks.
+    private static void RenderArchiveCard(ArchiveCardViewModel card, Action<IReadOnlyList<Border>> check)
+    {
+        var view = new ArchiveCardView
+        {
+            DataContext = card,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        var window = WpfTestHost.Show(view, 600, 300);
+        try
+        {
+            var badges = BadgeTexts(view).Select(text => (Border)VisualTreeHelper.GetParent(text)).ToList();
+            check(badges);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static IEnumerable<TextBlock> BadgeTexts(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is TextBlock text && AutomationProperties.GetAutomationId(text) == "Archive.Card.TagBadge")
+            {
+                yield return text;
+            }
+
+            foreach (var nested in BadgeTexts(child))
+            {
+                yield return nested;
+            }
+        }
     }
 
     private static T Resource<T>(string key)

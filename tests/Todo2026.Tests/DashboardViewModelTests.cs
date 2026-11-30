@@ -554,7 +554,7 @@ public sealed class DashboardViewModelTests
             Entries =
             [
                 new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
-                new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", true, () => new ArchivePageViewModel(fixture.SessionHistory)),
+                new(ActionRegistry.DashboardShowArchive, "Icon.Archive", "Nav.Archive", true, () => fixture.NewArchivePage()),
                 new(ActionRegistry.DashboardShowSetting, "Icon.Settings", "Nav.Settings", true, () => new SettingsPageViewModel(
                     new StartupResult
                     {

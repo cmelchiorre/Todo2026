@@ -4,6 +4,7 @@ using Todo2026.App.Services.Email;
 using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Archive;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
@@ -37,6 +38,7 @@ internal sealed class BacklogFixture : IDisposable
         EditService = new ItemEditService(Data, Items, History, Time);
         Tags = new TagRepository(database);
         TagService = new TagService(Data, Tags, Items, History, tagRandom);
+        ArchiveService = new ArchiveService(Data, Items, Backlog, Tags, History, Time);
 
         // Opening LINK targets never launches anything in a test: the fakes record the targets and answer the association
         // questions. The Data Path is the fixture's own temp folder (Create: the folder of the store).
@@ -68,6 +70,8 @@ internal sealed class BacklogFixture : IDisposable
     public TagRepository Tags { get; }
 
     public TagService TagService { get; }
+
+    public ArchiveService ArchiveService { get; }
 
     public DialogHost Dialogs { get; }
 
@@ -144,6 +148,9 @@ internal sealed class BacklogFixture : IDisposable
         new(database, today, new TempFolder(), null);
 
     public BacklogPageViewModel NewPage() => new(Service, Backlog, Dialogs, Navigator, SessionHistory, Notifications, TagService, FileStore);
+
+    // The one place that constructs the ARCHIVE PAGE in tests.
+    public ArchivePageViewModel NewArchivePage() => new(ArchiveService, TagService, SessionHistory, Notifications, Dialogs, Navigator);
 
     // The one place that constructs the ITEM PAGE in tests.
     public ItemPageViewModel NewItemPage(Guid id) =>
