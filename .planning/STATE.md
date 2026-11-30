@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 6
+current_phase: 06
 current_phase_name: Archive & Settings Completion
-status: planning
-stopped_at: Phase 6 context gathered
-last_updated: "2026-11-27T14:59:09.542Z"
+status: executing
+stopped_at: Phase 6 planned (26 plans, checker passed)
+last_updated: "2026-11-30T15:05:46.097Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 5 complete, transitioned to Phase 6
-state_head: 1eddb791132ebbc13619f56fa8400ce7a76a76e9
+state_head: 886c97fb27d7510766d3e3f15d7f33f0330a2c97
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 63
+  total_plans: 89
   completed_plans: 63
-  percent: 83
+  percent: 71
 ---
 
 # Project State
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 6 — Archive & Settings Completion
+Phase: 06 (Archive & Settings Completion) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-11-27 — Phase 5 complete, transitioned to Phase 6
 
-Progress: [████████░░] 83% (5 of 6 phases; 63 of 63 plans complete)
+Progress: [███████░░░] 71% (5 of 6 phases; 63 of 63 plans complete)
 
 ## Performance Metrics
 
@@ -116,8 +116,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 Last session: 2026-11-27 (afternoon), Phase 6 plan-phase, ended by the USER. Done and committed: 06-RESEARCH.md (a36d8ac), USER resolution of research conflicts C-1..C-4 recorded in 06-CONTEXT.md (298a51f: C-1 neutral badge stays Lavender, D-04 revised, no new token; C-2 focusable cards + Enter, write-back 1.10/2.3/2.5; C-3 arch 1.4 wording; C-4 Reopen icon arrow-uturn-left, write-back 2.5), 06-VALIDATION.md (3d9f39a), 06-PATTERNS.md (73fee87). UI safety gate acknowledged (standing decision 2026-11-15, specs are the UI contract). The planner was cut off by the usage limit after writing 06-01..06-09-PLAN.md, UNCOMMITTED and UNCHECKED (probably incomplete: the D-30 hardening plans and the final UI-06/UI-07 audit plan are likely missing).
 Previous session: 2026-11-27 (Phase 6 discuss done autonomously, D-01..D-30 approved by the USER)
-Stopped at: Phase 6 planning interrupted (planner partial)
-Resume file: .planning/phases/06-archive-settings-completion/. Next: /gsd-plan-phase 6, choose "Add more plans" (keep 06-01..06-09), let the planner complete the missing plans (hardening D-30, final audit D-29, coverage of all 13 REQ-IDs and the 46 edge-probe items), then plan checker -> revision loop -> requirements + decision coverage gates -> state.planned-phase -> roadmap annotate -> commit plans, ROADMAP, STATE.
+Stopped at: 2026-11-30 Phase 6 PLANNED. Plan checker iteration 1: 1 blocker (RESEARCH Open Questions not marked RESOLVED) + 3 warnings (file counts 12-14, missing PATTERNS analog citations, estimates at budget edge); assistant decisions (USER mandate: decide yourself): mark RESOLVED with inline answers (Q4 cross-volume = D-27 copy-always, optional USB check in 06-14/06-26), justify file counts (no split, scope_justification), cite analogs, no estimate change (stop-and-report rule in 06-10/11/13/25), 06-19/06-20 coupling_justified (06-20 NUL trim limited to .eml). Iteration 2: 0 blockers, 0 warnings, 4 info. Requirements 13/13, decisions 30/30. Planner open items for the USER (spec batch at end of phase, compiled by 06-26): ui-ux 1.11 color buttons as Tab stops (06-21); Alt+Up/Down keyboard reordering as follow-up spec change; Open LINK associated-app check (system-use-cases Open LINK 3a); plain labels in ui-ux 2.1/2.2.
+Resume file: .planning/phases/06-archive-settings-completion/. Next: /gsd-execute-phase 6 (14 waves; 06-26 is the only USER checkpoint: hands-off smoke + spec write-back batch).
 Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
 Earlier pause, same day: paused by the USER during Phase 5 plan-phase revision loop. New planner run wrote 14 plans 05-01..05-14 (10 waves; checkpoints 05-07 package/licence, 05-14 smoke) + COVERAGE.md + ROADMAP Phase 5 plan list, ALL UNCOMMITTED (old partial drafts remain in git at 659cee8). Plan checker iteration 1 = ISSUES FOUND: BLOCKER 05-RESEARCH.md '## Open Questions' lacks (RESOLVED) markers (Q1 D-20+05-07, Q2 D-21, Q3 D-09/D-10/D-23, Q4/Q5 D-22, Q6 D-24, Q7 D-17, Q8 D-25); WARNING 05-07 Task 3 checkpoint says 05-09 installs packages, should be 05-10; WARNING files_modified 05-03=20, 05-04=17, 05-08=17, 05-12=15 (split 05-03 if over budget, else justify); INFO 05-07 checkpoint must say MPL-2.0/MPL-1.1/RtfPipe are outside the USER's listed licences and offer the D-20(4) alternative. The revision planner was stopped before editing. RESUME: /gsd-plan-phase 5, choose "add/keep existing plans" (do NOT replan from scratch), go to step 12 revision with the issues above, then checker -> requirements + decision coverage gates -> state.planned-phase -> commit plans, COVERAGE.md, ROADMAP, STATE. Previous pause, Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.

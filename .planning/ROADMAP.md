@@ -205,7 +205,62 @@ Plans:
   3. The USER exports the archived ITEMs of an inclusive date range to one JSON or DOCX file chosen in Save As (suggested name `Todo2026-archive-<From>_<To>.<ext>`): JSON holds all data fields with Contents as `text` and `html`, DOCX has one section per ITEM preserving formatting and links; the USER may delete the exported ITEMs afterwards with an extra confirmation, a DOCX data-loss warning and the managed-files choice; the export itself leaves the histories untouched.
   4. The USER changes the Data Path on the SETTINGS PAGE and, after a Move/Cancel confirmation, all data and managed files move all-or-nothing and `settings.yaml` is updated (the move empties the session history); an invalid, nested, same or already-populated target is rejected with an error and nothing changes; when the current Data Path is unavailable the USER can switch to a folder, even one with existing data, without moving anything, and the app reloads and Backlog and Archive become usable again.
   5. Every action in the Action Registry exists with its specified trigger, shortcut and label, and every operation of the app is reachable from the keyboard where practical (checked across all pages as the last step of the project).
-**Plans**: TBD
+**Plans**: 0/26 plans complete
+
+Plans:
+**Wave 1**
+- [ ] 06-01-PLAN.md — ARCHIVE PAGE list from a Core service (ordering, virtualized cards, empty state, neutral badge) and the ARCHIVE / Change Data Path registry rows (wave 1)
+- [ ] 06-02-PLAN.md — Core Contents walker, html fragment and JSON export writer; three pinned icons (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 06-03-PLAN.md — Open ITEM for Viewing: ITEM PAGE mode, read-only pill, Close back to a fresh ARCHIVE without asking (wave 2)
+- [ ] 06-04-PLAN.md — DOCX export with the pinned Open XML SDK, schema-validated (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 06-05-PLAN.md — Read-only ITEM PAGE: every modifying field control disabled, links still open, Tab cycle (wave 3)
+- [ ] 06-06-PLAN.md — Reopen ITEM: confirmation, one transaction, TAGs re-created, undoable step, focus (wave 3)
+- [ ] 06-07-PLAN.md — App reloader and the switch from an unavailable Data Path (3b/7a), 2a checks, Browse (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 06-08-PLAN.md — Filter ARCHIVE: shared TAG rule, fuzzy text, sort toggle, suggestions, reset on re-entry (wave 4)
+- [ ] 06-09-PLAN.md — Keyboard path to open a card (ARCHIVE and BACKLOG), C-2 Tab-stop rule (wave 4)
+- [ ] 06-10-PLAN.md — Move the Data Path all-or-nothing: 2b/2c refusals, Move confirmation, busy dialog, copy/verify rollback (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 06-11-PLAN.md — Export ARCHIVE end to end: dialog, Save As, JSON/DOCX write, informational notice (wave 5)
+- [ ] 06-14-PLAN.md — Change Data Path 3a (no data), settings-write rollback, old-data leftovers, parent target (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 06-12-PLAN.md — Export busy state, failure matrix 6a, session folder memory (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 06-13-PLAN.md — Delete the exported ITEMs: DOCX warning, confirmations, managed files, second deletion path (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 06-15-PLAN.md — Hardening: first window fits its monitor; WPF tests independent of the foreground (wave 8)
+- [ ] 06-16-PLAN.md — Hardening: Phase 2 WR-06, IN-06, IN-07 (navigation guards, isolated history subscribers) (wave 8)
+- [ ] 06-17-PLAN.md — Hardening: Phase 4 IN-01, IN-02, IN-04 (invisible characters in TAG names, badge color, Tab in the tag bar) (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 06-18-PLAN.md — Hardening: Phase 4 WR-03, WR-04, IN-05; SC-10 closed (wave 9)
+- [ ] 06-19-PLAN.md — Hardening: Phase 5 IN-01, IN-04 (.lnk), In-Reply-To/References (wave 9)
+- [ ] 06-20-PLAN.md — Hardening: Phase 5 IN-02, IN-03, IN-06, IN-07, IN-08; focus off a text field at a LINK grip drag (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 06-21-PLAN.md — Audit fix: keyboard access of the Contents color palettes (wave 10)
+- [ ] 06-22-PLAN.md — Audit fix: accessible names and fresh UI Automation children of every dynamic list (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 06-23-PLAN.md — Action Registry conformance (use cases, spec, registry) and the in-process keyboard audit per page and dialog (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 06-24-PLAN.md — Smoke scenarios Archive and Export with real input (wave 12)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 06-25-PLAN.md — Smoke scenarios DataPath and KeyboardAudit with real input (wave 13)
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [ ] 06-26-PLAN.md — Published-build run of all 23 scenarios, USER hands-off smoke (checkpoint), phase spec write-back list (wave 14)
 **UI hint**: yes
 
 ## Cross-Cutting Conventions
@@ -231,4 +286,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
 | 4. Rich Contents, TAGs & Filter | 14/14 | Complete    | 2026-11-23 |
 | 5. LINKs & Windows Integration | 18/18 | Complete    | 2026-11-27 |
-| 6. Archive & Settings Completion | 0/TBD | Not started | - |
+| 6. Archive & Settings Completion | 0/26 | Planned | - |
