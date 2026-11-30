@@ -2,7 +2,8 @@ namespace Todo2026.Core.Actions;
 
 // The declarative registry (ui-ux-specs §2). Phase 2 adds the BACKLOG capture and the ITEM PAGE Close rows (P-10);
 // Phase 3 adds the ITEM PAGE rows of §2.4 (Title, Description, Priority, Deadline, Reminder, Save, unsaved-changes dialog);
-// Phase 4 adds the filter, TAG and Contents rows (P4-01).
+// Phase 4 adds the filter, TAG and Contents rows (P4-01); Phase 5 adds the Links rows; Phase 6 adds the ARCHIVE and Change Data
+// Path rows.
 public static class ActionRegistry
 {
     public static readonly ActionDefinition DashboardShowBacklog = new(
@@ -355,6 +356,80 @@ public static class ActionRegistry
         [],
         "Circular \"×\" on each TAG badge in the TAG list");
 
+    // Phase 6 rows (ui-ux-specs §2.5, and the Change Data Path rows of §2.6). Card and page actions live on the "Archive" surface;
+    // the keys written "in the dialog" or "in the field" belong to their own surfaces (the D-26 pattern), so the Enter and Esc of
+    // the ARCHIVE filter field never clash with the BACKLOG filter field or a dialog. None of these rows is window-level and none
+    // is added to WindowLevel.
+    public static readonly ActionDefinition ArchiveOpenItem = new(
+        "Archive.OpenItem",
+        "Archive",
+        "View",
+        [],
+        "Double-click on the card body. Clicks on the card's own controls (Reopen) do not open the ITEM PAGE");
+
+    public static readonly ActionDefinition ArchiveReopenItem = new(
+        "Archive.ReopenItem",
+        "Archive",
+        "Reopen",
+        [],
+        "Circular icon button on the card (arrow-uturn-left icon). Opens the confirmation dialog");
+
+    public static readonly ActionDefinition ArchiveReopenItemConfirm = new(
+        "Archive.ReopenItem:Confirm",
+        "Archive.ReopenDialog",
+        "Reopen",
+        ["Enter"],
+        "Primary button \"Reopen\" in the confirmation dialog (Color.Accent)");
+
+    public static readonly ActionDefinition ArchiveReopenItemCancel = new(
+        "Archive.ReopenItem:Cancel",
+        "Archive.ReopenDialog",
+        "Cancel",
+        ["Esc"],
+        "Button \"Cancel\" in the dialog; also Esc, or dismissal");
+
+    public static readonly ActionDefinition ArchiveFilter = new(
+        "Archive.Filter",
+        "Archive.FilterField",
+        "Filter by text or #tag",
+        ["Enter"],
+        "Text field in the filtering area; triggered by Enter in the field, or by the circular search button next to it");
+
+    public static readonly ActionDefinition ArchiveFilterClear = new(
+        "Archive.Filter:Clear",
+        "Archive.FilterField",
+        "Clear filter",
+        ["Esc"],
+        "Circular \"×\" button shown inside the filter field while it is non-empty; also Esc while the field has focus");
+
+    public static readonly ActionDefinition ArchiveSortBy = new(
+        "Archive.SortBy",
+        "Archive",
+        "Sort by",
+        [],
+        "Two-segment toggle in the filtering area: Archive date, Relevance");
+
+    public static readonly ActionDefinition ArchiveExport = new(
+        "Archive.Export",
+        "Archive",
+        "Export",
+        [],
+        "Button \"Export\" on the ARCHIVE PAGE, outside the filtering area. Opens the export dialog");
+
+    public static readonly ActionDefinition SettingsChangeDataPath = new(
+        "Settings.ChangeDataPath",
+        "Settings.DataPathField",
+        "Change",
+        ["Enter"],
+        "Button \"Change\" next to the browse control of the Data Path field; also Enter in the field");
+
+    public static readonly ActionDefinition SettingsChangeDataPathMove = new(
+        "Settings.ChangeDataPath:Move",
+        "Settings.MoveDialog",
+        "Move",
+        [],
+        "Primary button \"Move\" in the confirmation dialog (Color.Accent)");
+
     // Undo and Redo have no surface prefix and are grouped under Application (ui-ux-specs §2.1).
     public static readonly ActionDefinition Undo = new(
         "Undo",
@@ -442,6 +517,16 @@ public static class ActionRegistry
         SettingsCreateNewTag,
         SettingsEditTag,
         SettingsDeleteTag,
+        ArchiveOpenItem,
+        ArchiveReopenItem,
+        ArchiveReopenItemConfirm,
+        ArchiveReopenItemCancel,
+        ArchiveFilter,
+        ArchiveFilterClear,
+        ArchiveSortBy,
+        ArchiveExport,
+        SettingsChangeDataPath,
+        SettingsChangeDataPathMove,
         Undo,
         Redo,
     ];
