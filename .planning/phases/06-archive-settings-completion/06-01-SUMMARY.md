@@ -239,6 +239,13 @@ None. No external service configuration is required.
 - The registry rows for every Phase 6 ARCHIVE and Change Data Path action exist; the later plans only bind them.
 - I did not mark REQUIREMENTS.md, STATE.md or ROADMAP.md (worktree mode); the orchestrator owns those writes.
 
+## Self-Check: PASSED
+
+- All 9 created files exist on disk.
+- All 6 task commits (39b340d, 6ef8139, bc983c6, e84c3ec, 7927034, 760334e) are on this branch.
+- Acceptance greps: CompositionRoot has `ActivatorUtilities.CreateInstance<ArchivePageViewModel>` 1 time and `AddTransient<ArchivePageViewModel>` 0 times. ArchiveService has `GetArchive` (count 1 or more). ArchivePageView has `VirtualizingStackPanel` 2 times and "No archived items." 1 time. Tokens.xaml has `Color.Tag.Neutral` 0 times. ActionRegistry has `"Archive.` / `"Settings.ChangeDataPath` 14 times.
+- Gate: the build passed. The full test suite was green except confirmed focus flakes (see Issues Encountered).
+
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-11-30*
