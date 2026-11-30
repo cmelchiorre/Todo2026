@@ -282,6 +282,66 @@ public sealed class DataPathReloadTests
         });
     }
 
+    // Start APPLICATION 3b, kept by the reloader: the store opens but the first page cannot be read (a malformed record). The
+    // root and the database are disposed and the start degrades to the unavailable flow, SETTINGS active, exactly as before.
+    [TestMethod, TestCategory("Wpf")]
+    public void Start_OnAStoreWhoseFirstPageCannotBeRead_DegradesToTheUnavailableFlow()
+    {
+        using var root = new TempFolder();
+        var dataFolder = root.Combine("data");
+        SeedMalformedItem(dataFolder);
+
+        RunReloader(root, dataFolder, (reloader, _) =>
+        {
+            AssertDegraded(reloader, dataFolder);
+        });
+    }
+
+    // The same degrade when the first page of a RELOAD throws: the reloader never leaves the window on a broken root.
+    [TestMethod, TestCategory("Wpf")]
+    public void Reload_OntoAStoreWhoseFirstPageCannotBeRead_DegradesToTheUnavailableFlow()
+    {
+        using var root = new TempFolder();
+        var good = root.Combine("good");
+        Directory.CreateDirectory(good);
+        var broken = root.Combine("broken");
+        SeedMalformedItem(broken);
+
+        RunReloader(root, good, (reloader, locator) =>
+        {
+            Assert.AreEqual(StoreStatus.Ready, reloader.Startup!.Status);
+            Assert.AreEqual(
+                SettingsWriteOutcome.Replaced,
+                SettingsFile.Replace(locator.SettingsFilePath, DataPathResolver.ToStored(broken, reloader.BaseDirectory)).Outcome);
+
+            reloader.Reload(ActionRegistry.DashboardShowBacklog.Id, []);
+
+            AssertDegraded(reloader, broken);
+        });
+    }
+
+    private static void AssertDegraded(AppReloader reloader, string dataFolder)
+    {
+        var dashboard = (DashboardViewModel)reloader.Window!.DataContext;
+        Assert.AreEqual(StoreStatus.Unavailable, reloader.Startup!.Status);
+        Assert.IsNull(reloader.Startup.Database, "the degraded start holds no database");
+        Assert.AreEqual(StoreFailure.Damaged, reloader.Startup.UnavailableCause);
+        Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage, "SETTINGS is active");
+        Assert.IsFalse(Entry(dashboard, ActionRegistry.DashboardShowBacklog).IsEnabled);
+        Assert.IsFalse(Entry(dashboard, ActionRegistry.DashboardShowArchive).IsEnabled);
+        Assert.IsTrue(dashboard.Notifications.Any(notice => notice.Title == "Data Path unavailable" && notice.Detail.Contains(dataFolder, StringComparison.Ordinal)));
+
+        // The data file was released: it can be opened exclusively again.
+        using var reopened = new FileStream(Path.Combine(dataFolder, StoreFile.FileName), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    private static void SeedMalformedItem(string folder)
+    {
+        using var store = StoreFile.OpenOrCreate(folder, mayCreateFolder: true);
+        store.Database!.GetCollection(StoreCollections.Items).Insert(
+            new LiteDB.BsonDocument { ["_id"] = Guid.NewGuid(), ["Status"] = "Open", ["CreatedDate"] = "not-a-date" });
+    }
+
     private static StartupResult UnavailableStartup(string dataPath) => new()
     {
         SettingsFilePath = "settings.yaml",
