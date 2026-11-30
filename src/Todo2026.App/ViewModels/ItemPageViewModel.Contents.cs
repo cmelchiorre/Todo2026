@@ -12,6 +12,10 @@ public sealed partial class ItemPageViewModel
     // True while the editor holds typing that the draft does not hold yet. Counts as an unsaved change (HasChanges).
     public bool ContentsDirty { get; private set; }
 
+    // False on a page opened for viewing (D-10): the editor is a read-only RichTextBox (a plain click on an embedded link opens
+    // it, Phase 5 D-03) and its formatting toolbar is disabled.
+    public bool CanModifyContents => !IsReadOnly;
+
     // The view announces its editor when it takes this page as its DataContext, and withdraws it (null) when it lets go.
     public void AttachContentsEditor(IContentsEditor? editor)
     {
@@ -50,7 +54,7 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(CanEditLink))]
     private async Task EditLinkAsync()
     {
-        if (_contentsEditor is not { } editor || _dialogs.IsOpen)
+        if (_contentsEditor is not { } editor || _dialogs.IsOpen || IsReadOnly)
         {
             return;
         }
@@ -69,14 +73,16 @@ public sealed partial class ItemPageViewModel
         Edit(context.IsExisting ? "Edit link" : "Set link", draft => draft with { Contents = xaml });
     }
 
-    // An editor is attached and no dialog is open (the command is re-evaluated when either changes).
-    private bool CanEditLink() => _contentsEditor is not null && !_dialogs.IsOpen;
+    // An editor is attached and no dialog is open (the command is re-evaluated when either changes); never on a page opened for
+    // viewing, so the registry's Ctrl+K does nothing there (D-10).
+    private bool CanEditLink() => !IsReadOnly && _contentsEditor is not null && !_dialogs.IsOpen;
 
     // The editor changed its document. Nothing is serialized here: the Save button lights up, the pending step is offered,
     // and the view's debounce (or any forced sync) brings the string into the draft later.
     public void MarkContentsDirty()
     {
-        if (ContentsDirty)
+        // A viewed page never marks itself dirty (D-10, Pitfall 9): its editor is read-only and a load is not an edit.
+        if (ContentsDirty || IsReadOnly)
         {
             return;
         }
@@ -96,7 +102,7 @@ public sealed partial class ItemPageViewModel
     // what was typed (research Pitfall 1).
     public void SyncContents()
     {
-        if (!ContentsDirty || _contentsEditor is null)
+        if (!ContentsDirty || _contentsEditor is null || IsReadOnly)
         {
             return;
         }

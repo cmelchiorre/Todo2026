@@ -20,9 +20,12 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
+    <!-- On a page opened for viewing (D-10) the whole toolbar is disabled and the editor is read-only: a plain click on an embedded
+         link opens it (Phase 5 D-03), the formatting shortcuts do nothing and Ctrl+K cannot run (EditLinkCommand). -->
     <StackPanel Grid.Row="0"
                 Orientation="Horizontal"
                 Margin="{StaticResource Margin.StackItemSmall}"
+                IsEnabled="{Binding CanModifyContents, Mode=OneTime}"
                 Focusable="False">
       <!-- Bold, italic, underline (the editor's own Ctrl+B, Ctrl+I, Ctrl+U do the same): toggles whose checked state follows the
            selection. They are not focusable, so a click leaves the caret and the selection in the editor (P4-07). -->
@@ -177,6 +180,7 @@
                    Style="{StaticResource Style.Input.RichText}"
                    AcceptsReturn="True"
                    AcceptsTab="False"
+                   IsReadOnly="{Binding IsReadOnly, Mode=OneTime}"
                    IsDocumentEnabled="False"
                    VerticalScrollBarVisibility="Auto" />
       <!-- The spec label of EditItem.EditContent: shown only while the document is empty; never takes the mouse. The border

@@ -38,6 +38,12 @@ public sealed partial class ItemPageViewModel
     // Set by the view while the entry holds the keyboard focus: the undo shortcuts then act on the entry only.
     public bool IsTagEntryFocused { get; set; }
 
+    // False on a page opened for viewing (D-10): the tag entry and every badge "x" are disabled, and no tag command changes
+    // anything (the TAGs of the ITEM are shown, never edited).
+    public bool IsTagEntryEnabled => CanModifyTags();
+
+    private bool CanModifyTags() => !IsReadOnly;
+
     partial void OnTagEntryTextChanged(string value)
     {
         TagHint = "";
@@ -45,10 +51,11 @@ public sealed partial class ItemPageViewModel
         CancelTagEntryCommand.NotifyCanExecuteChanged();
     }
 
-    // The prefix is the entry minus one leading "#"; an empty entry, or one with whitespace in it (a paste), has no list.
+    // The prefix is the entry minus one leading "#"; an empty entry, or one with whitespace in it (a paste), has no list. A viewed
+    // page never opens the list.
     private void UpdateTagSuggestions(string text)
     {
-        var prefix = text.Length == 0 || text.Any(char.IsWhiteSpace) ? null : text.StartsWith('#') ? text[1..] : text;
+        var prefix = !CanModifyTags() || text.Length == 0 || text.Any(char.IsWhiteSpace) ? null : text.StartsWith('#') ? text[1..] : text;
         Suggestions.Update(_tagNames, prefix);
     }
 
@@ -61,7 +68,7 @@ public sealed partial class ItemPageViewModel
     }
 
     // Enter in the entry (EditItem.AddTag:SelectExisting): a highlighted suggestion is added; otherwise the typed name.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanModifyTags))]
     private void SelectSuggestionOrCommit()
     {
         if (!Suggestions.AcceptHighlighted())
@@ -84,11 +91,16 @@ public sealed partial class ItemPageViewModel
         TagEntryText = "";
     }
 
-    private bool CanCancelTagEntry() => Suggestions.IsOpen || TagEntryText.Length > 0;
+    private bool CanCancelTagEntry() => CanModifyTags() && (Suggestions.IsOpen || TagEntryText.Length > 0);
 
     // A suggestion was accepted (Enter on the highlight, or a click): it goes through the same add path as a typed name.
     private void OnSuggestionAccepted(object? sender, string name)
     {
+        if (!CanModifyTags())
+        {
+            return;
+        }
+
         var error = AddTag(name);
         if (error is null)
         {
@@ -110,6 +122,12 @@ public sealed partial class ItemPageViewModel
 
     private void CommitTagText(string text, bool commitLast)
     {
+        // A viewed page adds nothing and creates no TAG in the global set (D-10, T-06-11).
+        if (!CanModifyTags())
+        {
+            return;
+        }
+
         var pieces = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var unfinished = !commitLast && pieces.Length > 0 && !char.IsWhiteSpace(text[^1]);
         var complete = unfinished ? pieces.Length - 1 : pieces.Length;
@@ -174,7 +192,7 @@ public sealed partial class ItemPageViewModel
     // The "x" of a badge (EditItem.RemoveTag, Remove TAG from ITEM): the TAG leaves the DRAFT only, as one page step, with no
     // confirmation. The TAG itself stays in the global set, and Undo puts it back at its position (D-OPEN-5). A name that is not
     // on the ITEM is no change and no step.
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanModifyTags))]
     private void RemoveTag(string name)
     {
         ArgumentNullException.ThrowIfNull(name);

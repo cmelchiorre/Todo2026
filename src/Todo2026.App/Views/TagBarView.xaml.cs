@@ -34,7 +34,8 @@ public partial class TagBarView : UserControl
     // The entry as the target of the page's Up/Down map (ITEM-23): the map asks whether a key came from it, and puts the focus in it.
     internal bool IsEntry(object? source) => ReferenceEquals(source, TagEntry);
 
-    internal void FocusEntry() => TagEntry.Focus();
+    // False when the entry cannot take the focus (it is disabled on a page opened for viewing, D-10): the caller moves on.
+    internal bool FocusEntry() => TagEntry.Focus();
 
     // The drag controller of the badges (ITEM-05); it exists while the bar has a page. A completed drop is the page's MoveTag.
     public TagReorderController? Reorder { get; private set; }
@@ -48,6 +49,13 @@ public partial class TagBarView : UserControl
         var text = source.GetDataPresent(DataFormats.UnicodeText, true)
             ? source.GetData(DataFormats.UnicodeText, true) as string
             : source.GetDataPresent(DataFormats.Text, true) ? source.GetData(DataFormats.Text, true) as string : null;
+        if (_page is { IsReadOnly: true })
+        {
+            // A viewed page takes no tag text at all (D-10).
+            e.CancelCommand();
+            return;
+        }
+
         if (_page is null || text is null || !text.Any(char.IsWhiteSpace))
         {
             return;
@@ -83,7 +91,9 @@ public partial class TagBarView : UserControl
         }
 
         _page = page;
-        Reorder = new TagReorderController(this, Badges, page.MoveTag, page: page);
+
+        // The badges of a page opened for viewing cannot be dragged (D-10): no drag controller.
+        Reorder = page.IsReadOnly ? null : new TagReorderController(this, Badges, page.MoveTag, page: page);
         foreach (var binding in ActionKeyBindings.CreateScoped(ActionRegistry.EditItemAddTagSelectExisting, page.SelectSuggestionOrCommitCommand))
         {
             Add(binding);
@@ -158,7 +168,8 @@ public partial class TagBarView : UserControl
 
     private void OnEntryPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_page is not { } page)
+        // Nothing is typed into the tag bar of a page opened for viewing (D-10).
+        if (_page is not { IsReadOnly: false } page)
         {
             return;
         }
