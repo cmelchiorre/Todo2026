@@ -67,6 +67,13 @@ public sealed class ArchiveService(
     private static bool IsInRange(Item item, DateOnly from, DateOnly to) =>
         item.Status == ItemStatus.Archived && item.ArchivedDate is { } date && date >= from && date <= to;
 
+    // RED stub (plan 06-13 Task 1).
+    public void DeleteExported(IReadOnlyCollection<Guid> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        _ = _data;
+    }
+
     // The TAG names the ITEM carries that no TAG has any more (matched ignoring case, Tag.KeyOf): the TAGs Reopen ITEM creates
     // again, in carried order, one per name ignoring case (the first spelling). Empty when the ITEM no longer exists. The ARCHIVE
     // page reads it for the confirmation text (D-13) before the dialog opens. Reads only.

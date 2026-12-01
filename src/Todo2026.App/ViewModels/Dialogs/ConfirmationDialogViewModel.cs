@@ -16,6 +16,8 @@ public sealed partial class ConfirmationDialogViewModel(string heading, string m
     // (Open LINK 3d, "Open this file?"; D-17) sets this, so a reflex Enter on an unread dialog cancels. False keeps every other use.
     public bool FocusCancelFirst { get; init; }
 
+    public bool IsConfirmNeutral { get; init; }
+
     [RelayCommand]
     private void Confirm() => Complete(true);
 }

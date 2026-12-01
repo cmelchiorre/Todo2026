@@ -7,7 +7,7 @@ using Todo2026.App.Services.Export;
 namespace Todo2026.App.ViewModels.Dialogs;
 
 // What the USER confirmed in the export dialog: the inclusive range and the format. A null dialog result means Cancel (3a).
-public sealed record ExportRequest(DateOnly From, DateOnly To, ArchiveExportFormat Format);
+public sealed record ExportRequest(DateOnly From, DateOnly To, ArchiveExportFormat Format, bool DeleteAfterExport = false);
 
 // The export dialog of Export ARCHIVE (step 2, alternate flow 2a, D-20): From and To pre-filled with the oldest and the newest
 // ArchivedDate, the format (JSON by default), and the number of ARCHIVED ITEMs in the range, re-counted as a date changes.
@@ -45,6 +45,11 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     public string DocxLabel { get; } = "DOCX - a document to read";
 
     public string RangeHint { get; } = "The start date must not be later than the end date.";
+
+    public string DeleteLabel { get; } = "";
+
+    [ObservableProperty]
+    public partial bool DeleteAfterExport { get; set; }
 
     // D-22, Pitfall 13: the busy state while the file is written. The dialog is shown again with the confirmed request, the
     // exporting line replaces the count line, every input and both buttons are disabled, Esc and Enter do nothing, and no command
