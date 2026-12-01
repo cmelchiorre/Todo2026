@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 4 of 14 done (10/26 plans)
+stopped_at: Phase 6 executing, wave 5 of 14 done (12/26 plans)
 last_updated: "2026-12-01T16:58:04.584Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,8 +12,8 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 73
-  percent: 82
+  completed_plans: 75
+  percent: 84
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 11 of 26 (06-01..06-10 complete; wave 5 of 14 = 06-11, 06-14 next)
+Plan: 13 of 26 (06-01..06-11, 06-14 complete; wave 6 of 14 = 06-12 next)
 Status: Executing Phase 06
 Last activity: 2026-12-01 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 82% (5 of 6 phases; 73 of 89 plans complete)
+Progress: [████████░░] 84% (5 of 6 phases; 75 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -87,6 +87,7 @@ Recent decisions affecting current work:
 - [Phase 6, W4 RE-DISPATCHED 2026-12-01]: base a0a63aa; 06-08 -> agent-af42b1896798bad86, 06-09 -> agent-aeede6e1802e4b72e, 06-10 -> agent-afbcfb15fabaed528 (branches worktree-agent-<id>), all recorded in manifest %TEMP%/gsd-worktree-wave-SDgagG.json. Decision (assistant, USER mandate): RESEARCH A4 accepted as built (notices on screen at a Data Path switch/move are dropped with the old root), goes into the 06-26 spec batch; passed to 06-10. RESUME if the session dies before the merge: for each branch with its SUMMARY committed, clear the line-ending-only .claude/settings.local.json in the worktree, run worktree.cleanup-wave --manifest <that file>, then scripts/verify.ps1, roadmap.update-plan-progress, commit tracking. A branch with commits but no SUMMARY = partial plan (safe-resume gate).
 - [Phase 6, WAVE 4 DONE 2026-12-01]: 06-08, 06-09, 06-10 merged (14a4840, 9d07f72, 8e144e6) via cleanup-wave; post-merge verify.ps1 PASSED 2083/0/2 on the first run (each executor saw 1-16 focus-test flakes while the three suites ran in parallel; all gone on the idle run). Spot-checks ok; schema/codebase drift clear; UI safety gate acknowledged (standing decision 2026-11-15). Advisory out-of-scope edits (documented deviations): Buttons.xaml + ArchivePageViewTests.cs (06-08, segmented toggle style), Card.xaml (06-09, Style.FocusVisual.Card). Spec write-backs in 06-08/09/10 SUMMARYs for the 06-26 batch; 06-09 asks confirmation that Enter with Ctrl/Shift/Alt on a card does nothing (assistant accepts). End-of-phase human checks: card focus ring look (06-09), real Move on the Debug build with sandbox APPDATA (06-10). NEXT: wave 5 = 06-11, 06-14.
 - [Phase 6, W5 DISPATCHED 2026-12-01]: base 79e9c82; 06-11 -> agent-a51c1a7596e06e569, 06-14 -> agent-a513352eb5b206b4b (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-nYojfd.json. Same merge/resume routine as wave 4.
+- [Phase 6, WAVE 5 DONE 2026-12-01]: 06-11, 06-14 merged (5748230, e3108a6) via cleanup-wave, no scope warnings; post-merge verify.ps1 PASSED 2143/0/2 first run. Spot-checks ok; drift gates clear; UI safety gate acknowledged (standing decision 2026-11-15). 06-11: Export button in the ARCHIVE header (tab order Undo, Redo, Export, filter area, sort, cards), informational NotificationCenter.ShowInfo (pastel-blue), temp-file write; ARCH-05/06 stay open until 06-12; handoffs: 06-12 owns busy state, session folder memory and close guard (Save As initial folder set in ArchivePageViewModel.Export.cs), 06-13 can carry the delete option in ExportRequest. 06-14: 3a empty Data Path change, leftovers notice, rollback names copied files it could not remove (Rule 2). Spec write-backs in both SUMMARYs for 06-26. NEXT: wave 6 = 06-12.
 
 ### Pending Todos
 
