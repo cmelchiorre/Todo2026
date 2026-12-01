@@ -4,10 +4,10 @@ current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
 stopped_at: Phase 6 executing, wave 3 of 14 done (7/26 plans)
-last_updated: "2026-11-30T17:00:27.668Z"
-last_activity: 2026-11-30
-last_activity_desc: Phase 06 execution started
-state_head: 8a8b0117a262e2146b4906c762fc54ca6eeb82f8
+last_updated: "2026-12-01T16:58:04.584Z"
+last_activity: 2026-12-01
+last_activity_desc: Phase 06 execution resumed (wave continue)
+state_head: f80bedd6f641a012c3540a0d605e18f9c54b6dbc
 progress:
   total_phases: 6
   completed_phases: 5
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 Phase: 06 (Archive & Settings Completion) — EXECUTING
 Plan: 8 of 26 (06-01..06-07 complete; wave 4 of 14 = 06-08, 06-09, 06-10 next)
 Status: Executing Phase 06
-Last activity: 2026-11-30 — Phase 06 execution started
+Last activity: 2026-12-01 — Phase 06 execution resumed (wave continue)
 
 Progress: [████████░░] 79% (5 of 6 phases; 70 of 89 plans complete)
 
@@ -83,6 +83,7 @@ Recent decisions affecting current work:
 - [Phase 6, execute 2026-11-30]: waves 1 (06-01, 06-02, merged 675d67a) and 2 (06-03, 06-04, merged 3bbbe0c) DONE; post-merge verify.ps1 green (wave 1: 1909/0 on the second run, first run had 5 focus-test flakes from the parallel-run class; wave 2: 1944/0 first run). UI safety gate acknowledged for waves 1 and 2 (standing decision 2026-11-15). Schema/codebase drift gates clean. Cleanup-wave scope warnings on test fixtures (BacklogFixture, CompositionRootTests, DashboardViewModelTests) are documented executor deviations. Spec write-backs are listed per plan in each 06-0N-SUMMARY.md for the 06-26 batch. ARCH-02 stays open until 06-05 (06-03 did the first half). Executors use the Read-not-paste convention for workflow files; parallel executors see WPF focus flakes during overlapping test runs (re-run alone).
 - [Phase 6, W3 DISPATCHED 2026-11-30]: resumed by /gsd-execute-phase 6; base 03f6d34; 06-05 -> agent-a9260a2a0b1067fc3, 06-06 -> agent-a9601ee7f7df6a0b8, 06-07 -> agent-a4bad4762ae4cea7b (branches worktree-agent-<id> in .claude/worktrees/), all recorded in manifest %TEMP%/gsd-worktree-wave-Mrh4QP.json. If the session dies before the merge: for each branch with its 06-0N-SUMMARY.md committed, clear the line-ending-only .claude/settings.local.json in the worktree and run worktree.cleanup-wave --manifest <that file>, then scripts/verify.ps1, roadmap.update-plan-progress, commit tracking.
 - [Phase 6, WAVE 3 DONE 2026-11-30]: 06-05, 06-06, 06-07 merged (afb8d93, 3fbb540, c4e1122), post-merge verify.ps1 PASSED 2013/0/2; spot-checks ok; drift gates clear; UI safety gate acknowledged (standing decision 2026-11-15). Spec write-backs in 06-05/06/07 SUMMARYs (06-07 adds an open USER question: notices on screen at a Data Path switch are dropped, RESEARCH A4). Handoffs: 06-08 must move the FocusAfterReopen fallback to the filter field; 06-13 must update ArchitectureTests.ExpectedRepositoryDeleters; 06-10 adds the 2b CheckTarget refusal. Flake seen once in 06-06: ItemPageViewTests.ReopeningTheSelector_ShowsTheDraftDeadline. NEXT: wave 4 = 06-08, 06-09, 06-10.
+- [Phase 6, W4 first dispatch 2026-11-30, LOST]: the session hit the usage limit; the three executors (agent-a71f67fc9c0b03b7e, agent-acdd096e15f2c8277, agent-af3d1a58806c96243) left NO commits and no SUMMARY (only the line-ending-only .claude/settings.local.json). 2026-12-01: safe-resume gate clean (no 06-08/09/10 commits), the three empty worktrees and branches removed, wave 4 re-dispatched from scratch by /gsd-execute-phase 6 (USER mandate: decide autonomously, ask only when strictly necessary).
 
 ### Pending Todos
 
