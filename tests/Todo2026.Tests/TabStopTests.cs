@@ -38,6 +38,9 @@ public sealed class TabStopTests
             "ItemPage.AddLink", "ItemPage.NewDocument",
         ];
 
+    // C-2, UI-07: the own Tab stops that follow a focused BACKLOG card, in visual order.
+    private static readonly string[] BacklogCardOwnStops = ["Card.Toggle", "Card.ArchiveDelete"];
+
     [TestMethod, TestCategory("Wpf")]
     public void TabCycle_OnTheBacklogWithCards_VisitsOnlyInteractiveControls()
     {
@@ -56,6 +59,30 @@ public sealed class TabStopTests
             Assert.AreEqual(3, ids.Count(id => id == "Card.ArchiveDelete"), $"every card's Archive/Delete button is a Tab stop: {string.Join(", ", ids)}");
             CollectionAssert.Contains(ids, "Backlog.NewItem");
             CollectionAssert.Contains(ids, "Backlog.DefaultOrder");
+
+            // UI-07 ordering edge, C-2: the header controls and the filter area, then for each card in list order the card, its
+            // Status button and its Archive/Delete button. The grip is never a Tab stop.
+            CollectionAssert.DoesNotContain(ids, "Card.Grip", "the grip is not a Tab stop");
+            var cards = visited.OfType<BacklogCardView>().ToList();
+            Assert.AreEqual(3, cards.Count, $"each card is a Tab stop once: {string.Join(" > ", visited.Select(Describe))}");
+            var backlog = (BacklogPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
+            var firstCard = visited.IndexOf(cards[0]);
+            var pageControlsAfterTheCards = visited
+                .Select((element, index) => (Id: AutomationProperties.GetAutomationId(element), Index: index))
+                .Where(entry => entry.Index > firstCard && entry.Id.StartsWith("Backlog.", StringComparison.Ordinal) && entry.Id != "Backlog.Card")
+                .ToList();
+            Assert.AreEqual(0, pageControlsAfterTheCards.Count, $"header and filter controls come before the cards: {string.Join(" > ", visited.Select(Describe))}");
+            for (var i = 0; i < cards.Count; i++)
+            {
+                Assert.AreSame(backlog.Items[i], cards[i].DataContext, $"card {i} in list order");
+                var at = visited.IndexOf(cards[i]);
+                var own = visited.Skip(at + 1).Take(2).Cast<FrameworkElement>().ToList();
+                CollectionAssert.AreEqual(
+                    BacklogCardOwnStops,
+                    own.Select(element => AutomationProperties.GetAutomationId(element)).ToList(),
+                    $"card {i} is followed by its Status button, then its Archive/Delete button");
+                Assert.IsTrue(own.All(element => ReferenceEquals(element.DataContext, cards[i].DataContext)), $"the buttons after card {i} are that card's");
+            }
         });
     }
 
@@ -338,8 +365,8 @@ public sealed class TabStopTests
     private static bool IsInteractiveControl(DependencyObject? element) =>
         element is Button or RadioButton or ToggleButton or CheckBox or TextBoxBase || IsAdmittedCard(element);
 
-    // C-2: Enter on the focused card opens its ITEM (Archive.OpenItem for viewing).
-    private static bool IsAdmittedCard(DependencyObject? element) => element is ArchiveCardView;
+    // C-2: Enter on the focused card opens its ITEM (Backlog.OpenEditItem for editing, Archive.OpenItem for viewing).
+    private static bool IsAdmittedCard(DependencyObject? element) => element is BacklogCardView or ArchiveCardView;
 
     // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the dialogs (capture,
     // Archive/Delete, confirmation, unsaved changes with a valid and a blank Title, Reminder editor), ARCHIVE and SETTINGS.

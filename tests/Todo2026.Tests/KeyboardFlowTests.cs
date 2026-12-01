@@ -268,6 +268,77 @@ public sealed class KeyboardFlowTests
         });
     }
 
+    // UI-07, D-08: on the BACKLOG, Tab reaches a card and Enter opens it for editing (Backlog.OpenEditItem had no keyboard path).
+    [TestMethod, TestCategory("Wpf")]
+    public void Backlog_TabToACard_ThenEnter_OpensThatItemForEditing()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            CreateCards(window, "Pay rent", "Call the bank");
+
+            var card = TabUntil<BacklogCardView>(window, WpfTestHost.Find<RadioButton>(window, "Nav.Backlog"));
+            var expected = ((BacklogCardViewModel)card.DataContext).Id;
+
+            WpfTestHost.PressKey(card, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            var page = dashboard.ActivePage as ItemPageViewModel;
+            Assert.IsNotNull(page, "Enter on the focused card opened an ITEM PAGE");
+            Assert.AreEqual(expected, page.Id, "the ITEM of the focused card");
+            Assert.IsFalse(page.IsReadOnly, "a BACKLOG ITEM opens for editing");
+        });
+    }
+
+    // UI-07 adjacency edge: Enter on the focused Status button of a BACKLOG card toggles the Status only; the ITEM does not open.
+    [TestMethod, TestCategory("Wpf")]
+    public void Backlog_EnterOnTheStatusButton_TogglesTheStatusOnly()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            CreateCards(window, "Pay rent");
+            var card = WpfTestHost.Find<BacklogCardView>(window, "Backlog.Card");
+            var viewModel = (BacklogCardViewModel)card.DataContext;
+            Assert.IsFalse(viewModel.IsScheduled, "a new ITEM is OPEN");
+            var toggle = WpfTestHost.Find<Button>(card, "Card.Toggle");
+            toggle.Focus();
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressKey(toggle, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsNotInstanceOfType<ItemPageViewModel>(dashboard.ActivePage, "the ITEM did not open");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"), "still on the BACKLOG");
+            var after = (BacklogCardViewModel)WpfTestHost.Find<BacklogCardView>(window, "Backlog.Card").DataContext;
+            Assert.IsTrue(after.IsScheduled, "Enter on the Status button toggled the Status");
+        });
+    }
+
+    // D-08: Enter is the card's activation key, like Enter on a button, not a registry shortcut: the two open actions keep an
+    // empty shortcut list and name the key in their trigger text (ui-ux-specs 2.3 and 2.5 write-back).
+    [TestMethod, TestCategory("Unit")]
+    public void OpenActions_NameEnterOnTheFocusedCard_AndKeepNoShortcut()
+    {
+        foreach (var action in new[] { ActionRegistry.BacklogOpenEditItem, ActionRegistry.ArchiveOpenItem })
+        {
+            Assert.AreEqual(0, action.Shortcuts.Count, $"{action.Id} has no shortcut");
+            StringAssert.Contains(action.Trigger, "Double-click on the card body", $"{action.Id} keeps the double-click");
+            StringAssert.Contains(action.Trigger, "also Enter on the focused card", $"{action.Id} names Enter on the focused card");
+        }
+    }
+
+    // ITEMs through the real Create flow (Ctrl+N command, Title, Enter), each closed back to the BACKLOG with Esc.
+    private static void CreateCards(MainWindow window, params string[] titles)
+    {
+        foreach (var title in titles)
+        {
+            CreateAndOpen(window, title);
+            WpfTestHost.PressKey(window, Key.Escape);
+            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"), $"back on the BACKLOG after creating '{title}'");
+        }
+    }
+
     // Archived ITEMs straight into the store (ArchivedDate newest first, in the given order), then the ARCHIVE PAGE through
     // Dashboard.ShowArchive: the command of Ctrl+2 (a modified gesture cannot be raised in-process).
     private static ArchivePageViewModel ShowArchiveWith(MainWindow window, IServiceProvider provider, params string[] titles)
