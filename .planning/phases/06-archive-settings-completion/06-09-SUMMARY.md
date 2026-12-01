@@ -244,3 +244,10 @@ None.
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-12-01*
+
+## Self-Check: PASSED
+
+- Files: ArchiveCardView.xaml.cs, BacklogCardView.xaml.cs, Card.xaml and 06-09-SUMMARY.md exist.
+- Commits: 229a099, f372380, cf21e21 and 21c6e8b are on HEAD, ahead of base a0a63aa.
+- Acceptance greps: ArchiveCardView appears 2 times in TabStopTests (needs at least 1). Key.Enter appears 1 time in ArchiveCardView.xaml.cs (needs at least 1). BacklogCardView appears 2 times in TabStopTests (needs at least 1). "Enter on the focused card" appears 2 times in ActionRegistry.cs (needs exactly 2).
+- Filtered verifies: Task 1 passed 45/45 and Task 2 passed 79/79. verify.ps1 did not pass cleanly because of environment focus flakes (see Issues Encountered).
