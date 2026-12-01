@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 3 of 14 done (7/26 plans)
+stopped_at: Phase 6 executing, wave 4 of 14 done (10/26 plans)
 last_updated: "2026-12-01T16:58:04.584Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,8 +12,8 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 70
-  percent: 79
+  completed_plans: 73
+  percent: 82
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 8 of 26 (06-01..06-07 complete; wave 4 of 14 = 06-08, 06-09, 06-10 next)
+Plan: 11 of 26 (06-01..06-10 complete; wave 5 of 14 = 06-11, 06-14 next)
 Status: Executing Phase 06
 Last activity: 2026-12-01 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 79% (5 of 6 phases; 70 of 89 plans complete)
+Progress: [████████░░] 82% (5 of 6 phases; 73 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -85,6 +85,7 @@ Recent decisions affecting current work:
 - [Phase 6, WAVE 3 DONE 2026-11-30]: 06-05, 06-06, 06-07 merged (afb8d93, 3fbb540, c4e1122), post-merge verify.ps1 PASSED 2013/0/2; spot-checks ok; drift gates clear; UI safety gate acknowledged (standing decision 2026-11-15). Spec write-backs in 06-05/06/07 SUMMARYs (06-07 adds an open USER question: notices on screen at a Data Path switch are dropped, RESEARCH A4). Handoffs: 06-08 must move the FocusAfterReopen fallback to the filter field; 06-13 must update ArchitectureTests.ExpectedRepositoryDeleters; 06-10 adds the 2b CheckTarget refusal. Flake seen once in 06-06: ItemPageViewTests.ReopeningTheSelector_ShowsTheDraftDeadline. NEXT: wave 4 = 06-08, 06-09, 06-10.
 - [Phase 6, W4 first dispatch 2026-11-30, LOST]: the session hit the usage limit; the three executors (agent-a71f67fc9c0b03b7e, agent-acdd096e15f2c8277, agent-af3d1a58806c96243) left NO commits and no SUMMARY (only the line-ending-only .claude/settings.local.json). 2026-12-01: safe-resume gate clean (no 06-08/09/10 commits), the three empty worktrees and branches removed, wave 4 re-dispatched from scratch by /gsd-execute-phase 6 (USER mandate: decide autonomously, ask only when strictly necessary).
 - [Phase 6, W4 RE-DISPATCHED 2026-12-01]: base a0a63aa; 06-08 -> agent-af42b1896798bad86, 06-09 -> agent-aeede6e1802e4b72e, 06-10 -> agent-afbcfb15fabaed528 (branches worktree-agent-<id>), all recorded in manifest %TEMP%/gsd-worktree-wave-SDgagG.json. Decision (assistant, USER mandate): RESEARCH A4 accepted as built (notices on screen at a Data Path switch/move are dropped with the old root), goes into the 06-26 spec batch; passed to 06-10. RESUME if the session dies before the merge: for each branch with its SUMMARY committed, clear the line-ending-only .claude/settings.local.json in the worktree, run worktree.cleanup-wave --manifest <that file>, then scripts/verify.ps1, roadmap.update-plan-progress, commit tracking. A branch with commits but no SUMMARY = partial plan (safe-resume gate).
+- [Phase 6, WAVE 4 DONE 2026-12-01]: 06-08, 06-09, 06-10 merged (14a4840, 9d07f72, 8e144e6) via cleanup-wave; post-merge verify.ps1 PASSED 2083/0/2 on the first run (each executor saw 1-16 focus-test flakes while the three suites ran in parallel; all gone on the idle run). Spot-checks ok; schema/codebase drift clear; UI safety gate acknowledged (standing decision 2026-11-15). Advisory out-of-scope edits (documented deviations): Buttons.xaml + ArchivePageViewTests.cs (06-08, segmented toggle style), Card.xaml (06-09, Style.FocusVisual.Card). Spec write-backs in 06-08/09/10 SUMMARYs for the 06-26 batch; 06-09 asks confirmation that Enter with Ctrl/Shift/Alt on a card does nothing (assistant accepts). End-of-phase human checks: card focus ring look (06-09), real Move on the Debug build with sandbox APPDATA (06-10). NEXT: wave 5 = 06-11, 06-14.
 
 ### Pending Todos
 
