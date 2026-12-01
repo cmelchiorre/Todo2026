@@ -17,6 +17,9 @@ public sealed class ArchiveFilterTests
     private static readonly string[] OnlyB = ["B"];
     private static readonly string[] ArchiveOrder = ["newest", "middle", "oldest"];
     private static readonly string[] CafeOnly = ["Café visit"];
+    private static readonly string[] RentByRelevance = ["Rent", "Pay rent", "Groceries"];
+    private static readonly string[] RentByArchiveDate = ["Groceries", "Rent", "Pay rent"];
+    private static readonly string[] SuggestedNames = ["work", "Home", "old-tag", "zeta"];
 
     private static Item Archived(string title, DateOnly archivedDate, DateOnly createdDate, params string[] tags)
     {
@@ -115,6 +118,61 @@ public sealed class ArchiveFilterTests
 
         CollectionAssert.AreEqual(ArchiveOrder, Titles(archive, "?!"));
         CollectionAssert.AreEqual(ArchiveOrder, Titles(archive, "#"));
+    }
+
+    // Step 4, Relevance: the score first (a Title match above a Contents match), equal scores by ArchivedDate most recent first.
+    [TestMethod, TestCategory("Unit")]
+    public void Relevance_OrdersByScore_ThenByArchivedDate()
+    {
+        var groceries = Archived("Groceries", new(2026, 11, 28), new(2026, 11, 1));
+        groceries.Contents = Paragraph("pay the rent online");
+        Item[] archive =
+        [
+            Archived("Pay rent", new(2026, 11, 10), new(2026, 11, 1)),
+            groceries,
+            Archived("Rent", new(2026, 11, 20), new(2026, 11, 1)),
+        ];
+
+        CollectionAssert.AreEqual(RentByRelevance, Titles(archive, "rent", ArchiveSort.Relevance));
+        CollectionAssert.AreEqual(RentByArchiveDate, Titles(archive, "rent", ArchiveSort.ArchiveDate));
+    }
+
+    // Ordering edge: under Relevance, equal score and equal ArchivedDate order by CreatedDate most recent first, then by Id.
+    [TestMethod, TestCategory("Unit")]
+    public void Relevance_EqualScoreAndArchivedDate_OrdersByCreatedDate_ThenById()
+    {
+        var first = Archived("rent a", new(2026, 11, 20), new(2026, 11, 1));
+        var second = Archived("rent b", new(2026, 11, 20), new(2026, 11, 1));
+        Item[] archive = [first, second, Archived("rent c", new(2026, 11, 20), new(2026, 11, 5))];
+        var byId = archive.Take(2).OrderBy(item => item.Id).Select(item => item.Title);
+
+        CollectionAssert.AreEqual(byId.Prepend("rent c").ToArray(), Titles(archive, "rent", ArchiveSort.Relevance));
+    }
+
+    // Pitfall 12: only tokenized free text counts; TAG tokens and punctuation do not make Relevance selectable.
+    [TestMethod, TestCategory("Unit")]
+    public void HasScorableText_NeedsATokenOfFreeText()
+    {
+        Assert.IsFalse(ArchiveFilter.HasScorableText(null));
+        Assert.IsFalse(ArchiveFilter.HasScorableText(FilterQuery.Parse("#work")));
+        Assert.IsFalse(ArchiveFilter.HasScorableText(FilterQuery.Parse("?!")));
+        Assert.IsFalse(ArchiveFilter.HasScorableText(FilterQuery.Parse("  ")));
+        Assert.IsTrue(ArchiveFilter.HasScorableText(FilterQuery.Parse("rent")));
+        Assert.IsTrue(ArchiveFilter.HasScorableText(FilterQuery.Parse("#work rent")));
+    }
+
+    // 1a, D-07: the existing TAGs and the names carried by ARCHIVED ITEMs, once each by Tag.KeyOf, the global spelling first.
+    [TestMethod, TestCategory("Unit")]
+    public void SuggestionNames_AreTheTagsThenTheCarriedNames_OnceEachIgnoringCase()
+    {
+        Tag[] tags = [Tag.Create("work", "#C9D6F5"), Tag.Create("Home", "#E1F3E6")];
+        Item[] archive =
+        [
+            Archived("A", new(2026, 11, 20), new(2026, 11, 1), "Work", "old-tag"),
+            Archived("B", new(2026, 11, 21), new(2026, 11, 1), "home", "OLD-TAG", "zeta"),
+        ];
+
+        CollectionAssert.AreEqual(SuggestedNames, ArchiveFilter.SuggestionNames(tags, archive).ToArray());
     }
 
     // Encoding edge (arch 1.4a): free text ignores case and diacritics.

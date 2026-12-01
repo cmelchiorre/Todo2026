@@ -50,6 +50,14 @@ public static class ArchiveFilter
         ];
     }
 
+    // RED stub (plan 06-08 Task 2).
+    public static IReadOnlyList<string> SuggestionNames(IEnumerable<Tag> tags, IEnumerable<Item> archive)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        ArgumentNullException.ThrowIfNull(archive);
+        return [];
+    }
+
     // The ITEMs to show, in the order of the sort choice (Filter ARCHIVE steps 3 and 4).
     public static IReadOnlyList<Item> Apply(IReadOnlyList<Item> archive, FilterQuery? query, ArchiveSort sort) =>
         ArchiveOrdering.Sort(Evaluate(archive, query), sort, HasScorableText(query));

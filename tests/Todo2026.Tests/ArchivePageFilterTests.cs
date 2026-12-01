@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
+using Todo2026.Core.Archive;
 using Todo2026.Core.Domain;
 using Todo2026.Tests.Support;
 
@@ -20,6 +21,9 @@ public sealed class ArchivePageFilterTests
     private static readonly string[] RentMatches = ["Groceries", "Rent deposit", "Pay rent"];
     private static readonly string[] WorkCarriers = ["Weekly report", "Pay rent"];
     private static readonly string[] OnlyPayRent = ["Pay rent"];
+    private static readonly string[] RentByRelevance = ["Rent deposit", "Pay rent", "Groceries"];
+    private static readonly string[] DepositThenPayRent = ["Rent deposit", "Pay rent"];
+    private static readonly string[] SuggestedNames = ["old-tag", "work"];
     private static readonly string[] NoMatchTexts = ["No matching items.", "Change the filter or clear it to see the whole ARCHIVE."];
 
     private static Item Archived(string title, DateOnly archivedDate, DateOnly createdDate, params string[] tags)
@@ -228,6 +232,267 @@ public sealed class ArchivePageFilterTests
         CollectionAssert.AreEqual(OnlyPayRent, Titles(page));
         Assert.IsTrue(page.IsFiltered);
         Assert.AreEqual(3, page.TotalCount);
+    }
+
+    // D-02, Pitfall 12: the sort starts at Archive date; Relevance is selectable only while the applied criteria carry free text.
+    [TestMethod, TestCategory("Unit")]
+    public void SortChoice_StartsAtArchiveDate_AndRelevanceNeedsAppliedFreeText()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+        Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+        Assert.IsFalse(page.IsRelevanceAvailable);
+
+        page.FilterText = "rent";
+        Assert.IsFalse(page.IsRelevanceAvailable, "typed but not applied");
+
+        page.FilterText = "#work";
+        page.ApplyFilterCommand.Execute(null);
+        Assert.IsFalse(page.IsRelevanceAvailable, "TAG tokens only");
+
+        page.FilterText = "?!";
+        page.ApplyFilterCommand.Execute(null);
+        Assert.IsFalse(page.IsRelevanceAvailable, "only punctuation is no free text");
+
+        page.FilterText = "rent";
+        page.ApplyFilterCommand.Execute(null);
+        Assert.IsTrue(page.IsRelevanceAvailable);
+    }
+
+    // 4b: choosing Relevance re-orders the shown cards by score without re-evaluating the criteria: the store is not read again.
+    [TestMethod, TestCategory("Unit")]
+    public void Relevance_ReordersTheShownCards_WithoutReadingTheStore()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var store = SeededFixture();
+        using var page = new ArchivePageViewModel(
+            store.ArchiveService, store.TagService, fixture.SessionHistory, fixture.Notifications, fixture.Dialogs, fixture.Navigator);
+        page.FilterText = "rent";
+        page.ApplyFilterCommand.Execute(null);
+        CollectionAssert.AreEqual(RentMatches, Titles(page));
+        store.Database.Dispose();
+
+        page.SortChoice = ArchiveSort.Relevance;
+        CollectionAssert.AreEqual(RentByRelevance, Titles(page));
+
+        page.SortChoice = ArchiveSort.ArchiveDate;
+        CollectionAssert.AreEqual(RentMatches, Titles(page));
+        Assert.AreEqual(0, fixture.Notifications.Items.Count, "no read was attempted");
+    }
+
+    // 4b: without free text Relevance cannot be chosen; the sort stays Archive date.
+    [TestMethod, TestCategory("Unit")]
+    public void ChoosingRelevance_WithoutFreeText_KeepsArchiveDate()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+
+        page.SortChoice = ArchiveSort.Relevance;
+        Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+
+        page.FilterText = "#work";
+        page.ApplyFilterCommand.Execute(null);
+        page.SortChoice = ArchiveSort.Relevance;
+        Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+        CollectionAssert.AreEqual(WorkCarriers, Titles(page));
+    }
+
+    // 5b: re-applying with free text keeps Relevance; re-applying without free text while Relevance is selected reverts to Archive date.
+    [TestMethod, TestCategory("Unit")]
+    public void ReApplying_WithoutFreeText_RevertsTheSortToArchiveDate()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+        page.FilterText = "rent";
+        page.ApplyFilterCommand.Execute(null);
+        page.SortChoice = ArchiveSort.Relevance;
+
+        page.FilterText = "rent deposit";
+        page.ApplyFilterCommand.Execute(null);
+        Assert.AreEqual(ArchiveSort.Relevance, page.SortChoice, "the new criteria still carry free text");
+
+        page.FilterText = "#work";
+        page.ApplyFilterCommand.Execute(null);
+        Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+        Assert.IsFalse(page.IsRelevanceAvailable);
+        CollectionAssert.AreEqual(WorkCarriers, Titles(page));
+    }
+
+    // 5a and 2a: Clear, and Apply on a blank field, set the sort back to Archive date.
+    [TestMethod, TestCategory("Unit")]
+    public void Clear_AndApplyingABlankField_SetTheSortBackToArchiveDate()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+        page.FilterText = "rent";
+        page.ApplyFilterCommand.Execute(null);
+        page.SortChoice = ArchiveSort.Relevance;
+
+        page.ClearFilterCommand.Execute(null);
+        Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+        CollectionAssert.AreEqual(AllFour, Titles(page));
+
+        page.FilterText = "rent";
+        page.ApplyFilterCommand.Execute(null);
+        page.SortChoice = ArchiveSort.Relevance;
+        page.FilterText = "  ";
+        page.ApplyFilterCommand.Execute(null);
+        Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+        CollectionAssert.AreEqual(AllFour, Titles(page));
+    }
+
+    // After a Reopen the ITEM leaves the results for good: a later re-sort does not bring it back.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_ThenAReSort_DoesNotBringTheCardBack()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+        page.FilterText = "rent";
+        page.ApplyFilterCommand.Execute(null);
+
+        page.Items[0].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        page.SortChoice = ArchiveSort.Relevance;
+
+        CollectionAssert.AreEqual(DepositThenPayRent, Titles(page), "Groceries was reopened");
+    }
+
+    // 1a: "#" lists the existing TAG "work" and the carried name "old-tag" of an ITEM whose TAG was deleted; "Work" is not listed twice.
+    [TestMethod, TestCategory("Unit")]
+    public void HashSuggestions_ListTheTags_AndTheNamesCarriedByArchivedItems_OnceEach()
+    {
+        using var fixture = SeededFixture();
+        fixture.SeedTag("work", "#C9D6F5");
+        fixture.Items.Insert(Archived("Old", new(2026, 11, 1), new(2026, 10, 1), "old-tag"));
+        using var page = fixture.NewArchivePage();
+
+        page.FilterText = "#";
+        page.UpdateSuggestions(1);
+
+        Assert.IsTrue(page.Suggestions.IsOpen);
+        CollectionAssert.AreEqual(SuggestedNames, page.Suggestions.Items.Select(item => item.Name).ToArray());
+    }
+
+    // Filter ARCHIVE, Additional Information: entering the page again (a new transient view model) starts clean.
+    [TestMethod, TestCategory("Unit")]
+    public void EnteringThePageAgain_StartsWithAnEmptyField_NoFilter_AndArchiveDate()
+    {
+        using var fixture = SeededFixture();
+        using (var first = fixture.NewArchivePage())
+        {
+            first.FilterText = "rent";
+            first.ApplyFilterCommand.Execute(null);
+            first.SortChoice = ArchiveSort.Relevance;
+            Assert.AreEqual(ArchiveSort.Relevance, first.SortChoice);
+        }
+
+        using var again = fixture.NewArchivePage();
+
+        Assert.AreEqual("", again.FilterText);
+        Assert.IsFalse(again.IsFiltered);
+        Assert.AreEqual(ArchiveSort.ArchiveDate, again.SortChoice);
+        CollectionAssert.AreEqual(AllFour, Titles(again));
+    }
+
+    // D-02: the sort control is one Tab stop named "Sort by"; Relevance is disabled without free text; Right and Left switch the
+    // segment and keep the keyboard focus on the chosen one.
+    [TestMethod, TestCategory("Wpf")]
+    public void SortBy_IsOneTabStop_AndLeftRightSwitchTheSegment()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ArchivePageView { DataContext = page };
+            var window = WpfTestHost.Show(view, 1000, 900);
+            window.Activate();
+            try
+            {
+                var sortBy = WpfTestHost.Find<FrameworkElement>(view, "Archive.SortBy");
+                var date = WpfTestHost.Find<RadioButton>(view, "Archive.SortBy.ArchiveDate");
+                var relevance = WpfTestHost.Find<RadioButton>(view, "Archive.SortBy.Relevance");
+                Assert.AreEqual("Sort by", System.Windows.Automation.AutomationProperties.GetName(sortBy));
+                Assert.AreEqual("Sort by", sortBy.ToolTip);
+                Assert.AreEqual("Archive date", date.Content);
+                Assert.AreEqual("Relevance", relevance.Content);
+                Assert.IsTrue(date.IsChecked);
+                Assert.IsFalse(relevance.IsEnabled, "no free text applied");
+
+                page.FilterText = "rent";
+                page.ApplyFilterCommand.Execute(null);
+                WpfTestHost.DoEvents();
+                Assert.IsTrue(relevance.IsEnabled);
+
+                var search = WpfTestHost.Find<Button>(view, "Archive.FilterSearch");
+                search.Focus();
+                search.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                WpfTestHost.DoEvents();
+                Assert.AreSame(date, FocusManager.GetFocusedElement(window), "Tab enters the control on the chosen segment");
+                date.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                WpfTestHost.DoEvents();
+                Assert.IsFalse(
+                    FocusManager.GetFocusedElement(window) is DependencyObject next && sortBy.IsAncestorOf(next),
+                    "the next Tab leaves the control: one Tab stop");
+
+                date.Focus();
+                WpfTestHost.PressKey(date, Key.Right);
+                Assert.AreEqual(ArchiveSort.Relevance, page.SortChoice);
+                Assert.IsTrue(relevance.IsChecked);
+                Assert.AreSame(relevance, FocusManager.GetFocusedElement(window));
+                CollectionAssert.AreEqual(RentByRelevance, Titles(page));
+
+                WpfTestHost.PressKey(relevance, Key.Left);
+                Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+                Assert.IsTrue(date.IsChecked);
+                Assert.AreSame(date, FocusManager.GetFocusedElement(window));
+                CollectionAssert.AreEqual(RentMatches, Titles(page));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // D-02: a click on a segment (IsChecked) chooses it; with no free text the arrows leave Archive date as it is.
+    [TestMethod, TestCategory("Wpf")]
+    public void ClickingASegment_ChoosesIt_AndArrowsDoNothingWhileRelevanceIsDisabled()
+    {
+        using var fixture = SeededFixture();
+        using var page = fixture.NewArchivePage();
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ArchivePageView { DataContext = page };
+            var window = WpfTestHost.Show(view, 1000, 900);
+            try
+            {
+                var date = WpfTestHost.Find<RadioButton>(view, "Archive.SortBy.ArchiveDate");
+                var relevance = WpfTestHost.Find<RadioButton>(view, "Archive.SortBy.Relevance");
+
+                WpfTestHost.PressKey(date, Key.Right);
+                Assert.AreEqual(ArchiveSort.ArchiveDate, page.SortChoice);
+
+                page.FilterText = "rent";
+                page.ApplyFilterCommand.Execute(null);
+                WpfTestHost.DoEvents();
+                relevance.IsChecked = true;
+                WpfTestHost.DoEvents();
+                Assert.AreEqual(ArchiveSort.Relevance, page.SortChoice);
+                Assert.IsFalse(date.IsChecked);
+
+                page.ClearFilterCommand.Execute(null);
+                WpfTestHost.DoEvents();
+                Assert.IsTrue(date.IsChecked, "Clear resets the control to Archive date");
+                Assert.IsFalse(relevance.IsChecked);
+                Assert.IsFalse(relevance.IsEnabled);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
     }
 
     // D-01: the field with its prompt, the search button, and the "x" only while there is text.

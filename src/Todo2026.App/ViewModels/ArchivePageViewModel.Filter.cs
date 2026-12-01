@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.Core.Archive;
 using Todo2026.Core.Search;
 using Todo2026.Core.Tags;
 
@@ -30,6 +31,11 @@ public sealed partial class ArchivePageViewModel
 
     // True while filtered results are shown instead of the whole ARCHIVE.
     public bool IsFiltered => _appliedFilter is not null;
+
+    // RED stub (plan 06-08 Task 2).
+    public ArchiveSort SortChoice { get; set; }
+
+    public bool IsRelevanceAvailable => SortChoice == ArchiveSort.Relevance;
 
     // A filter that matches nothing on an ARCHIVE that has ITEMs (4a, D-05): "No matching items." The filter stays active. On an
     // empty ARCHIVE the empty-ARCHIVE message shows instead.
