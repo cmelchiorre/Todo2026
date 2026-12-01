@@ -19,6 +19,12 @@ public static class DataPathChange
     public const string NotAFolderCause = "the path points to a file, not a folder";
     public const string CannotCreateCause = "the folder cannot be created";
     public const string CannotWriteCause = "Todo2026 cannot write in this folder";
+    public const string SameFolderCause = "the new folder is the current Data Path";
+    public const string InsideCause = "the new folder is inside the current Data Path";
+    public const string HoldsDataCause = "the new folder already contains data of Todo2026";
+
+    // RED skeleton (plan 06-10 Task 2).
+    public static string? CheckTarget(string currentFullPath, string targetFullPath, bool currentAvailable) => null;
 
     // Device and NT namespace prefixes, compared after the separators are normalized to '\' (01-SECURITY W1): "\\.\" and "\\?\"
     // also cover "//./" and "//?/".

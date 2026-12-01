@@ -140,4 +140,55 @@ public sealed class DataPathChangeTests
         Assert.AreEqual(baseDirectory.Combine("Other"), target.FullPath);
         Assert.IsTrue(Directory.Exists(target.FullPath));
     }
+
+    // D-25 2b: the same folder (letter case and trailing separators ignored) and any folder inside it are refused, in both
+    // states; a parent and a sibling that shares a name prefix are accepted.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"C:\D\Data", @"c:\d\data\", true, DataPathChange.SameFolderCause, DisplayName = "same, case and trailing separator")]
+    [DataRow(@"C:\D\Data", @"C:\D\Data", false, DataPathChange.SameFolderCause, DisplayName = "same, unavailable")]
+    [DataRow(@"C:\D\Data", @"C:\D\Data\Sub", true, DataPathChange.InsideCause, DisplayName = "inside")]
+    [DataRow(@"C:\D\Data\", @"C:\D\DATA\Sub\Deeper", false, DataPathChange.InsideCause, DisplayName = "inside, unavailable")]
+    [DataRow(@"C:\D\Data", @"C:\D", true, null, DisplayName = "parent")]
+    [DataRow(@"C:\D\Data", @"C:\D\Database", true, null, DisplayName = "sibling sharing a prefix")]
+    public void CheckTarget_RefusesTheSameFolderAndFoldersInsideIt(string current, string target, bool available, string? expected)
+    {
+        Assert.AreEqual(expected, DataPathChange.CheckTarget(current, target, available));
+    }
+
+    // D-25 2c, Pitfall 19: with an available Data Path, a target holding the store, its log sidecar or a Files folder is refused;
+    // with an unavailable one (3b) it is accepted. Unrelated files do not count.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Todo2026.db", false, DisplayName = "store")]
+    [DataRow("Todo2026-log.db", false, DisplayName = "log sidecar")]
+    [DataRow("Files", true, DisplayName = "Files folder")]
+    public void CheckTarget_RefusesATargetWithDataOfTodo2026_OnlyWhileTheCurrentDataPathIsAvailable(string name, bool isFolder)
+    {
+        using var root = new TempFolder();
+        var current = root.Combine("current");
+        var target = root.Combine("target");
+        Directory.CreateDirectory(target);
+        if (isFolder)
+        {
+            Directory.CreateDirectory(Path.Combine(target, name));
+        }
+        else
+        {
+            File.WriteAllText(Path.Combine(target, name), "x");
+        }
+
+        Assert.AreEqual(DataPathChange.HoldsDataCause, DataPathChange.CheckTarget(current, target, currentAvailable: true));
+        Assert.IsNull(DataPathChange.CheckTarget(current, target, currentAvailable: false));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CheckTarget_AcceptsATargetWithOnlyUnrelatedFiles()
+    {
+        using var root = new TempFolder();
+        var target = root.Combine("target");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "notes.txt"), "x");
+        Directory.CreateDirectory(Path.Combine(target, "Photos"));
+
+        Assert.IsNull(DataPathChange.CheckTarget(root.Combine("current"), target, currentAvailable: true));
+    }
 }
