@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 5 of 14 done (12/26 plans)
+stopped_at: Phase 6 executing, wave 6 of 14 done (13/26 plans)
 last_updated: "2026-12-01T16:58:04.584Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,8 +12,8 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 75
-  percent: 84
+  completed_plans: 76
+  percent: 85
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 13 of 26 (06-01..06-11, 06-14 complete; wave 6 of 14 = 06-12 next)
+Plan: 14 of 26 (06-01..06-12, 06-14 complete; wave 7 of 14 = 06-13 next)
 Status: Executing Phase 06
 Last activity: 2026-12-01 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 84% (5 of 6 phases; 75 of 89 plans complete)
+Progress: [████████░░] 85% (5 of 6 phases; 76 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -89,6 +89,7 @@ Recent decisions affecting current work:
 - [Phase 6, W5 DISPATCHED 2026-12-01]: base 79e9c82; 06-11 -> agent-a51c1a7596e06e569, 06-14 -> agent-a513352eb5b206b4b (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-nYojfd.json. Same merge/resume routine as wave 4.
 - [Phase 6, WAVE 5 DONE 2026-12-01]: 06-11, 06-14 merged (5748230, e3108a6) via cleanup-wave, no scope warnings; post-merge verify.ps1 PASSED 2143/0/2 first run. Spot-checks ok; drift gates clear; UI safety gate acknowledged (standing decision 2026-11-15). 06-11: Export button in the ARCHIVE header (tab order Undo, Redo, Export, filter area, sort, cards), informational NotificationCenter.ShowInfo (pastel-blue), temp-file write; ARCH-05/06 stay open until 06-12; handoffs: 06-12 owns busy state, session folder memory and close guard (Save As initial folder set in ArchivePageViewModel.Export.cs), 06-13 can carry the delete option in ExportRequest. 06-14: 3a empty Data Path change, leftovers notice, rollback names copied files it could not remove (Rule 2). Spec write-backs in both SUMMARYs for 06-26. NEXT: wave 6 = 06-12.
 - [Phase 6, W6 DISPATCHED 2026-12-01]: base b2769e9; 06-12 -> agent-aed193dff8a926752 (branch worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-ktq8Mj.json. Same merge/resume routine as wave 4.
+- [Phase 6, WAVE 6 DONE 2026-12-01]: 06-12 merged (b05282f), no scope warnings; post-merge verify.ps1 PASSED 2164/0/2. Drift gates clear; UI safety gate acknowledged (standing decision). ARCH-05 left open in REQUIREMENTS (also declared by 06-24, 06-26; shared-ID gate). 06-12 decisions for the spec batch: busy export dialog + refused window close, temp file replaces target only when complete, own text for a file open in another program, Save As opens in the last export folder for the session. Handoff to 06-13: delete option disabled while busy (bind to IsEditable); 6b deletion runs after busy.Finish() and only after a successful write; update ArchitectureTests.ExpectedRepositoryDeleters; ExportRequest can carry the delete option. NEXT: wave 7 = 06-13.
 
 ### Pending Todos
 
