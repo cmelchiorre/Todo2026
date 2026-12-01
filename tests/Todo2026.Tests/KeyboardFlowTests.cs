@@ -2,8 +2,13 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
+using Todo2026.Core.Actions;
+using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -215,6 +220,101 @@ public sealed class KeyboardFlowTests
             Assert.IsFalse(title.CanUndo, "Title after Save");
             Assert.IsFalse(description.CanUndo, "Description after Save");
         });
+    }
+
+    // UI-07, D-08, C-2 (USER 2026-11-27): Tab reaches an ARCHIVE card and Enter opens that ITEM for viewing (Archive.OpenItem,
+    // "also Enter on the focused card"); until now only a double-click opened it.
+    [TestMethod, TestCategory("Wpf")]
+    public void Archive_TabToACard_ThenEnter_OpensThatItemForViewing()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var archive = ShowArchiveWith(window, provider, "Filed taxes", "Renewed passport");
+
+            var card = TabUntil<ArchiveCardView>(window, WpfTestHost.Find<RadioButton>(window, "Nav.Archive"));
+            Assert.AreSame(archive.Items[0], card.DataContext, "Tab reaches the first card of the list first");
+            var expected = archive.Items[0].Id;
+
+            WpfTestHost.PressKey(card, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            var page = dashboard.ActivePage as ItemPageViewModel;
+            Assert.IsNotNull(page, "Enter on the focused card opened an ITEM PAGE");
+            Assert.AreEqual(expected, page.Id, "the ITEM of the focused card");
+            Assert.IsTrue(page.IsReadOnly, "an archived ITEM opens for viewing");
+        });
+    }
+
+    // UI-07 adjacency edge, Open ITEM for Viewing 1a: Enter on the focused Reopen button of a card is that button's action only.
+    [TestMethod, TestCategory("Wpf")]
+    public void Archive_EnterOnTheReopenButton_AsksToReopen_AndDoesNotOpenTheItem()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            ShowArchiveWith(window, provider, "Filed taxes", "Renewed passport");
+            var reopen = WpfTestHost.Find<Button>(window, "Archive.Card.Reopen");
+            reopen.Focus();
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressKey(reopen, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsInstanceOfType<ConfirmationDialogViewModel>(dashboard.Dialogs.Current, "Enter on Reopen asks to reopen");
+            Assert.IsInstanceOfType<ArchivePageViewModel>(dashboard.ActivePage, "the ITEM did not open");
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            WpfTestHost.DoIdle();
+        });
+    }
+
+    // Archived ITEMs straight into the store (ArchivedDate newest first, in the given order), then the ARCHIVE PAGE through
+    // Dashboard.ShowArchive: the command of Ctrl+2 (a modified gesture cannot be raised in-process).
+    private static ArchivePageViewModel ShowArchiveWith(MainWindow window, IServiceProvider provider, params string[] titles)
+    {
+        var today = DateOnly.FromDateTime(provider.GetRequiredService<TimeProvider>().GetLocalNow().DateTime);
+        var repository = provider.GetRequiredService<ItemRepository>();
+        for (var i = 0; i < titles.Length; i++)
+        {
+            var item = Item.Create(titles[i], "", today.AddDays(-30));
+            item.Status = ItemStatus.Archived;
+            item.ArchivedDate = today.AddDays(-1 - i);
+            repository.Insert(item);
+        }
+
+        var dashboard = (DashboardViewModel)window.DataContext;
+        dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].Execute(null);
+        WpfTestHost.DoIdle();
+        var archive = (ArchivePageViewModel)dashboard.ActivePage!;
+        Assert.AreEqual(titles.Length, archive.Items.Count, "one card per archived ITEM");
+        return archive;
+    }
+
+    // Focuses the start element and presses Tab (MoveFocus Next, the logic of the Tab key) until an element of type T has focus.
+    private static T TabUntil<T>(MainWindow window, UIElement start)
+        where T : UIElement
+    {
+        start.Focus();
+        WpfTestHost.DoEvents();
+        Assert.AreSame(start, FocusManager.GetFocusedElement(window), "the walk starts on the given element");
+
+        var visited = new List<string>();
+        for (var step = 0; step < 40; step++)
+        {
+            var focused = (UIElement)FocusManager.GetFocusedElement(window);
+            focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            WpfTestHost.DoEvents();
+            var now = FocusManager.GetFocusedElement(window);
+            if (now is T match)
+            {
+                return match;
+            }
+
+            visited.Add(now is DependencyObject node ? $"{now.GetType().Name}[{AutomationProperties.GetAutomationId(node)}]" : "<nothing>");
+        }
+
+        Assert.Fail($"Tab never reached a {typeof(T).Name}: {string.Join(" > ", visited)}");
+        return null!;
     }
 
     private static KeyBinding WindowBindingFor(Window window, Key key, ModifierKeys modifiers)
