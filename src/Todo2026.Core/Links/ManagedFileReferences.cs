@@ -53,6 +53,14 @@ public static class ManagedFileReferences
         return found;
     }
 
+    // RED stub (plan 06-13 Task 2).
+    public static HashSet<string> ReferencedByItemsOutside(IEnumerable<Item> items, IReadOnlySet<Guid> excludedIds, IEnumerable<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(excludedIds);
+        return KeySet(keys).Count == 0 ? [] : new HashSet<string>(ManagedPath.KeyComparer);
+    }
+
     private static HashSet<string> KeySet(IEnumerable<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);

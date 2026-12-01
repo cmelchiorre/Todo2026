@@ -1,5 +1,6 @@
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 using Todo2026.Core.Tags;
 
@@ -66,6 +67,14 @@ public sealed class ArchiveService(
 
     private static bool IsInRange(Item item, DateOnly from, DateOnly to) =>
         item.Status == ItemStatus.Archived && item.ArchivedDate is { } date && date >= from && date <= to;
+
+    // RED stub (plan 06-13 Task 2).
+    public IReadOnlyList<ManagedLinkFile> ManagedFilesToDeleteWithExport(IReadOnlyList<Guid> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        _ = _data;
+        return [];
+    }
 
     // Export ARCHIVE 6b (ARCH-07, D-22): the exported ITEMs are deleted permanently, the second sanctioned deletion path of
     // STORE-05 (entity-model 3.1). The only caller is the export flow of the ARCHIVE page, after the export file was written

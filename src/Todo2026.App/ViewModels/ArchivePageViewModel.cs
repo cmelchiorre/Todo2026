@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Export;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Archive;
 using Todo2026.Core.Domain;
@@ -32,6 +33,10 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     private readonly IFileDialogs? _fileDialogs;
     private readonly ArchiveExporter? _exporter;
 
+    // Export ARCHIVE 6b with "Delete ITEMs and files" (D-21): the managed files folder. Optional like the two above; without it the
+    // exported ITEMs can still be deleted, but no file is offered for deletion.
+    private readonly ManagedFileStore? _files;
+
     public ArchivePageViewModel(
         ArchiveService archive,
         TagService tags,
@@ -40,10 +45,12 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
         DialogHost dialogs,
         PageNavigator navigator,
         IFileDialogs? fileDialogs = null,
-        ArchiveExporter? exporter = null)
+        ArchiveExporter? exporter = null,
+        ManagedFileStore? files = null)
     {
         _fileDialogs = fileDialogs;
         _exporter = exporter;
+        _files = files;
         _archive = archive;
         _tags = tags;
         _notifications = notifications;
