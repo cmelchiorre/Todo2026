@@ -62,7 +62,7 @@ public static class ActionRegistry
         "Backlog",
         "Edit",
         [],
-        "Double-click on the card body; clicks on the card's own controls do not open the ITEM PAGE");
+        "Double-click on the card body; clicks on the card's own controls do not open the ITEM PAGE; also Enter on the focused card");
 
     public static readonly ActionDefinition BacklogToggleStatus = new(
         "Backlog.ToggleStatus",
@@ -365,7 +365,7 @@ public static class ActionRegistry
         "Archive",
         "View",
         [],
-        "Double-click on the card body. Clicks on the card's own controls (Reopen) do not open the ITEM PAGE");
+        "Double-click on the card body. Clicks on the card's own controls (Reopen) do not open the ITEM PAGE; also Enter on the focused card");
 
     public static readonly ActionDefinition ArchiveReopenItem = new(
         "Archive.ReopenItem",

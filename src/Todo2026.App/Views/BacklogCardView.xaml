@@ -2,7 +2,14 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Backlog.Card"
-             AutomationProperties.Name="{Binding Title}">
+             AutomationProperties.Name="{Binding Title}"
+             Focusable="True"
+             IsTabStop="True"
+             KeyboardNavigation.TabNavigation="Local"
+             FocusVisualStyle="{StaticResource Style.FocusVisual.Card}">
+  <!-- Keyboard path to Backlog.OpenEditItem (UI-07, D-08, C-2): the card is a Tab stop that precedes its own Status and
+       Archive/Delete buttons (the grip never is one), shows the keyboard-only accent ring on its own bounds (§1.10), and opens
+       its ITEM on Enter (code-behind), the way a button takes Enter. -->
   <UserControl.InputBindings>
     <!-- Backlog.OpenEditItem (BKLG-16): a double-click on the card body. The card's own buttons mark the left button down
          handled, so a double-click on them never reaches this binding. -->

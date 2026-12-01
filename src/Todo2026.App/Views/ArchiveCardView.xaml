@@ -2,7 +2,14 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="Archive.Card"
-             AutomationProperties.Name="{Binding Title}">
+             AutomationProperties.Name="{Binding Title}"
+             Focusable="True"
+             IsTabStop="True"
+             KeyboardNavigation.TabNavigation="Local"
+             FocusVisualStyle="{StaticResource Style.FocusVisual.Card}">
+  <!-- Keyboard path to Archive.OpenItem (UI-07, D-08, C-2 option a): the card is a Tab stop that precedes its own Reopen button,
+       shows the keyboard-only accent ring on its own bounds (§1.10), and opens its ITEM on Enter (code-behind), the way a button
+       takes Enter. -->
   <UserControl.InputBindings>
     <!-- Archive.OpenItem (ARCH-02): a double-click on the card body opens the ITEM for viewing, as the BACKLOG card opens it
          for editing. A click on a control of the card is that control's action (Open ITEM for Viewing 1a): such a control marks
