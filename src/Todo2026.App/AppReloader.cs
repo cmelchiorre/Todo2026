@@ -94,14 +94,29 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
         try
         {
             ReleaseStore();
-            var copy = await Task.Run(() => DataPathMover.Copy(oldDataPath, newDataPath));
-            DataPathMover.AfterCopyForTests?.Invoke(copy);
-            await Task.Run(() => DataPathMover.Verify(oldDataPath, newDataPath, copy));
-
-            var written = SettingsFile.Replace(locator.SettingsFilePath, DataPathResolver.ToStored(newDataPath, baseDirectory));
-            if (written.Outcome == SettingsWriteOutcome.Failed)
+            var copy = MoveCopy.Empty;
+            try
             {
-                throw new DataPathMoveException(written.Problem ?? "the settings file could not be saved", copy, null);
+                copy = await Task.Run(() => DataPathMover.Copy(oldDataPath, newDataPath));
+                DataPathMover.AfterCopyForTests?.Invoke(copy);
+                await Task.Run(() => DataPathMover.Verify(oldDataPath, newDataPath, copy));
+
+                var written = SettingsFile.Replace(locator.SettingsFilePath, DataPathResolver.ToStored(newDataPath, baseDirectory));
+                if (written.Outcome == SettingsWriteOutcome.Failed)
+                {
+                    throw new DataPathMoveException(written.Problem ?? "the settings file could not be saved", copy, null);
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // 5a: all or nothing. Exactly what the move created in the target goes again (files, then its folders, then the
+                // folder the 2a preparation created), settings.yaml still names the old Data Path, and the reload reopens the
+                // untouched old store. The notice goes to the new root (Pitfall 23).
+                var failure = ex as DataPathMoveException ?? new DataPathMoveException(StoreFailure.Describe(ex), copy, ex);
+                DataPathMover.Rollback(failure.Partial);
+                DataPathChange.RemoveCreatedFolder(target);
+                Reload(ActionRegistry.DashboardShowSetting.Id, [new StartupNotice("The data could not be moved", UnchangedDetail(failure.Cause))]);
+                return;
             }
 
             Reload(ActionRegistry.DashboardShowSetting.Id, []);
@@ -115,6 +130,13 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
     }
 
     public void Dispose() => ReleaseStore();
+
+    // "<Cause>. Your data is unchanged." A cause may already be a full sentence (StoreFailure texts end with a period).
+    private static string UnchangedDetail(string cause)
+    {
+        var sentence = cause.Length == 0 ? cause : char.ToUpperInvariant(cause[0]) + cause[1..];
+        return (sentence.EndsWith('.') ? sentence : sentence + ".") + " Your data is unchanged.";
+    }
 
     private StartupResult RunStartup() => new StartupCoordinator(locator, baseDirectory).Run();
 
