@@ -55,6 +55,11 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     [ObservableProperty]
     public partial bool DeleteAfterExport { get; set; }
 
+    // RED stub (plan 06-13 Task 3).
+    public string DocxWarning { get; } = "";
+
+    public bool IsDocxWarningVisible => IsDocx && !IsDocx;
+
     // D-22, Pitfall 13: the busy state while the file is written. The dialog is shown again with the confirmed request, the
     // exporting line replaces the count line, every input and both buttons are disabled, Esc and Enter do nothing, and no command
     // completes it: the code that opened it closes it with Finish when the write ends. MainWindow refuses to close meanwhile

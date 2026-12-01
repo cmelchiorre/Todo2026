@@ -1,9 +1,15 @@
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Export;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.App.Views;
+using Todo2026.App.Views.Dialogs;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Links;
 using Todo2026.Tests.Support;
@@ -592,5 +598,185 @@ public sealed class ArchiveExportDeleteTests
 
         Assert.IsTrue(Directory.Exists(Path.Combine(fixture.DataPath, Folder)), "the folder is never deleted");
         Assert.IsNull(fixture.Items.FindById(on1120.Id));
+    }
+
+    // ---- The view: the DOCX warning and the keyboard path of the option (D-20, 2b; ui-ux-specs 1.10) ----
+
+    private static readonly DateOnly DialogOldest = new(2026, 11, 1);
+    private static readonly DateOnly DialogNewest = new(2026, 11, 30);
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var nested in Descendants<T>(child))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    // Runs the body with the given dialog host shown in the real overlay.
+    private static void WithOverlay(DialogHost host, Action<DialogOverlay, Window> body)
+    {
+        var overlay = new DialogOverlay { DataContext = host };
+        var window = WpfTestHost.Show(new Grid { Children = { overlay } }, 900, 700);
+        window.Activate();
+        try
+        {
+            body(overlay, window);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Runs the body with an export dialog open in the real overlay; the count is 3 for every valid range.
+    private static void WithDialogView(Action<DialogHost, ExportDialogViewModel, ExportDialogView, Task<ExportRequest?>> body) =>
+        WpfTestHost.Run(() =>
+        {
+            var host = new DialogHost();
+            WithOverlay(host, (overlay, _) =>
+            {
+                var dialog = new ExportDialogViewModel(DialogOldest, DialogNewest, (from, to) => from <= to ? 3 : 0);
+                var result = host.ShowAsync(dialog);
+                WpfTestHost.DoIdle();
+                body(host, dialog, Descendants<ExportDialogView>(overlay).Single(), result);
+            });
+        });
+
+    private static void PressSpace(CheckBox target)
+    {
+        var source = PresentationSource.FromVisual(target)!;
+        target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Space) { RoutedEvent = Keyboard.KeyDownEvent });
+        target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Space) { RoutedEvent = Keyboard.KeyUpEvent });
+        WpfTestHost.DoEvents();
+    }
+
+    // 2b: the warning is on the peach pill under the option, shown only for DOCX with the option on; JSON hides it.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_DocxWarning_ShowsOnlyForDocxWithTheOption()
+    {
+        WithDialogView((_, dialog, view, _) =>
+        {
+            var delete = WpfTestHost.Find<CheckBox>(view, "ExportDialog.Delete");
+            Assert.AreEqual("Delete the exported ITEMs from the system after export", delete.Content);
+            Assert.IsFalse(delete.IsChecked == true, "off by default");
+            Assert.IsFalse(WpfTestHost.Exists(view, "ExportDialog.DocxWarning"));
+
+            dialog.IsDocx = true;
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(WpfTestHost.Exists(view, "ExportDialog.DocxWarning"), "DOCX alone shows no warning");
+
+            dialog.DeleteAfterExport = true;
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(WpfTestHost.Exists(view, "ExportDialog.DocxWarning"));
+            StringAssert.EndsWith(WpfTestHost.Find<TextBlock>(view, "ExportDialog.DocxWarning").Text, "Choose JSON to keep it.");
+
+            dialog.IsJson = true;
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(WpfTestHost.Exists(view, "ExportDialog.DocxWarning"));
+        });
+    }
+
+    // The option is a normal Tab stop after the format; Space toggles it, and Enter on it confirms with the option.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_SpaceTogglesTheOption_AndEnterOnItConfirms()
+    {
+        WithDialogView((host, dialog, view, result) =>
+        {
+            var delete = WpfTestHost.Find<CheckBox>(view, "ExportDialog.Delete");
+            Assert.IsTrue(delete.IsTabStop);
+            delete.Focus();
+
+            PressSpace(delete);
+            Assert.IsTrue(dialog.DeleteAfterExport, "Space ticks the option");
+            PressSpace(delete);
+            Assert.IsFalse(dialog.DeleteAfterExport, "Space unticks it");
+            PressSpace(delete);
+
+            WpfTestHost.PressKey(delete, Key.Enter);
+
+            Assert.IsFalse(host.IsOpen);
+            Assert.AreEqual(new ExportRequest(DialogOldest, DialogNewest, ArchiveExportFormat.Json, DeleteAfterExport: true), result.Result);
+        });
+    }
+
+    // 3b in the real overlay: the confirmation has Cancel focused and Delete in the neutral style; Esc cancels back to the export
+    // dialog seeded with the inputs.
+    [TestMethod, TestCategory("Wpf")]
+    public void Confirmation_HasCancelFocused_AndEscReturnsToTheSeededExportDialog()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var fixture = BacklogFixture.Create(Today);
+            SeedArchive(fixture);
+            using var page = NewPage(fixture, new FakeFileDialogs());
+            WithOverlay(fixture.Dialogs, (overlay, window) =>
+            {
+                var running = ConfirmWithDelete(fixture, page);
+                WpfTestHost.DoIdle();
+
+                var view = Descendants<ConfirmationDialogView>(overlay).Single();
+                var cancel = WpfTestHost.Find<Button>(view, "ConfirmDialog.Cancel");
+                var confirm = WpfTestHost.Find<Button>(view, "ConfirmDialog.Confirm");
+                Assert.AreSame(cancel, FocusManager.GetFocusedElement(window), "Cancel has the initial focus");
+                Assert.AreEqual("Delete", confirm.Content);
+                Assert.AreEqual(
+                    ((SolidColorBrush)view.FindResource("Brush.Separator")).Color,
+                    ((SolidColorBrush)confirm.Background).Color,
+                    "Delete is the neutral button");
+
+                WpfTestHost.PressKey(cancel, Key.Escape);
+                WpfTestHost.DoIdle();
+
+                var again = fixture.Dialogs.Current as ExportDialogViewModel;
+                Assert.IsNotNull(again, "Esc returns to the export dialog");
+                Assert.AreEqual(new DateOnly(2026, 11, 10), again.FromDate);
+                Assert.IsTrue(again.DeleteAfterExport);
+                Assert.IsTrue(WpfTestHost.Find<CheckBox>(Descendants<ExportDialogView>(overlay).Single(), "ExportDialog.Delete").IsChecked == true);
+
+                again.CancelCommand.Execute(null);
+                WpfTestHost.DoEvents();
+                Assert.IsTrue(running.IsCompleted);
+            });
+        });
+    }
+
+    // D-21 in the real overlay: the managed-files dialog shows the export labels, and "Delete ITEMs only" has the initial focus.
+    [TestMethod, TestCategory("Wpf")]
+    public void FilesDialog_ShowsTheExportLabels_AndFocusesDeleteItemsOnly()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var fixture = BacklogFixture.Create(Today);
+            SeedArchiveWithFiles(fixture);
+            using var page = NewPage(fixture, new FakeFileDialogs());
+            WithOverlay(fixture.Dialogs, (overlay, window) =>
+            {
+                var running = ConfirmWithDelete(fixture, page);
+                WpfTestHost.DoIdle();
+
+                var view = Descendants<DeleteItemFilesDialogView>(overlay).Single();
+                var itemOnly = WpfTestHost.Find<Button>(view, "DeleteFilesDialog.ItemOnly");
+                Assert.AreEqual("Delete 2 ITEM(s)?", WpfTestHost.Find<TextBlock>(view, "DeleteFilesDialog.Heading").Text);
+                Assert.AreEqual("Delete ITEMs only", itemOnly.Content);
+                Assert.AreEqual("Delete ITEMs and files", WpfTestHost.Find<Button>(view, "DeleteFilesDialog.ItemAndFiles").Content);
+                Assert.AreSame(itemOnly, FocusManager.GetFocusedElement(window), "Delete ITEMs only has the initial focus");
+
+                WpfTestHost.Find<Button>(view, "DeleteFilesDialog.Cancel").Command.Execute(null);
+                ExportDialog(fixture).CancelCommand.Execute(null);
+                WpfTestHost.DoEvents();
+                Assert.IsTrue(running.IsCompleted);
+            });
+        });
     }
 }
