@@ -48,6 +48,30 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     // The number of ARCHIVED ITEMs in the range, as of the last date change.
     public int Count => _countInRange(FromDate, ToDate);
 
+    public string CountText => Heading.Length < 0 ? "" : "";
+
+    public bool IsRangeInvalid => Heading.Length < 0;
+
+    public bool IsRangeHintVisible => Heading.Length < 0;
+
+    public string RangeHint => Heading.Length < 0 ? "" : "";
+
+    public string JsonLabel => Heading.Length < 0 ? "" : "";
+
+    public string DocxLabel => Heading.Length < 0 ? "" : "";
+
+    public bool IsJson
+    {
+        get => Heading.Length < 0;
+        set => _ = value;
+    }
+
+    public bool IsDocx
+    {
+        get => Heading.Length < 0;
+        set => _ = value;
+    }
+
     // The calendar popups report a day through these (DateSelectorView.PickCommand takes a DateOnly).
     [RelayCommand]
     private void PickFrom(DateOnly date) => FromDate = date;

@@ -1,10 +1,19 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Export;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.App.Views;
+using Todo2026.App.Views.Dialogs;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Startup;
 using Todo2026.Tests.Support;
@@ -467,5 +476,262 @@ public sealed class ArchiveExportFlowTests
         Assert.AreEqual(NotificationKind.Error, center.Items[1].Kind);
         center.Dismiss(center.Items[0]);
         Assert.AreEqual("Failed", center.Items.Single().Title);
+    }
+
+    // ---- DOCX (ARCH-06) ----
+
+    // The DOCX choice reaches Save As (filter and name) and the file is a valid Word document (no "unreadable content").
+    [TestMethod, TestCategory("Unit")]
+    public async Task Export_AsDocx_UsesTheDocxSaveAs_AndWritesAValidDocument()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+        var path = target.Combine("chosen.docx");
+        var fileDialogs = new FakeFileDialogs { SaveAsAnswer = path };
+        using var page = NewExportPage(fixture, fileDialogs);
+
+        var running = page.ExportCommand.ExecuteAsync(null);
+        var dialog = (ExportDialogViewModel)fixture.Dialogs.Current!;
+        dialog.IsDocx = true;
+        dialog.ConfirmCommand.Execute(null);
+        await running;
+
+        var request = fileDialogs.SaveAsRequests.Single();
+        Assert.AreEqual("Word document (*.docx)|*.docx", request.Filter);
+        Assert.AreEqual("docx", request.DefaultExtension);
+        Assert.AreEqual("Todo2026-archive-2026-11-09_2026-11-21.docx", request.FileName);
+        using (var document = WordprocessingDocument.Open(path, isEditable: false))
+        {
+            var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document).ToList();
+            Assert.AreEqual(0, errors.Count, string.Join("; ", errors.Select(error => error.Description)));
+            var text = document.MainDocumentPart!.Document!.Body!.InnerText;
+            foreach (var title in AllTitles)
+            {
+                StringAssert.Contains(text, title);
+            }
+        }
+
+        Assert.AreEqual(NotificationKind.Info, fixture.Notifications.Items.Single().Kind);
+        Assert.AreEqual(1, Directory.GetFiles(target.Path).Length, "no temp file is left");
+    }
+
+    // ---- The dialog view (D-20 keys and Tab order), shown through the real DialogOverlay ----
+
+    private static readonly DateOnly DialogOldest = new(2026, 11, 1);
+    private static readonly DateOnly DialogNewest = new(2026, 11, 30);
+
+    // Runs the body with an export dialog open in the real overlay; the count is 3 for every valid range.
+    private static void WithDialogView(Action<DialogHost, ExportDialogViewModel, ExportDialogView, Task<ExportRequest?>, Window> body)
+    {
+        WpfTestHost.Run(() =>
+        {
+            var host = new DialogHost();
+            var overlay = new DialogOverlay { DataContext = host };
+            var window = WpfTestHost.Show(new Grid { Children = { overlay } }, 900, 700);
+            window.Activate();
+            try
+            {
+                var dialog = new ExportDialogViewModel(DialogOldest, DialogNewest, (from, to) => from <= to ? 3 : 0);
+                var result = host.ShowAsync(dialog);
+                WpfTestHost.DoIdle();
+                var view = Descendants<ExportDialogView>(overlay).Single();
+                body(host, dialog, view, result, window);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var nested in Descendants<T>(child))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    private static IInputElement? Next(Window window, UIElement from)
+    {
+        from.Focus();
+        from.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        WpfTestHost.DoEvents();
+        return FocusManager.GetFocusedElement(window);
+    }
+
+    // The Tab cycle: From, To, the format group (one stop, on the chosen format), Cancel, Export, and back to From.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_TabCycle_IsFromToFormatCancelExport()
+    {
+        WithDialogView((_, _, view, _, window) =>
+        {
+            var from = WpfTestHost.Find<Button>(view, "ExportDialog.From");
+            var to = WpfTestHost.Find<Button>(view, "ExportDialog.To");
+            var json = WpfTestHost.Find<RadioButton>(view, "ExportDialog.Json");
+            var cancel = WpfTestHost.Find<Button>(view, "ExportDialog.Cancel");
+            var export = WpfTestHost.Find<Button>(view, "ExportDialog.Export");
+
+            Assert.AreSame(to, Next(window, from));
+            Assert.AreSame(json, Next(window, to));
+            Assert.AreSame(cancel, Next(window, json), "the format group is one Tab stop");
+            Assert.AreSame(export, Next(window, cancel));
+            Assert.AreSame(from, Next(window, export), "Tab cycles inside the dialog");
+            Assert.AreEqual("From", System.Windows.Automation.AutomationProperties.GetName(from));
+            Assert.AreEqual("To", System.Windows.Automation.AutomationProperties.GetName(to));
+        });
+    }
+
+    // The format is two radio buttons with the D-20 labels; Right on JSON selects DOCX and the focus follows.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_RightOnJson_SelectsDocx()
+    {
+        WithDialogView((_, dialog, view, _, window) =>
+        {
+            var json = WpfTestHost.Find<RadioButton>(view, "ExportDialog.Json");
+            var docx = WpfTestHost.Find<RadioButton>(view, "ExportDialog.Docx");
+            Assert.AreEqual("JSON - all data, structured", json.Content);
+            Assert.AreEqual("DOCX - a document to read", docx.Content);
+            Assert.IsTrue(json.IsChecked);
+
+            json.Focus();
+            WpfTestHost.PressKey(json, Key.Right);
+
+            Assert.AreEqual(ArchiveExportFormat.Docx, dialog.Format);
+            Assert.IsTrue(docx.IsChecked);
+            Assert.AreSame(docx, FocusManager.GetFocusedElement(window));
+
+            WpfTestHost.PressKey(docx, Key.Left);
+            Assert.AreEqual(ArchiveExportFormat.Json, dialog.Format);
+        });
+    }
+
+    // The count line and the range hint follow the view model.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_ShowsTheCountLine_AndTheHintOnlyForAnImpossibleRange()
+    {
+        WithDialogView((_, dialog, view, _, _) =>
+        {
+            Assert.AreEqual("3 ITEM(s) in this range", WpfTestHost.Find<TextBlock>(view, "ExportDialog.Count").Text);
+            Assert.IsFalse(WpfTestHost.Exists(view, "ExportDialog.RangeHint"));
+
+            dialog.PickFromCommand.Execute(new DateOnly(2026, 12, 5));
+            WpfTestHost.DoEvents();
+
+            Assert.IsTrue(WpfTestHost.Exists(view, "ExportDialog.RangeHint"));
+            Assert.AreEqual(
+                "The start date must not be later than the end date.",
+                WpfTestHost.Find<TextBlock>(view, "ExportDialog.RangeHint").Text);
+            Assert.AreEqual("No items in this range.", WpfTestHost.Find<TextBlock>(view, "ExportDialog.Count").Text);
+            Assert.IsFalse(WpfTestHost.Find<Button>(view, "ExportDialog.Export").IsEnabled);
+        });
+    }
+
+    // A first Esc with the From popup open closes only the popup; a second Esc cancels the dialog.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_Esc_ClosesTheOpenPopupFirst_ThenCancels()
+    {
+        WithDialogView((host, _, view, result, _) =>
+        {
+            var from = WpfTestHost.Find<Button>(view, "ExportDialog.From");
+            var popup = (Popup)view.FindName("FromPopup");
+            WpfTestHost.Click(from);
+            Assert.IsTrue(popup.IsOpen, "the calendar popup opens from the date field");
+            var selector = (DateSelectorView)view.FindName("FromSelector");
+
+            WpfTestHost.PressKey(selector, Key.Escape);
+
+            Assert.IsFalse(popup.IsOpen);
+            Assert.IsTrue(host.IsOpen, "the dialog stays open");
+
+            WpfTestHost.PressKey(from, Key.Escape);
+
+            Assert.IsFalse(host.IsOpen);
+            Assert.IsTrue(result.IsCompleted);
+            Assert.IsNull(result.Result);
+        });
+    }
+
+    // Enter on the DOCX radio button confirms (the format group is not a button), with the chosen format.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_EnterOnTheDocxRadioButton_Confirms()
+    {
+        WithDialogView((host, dialog, view, result, _) =>
+        {
+            var docx = WpfTestHost.Find<RadioButton>(view, "ExportDialog.Docx");
+            dialog.IsDocx = true;
+            WpfTestHost.DoEvents();
+            docx.Focus();
+
+            WpfTestHost.PressKey(docx, Key.Enter);
+
+            Assert.IsFalse(host.IsOpen);
+            Assert.AreEqual(new ExportRequest(DialogOldest, DialogNewest, ArchiveExportFormat.Docx), result.Result);
+        });
+    }
+
+    // Enter on a focused button runs that button: on Cancel it cancels.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_EnterOnCancel_Cancels()
+    {
+        WithDialogView((host, _, view, result, _) =>
+        {
+            var cancel = WpfTestHost.Find<Button>(view, "ExportDialog.Cancel");
+            cancel.Focus();
+
+            WpfTestHost.PressKey(cancel, Key.Enter);
+
+            Assert.IsFalse(host.IsOpen);
+            Assert.IsNull(result.Result);
+        });
+    }
+
+    // Enter while Export is disabled does nothing: the dialog stays open (2a).
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_EnterWhileExportIsDisabled_KeepsTheDialogOpen()
+    {
+        WithDialogView((host, dialog, view, _, _) =>
+        {
+            dialog.PickFromCommand.Execute(new DateOnly(2026, 12, 5));
+            WpfTestHost.DoEvents();
+            var json = WpfTestHost.Find<RadioButton>(view, "ExportDialog.Json");
+            json.Focus();
+
+            WpfTestHost.PressKey(json, Key.Enter);
+
+            Assert.IsTrue(host.IsOpen);
+        });
+    }
+
+    // A day picked in the calendar popup becomes the date of the field and closes the popup.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_PickingADay_SetsTheDate_AndClosesThePopup()
+    {
+        WithDialogView((_, dialog, view, _, _) =>
+        {
+            var to = WpfTestHost.Find<Button>(view, "ExportDialog.To");
+            var popup = (Popup)view.FindName("ToPopup");
+            WpfTestHost.Click(to);
+            Assert.IsTrue(popup.IsOpen);
+            var selector = (DateSelectorView)view.FindName("ToSelector");
+
+            selector.PickCommand!.Execute(new DateOnly(2026, 11, 20));
+            WpfTestHost.DoEvents();
+
+            Assert.AreEqual(new DateOnly(2026, 11, 20), dialog.ToDate);
+            Assert.IsFalse(popup.IsOpen);
+            Assert.IsFalse(selector.IsClearVisible, "both dates are required: no Clear");
+        });
     }
 }
