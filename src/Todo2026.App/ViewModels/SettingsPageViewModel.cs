@@ -214,7 +214,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
     // Change Data Path (D-24, D-25): 2a prepares the target (created if missing, probed for writing). A refusal changes nothing
     // and shows the three-part notice; a folder the check created is taken back.
-    // - Available Data Path (steps 3-7, D-27): the "Move data?" confirmation, then the reloader moves the data and reloads.
+    // - Available Data Path (steps 3-7, D-27): the Move / Cancel confirmation, then the reloader moves the data and reloads.
     // - Unavailable Data Path (3b, 7a): the reloader stores the target in settings.yaml and reloads, nothing is moved.
     // Either reload replaces and disposes this page.
     [RelayCommand(CanExecute = nameof(CanChangeDataPath))]
