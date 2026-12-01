@@ -93,8 +93,10 @@ public static class DataPathMover
 
     // 5a: deletes the files the copy created, then the folders it created, deepest first and only while empty. Best effort; a
     // file or folder the move did not create is never touched.
+    // Returns the full paths of the created files that are still on disk (another program held them); the 5a notice names them.
     public static IReadOnlyList<string> Rollback(MoveCopy copy)
     {
+        var left = new List<string>();
         foreach (var file in copy.CreatedFiles)
         {
             try
@@ -103,7 +105,12 @@ public static class DataPathMover
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Left on disk; the target keeps a file of the move (reported by the fault matrix of plan 06-14).
+                // Reported below.
+            }
+
+            if (File.Exists(file))
+            {
+                left.Add(file);
             }
         }
 
@@ -112,7 +119,7 @@ public static class DataPathMover
             TryDeleteEmptyFolder(folder);
         }
 
-        return [];
+        return left;
     }
 
     // D-27 step 5, after the reload: deletes Todo2026.db, Todo2026-log.db and every file of the Files tree of the old Data Path,

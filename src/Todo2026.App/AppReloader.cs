@@ -157,10 +157,12 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
                 // 5a: all or nothing. Exactly what the move created in the target goes again (files, then its folders, then the
                 // folder the 2a preparation created), settings.yaml still names the old Data Path, and the reload reopens the
                 // untouched old store. The notice goes to the new root (Pitfall 23).
+                // A copied file another program holds cannot go again: the notice names it, so the USER can delete it (the data
+                // itself is unchanged, and the stray copy would otherwise make a retry meet 2c).
                 var failure = ex as DataPathMoveException ?? new DataPathMoveException(StoreFailure.Describe(ex), copy, ex);
-                DataPathMover.Rollback(failure.Partial);
+                var notRemoved = DataPathMover.Rollback(failure.Partial);
                 DataPathChange.RemoveCreatedFolder(target);
-                Reload(ActionRegistry.DashboardShowSetting.Id, [new StartupNotice("The data could not be moved", UnchangedDetail(failure.Cause))]);
+                Reload(ActionRegistry.DashboardShowSetting.Id, [new StartupNotice("The data could not be moved", UnchangedDetail(failure.Cause, notRemoved))]);
                 return;
             }
 
@@ -185,11 +187,15 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
 
     public void Dispose() => ReleaseStore();
 
-    // "<Cause>. Your data is unchanged." A cause may already be a full sentence (StoreFailure texts end with a period).
-    private static string UnchangedDetail(string cause)
+    // "<Cause>. Your data is unchanged." A cause may already be a full sentence (StoreFailure texts end with a period). Copied
+    // files the rollback could not remove are listed before the last sentence, with their full paths.
+    private static string UnchangedDetail(string cause, IReadOnlyList<string> leftInNewFolder)
     {
         var sentence = cause.Length == 0 ? cause : char.ToUpperInvariant(cause[0]) + cause[1..];
-        return (sentence.EndsWith('.') ? sentence : sentence + ".") + " Your data is unchanged.";
+        var left = leftInNewFolder.Count == 0
+            ? ""
+            : " Some copied files were left in the new folder: " + string.Join(" ", leftInNewFolder);
+        return (sentence.EndsWith('.') ? sentence : sentence + ".") + left + " Your data is unchanged.";
     }
 
     private StartupResult RunStartup() => new StartupCoordinator(locator, baseDirectory).Run();
