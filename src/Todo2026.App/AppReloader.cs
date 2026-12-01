@@ -79,11 +79,56 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
         return written;
     }
 
+    // Change Data Path 3 vs 3a (D-26): whether the current, available Data Path holds data (an ITEM of any Status, a TAG, or a
+    // file under Files). Reads only. When the store cannot be read (or is not open), the answer is "yes": the change then takes
+    // the confirmed, all-or-nothing move, never the path that removes the old store.
+    public bool CurrentHoldsData()
+    {
+        var startup = Startup ?? throw new InvalidOperationException("The application has not started.");
+        if (startup.Status != StoreStatus.Ready || Services is not { } services)
+        {
+            return true;
+        }
+
+        try
+        {
+            return DataPathChange.HoldsData(
+                services.GetRequiredService<ItemRepository>().GetAll().Count,
+                services.GetRequiredService<TagRepository>().GetAll().Count,
+                startup.DataPath);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Debug.WriteLine(ex);
+            return true;
+        }
+    }
+
+    // Change Data Path 3a (D-26, D-28): the current Data Path holds no data, so there is no confirmation and no copy. settings.yaml
+    // names the new folder, the reload disposes the old store and opens a new empty one there with SETTINGS active, and then the
+    // empty store at the old location is removed, best effort and without a notice. A failed settings.yaml write reloads nothing
+    // and removes nothing; the caller reports it, exactly as for the switch.
+    public SettingsWriteResult ChangeToEmptyLocation(DataPathTarget target)
+    {
+        var oldDataPath = (Startup ?? throw new InvalidOperationException("The application has not started.")).DataPath;
+        var written = SettingsFile.Replace(locator.SettingsFilePath, DataPathResolver.ToStored(target.FullPath, baseDirectory));
+        if (written.Outcome == SettingsWriteOutcome.Failed)
+        {
+            return written;
+        }
+
+        Reload(ActionRegistry.DashboardShowSetting.Id, []);
+        DataPathMover.RemoveEmptyStore(oldDataPath);
+        return written;
+    }
+
     // Change Data Path 4-7 on an available Data Path (D-27, D-28): the all-or-nothing move. The busy dialog opens on the current
     // root and is never awaited; then the provider and the database are disposed before the first byte is copied (Pitfall 1),
     // the copy and its verification run on the thread pool, settings.yaml names the new Data Path only after the verification,
     // the reload rebuilds the root in the same window with SETTINGS active (its new view replaces the busy dialog), and only then
-    // is the old data deleted, by explicit paths. The reloader runs the move because it outlives the root it tears down.
+    // is the old data deleted, by explicit paths. A failure of copy, verification or the settings.yaml write rolls back (5a); a
+    // failure of the deletion does not, and lists what was left. The reloader runs the move because it outlives the root it tears
+    // down.
     public async Task MoveDataPathAsync(DataPathTarget target)
     {
         _ = Window ?? throw new InvalidOperationException("The application has not started.");
@@ -112,15 +157,26 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
                 // 5a: all or nothing. Exactly what the move created in the target goes again (files, then its folders, then the
                 // folder the 2a preparation created), settings.yaml still names the old Data Path, and the reload reopens the
                 // untouched old store. The notice goes to the new root (Pitfall 23).
+                // A copied file another program holds cannot go again: the notice names it, so the USER can delete it (the data
+                // itself is unchanged, and the stray copy would otherwise make a retry meet 2c).
                 var failure = ex as DataPathMoveException ?? new DataPathMoveException(StoreFailure.Describe(ex), copy, ex);
-                DataPathMover.Rollback(failure.Partial);
+                var notRemoved = DataPathMover.Rollback(failure.Partial);
                 DataPathChange.RemoveCreatedFolder(target);
-                Reload(ActionRegistry.DashboardShowSetting.Id, [new StartupNotice("The data could not be moved", UnchangedDetail(failure.Cause))]);
+                Reload(ActionRegistry.DashboardShowSetting.Id, [new StartupNotice("The data could not be moved", UnchangedDetail(failure.Cause, notRemoved))]);
                 return;
             }
 
             Reload(ActionRegistry.DashboardShowSetting.Id, []);
-            DataPathMover.DeleteOld(oldDataPath);
+
+            // D-27 step 5: the move stands whatever happens here. Old data that cannot be deleted is reported on the new root
+            // with the full path of each file left (store files first, then the Files tree); nothing is undone.
+            var left = DataPathMover.DeleteOld(oldDataPath);
+            if (left.Count > 0)
+            {
+                Services!.GetRequiredService<NotificationCenter>().ShowError(
+                    "Some files were left in the old folder",
+                    string.Join(" ", left) + " Your data is in the new folder.");
+            }
         }
         finally
         {
@@ -131,11 +187,15 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
 
     public void Dispose() => ReleaseStore();
 
-    // "<Cause>. Your data is unchanged." A cause may already be a full sentence (StoreFailure texts end with a period).
-    private static string UnchangedDetail(string cause)
+    // "<Cause>. Your data is unchanged." A cause may already be a full sentence (StoreFailure texts end with a period). Copied
+    // files the rollback could not remove are listed before the last sentence, with their full paths.
+    private static string UnchangedDetail(string cause, IReadOnlyList<string> leftInNewFolder)
     {
         var sentence = cause.Length == 0 ? cause : char.ToUpperInvariant(cause[0]) + cause[1..];
-        return (sentence.EndsWith('.') ? sentence : sentence + ".") + " Your data is unchanged.";
+        var left = leftInNewFolder.Count == 0
+            ? ""
+            : " Some copied files were left in the new folder: " + string.Join(" ", leftInNewFolder);
+        return (sentence.EndsWith('.') ? sentence : sentence + ".") + left + " Your data is unchanged.";
     }
 
     private StartupResult RunStartup() => new StartupCoordinator(locator, baseDirectory).Run();

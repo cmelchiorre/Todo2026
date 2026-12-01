@@ -191,4 +191,52 @@ public sealed class DataPathChangeTests
 
         Assert.IsNull(DataPathChange.CheckTarget(root.Combine("current"), target, currentAvailable: true));
     }
+
+    // D-26 (3a): no ITEM, no TAG and no file under Files is "no data"; a missing Files folder holds no file.
+    [TestMethod, TestCategory("Unit")]
+    public void HoldsData_IsFalse_WithNoItemNoTag_AndNoFilesFolder()
+    {
+        using var root = new TempFolder();
+        var dataPath = root.Combine("data");
+        Directory.CreateDirectory(dataPath);
+        File.WriteAllText(Path.Combine(dataPath, "notes.txt"), "not data of the application");
+
+        Assert.IsFalse(DataPathChange.HoldsData(0, 0, dataPath));
+    }
+
+    // D-26: empty folders under Files do not count.
+    [TestMethod, TestCategory("Unit")]
+    public void HoldsData_IsFalse_WithAnEmptyFilesTree()
+    {
+        using var root = new TempFolder();
+        var dataPath = root.Combine("data");
+        Directory.CreateDirectory(Path.Combine(dataPath, "Files", "2026", "11"));
+
+        Assert.IsFalse(DataPathChange.HoldsData(0, 0, dataPath));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void HoldsData_IsTrue_WithOneFileAnywhereUnderFiles()
+    {
+        using var root = new TempFolder();
+        var dataPath = root.Combine("data");
+        var folder = Path.Combine(dataPath, "Files", "2026", "11");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "a.txt"), "x");
+
+        Assert.IsTrue(DataPathChange.HoldsData(0, 0, dataPath));
+    }
+
+    // One ITEM of any Status (an ARCHIVED one too), or one TAG that no ITEM carries, is data.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(1, 0, DisplayName = "one ITEM")]
+    [DataRow(0, 1, DisplayName = "one TAG")]
+    public void HoldsData_IsTrue_WithOneItemOrOneTag(int itemCount, int tagCount)
+    {
+        using var root = new TempFolder();
+        var dataPath = root.Combine("data");
+        Directory.CreateDirectory(dataPath);
+
+        Assert.IsTrue(DataPathChange.HoldsData(itemCount, tagCount, dataPath));
+    }
 }

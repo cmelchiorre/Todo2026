@@ -55,6 +55,21 @@ public static class DataPathChange
         return null;
     }
 
+    // Change Data Path 3a (D-26): a Data Path holds data when its store has an ITEM of any Status or a TAG (also one that no
+    // ITEM carries), or when there is a file anywhere under <dataPath>\Files. Empty folders under Files do not count, and a
+    // missing Files folder holds no file.
+    public static bool HoldsData(int itemCount, int tagCount, string dataPath)
+    {
+        if (itemCount > 0 || tagCount > 0)
+        {
+            return true;
+        }
+
+        var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
+        return Directory.Exists(filesRoot)
+            && Directory.EnumerateFiles(filesRoot, "*", SearchOption.AllDirectories).Any();
+    }
+
     private static string Normalize(string path) => Path.GetFullPath(path).Replace('/', '\\').TrimEnd('\\', '/');
 
     // Device and NT namespace prefixes, compared after the separators are normalized to '\' (01-SECURITY W1): "\\.\" and "\\?\"

@@ -96,9 +96,122 @@ public sealed class DataPathMoverTests
         CollectionAssert.DoesNotContain(failure.Partial.CreatedFiles.ToList(), Path.Combine(target, ManagedFile), "a file that was never opened is not listed");
         Assert.AreEqual(StoreFailure.InUse, failure.Cause);
 
-        DataPathMover.Rollback(failure.Partial);
+        var leftOnDisk = DataPathMover.Rollback(failure.Partial);
 
+        Assert.AreEqual(0, leftOnDisk.Count);
         before.AssertEqual(DirectorySnapshot.Capture(target));
+    }
+
+    // 5a: a created file the rollback cannot delete is returned with its full path; the other created files are deleted.
+    [TestMethod, TestCategory("Unit")]
+    public void Rollback_OfAHeldCopiedFile_ReturnsItsFullPath_AndDeletesTheRest()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
+        var held = Path.Combine(target, ManagedFile);
+
+        IReadOnlyList<string> leftOnDisk;
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            leftOnDisk = DataPathMover.Rollback(copy);
+        }
+
+        CollectionAssert.AreEqual(new[] { held }, leftOnDisk.ToList());
+        Assert.IsFalse(File.Exists(Path.Combine(target, StoreFile.FileName)));
+    }
+
+    // SETT-02 empty edge: a store with data whose Files folder is missing or empty moves only the store, and the copy creates no
+    // Files folder in the target.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(false, DisplayName = "no Files folder")]
+    [DataRow(true, DisplayName = "empty Files tree")]
+    public void Copy_OfAStoreWithoutManagedFiles_CopiesOnlyTheStore_AndCreatesNoFilesFolder(bool withEmptyFilesTree)
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        File.Delete(Path.Combine(old, ManagedFile));
+        if (!withEmptyFilesTree)
+        {
+            Directory.Delete(Path.Combine(old, "Files"), recursive: true);
+        }
+
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+
+        var copy = DataPathMover.Copy(old, target);
+        DataPathMover.Verify(old, target, copy);
+
+        CollectionAssert.AreEqual(new[] { Path.Combine(target, StoreFile.FileName) }, copy.CreatedFiles.ToList());
+        Assert.AreEqual(0, copy.CreatedFolders.Count);
+        Assert.IsFalse(Directory.Exists(Path.Combine(target, "Files")), "no Files folder is created in the target");
+    }
+
+    // Pitfall 22: with the parent of the old Data Path as the new one, the deletion takes only the old store, its log and the
+    // old Files tree, by explicit path. The moved store in the parent, the USER's files in both folders and the old folder stay.
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteOld_WhenTheNewDataPathIsTheParent_RemovesOnlyTheOldStoreAndFilesTree()
+    {
+        using var root = new TempFolder();
+        var parent = root.Combine("parent");
+        var old = SeedDataFolder(Path.Combine(parent, "Data"), withLog: true);
+        File.WriteAllText(Path.Combine(old, "notes.txt"), "the USER's own file");
+        File.WriteAllText(Path.Combine(parent, "other.txt"), "another file of the USER");
+
+        var copy = DataPathMover.Copy(old, parent);
+        var leftOnDisk = DataPathMover.DeleteOld(old);
+
+        Assert.AreEqual(0, leftOnDisk.Count);
+        Assert.AreEqual(3, copy.CreatedFiles.Count);
+        foreach (var created in copy.CreatedFiles)
+        {
+            Assert.IsTrue(File.Exists(created), "the moved data in the parent stays: " + created);
+        }
+
+        Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)));
+        Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.LogFileName)));
+        Assert.IsFalse(Directory.Exists(Path.Combine(old, "Files")));
+        Assert.AreEqual("the USER's own file", File.ReadAllText(Path.Combine(old, "notes.txt")), "the old folder and its other files stay");
+        Assert.AreEqual("another file of the USER", File.ReadAllText(Path.Combine(parent, "other.txt")));
+    }
+
+    // D-27 step 5 failure: a file that cannot be deleted is returned with its full path; everything else is deleted.
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteOld_OfALockedManagedFile_ReturnsItsFullPath_AndDeletesTheRest()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var locked = Path.Combine(old, ManagedFile);
+
+        IReadOnlyList<string> leftOnDisk;
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            leftOnDisk = DataPathMover.DeleteOld(old);
+        }
+
+        CollectionAssert.AreEqual(new[] { locked }, leftOnDisk.ToList());
+        Assert.IsTrue(File.Exists(locked));
+        Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)), "the store is deleted");
+    }
+
+    // D-26: RemoveEmptyStore takes the store, its log and the empty Files folders, but never a file under Files.
+    [TestMethod, TestCategory("Unit")]
+    public void RemoveEmptyStore_RemovesTheStoreAndEmptyFolders_ButNeverAFileUnderFiles()
+    {
+        using var root = new TempFolder();
+        var dataPath = SeedDataFolder(root.Combine("data"), withLog: true);
+        Directory.CreateDirectory(Path.Combine(dataPath, "Files", "2025", "01"));
+        File.WriteAllText(Path.Combine(dataPath, "notes.txt"), "kept");
+
+        DataPathMover.RemoveEmptyStore(dataPath);
+
+        Assert.IsFalse(File.Exists(Path.Combine(dataPath, StoreFile.FileName)));
+        Assert.IsFalse(File.Exists(Path.Combine(dataPath, StoreFile.LogFileName)));
+        Assert.IsTrue(File.Exists(Path.Combine(dataPath, ManagedFile)), "a file under Files is never deleted");
+        Assert.IsFalse(Directory.Exists(Path.Combine(dataPath, "Files", "2025")), "an empty folder of the tree is removed");
+        Assert.AreEqual("kept", File.ReadAllText(Path.Combine(dataPath, "notes.txt")));
     }
 
     // A data folder as the application leaves it: the store with one ITEM, optionally a log sidecar, and one managed file.

@@ -214,7 +214,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
     // Change Data Path (D-24, D-25): 2a prepares the target (created if missing, probed for writing). A refusal changes nothing
     // and shows the three-part notice; a folder the check created is taken back.
-    // - Available Data Path (steps 3-7, D-27): the Move / Cancel confirmation, then the reloader moves the data and reloads.
+    // - Available Data Path without data (3a, D-26): no confirmation; the reloader stores the target, reloads and removes the
+    //   empty old store.
+    // - Available Data Path with data (steps 3-7, D-27): the Move / Cancel confirmation, then the reloader moves the data and reloads.
     // - Unavailable Data Path (3b, 7a): the reloader stores the target in settings.yaml and reloads, nothing is moved.
     // Either reload replaces and disposes this page.
     [RelayCommand(CanExecute = nameof(CanChangeDataPath))]
@@ -236,6 +238,20 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         {
             DataPathChange.RemoveCreatedFolder(target);
             ShowDataPathNotChanged(refusal);
+            return;
+        }
+
+        if (IsDataPathAvailable && !_reloader.CurrentHoldsData())
+        {
+            // 3a (D-26): nothing to move, so no confirmation and no copy; the reloader stores the new Data Path, reloads and
+            // removes the empty store at the old location. A failed settings.yaml write changes nothing.
+            var changed = _reloader.ChangeToEmptyLocation(target);
+            if (changed.Outcome == SettingsWriteOutcome.Failed)
+            {
+                DataPathChange.RemoveCreatedFolder(target);
+                ShowDataPathNotChanged(changed.Problem ?? "the settings file could not be saved");
+            }
+
             return;
         }
 
