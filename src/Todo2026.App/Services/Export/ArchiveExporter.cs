@@ -3,6 +3,7 @@ using System.IO;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Export;
 using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
 
 namespace Todo2026.App.Services.Export;
 
@@ -19,12 +20,18 @@ public enum ArchiveExportFormat
 // concerns, so this lives in the App; the writers in Core and in Services/Export own the content of the file.
 public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
 {
+    public const string InUseCause = "The file is open in another program. Close it and export again.";
+
     // The fully qualified Data Path managed LINK targets resolve against in a DOCX (DocxArchiveWriter needs it qualified).
     private readonly string _dataPath = startup.DataPath;
 
     // Test-only seam (like DataPathMover.AfterCopyForTests): awaited, when set, after the temporary file is complete and before it
     // replaces the target, so a test can hold the write open (the busy dialog) or make it fail there (6a). Never set by the app.
     public Func<Task>? BeforeMoveForTests { get; set; }
+
+    public string? LastFolder { get; private set; }
+
+    public static string DescribeFailure(Exception exception) => StoreFailure.Describe(exception);
 
     // Export ARCHIVE step 4: "Todo2026-archive-<From>_<To>.<ext>", the dates as yyyy-MM-dd in the invariant culture, so the name
     // is the same whatever the USER's regional settings (a culture with another calendar never changes the year).
@@ -100,3 +107,5 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
         }
     }
 }
+
+public sealed class ExportTargetInUseException(Exception inner) : IOException(ArchiveExporter.InUseCause, inner);
