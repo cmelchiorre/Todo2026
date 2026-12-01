@@ -24,7 +24,94 @@
       <views:HistoryButtonsView Grid.Column="1" DataContext="{Binding History}" VerticalAlignment="Center" />
     </Grid>
 
-    <!-- Row 1 is the filtering area (filter field, sort control) and the Export button of later plans; empty for now. -->
+    <!-- The filtering area (D-01, Filter ARCHIVE): the toolbar row beneath the header, exactly as the BACKLOG's. The filter field
+         is on the left (Archive.FilterField), with the "x" inside it and the circular search button after it. The filter is not
+         live: Enter or the search button applies it, the "x" or Esc clears it. Enter and Esc are bound in the code-behind from the
+         Archive.Filter rows of the Action Registry. -->
+    <Grid Grid.Row="1" Margin="{StaticResource Margin.StackItem}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <Grid Grid.Column="0" VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox x:Name="FilterBox"
+                 Grid.Column="0"
+                 AutomationProperties.AutomationId="Archive.FilterField"
+                 AutomationProperties.Name="Filter by text or #tag"
+                 Tag="Filter by text or #tag"
+                 Margin="0"
+                 Style="{StaticResource Style.Input.Text}"
+                 Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" />
+        <!-- The "#" TAG suggestions: the shared popup under the field (it never takes the keyboard focus). -->
+        <views:TagSuggestionPopup Grid.Column="0"
+                                  Target="{Binding ElementName=FilterBox}"
+                                  DataContext="{Binding Suggestions}" />
+        <!-- The small "x" sits inside the field's right edge and shows only while the field has text. -->
+        <Button Grid.Column="0"
+                AutomationProperties.AutomationId="Archive.FilterClear"
+                AutomationProperties.Name="Clear filter"
+                ToolTip="Clear filter"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Margin="{StaticResource Margin.Badge}"
+                Style="{StaticResource Style.IconButton.CircularSmall}"
+                Command="{Binding ClearFilterCommand}"
+                Visibility="{Binding HasFilterText, Converter={StaticResource Converter.BoolToVisibility}}">
+          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
+        </Button>
+        <Button Grid.Column="1"
+                AutomationProperties.AutomationId="Archive.FilterSearch"
+                AutomationProperties.Name="Filter"
+                ToolTip="Filter (Enter)"
+                Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Style="{StaticResource Style.IconButton.Circular}"
+                Command="{Binding ApplyFilterCommand}">
+          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Search}" />
+        </Button>
+      </Grid>
+      <!-- The sort control on the right (D-02, Archive.SortBy): a two-segment toggle, "Archive date" | "Relevance", with no field
+           label (§1.11); "Sort by" is its tooltip and automation name. One Tab stop (only the chosen segment is one); Left and
+           Right switch the segment (code-behind). Relevance is disabled while the applied criteria carry no free text. -->
+      <Border Grid.Column="1"
+              Margin="{StaticResource Margin.IconGap}"
+              VerticalAlignment="Center"
+              Style="{StaticResource Style.Segments}">
+        <StackPanel x:Name="SortBy"
+                    Orientation="Horizontal"
+                    AutomationProperties.AutomationId="Archive.SortBy"
+                    AutomationProperties.Name="Sort by"
+                    ToolTip="Sort by"
+                    KeyboardNavigation.TabNavigation="Once"
+                    KeyboardNavigation.DirectionalNavigation="Cycle">
+          <RadioButton x:Name="SortByArchiveDate"
+                       AutomationProperties.AutomationId="Archive.SortBy.ArchiveDate"
+                       Content="Archive date"
+                       Style="{StaticResource Style.Segment}"
+                       IsChecked="{Binding IsArchiveDateSort}" />
+          <RadioButton x:Name="SortByRelevance"
+                       AutomationProperties.AutomationId="Archive.SortBy.Relevance"
+                       Content="Relevance"
+                       Style="{StaticResource Style.Segment}"
+                       IsEnabled="{Binding IsRelevanceAvailable}"
+                       IsChecked="{Binding IsRelevanceSort}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- A filter with no result (4a, D-05): distinct from the empty ARCHIVE; the filter stays active. -->
+    <StackPanel Grid.Row="2"
+                AutomationProperties.AutomationId="Archive.NoMatch"
+                Visibility="{Binding HasNoMatches, Converter={StaticResource Converter.BoolToVisibility}}">
+      <TextBlock Text="No matching items."
+                 Style="{StaticResource Style.Text.Subtitle}" />
+      <TextBlock Text="Change the filter or clear it to see the whole ARCHIVE."
+                 Style="{StaticResource Style.Text.Secondary}" />
+    </StackPanel>
 
     <!-- No ARCHIVED ITEM (Show ARCHIVE PAGE 3a, D-05): the SETTINGS empty-state pattern, in place of the list. -->
     <StackPanel Grid.Row="2"
@@ -40,7 +127,7 @@
          grows, so the list is virtualized: the ItemsControl carries its own ScrollViewer (CanContentScroll) around a recycling
          VirtualizingStackPanel, and no outer ScrollViewer wraps it (an outer one gives the panel infinite height and every
          card would be realized, Pitfall 6). An ItemsControl is a container: never a Tab stop itself. Collapsed while the
-         ARCHIVE is empty, so the empty state stands alone. -->
+         ARCHIVE is empty or a filter matches nothing, so the empty state or the no-match message stands alone. -->
     <ItemsControl x:Name="CardList"
                   Grid.Row="2"
                   Focusable="False"
@@ -54,6 +141,9 @@
         <Style TargetType="ItemsControl">
           <Style.Triggers>
             <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HasNoMatches}" Value="True">
               <Setter Property="Visibility" Value="Collapsed" />
             </DataTrigger>
           </Style.Triggers>

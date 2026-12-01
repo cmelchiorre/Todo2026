@@ -41,6 +41,7 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
         _navigator = navigator;
         History = history;
 
+        Suggestions.Accepted += OnSuggestionAccepted;
         Refresh();
 
         // Subscribe only after the first read succeeded, so a constructor that throws leaves no handler on the singleton history.
@@ -50,12 +51,14 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     // The Undo/Redo pair shown in the page header.
     public SessionHistoryCommands History { get; }
 
-    // One card per ARCHIVED ITEM, ArchivedDate most recent first, then CreatedDate most recent first (ARCH-01).
+    // One card per ARCHIVED ITEM, ArchivedDate most recent first, then CreatedDate most recent first (ARCH-01); while a filter is
+    // applied, one card per matching ITEM in the order of the sort choice (Filter ARCHIVE step 4).
     public ObservableCollection<ArchiveCardViewModel> Items { get; } = [];
 
-    // The number of ARCHIVED ITEMs in the store.
+    // The number of ARCHIVED ITEMs in the store, filtered or not, as of the last refresh.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(HasNoMatches))]
     public partial int TotalCount { get; private set; }
 
     // No ARCHIVED ITEM: the page shows the empty state in place of the list (Show ARCHIVE PAGE 3a, D-05).
@@ -63,9 +66,8 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 
     public void Dispose() => History.Applied -= OnHistoryApplied;
 
-    // RED stub (plan 06-06 Task 2).
     // Raised after a reopened card left the list, with the index the card had (D-14): the view focuses the Reopen button of the
-    // card now at that index, else of the previous card, else the first focusable element of the page.
+    // card now at that index, else of the previous card, else the filter field.
     public event EventHandler<int>? ReopenFocusRequested;
 
     // Open ITEM for Viewing (ARCH-02): the ITEM PAGE opens in Viewing mode. An ITEM that cannot be opened (it vanished, or its
@@ -125,6 +127,8 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
             Items.RemoveAt(index);
         }
 
+        ForgetMatch(id);
+
         TotalCount = Math.Max(0, TotalCount - 1);
         ReopenFocusRequested?.Invoke(this, Math.Max(0, index));
     }
@@ -148,14 +152,16 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
         _notifications.ShowError("The ITEM could not be reopened", StoreFailure.Describe(ex) + " Your data is unchanged.");
 
     // Reads the ARCHIVE and reconciles the card list against it: cards are moved, inserted or removed, never rebuilt, so the
-    // scroll position and the recycled containers survive. Reads only; nothing is written.
+    // scroll position and the recycled containers survive. The target is the whole ARCHIVE or, while a filter is applied, the
+    // ITEMs it matches: every refresh re-applies the stored query, so the results follow the data. Reads only; nothing is written.
     public void Refresh()
     {
         var archive = _archive.GetArchive();
-        var colors = _tags.GetAllSorted().ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
+        var tags = _tags.GetAllSorted();
 
-        Reconcile(archive, colors);
+        ShowMatches(archive, tags);
         TotalCount = archive.Count;
+        OnPropertyChanged(nameof(HasNoMatches));
     }
 
     private void Reconcile(IReadOnlyList<Item> target, IReadOnlyDictionary<string, string> colors)

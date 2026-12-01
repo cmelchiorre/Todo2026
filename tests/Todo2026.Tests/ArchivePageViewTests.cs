@@ -118,10 +118,10 @@ public sealed class ArchivePageViewTests
     }
 
     // D-14: after a Reopen the keyboard focus goes to the Reopen button of the card now at the index the reopened card had, else
-    // to the previous card's Reopen button, else to the first focusable element of the page. The focus is set after the dialog's
+    // to the previous card's Reopen button, else to the filter field of the page (plan 06-08). The focus is set after the dialog's
     // own focus restore (ContextIdle), so DoIdle runs it.
     [TestMethod, TestCategory("Wpf")]
-    public void Reopen_MovesFocusToTheNextCard_ThenToThePreviousOne_ThenToThePage()
+    public void Reopen_MovesFocusToTheNextCard_ThenToThePreviousOne_ThenToTheFilterField()
     {
         using var fixture = BacklogFixture.Create(Today);
         InsertArchived(fixture, 3);
@@ -142,9 +142,9 @@ public sealed class ArchivePageViewTests
 
                 ReopenAt(fixture, page, 0);
                 Assert.AreSame(
-                    WpfTestHost.Find<Button>(view, "History.Undo"),
+                    WpfTestHost.Find<TextBox>(view, "Archive.FilterField"),
                     FocusManager.GetFocusedElement(window),
-                    "no card left: the first focusable element of the page");
+                    "no card left: the filter field");
             }
             finally
             {
