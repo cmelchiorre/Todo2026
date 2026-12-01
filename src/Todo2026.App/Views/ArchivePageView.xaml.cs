@@ -4,7 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
@@ -12,10 +14,17 @@ public partial class ArchivePageView : UserControl
 {
     private const string ReopenButtonId = "Archive.Card.Reopen";
 
+    private readonly List<KeyBinding> _filterBindings = [];
+
     public ArchivePageView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+
+        // The "#" suggestions follow the text and the caret of the field; Up and Down move the highlight only while the list is open.
+        FilterBox.TextChanged += (_, _) => UpdateSuggestions();
+        FilterBox.SelectionChanged += (_, _) => UpdateSuggestions();
+        FilterBox.PreviewKeyDown += OnFilterPreviewKeyDown;
     }
 
     // Follows the current view model only: the old one is unsubscribed, so a replaced page never drives this view.
@@ -24,12 +33,51 @@ public partial class ArchivePageView : UserControl
         if (e.OldValue is ArchivePageViewModel old)
         {
             old.ReopenFocusRequested -= OnReopenFocusRequested;
+            old.CaretRequested -= OnCaretRequested;
         }
+
+        foreach (var binding in _filterBindings)
+        {
+            FilterBox.InputBindings.Remove(binding);
+        }
+
+        _filterBindings.Clear();
 
         if (e.NewValue is ArchivePageViewModel current)
         {
             current.ReopenFocusRequested += OnReopenFocusRequested;
+            current.CaretRequested += OnCaretRequested;
+
+            // Enter and Esc in the filter field come from the Archive.Filter rows of the registry (DC-10), never from XAML.
+            // Enter completes a highlighted suggestion before it filters (research Pitfall 11); Esc closes an open suggestion list
+            // first, then clears the filter.
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.ArchiveFilter, current.FilterOrCompleteCommand));
+            AddFilterBindings(ActionKeyBindings.CreateScoped(ActionRegistry.ArchiveFilterClear, current.CloseSuggestionsOrClearCommand));
         }
+    }
+
+    private void AddFilterBindings(IReadOnlyList<KeyBinding> bindings)
+    {
+        foreach (var binding in bindings)
+        {
+            FilterBox.InputBindings.Add(binding);
+            _filterBindings.Add(binding);
+        }
+    }
+
+    private void UpdateSuggestions() => (DataContext as ArchivePageViewModel)?.UpdateSuggestions(FilterBox.CaretIndex);
+
+    private void OnCaretRequested(object? sender, int caret) => FilterBox.CaretIndex = caret;
+
+    private void OnFilterPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not ArchivePageViewModel { Suggestions.IsOpen: true } page || e.Key is not (Key.Up or Key.Down))
+        {
+            return;
+        }
+
+        page.Suggestions.MoveHighlight(e.Key == Key.Down ? 1 : -1);
+        e.Handled = true;
     }
 
     // Deferred to ApplicationIdle: the confirmation dialog gives the focus back to its invoker at ContextIdle (DialogOverlay), and
@@ -39,8 +87,8 @@ public partial class ArchivePageView : UserControl
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => FocusAfterReopen(index)));
 
     // D-14: the Reopen button of the card now at the index the reopened card had (the next card), else of the previous card, else
-    // the first focusable element of the page (plan 06-08 makes that the filter field). The list is virtualized, so the card is
-    // realized first through the panel (Pitfall 6): a card off screen has no container until it is brought into view.
+    // the filter field, which is always shown. The list is virtualized, so the card is realized first through the panel
+    // (Pitfall 6): a card off screen has no container until it is brought into view.
     private void FocusAfterReopen(int index)
     {
         if (DataContext is not ArchivePageViewModel page || !IsLoaded)
@@ -53,7 +101,10 @@ public partial class ArchivePageView : UserControl
             return;
         }
 
-        MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        if (!FilterBox.Focus())
+        {
+            MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
     }
 
     private Button? ReopenButtonAt(int index)

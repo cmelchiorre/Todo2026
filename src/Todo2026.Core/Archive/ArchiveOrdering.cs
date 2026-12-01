@@ -12,4 +12,22 @@ public static class ArchiveOrdering
             .OrderByDescending(item => item.ArchivedDate)
             .ThenByDescending(item => item.CreatedDate)
             .ThenBy(item => item.Id)];
+
+    // The order of the filtered ARCHIVE (Filter ARCHIVE step 4). Archive date: ArchivedDate most recent first, then, when the
+    // criteria carry free text, the score, else CreatedDate; then CreatedDate and the Id. Relevance: the score, then ArchivedDate,
+    // CreatedDate and the Id. Only the given matches are ordered, so a re-sort never re-evaluates the criteria (4b).
+    public static IReadOnlyList<Item> Sort(IEnumerable<ArchiveMatch> matches, ArchiveSort sort, bool hasText)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+
+        IOrderedEnumerable<ArchiveMatch> ordered = sort == ArchiveSort.Relevance
+            ? matches.OrderByDescending(match => match.Score).ThenByDescending(match => match.Item.ArchivedDate)
+            : matches.OrderByDescending(match => match.Item.ArchivedDate);
+        if (sort == ArchiveSort.ArchiveDate && hasText)
+        {
+            ordered = ordered.ThenByDescending(match => match.Score);
+        }
+
+        return [.. ordered.ThenByDescending(match => match.Item.CreatedDate).ThenBy(match => match.Item.Id).Select(match => match.Item)];
+    }
 }

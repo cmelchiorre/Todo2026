@@ -1,5 +1,3 @@
-using Todo2026.Core.Domain;
-
 namespace Todo2026.Core.Search;
 
 // The BACKLOG filter (BKLG-11, use case Filter BACKLOG): TAG tokens narrow, free text ranks, ties keep the current ordering.
@@ -13,14 +11,14 @@ public static class BacklogFilter
         ArgumentNullException.ThrowIfNull(query);
 
         // Active ITEMs carry only existing TAGs, so a token naming no TAG matches no ITEM without a lookup of the
-        // global set. The comparison is done in memory with Tag.KeyOf: the store collation is ordinal.
-        var wanted = query.Tags.Select(Tag.KeyOf).ToList();
+        // global set. The TAG rule is the one FilterMatch shares with the ARCHIVE filter.
+        var wanted = FilterMatch.WantedKeys(query);
         IEnumerable<SearchableItem> candidates = wanted.Count == 0
             ? ordered
-            : ordered.Where(item => Carries(item, wanted));
+            : ordered.Where(item => FilterMatch.Carries(item.Tags, wanted));
 
         // A query of only punctuation has no tokens to score and is treated like no free text.
-        var queryTokens = query.HasFreeText ? FuzzyScorer.Tokenize(query.FreeText) : [];
+        var queryTokens = FilterMatch.ScorableTokens(query);
         if (queryTokens.Count == 0)
         {
             return [.. candidates.Select(item => item.Id)];
@@ -34,11 +32,5 @@ public static class BacklogFilter
                 .OrderByDescending(scored => scored.Score)
                 .Select(scored => scored.Id),
         ];
-    }
-
-    private static bool Carries(SearchableItem item, List<string> wantedKeys)
-    {
-        var carried = item.Tags.Select(Tag.KeyOf).ToHashSet(StringComparer.Ordinal);
-        return wantedKeys.All(carried.Contains);
     }
 }
