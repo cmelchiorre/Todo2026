@@ -1,11 +1,17 @@
+using System.IO;
+using Todo2026.Core.Links;
+using Todo2026.Core.Storage;
+
 namespace Todo2026.App.Services;
 
-// RED skeleton (plan 06-10 Task 1).
+// What one copy created in the target, as full paths: exactly what a rollback may delete again (Pitfall 20).
 public sealed record MoveCopy(IReadOnlyList<string> CreatedFiles, IReadOnlyList<string> CreatedFolders)
 {
     public static MoveCopy Empty { get; } = new([], []);
 }
 
+// A copy or verification failure of a move. Cause is a plain sentence for the USER; Partial lists what the move had created in
+// the target so far, so the rollback removes exactly that.
 public sealed class DataPathMoveException(string cause, MoveCopy partial, Exception? inner)
     : Exception(cause, inner)
 {
@@ -14,17 +20,210 @@ public sealed class DataPathMoveException(string cause, MoveCopy partial, Except
     public MoveCopy Partial { get; } = partial;
 }
 
+// Change Data Path, the all-or-nothing move of D-27, in the order the AppReloader runs it: Copy, Verify, (settings.yaml, reload),
+// DeleteOld; Rollback after a failed Copy or Verify. The data of the application is Todo2026.db, its Todo2026-log.db sidecar and
+// the Files tree; nothing else in either folder is read, changed or deleted.
+//
+// Bytes travel only through a source read stream and a FileMode.CreateNew target stream: never a framework file copy or a
+// folder rename (a rename of a tree is not all-or-nothing, and a copy of the read-only attribute could not be undone without
+// changing attributes, which the app never does: Pitfall 2, SafetyScanTests). CreateNew also guarantees that no file already
+// in the target is overwritten.
 public static class DataPathMover
 {
-    public static MoveCopy Copy(string oldDataPath, string newDataPath) => MoveCopy.Empty;
+    public const string VerifyFailedCause = "the copy could not be verified";
 
+    // Test-only seam (plan 06-10 Task 3): the reloader calls it between Copy and Verify, so a test can damage a copied file and
+    // drive the verification failure. Always null in the application.
+    public static Action<MoveCopy>? AfterCopyForTests { get; set; }
+
+    // D-27 step 2. The target must exist (the 2a preparation made sure). Every created file is recorded right after its
+    // CreateNew open succeeded and before a byte is written, and every created folder right after it was created, so a failure
+    // at any point leaves a Partial that names all of them and nothing else.
+    public static MoveCopy Copy(string oldDataPath, string newDataPath)
+    {
+        var files = new List<string>();
+        var folders = new List<string>();
+        try
+        {
+            foreach (var relative in DataFilesOf(oldDataPath))
+            {
+                var source = Path.Combine(oldDataPath, relative);
+                var target = Path.Combine(newDataPath, relative);
+                CreateMissingFolders(Path.GetDirectoryName(target)!, newDataPath, folders);
+
+                using var input = File.OpenRead(source);
+                using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                files.Add(target);
+                input.CopyTo(output);
+                output.Flush(flushToDisk: true);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new DataPathMoveException(StoreFailure.Describe(ex), new MoveCopy([.. files], [.. folders]), ex);
+        }
+
+        return new MoveCopy(files, folders);
+    }
+
+    // D-27 step 3: the copy holds the same relative file set as the source, every file with the same size, and the copied
+    // store opens read-only as a store of this schema.
     public static void Verify(string oldDataPath, string newDataPath, MoveCopy copy)
     {
+        bool complete;
+        try
+        {
+            var expected = DataFilesOf(oldDataPath).Select(relative => Path.Combine(newDataPath, relative)).ToList();
+            complete = expected.Count == copy.CreatedFiles.Count
+                && expected.All(path => copy.CreatedFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
+                && expected.All(path => File.Exists(path)
+                    && new FileInfo(path).Length == new FileInfo(Path.Combine(oldDataPath, Path.GetRelativePath(newDataPath, path))).Length)
+                && StoreFile.IsReadableCopy(Path.Combine(newDataPath, StoreFile.FileName));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new DataPathMoveException(StoreFailure.Describe(ex), copy, ex);
+        }
+
+        if (!complete)
+        {
+            throw new DataPathMoveException(VerifyFailedCause, copy, null);
+        }
     }
 
+    // 5a: deletes the files the copy created, then the folders it created, deepest first and only while empty. Best effort; a
+    // file or folder the move did not create is never touched.
     public static void Rollback(MoveCopy copy)
     {
+        foreach (var file in copy.CreatedFiles)
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Left on disk; the target keeps a file of the move (reported by the fault matrix of plan 06-14).
+            }
+        }
+
+        foreach (var folder in copy.CreatedFolders.OrderByDescending(folder => folder.Length))
+        {
+            TryDeleteEmptyFolder(folder);
+        }
     }
 
-    public static IReadOnlyList<string> DeleteOld(string oldDataPath) => [];
+    // D-27 step 5, after the reload: deletes Todo2026.db, Todo2026-log.db and every file of the Files tree of the old Data Path,
+    // then the folders of that tree once empty. Only these explicit paths: the old folder may hold other files, or be a child of
+    // the new Data Path (Pitfall 22). Returns the full paths of the files that are still on disk.
+    public static IReadOnlyList<string> DeleteOld(string oldDataPath)
+    {
+        var left = new List<string>();
+        List<string> files;
+        try
+        {
+            files = DataFilesOf(oldDataPath).Select(relative => Path.Combine(oldDataPath, relative)).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            files = [Path.Combine(oldDataPath, StoreFile.FileName), Path.Combine(oldDataPath, StoreFile.LogFileName)];
+        }
+
+        foreach (var file in files)
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Reported below.
+            }
+
+            if (File.Exists(file))
+            {
+                left.Add(file);
+            }
+        }
+
+        var filesRoot = Path.Combine(oldDataPath, ManagedPath.FilesFolder);
+        if (Directory.Exists(filesRoot))
+        {
+            IEnumerable<string> folders;
+            try
+            {
+                folders = Directory.EnumerateDirectories(filesRoot, "*", SearchOption.AllDirectories).ToList();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                folders = [];
+            }
+
+            foreach (var folder in folders.Append(filesRoot).OrderByDescending(folder => folder.Length))
+            {
+                TryDeleteEmptyFolder(folder);
+            }
+        }
+
+        return left;
+    }
+
+    // The data of the application in a Data Path, relative to it: the store, its log sidecar when present, and every file
+    // under Files (recursive).
+    private static List<string> DataFilesOf(string dataPath)
+    {
+        var relative = new List<string>();
+        if (File.Exists(Path.Combine(dataPath, StoreFile.FileName)))
+        {
+            relative.Add(StoreFile.FileName);
+        }
+
+        if (File.Exists(Path.Combine(dataPath, StoreFile.LogFileName)))
+        {
+            relative.Add(StoreFile.LogFileName);
+        }
+
+        var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
+        if (Directory.Exists(filesRoot))
+        {
+            relative.AddRange(Directory.EnumerateFiles(filesRoot, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(dataPath, file))
+                .Order(StringComparer.OrdinalIgnoreCase));
+        }
+
+        return relative;
+    }
+
+    // Creates the missing folders between the existing target root and folder, top-down, recording each one it created.
+    private static void CreateMissingFolders(string folder, string root, List<string> created)
+    {
+        var missing = new Stack<string>();
+        for (var current = folder;
+             current is not null && !Directory.Exists(current) && !string.Equals(current, root, StringComparison.OrdinalIgnoreCase);
+             current = Path.GetDirectoryName(current))
+        {
+            missing.Push(current);
+        }
+
+        while (missing.TryPop(out var next))
+        {
+            Directory.CreateDirectory(next);
+            created.Add(next);
+        }
+    }
+
+    private static void TryDeleteEmptyFolder(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder, recursive: false);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Best effort: an emptied folder that stays is harmless.
+        }
+    }
 }

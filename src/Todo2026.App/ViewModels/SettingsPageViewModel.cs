@@ -212,12 +212,13 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         TryRefresh(dataChanged: true);
     }
 
-    // Change Data Path while the Data Path is unavailable (3b, 7a; D-24, D-25): 2a prepares the target (created if missing,
-    // probed for writing), then the reloader stores it in settings.yaml and reloads the app in the same window, which disposes
-    // this page. A refusal, or a settings.yaml that cannot be written, changes nothing and shows the three-part notice; a folder
-    // the check created is taken back. Plan 06-10 opens this command for an available Data Path (the move).
+    // Change Data Path (D-24, D-25): 2a prepares the target (created if missing, probed for writing). A refusal changes nothing
+    // and shows the three-part notice; a folder the check created is taken back.
+    // - Available Data Path (steps 3-7, D-27): the "Move data?" confirmation, then the reloader moves the data and reloads.
+    // - Unavailable Data Path (3b, 7a): the reloader stores the target in settings.yaml and reloads, nothing is moved.
+    // Either reload replaces and disposes this page.
     [RelayCommand(CanExecute = nameof(CanChangeDataPath))]
-    private void ChangeDataPath()
+    private async Task ChangeDataPathAsync()
     {
         if (_reloader is null)
         {
@@ -227,6 +228,23 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         if (!DataPathChange.TryPrepareTarget(DataPathText, _reloader.BaseDirectory, out var target, out var cause))
         {
             ShowDataPathNotChanged(cause);
+            return;
+        }
+
+        if (IsDataPathAvailable)
+        {
+            var question = new ConfirmationDialogViewModel(
+                "Move data?",
+                $"Todo2026 will move all its data from {DataPath} to {target.FullPath}.",
+                "Move");
+            if (!await _dialogs.ShowAsync(question))
+            {
+                return;
+            }
+
+            // The move reloads the application: from here on this page belongs to a disposed root, so nothing of it is touched
+            // after the hand-over (its notices go to the new root).
+            await _reloader.MoveDataPathAsync(target);
             return;
         }
 
@@ -253,7 +271,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
     private bool CanBrowse() => _fileDialogs is not null && !_dialogs.IsOpen;
 
-    private bool CanChangeDataPath() => IsDataPathUnavailable && _reloader is not null && !_dialogs.IsOpen;
+    // D-24: Change is offered for an available Data Path (the move) as well as for an unavailable one (the switch).
+    private bool CanChangeDataPath() => _reloader is not null && !_dialogs.IsOpen;
 
     private void ShowDataPathNotChanged(string cause) =>
         _notifications.ShowError("The Data Path was not changed", Capitalized(cause) + ". Your data is unchanged.");

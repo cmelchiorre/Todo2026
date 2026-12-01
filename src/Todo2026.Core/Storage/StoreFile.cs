@@ -33,8 +33,44 @@ public static class StoreFile
 
     public const int SchemaVersion = 1;
 
-    // RED skeleton (plan 06-10 Task 1): replaced by the read-only verification open.
-    public static bool IsReadableCopy(string absoluteDbPath) => false;
+    // D-27 step 3: opens a copied data file read-only and reports whether it is a store of this schema whose ITEMs can be read.
+    // The read-only open writes nothing (the file timestamp stays). Any failure means "not a usable copy".
+    public static bool IsReadableCopy(string absoluteDbPath)
+    {
+        if (!File.Exists(absoluteDbPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var connection = new ConnectionString
+            {
+                Filename = absoluteDbPath,
+                Connection = ConnectionType.Direct,
+                ReadOnly = true,
+                Collation = new Collation(CultureInfo.InvariantCulture.LCID, CompareOptions.Ordinal),
+            };
+
+            using var database = new LiteDatabase(connection, StoreMapper.Create());
+            if (database.UserVersion != SchemaVersion)
+            {
+                return false;
+            }
+
+            // An empty store has no items collection yet; when it exists it must be countable.
+            if (database.CollectionExists(StoreCollections.Items))
+            {
+                _ = database.GetCollection(StoreCollections.Items).Count();
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
 
     public static LiteDatabase Open(string absoluteDbPath)
     {

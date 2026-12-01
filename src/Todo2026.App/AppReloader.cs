@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Settings;
@@ -76,6 +77,41 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
 
         Reload(ActionRegistry.DashboardShowSetting.Id, []);
         return written;
+    }
+
+    // Change Data Path 4-7 on an available Data Path (D-27, D-28): the all-or-nothing move. The busy dialog opens on the current
+    // root and is never awaited; then the provider and the database are disposed before the first byte is copied (Pitfall 1),
+    // the copy and its verification run on the thread pool, settings.yaml names the new Data Path only after the verification,
+    // the reload rebuilds the root in the same window with SETTINGS active (its new view replaces the busy dialog), and only then
+    // is the old data deleted, by explicit paths. The reloader runs the move because it outlives the root it tears down.
+    public async Task MoveDataPathAsync(DataPathTarget target)
+    {
+        _ = Window ?? throw new InvalidOperationException("The application has not started.");
+        var oldDataPath = (Startup ?? throw new InvalidOperationException("The application has not started.")).DataPath;
+        var newDataPath = target.FullPath;
+        var busy = new BusyDialogViewModel("Move data", "Moving data…");
+        _ = Services!.GetRequiredService<DialogHost>().ShowAsync(busy);
+        try
+        {
+            ReleaseStore();
+            var copy = await Task.Run(() => DataPathMover.Copy(oldDataPath, newDataPath));
+            DataPathMover.AfterCopyForTests?.Invoke(copy);
+            await Task.Run(() => DataPathMover.Verify(oldDataPath, newDataPath, copy));
+
+            var written = SettingsFile.Replace(locator.SettingsFilePath, DataPathResolver.ToStored(newDataPath, baseDirectory));
+            if (written.Outcome == SettingsWriteOutcome.Failed)
+            {
+                throw new DataPathMoveException(written.Problem ?? "the settings file could not be saved", copy, null);
+            }
+
+            Reload(ActionRegistry.DashboardShowSetting.Id, []);
+            DataPathMover.DeleteOld(oldDataPath);
+        }
+        finally
+        {
+            // The old root's host is no longer on screen after the reload; completing the dialog just releases it.
+            busy.Finish();
+        }
     }
 
     public void Dispose() => ReleaseStore();
