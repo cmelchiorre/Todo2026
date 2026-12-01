@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Todo2026.Core.Links;
+using Todo2026.Core.Storage;
 
 namespace Todo2026.Core.Settings;
 
@@ -23,8 +25,37 @@ public static class DataPathChange
     public const string InsideCause = "the new folder is inside the current Data Path";
     public const string HoldsDataCause = "the new folder already contains data of Todo2026";
 
-    // RED skeleton (plan 06-10 Task 2).
-    public static string? CheckTarget(string currentFullPath, string targetFullPath, bool currentAvailable) => null;
+    // Change Data Path 2b and 2c (D-25), after the 2a preparation. Returns the refusal cause, or null when the target is accepted.
+    // 2b (both states): the target is the current Data Path or inside it; full paths, ordinal ignoring case, trailing separators
+    // removed, and "inside" needs a separator after the current path (C:\D\Database is not inside C:\D\Data). A parent of the
+    // current Data Path is accepted. 2c (only while the current Data Path is available; 3b accepts a folder with data): the
+    // target holds Todo2026.db, its Todo2026-log.db sidecar (Pitfall 19) or a Files folder. Other files never count.
+    public static string? CheckTarget(string currentFullPath, string targetFullPath, bool currentAvailable)
+    {
+        var current = Normalize(currentFullPath);
+        var target = Normalize(targetFullPath);
+        if (string.Equals(current, target, StringComparison.OrdinalIgnoreCase))
+        {
+            return SameFolderCause;
+        }
+
+        if (target.StartsWith(current + '\\', StringComparison.OrdinalIgnoreCase))
+        {
+            return InsideCause;
+        }
+
+        if (currentAvailable
+            && (File.Exists(Path.Combine(target, StoreFile.FileName))
+                || File.Exists(Path.Combine(target, StoreFile.LogFileName))
+                || Directory.Exists(Path.Combine(target, ManagedPath.FilesFolder))))
+        {
+            return HoldsDataCause;
+        }
+
+        return null;
+    }
+
+    private static string Normalize(string path) => Path.GetFullPath(path).Replace('/', '\\').TrimEnd('\\', '/');
 
     // Device and NT namespace prefixes, compared after the separators are normalized to '\' (01-SECURITY W1): "\\.\" and "\\?\"
     // also cover "//./" and "//?/".

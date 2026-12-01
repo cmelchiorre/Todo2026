@@ -231,6 +231,14 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        // 2b in both states, 2c only while the current Data Path is available (3b accepts a folder with data).
+        if (DataPathChange.CheckTarget(DataPath, target.FullPath, IsDataPathAvailable) is { } refusal)
+        {
+            DataPathChange.RemoveCreatedFolder(target);
+            ShowDataPathNotChanged(refusal);
+            return;
+        }
+
         if (IsDataPathAvailable)
         {
             var question = new ConfirmationDialogViewModel(
@@ -239,6 +247,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
                 "Move");
             if (!await _dialogs.ShowAsync(question))
             {
+                // 4a: nothing moves; the folder this run created goes again (only while empty, Pitfall 20) and the field shows
+                // the current Data Path again.
+                DataPathChange.RemoveCreatedFolder(target);
+                DataPathText = DataPath;
                 return;
             }
 

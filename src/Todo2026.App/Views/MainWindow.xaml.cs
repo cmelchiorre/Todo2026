@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
@@ -37,6 +38,14 @@ public partial class MainWindow : Window
     // a page holding a created file no LINK references any more (removed without a dialog). Otherwise the window closes at once.
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        // Pitfall 18: a busy dialog means a Data Path move is running (the store is closed and files are being copied). Closing
+        // now would leave a partial copy, so the close is refused until the work completes the dialog.
+        if (DataContext is DashboardViewModel { Dialogs.Current: BusyDialogViewModel })
+        {
+            e.Cancel = true;
+            return;
+        }
+
         if (_closeConfirmed
             || DataContext is not DashboardViewModel { ActivePage: ItemPageViewModel page }
             || !(page.HasChanges || page.HasPendingOperations || page.HasUnlinkedCreatedFiles))
