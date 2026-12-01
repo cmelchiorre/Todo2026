@@ -33,7 +33,7 @@ public sealed partial class ArchivePageViewModel
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            ShowExportFailed(ex);
+            ShowExportFailed(StoreFailure.Describe(ex));
             return;
         }
 
@@ -50,12 +50,13 @@ public sealed partial class ArchivePageViewModel
         }
 
         // Steps 4-5 (D-22): the standard Save As with the filter of the format, the suggested name and the overwrite prompt; 5a: a
-        // cancel writes nothing. Documents is the initial folder until plan 06-12 remembers the folder of the session.
+        // cancel writes nothing. It opens in the folder of the last successful export of this session, else in Documents
+        // (Additional Information: remembered for the session only).
         var path = _fileDialogs.SaveAs(
             ArchiveExporter.FileFilter(request.Format),
             ArchiveExporter.Extension(request.Format),
             ArchiveExporter.SuggestedFileName(request.From, request.To, request.Format),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            _exporter.LastFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         if (path is null)
         {
             return;
@@ -92,7 +93,7 @@ public sealed partial class ArchivePageViewModel
         }
         else
         {
-            ShowExportFailed(failure);
+            ShowExportFailed(ArchiveExporter.DescribeFailure(failure));
         }
     }
 
@@ -110,9 +111,9 @@ public sealed partial class ArchivePageViewModel
         }
     }
 
-    // 6a: the file could not be written; nothing in the store was touched.
-    private void ShowExportFailed(Exception ex) =>
-        _notifications.ShowError("The archive could not be exported", StoreFailure.Describe(ex) + " Your data is unchanged.");
+    // 6a: the file could not be written; nothing in the store was touched. The cause is plain text for the USER.
+    private void ShowExportFailed(string cause) =>
+        _notifications.ShowError("The archive could not be exported", cause + " Your data is unchanged.");
 
     // D-01: the Export button follows the dialog state of the window.
     private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)
