@@ -55,6 +55,9 @@ public static class DataPathChange
         return null;
     }
 
+    // RED skeleton (plan 06-14 Task 1).
+    public static bool HoldsData(int itemCount, int tagCount, string dataPath) => false;
+
     private static string Normalize(string path) => Path.GetFullPath(path).Replace('/', '\\').TrimEnd('\\', '/');
 
     // Device and NT namespace prefixes, compared after the separators are normalized to '\' (01-SECURITY W1): "\\.\" and "\\?\"

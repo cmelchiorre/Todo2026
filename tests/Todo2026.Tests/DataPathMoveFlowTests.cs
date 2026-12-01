@@ -89,6 +89,115 @@ public sealed class DataPathMoveFlowTests
         });
     }
 
+    // SETT-02 tracer of 3a (D-26, D-28): a store with no ITEM, no TAG and only empty folders under Files changes without a
+    // question and without a copy. settings.yaml names the new folder, the app reloads on a new empty store there with SETTINGS
+    // active and an empty session history, and the empty store at the old location is removed without a notice.
+    [TestMethod, TestCategory("Wpf")]
+    public void Tracer_NoData_Change_AsksNothing_ReloadsOnAnEmptyStoreInTheNewFolder_AndRemovesTheOldEmptyStore()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(Path.Combine(old, "Files", "2026", "11"));
+        var unrelated = Path.Combine(old, "notes.txt");
+        File.WriteAllText(unrelated, "the USER's own file");
+        var target = root.Combine("new", "Data");
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the first run created an empty store");
+
+            // A step that leaves no data behind: the session history has a step, the store holds nothing.
+            var tags = reloader.Services!.GetRequiredService<TagService>();
+            tags.CreateOrRecolor("Temp", "#3F4FA0");
+            tags.Delete(tags.Find("Temp")!.Id);
+            Assert.IsTrue(reloader.Services!.GetRequiredService<ChangeHistory>().CanUndo);
+
+            var seen = RecordDialogs(firstDashboard);
+            WpfTestHost.Click(OpenSettingsAndType(window, firstDashboard, target));
+            WpfTestHost.DoEvents();
+            Assert.AreEqual(0, seen.Count, "no confirmation and no busy dialog (3a)");
+            Assert.IsTrue(PumpUntil(() => !ReferenceEquals(window.DataContext, firstDashboard)), "the app reloads");
+
+            Assert.AreSame(window, reloader.Window, "the same window object is kept");
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage, "SETTINGS stays the active page");
+            Assert.IsTrue(dashboard.Entries.Single(entry => entry.ActionId == ActionRegistry.DashboardShowBacklog.Id).IsEnabled, "the BACKLOG is available");
+            Assert.AreEqual(target, SettingsFile.Load(locator.SettingsFilePath).StoredDataPath, "settings.yaml names the new folder");
+            Assert.AreEqual(target, reloader.Startup!.DataPath);
+            Assert.AreEqual(StoreStatus.Ready, reloader.Startup.Status);
+
+            var services = reloader.Services!;
+            Assert.AreEqual(0, services.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Count, "the BACKLOG is empty");
+            Assert.IsFalse(services.GetRequiredService<ChangeHistory>().CanUndo, "the session history is empty (a new root)");
+            Assert.IsTrue(File.Exists(Path.Combine(target, StoreFile.FileName)), "a new empty store is in the new folder");
+
+            Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)), "the empty old store is removed");
+            Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.LogFileName)));
+            Assert.IsFalse(Directory.Exists(Path.Combine(old, "Files")), "the empty Files folders are removed");
+            Assert.AreEqual("the USER's own file", File.ReadAllText(unrelated), "a file the application did not create stays");
+            Assert.AreEqual(0, dashboard.Notifications.Count, "the removal of an empty store is silent");
+        });
+    }
+
+    // D-26: one TAG that no ITEM carries is data, so the change goes through the Move confirmation.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_WithOneTagAndNoItem_AsksMoveData()
+    {
+        AssertAsksMoveData(services => services.GetRequiredService<TagService>().CreateOrRecolor("Work", "#3F4FA0"));
+    }
+
+    // D-26: one ARCHIVED ITEM is data too.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_WithOneArchivedItemOnly_AsksMoveData()
+    {
+        AssertAsksMoveData(services =>
+        {
+            var backlog = services.GetRequiredService<BacklogService>();
+            backlog.Archive(backlog.Create("Done", "").Id);
+        });
+    }
+
+    private static void AssertAsksMoveData(Action<IServiceProvider> seed)
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new");
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var dashboard = (DashboardViewModel)window.DataContext;
+            seed(reloader.Services!);
+            var settingsBefore = File.ReadAllBytes(locator.SettingsFilePath);
+
+            WpfTestHost.Click(OpenSettingsAndType(window, dashboard, target));
+
+            var question = dashboard.Dialogs.Current as ConfirmationDialogViewModel;
+            Assert.IsNotNull(question, "the Move confirmation is shown");
+            Assert.AreEqual("Move data?", question.Heading);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Cancel"));
+            Assert.AreSame(dashboard, window.DataContext, "no reload");
+            CollectionAssert.AreEqual(settingsBefore, File.ReadAllBytes(locator.SettingsFilePath));
+            Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the store stays");
+        });
+    }
+
+    private static List<DialogViewModel> RecordDialogs(DashboardViewModel dashboard)
+    {
+        var seen = new List<DialogViewModel>();
+        dashboard.Dialogs.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DialogHost.Current) && dashboard.Dialogs.Current is { } current)
+            {
+                seen.Add(current);
+            }
+        };
+        return seen;
+    }
+
     // D-25 2b: the current Data Path typed in another letter case with a trailing separator is the same folder.
     [TestMethod, TestCategory("Wpf")]
     public void Change_ToTheCurrentDataPath_IsRefused_AndChangesNothing()
@@ -197,6 +306,7 @@ public sealed class DataPathMoveFlowTests
         {
             var window = reloader.Window!;
             var dashboard = (DashboardViewModel)window.DataContext;
+            SeedItemsTagAndFile(reloader, old);
             WpfTestHost.Click(OpenSettingsAndType(window, dashboard, target));
             dashboard.Dialogs.Current!.CancelCommand.Execute(null);
             WpfTestHost.DoEvents();
