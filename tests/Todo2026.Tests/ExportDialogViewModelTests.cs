@@ -172,4 +172,75 @@ public sealed class ExportDialogViewModelTests
         CollectionAssert.Contains(changed, nameof(ExportDialogViewModel.IsJson));
         CollectionAssert.Contains(changed, nameof(ExportDialogViewModel.IsDocx));
     }
+
+    // ---- The busy state (D-22, Pitfall 13): the dialog shown again while the file is written ----
+
+    private static readonly ExportRequest Confirmed = new(new DateOnly(2026, 11, 15), Newest, ArchiveExportFormat.Docx);
+
+    private static ExportDialogViewModel NewBusyDialog() => new(Oldest, Newest, Count, previous: Confirmed) { IsBusy = true };
+
+    // Seeded with the confirmed request: the same From, To and format; "Exporting…" in place of the count line; nothing enabled.
+    [TestMethod, TestCategory("Unit")]
+    public void Busy_ShowsExporting_WithTheConfirmedRequest_AndEnablesNothing()
+    {
+        var dialog = NewBusyDialog();
+
+        Assert.AreEqual("Exporting…", dialog.StatusText);
+        Assert.AreEqual(Confirmed.From, dialog.FromDate);
+        Assert.AreEqual(Confirmed.To, dialog.ToDate);
+        Assert.AreEqual(Confirmed.Format, dialog.Format);
+        Assert.IsFalse(dialog.IsEditable, "From, To, the format and the buttons are disabled in the view");
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+        Assert.IsFalse(dialog.CancelCommand.CanExecute(null));
+    }
+
+    // No command completes the busy dialog: neither Export nor Cancel, nor a generic "cancel the open dialog" path.
+    [TestMethod, TestCategory("Unit")]
+    public void Busy_IgnoresConfirmAndCancel_OnlyFinishCompletesIt()
+    {
+        var dialog = NewBusyDialog();
+        var host = new DialogHost();
+        var shown = host.ShowAsync(dialog);
+
+        dialog.ConfirmCommand.Execute(null);
+        dialog.CancelCommand.Execute(null);
+        host.Current?.CancelCommand.Execute(null);
+
+        Assert.AreSame(dialog, host.Current);
+        Assert.IsFalse(shown.IsCompleted);
+
+        dialog.Finish();
+
+        Assert.IsFalse(host.IsOpen);
+        Assert.IsTrue(shown.IsCompleted);
+    }
+
+    // Outside the busy state the line is the count line, the inputs are editable, and a seeded dialog keeps the request's inputs.
+    [TestMethod, TestCategory("Unit")]
+    public void NotBusy_ShowsTheCountLine_AndASeededDialogKeepsTheInputs()
+    {
+        var dialog = new ExportDialogViewModel(Oldest, Newest, Count, previous: Confirmed);
+
+        Assert.IsFalse(dialog.IsBusy);
+        Assert.IsTrue(dialog.IsEditable);
+        Assert.AreEqual("2 ITEM(s) in this range", dialog.StatusText);
+        Assert.AreEqual(Confirmed.From, dialog.FromDate);
+        Assert.AreEqual(Confirmed.Format, dialog.Format);
+        Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
+        Assert.IsTrue(dialog.CancelCommand.CanExecute(null));
+    }
+
+    // The status line follows the count while the dialog is not busy.
+    [TestMethod, TestCategory("Unit")]
+    public void NotBusy_StatusTextFollowsTheCount()
+    {
+        var dialog = NewDialog();
+        var changed = new List<string?>();
+        dialog.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        dialog.PickToCommand.Execute(new DateOnly(2026, 11, 15));
+
+        Assert.AreEqual("2 ITEM(s) in this range", dialog.StatusText);
+        CollectionAssert.Contains(changed, nameof(ExportDialogViewModel.StatusText));
+    }
 }

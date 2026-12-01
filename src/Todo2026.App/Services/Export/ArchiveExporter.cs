@@ -22,6 +22,8 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
     // The fully qualified Data Path managed LINK targets resolve against in a DOCX (DocxArchiveWriter needs it qualified).
     private readonly string _dataPath = startup.DataPath;
 
+    public Func<Task>? BeforeMoveForTests { get; set; }
+
     // Export ARCHIVE step 4: "Todo2026-archive-<From>_<To>.<ext>", the dates as yyyy-MM-dd in the invariant culture, so the name
     // is the same whatever the USER's regional settings (a culture with another calendar never changes the year).
     public static string SuggestedFileName(DateOnly from, DateOnly to, ArchiveExportFormat format) =>

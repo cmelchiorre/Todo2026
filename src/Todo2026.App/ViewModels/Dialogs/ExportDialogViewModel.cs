@@ -20,7 +20,8 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     // False while the constructor sets the two dates: the range is counted once, when both are known.
     private readonly bool _initialized;
 
-    public ExportDialogViewModel(DateOnly oldest, DateOnly newest, Func<DateOnly, DateOnly, int> countInRange)
+    public ExportDialogViewModel(
+        DateOnly oldest, DateOnly newest, Func<DateOnly, DateOnly, int> countInRange, ExportRequest? previous = null)
     {
         ArgumentNullException.ThrowIfNull(countInRange);
         _countInRange = countInRange;
@@ -37,6 +38,14 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     public string DocxLabel { get; } = "DOCX - a document to read";
 
     public string RangeHint { get; } = "The start date must not be later than the end date.";
+
+    public bool IsBusy { get; init; }
+
+    public string StatusText => CountText;
+
+    public bool IsEditable => !IsCompleted;
+
+    public void Finish() => _ = IsBusy;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FromText), nameof(FromSelection), nameof(IsRangeInvalid), nameof(IsRangeHintVisible))]
