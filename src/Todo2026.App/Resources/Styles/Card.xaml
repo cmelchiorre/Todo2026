@@ -14,6 +14,22 @@
     <Setter Property="Effect" Value="{StaticResource Effect.Elevation}" />
   </Style>
 
+  <!-- Keyboard focus ring of a card that is a Tab stop (UI-07, C-2: the card is the keyboard path to its open action): a rounded
+       accent ring exactly on the card bounds, the card's own corner radius. WPF draws a focus visual only when focus arrives by
+       keyboard, and it changes no layout (§1.10). No TargetType: the style is applied to an adorner Control. -->
+  <Style x:Key="Style.FocusVisual.Card">
+    <Setter Property="Control.Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Border CornerRadius="{StaticResource Radius.Card}"
+                  BorderThickness="{StaticResource Border.Focus}"
+                  BorderBrush="{StaticResource Brush.Accent}"
+                  SnapsToDevicePixels="True" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Title on one line, semibold, ellipsis on overflow (D-04). -->
   <Style x:Key="Style.Card.Title" TargetType="TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSize.Subtitle}" />
