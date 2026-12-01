@@ -304,3 +304,13 @@ None.
   - "IsBusy" in `MainWindow.xaml.cs`: 1.
   - "LastFolder" in `ArchiveExporter.cs`: 2.
   - "LastFolder" in `ArchivePageViewModel.Export.cs`: 1.
+
+## Self-Check: PASSED
+
+- Created files exist on disk: `tests/Todo2026.Tests/ArchiveExporterTests.cs`, this SUMMARY.
+- All plan commits are ancestors of HEAD on this branch: `0398bbe`, `812dd71`, `aa45b45`, `56d77f1`, `2a16bab`.
+- The acceptance greps and `scripts/verify.ps1` passed (see Verification).
+
+---
+*Phase: 06-archive-settings-completion*
+*Completed: 2026-12-01*
