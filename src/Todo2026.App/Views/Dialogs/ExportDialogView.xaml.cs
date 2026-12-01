@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.Services.Export;
 using Todo2026.App.ViewModels.Dialogs;
 
 namespace Todo2026.App.Views.Dialogs;
@@ -18,7 +19,45 @@ public partial class ExportDialogView : UserControl
         _ = new PopupAnchorToggle(ToPopup, ToButton);
         Loaded += OnLoaded;
         DataContextChanged += OnDataContextChanged;
+        PreviewKeyDown += OnPreviewKeyDown;
         KeyDown += OnKeyDown;
+        FormatGroup.PreviewKeyDown += OnFormatPreviewKeyDown;
+    }
+
+    // The arrow keys switch the format (a pointer-free path, §1.10) and the focus follows the chosen radio button, the group's
+    // only Tab stop. With two choices every arrow goes to the other one; the keys never leave the group.
+    private void OnFormatPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not ExportDialogViewModel dialog || e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        dialog.Format = dialog.IsJson ? ArchiveExportFormat.Docx : ArchiveExportFormat.Json;
+        (dialog.IsDocx ? DocxOption : JsonOption).Focus();
+    }
+
+    // D-20: Enter confirms while Export is enabled, except on a focused button, which runs its own action (Cancel, Export, or a
+    // date field opening its calendar), and inside an open calendar, where Enter picks the day (DateSelectorView). A radio button
+    // of the format is not such a button: Enter on it confirms. While Export is disabled the key is swallowed and the dialog stays.
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || DataContext is not ExportDialogViewModel dialog)
+        {
+            return;
+        }
+
+        if (FromPopup.IsOpen || ToPopup.IsOpen || (e.OriginalSource is ButtonBase and not RadioButton))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (dialog.ConfirmCommand.CanExecute(null))
+        {
+            dialog.ConfirmCommand.Execute(null);
+        }
     }
 
     // The initial focus is on Export, the primary action, when the pre-filled range can be exported; otherwise on From.

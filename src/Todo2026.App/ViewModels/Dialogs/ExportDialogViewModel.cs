@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
@@ -8,11 +9,16 @@ namespace Todo2026.App.ViewModels.Dialogs;
 // What the USER confirmed in the export dialog: the inclusive range and the format. A null dialog result means Cancel (3a).
 public sealed record ExportRequest(DateOnly From, DateOnly To, ArchiveExportFormat Format);
 
-// The export dialog of Export ARCHIVE (step 2, D-20): From and To pre-filled with the oldest and the newest ArchivedDate, the
-// format (JSON by default). The dates are the dialog's own working values: only Export returns them, Cancel changes nothing.
+// The export dialog of Export ARCHIVE (step 2, alternate flow 2a, D-20): From and To pre-filled with the oldest and the newest
+// ArchivedDate, the format (JSON by default), and the number of ARCHIVED ITEMs in the range, re-counted as a date changes.
+// Export is disabled while the range holds no ITEM (2a) or From is later than To (then a hint says why, on the peach pill of the
+// §1.11 required-field pattern). The values are the dialog's own: only Export returns them, Cancel changes nothing (3a).
 public sealed partial class ExportDialogViewModel : DialogViewModel<ExportRequest>
 {
     private readonly Func<DateOnly, DateOnly, int> _countInRange;
+
+    // False while the constructor sets the two dates: the range is counted once, when both are known.
+    private readonly bool _initialized;
 
     public ExportDialogViewModel(DateOnly oldest, DateOnly newest, Func<DateOnly, DateOnly, int> countInRange)
     {
@@ -20,20 +26,35 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
         _countInRange = countInRange;
         FromDate = oldest;
         ToDate = newest;
+        _initialized = true;
+        Recount();
     }
 
     public string Heading { get; } = "Export archive";
 
+    public string JsonLabel { get; } = "JSON - all data, structured";
+
+    public string DocxLabel { get; } = "DOCX - a document to read";
+
+    public string RangeHint { get; } = "The start date must not be later than the end date.";
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FromText), nameof(FromSelection))]
+    [NotifyPropertyChangedFor(nameof(FromText), nameof(FromSelection), nameof(IsRangeInvalid), nameof(IsRangeHintVisible))]
     public partial DateOnly FromDate { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToText), nameof(ToSelection))]
+    [NotifyPropertyChangedFor(nameof(ToText), nameof(ToSelection), nameof(IsRangeInvalid), nameof(IsRangeHintVisible))]
     public partial DateOnly ToDate { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsJson), nameof(IsDocx))]
     public partial ArchiveExportFormat Format { get; set; }
+
+    // The number of ARCHIVED ITEMs in the range, as of the last date change (0 for an impossible range).
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountText))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial int Count { get; private set; }
 
     // The date fields show the short date of the USER's culture (DateText); the file name uses ISO dates (ArchiveExporter).
     public string FromText => DateText.Format(FromDate);
@@ -45,31 +66,54 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
 
     public DateTime ToSelection => ToDate.ToDateTime(TimeOnly.MinValue);
 
-    // The number of ARCHIVED ITEMs in the range, as of the last date change.
-    public int Count => _countInRange(FromDate, ToDate);
+    // "<n> ITEM(s) in this range", or the empty-range text of 2a.
+    public string CountText => Count > 0
+        ? Count.ToString(CultureInfo.CurrentCulture) + " ITEM(s) in this range"
+        : "No items in this range.";
 
-    public string CountText => Heading.Length < 0 ? "" : "";
+    public bool IsRangeInvalid => FromDate > ToDate;
 
-    public bool IsRangeInvalid => Heading.Length < 0;
+    public bool IsRangeHintVisible => IsRangeInvalid;
 
-    public bool IsRangeHintVisible => Heading.Length < 0;
-
-    public string RangeHint => Heading.Length < 0 ? "" : "";
-
-    public string JsonLabel => Heading.Length < 0 ? "" : "";
-
-    public string DocxLabel => Heading.Length < 0 ? "" : "";
-
+    // The two radio buttons of the format write one Format. Unchecking a button decides nothing: checking the other one does.
     public bool IsJson
     {
-        get => Heading.Length < 0;
-        set => _ = value;
+        get => Format == ArchiveExportFormat.Json;
+        set
+        {
+            if (value)
+            {
+                Format = ArchiveExportFormat.Json;
+            }
+        }
     }
 
     public bool IsDocx
     {
-        get => Heading.Length < 0;
-        set => _ = value;
+        get => Format == ArchiveExportFormat.Docx;
+        set
+        {
+            if (value)
+            {
+                Format = ArchiveExportFormat.Docx;
+            }
+        }
+    }
+
+    partial void OnFromDateChanged(DateOnly value) => Recount();
+
+    partial void OnToDateChanged(DateOnly value) => Recount();
+
+    // The count is read once per date change, never per binding read. An impossible range counts nothing and reads nothing.
+    private void Recount()
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        Count = IsRangeInvalid ? 0 : _countInRange(FromDate, ToDate);
+        ConfirmCommand.NotifyCanExecuteChanged();
     }
 
     // The calendar popups report a day through these (DateSelectorView.PickCommand takes a DateOnly).
@@ -79,6 +123,14 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     [RelayCommand]
     private void PickTo(DateOnly date) => ToDate = date;
 
-    [RelayCommand]
-    private void Confirm() => Complete(new ExportRequest(FromDate, ToDate, Format));
+    private bool CanConfirm() => !IsRangeInvalid && Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanConfirm))]
+    private void Confirm()
+    {
+        if (CanConfirm())
+        {
+            Complete(new ExportRequest(FromDate, ToDate, Format));
+        }
+    }
 }

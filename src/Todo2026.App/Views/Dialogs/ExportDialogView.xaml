@@ -78,6 +78,45 @@
       </Popup>
     </StackPanel>
 
+    <!-- From later than To: the reason Export is disabled, under the dates on the peach pill (§1.11 required-field pattern). -->
+    <Border Background="{StaticResource Brush.Pastel.Peach}"
+            CornerRadius="{StaticResource Radius.Card}"
+            Padding="{StaticResource Inset.Pill}"
+            HorizontalAlignment="Left"
+            Margin="{StaticResource Margin.StackItemSmall}"
+            Visibility="{Binding IsRangeHintVisible, Converter={StaticResource Converter.BoolToVisibility}}">
+      <TextBlock AutomationProperties.AutomationId="ExportDialog.RangeHint"
+                 Style="{StaticResource Style.Text.Secondary}"
+                 TextWrapping="Wrap"
+                 Text="{Binding RangeHint}" />
+    </Border>
+
+    <!-- The format: two radio buttons in one group, one Tab stop (only the chosen one is a stop); the arrow keys switch the
+         choice (code-behind). Stacked, because the two D-20 labels side by side are wider than the dialog. -->
+    <Border Style="{StaticResource Style.Segments}" Margin="{StaticResource Margin.StackItemSmall}">
+      <StackPanel x:Name="FormatGroup"
+                  AutomationProperties.AutomationId="ExportDialog.Format"
+                  AutomationProperties.Name="Format"
+                  KeyboardNavigation.TabNavigation="Once"
+                  KeyboardNavigation.DirectionalNavigation="Cycle">
+        <RadioButton x:Name="JsonOption"
+                     AutomationProperties.AutomationId="ExportDialog.Json"
+                     Content="{Binding JsonLabel}"
+                     Style="{StaticResource Style.Segment}"
+                     IsChecked="{Binding IsJson}" />
+        <RadioButton x:Name="DocxOption"
+                     AutomationProperties.AutomationId="ExportDialog.Docx"
+                     Content="{Binding DocxLabel}"
+                     Style="{StaticResource Style.Segment}"
+                     IsChecked="{Binding IsDocx}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Information calculated by the SYSTEM (step 2): the number of ARCHIVED ITEMs in the range, re-counted as a date changes. -->
+    <TextBlock AutomationProperties.AutomationId="ExportDialog.Count"
+               Text="{Binding CountText}"
+               Style="{StaticResource Style.Text.Secondary}" />
+
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{StaticResource Margin.Section}">
       <Button x:Name="CancelButton"
               AutomationProperties.AutomationId="ExportDialog.Cancel"
