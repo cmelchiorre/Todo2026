@@ -33,7 +33,7 @@ public sealed partial class ArchivePageViewModel
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            ShowExportFailed(ex);
+            ShowExportFailed(StoreFailure.Describe(ex));
             return;
         }
 
@@ -50,27 +50,50 @@ public sealed partial class ArchivePageViewModel
         }
 
         // Steps 4-5 (D-22): the standard Save As with the filter of the format, the suggested name and the overwrite prompt; 5a: a
-        // cancel writes nothing. Documents is the initial folder until plan 06-12 remembers the folder of the session.
+        // cancel writes nothing. It opens in the folder of the last successful export of this session, else in Documents
+        // (Additional Information: remembered for the session only).
         var path = _fileDialogs.SaveAs(
             ArchiveExporter.FileFilter(request.Format),
             ArchiveExporter.Extension(request.Format),
             ArchiveExporter.SuggestedFileName(request.From, request.To, request.Format),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            _exporter.LastFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         if (path is null)
         {
             return;
         }
 
+        // D-22, Pitfall 13: while the file is written the export dialog is shown again, seeded with the confirmed request, in its
+        // busy state ("Exporting…", every control disabled, Esc and Enter ignored). A dialog completes only once, so this is a new
+        // instance; it is not awaited, and only this code closes it, when the write ends. While it is open no command runs (each
+        // checks the dialog state) and the window refuses to close (MainWindow.OnClosing, Pitfall 18).
+        var busy = new ExportDialogViewModel(bounds.Oldest, bounds.Newest, CountInRangeOrZero, previous: request) { IsBusy = true };
+        _ = _dialogs.ShowAsync(busy);
+        var count = 0;
+        Exception? failure = null;
         try
         {
             // Read here, on the thread that owns the store; the background write gets the copies only (T-06-28).
             IReadOnlyList<Item> items = _archive.ItemsInRange(request.From, request.To);
+            count = items.Count;
             await _exporter.WriteAsync(path, request.Format, request.From, request.To, items);
-            _notifications.ShowInfo("Export complete", $"{items.Count} ITEM(s) exported to {path}.");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            ShowExportFailed(ex);
+            failure = ex;
+        }
+        finally
+        {
+            busy.Finish();
+        }
+
+        // The notice comes once the dialog has closed: the D-23 information, or the 6a failure. Nothing is retried.
+        if (failure is null)
+        {
+            _notifications.ShowInfo("Export complete", $"{count} ITEM(s) exported to {path}.");
+        }
+        else
+        {
+            ShowExportFailed(ArchiveExporter.DescribeFailure(failure));
         }
     }
 
@@ -88,9 +111,9 @@ public sealed partial class ArchivePageViewModel
         }
     }
 
-    // 6a: the file could not be written; nothing in the store was touched.
-    private void ShowExportFailed(Exception ex) =>
-        _notifications.ShowError("The archive could not be exported", StoreFailure.Describe(ex) + " Your data is unchanged.");
+    // 6a: the file could not be written; nothing in the store was touched. The cause is plain text for the USER.
+    private void ShowExportFailed(string cause) =>
+        _notifications.ShowError("The archive could not be exported", cause + " Your data is unchanged.");
 
     // D-01: the Export button follows the dialog state of the window.
     private void OnDialogsChanged(object? sender, PropertyChangedEventArgs args)

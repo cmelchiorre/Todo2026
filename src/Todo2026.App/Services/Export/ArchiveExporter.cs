@@ -3,6 +3,7 @@ using System.IO;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Export;
 using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
 
 namespace Todo2026.App.Services.Export;
 
@@ -19,8 +20,40 @@ public enum ArchiveExportFormat
 // concerns, so this lives in the App; the writers in Core and in Services/Export own the content of the file.
 public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
 {
+    // The cause of a 6a notice when the target is open in another program (Word holding the previous export, say).
+    // StoreFailure.InUse speaks of the data file and of another Todo2026, which is not what happened here.
+    public const string InUseCause = "The file is open in another program. Close it and export again.";
+
+    private const int ErrorSharingViolation = 32;
+    private const int ErrorLockViolation = 33;
+
     // The fully qualified Data Path managed LINK targets resolve against in a DOCX (DocxArchiveWriter needs it qualified).
     private readonly string _dataPath = startup.DataPath;
+
+    // Test-only seam (like DataPathMover.AfterCopyForTests): awaited, when set, after the temporary file is complete and before it
+    // replaces the target, so a test can hold the write open (the busy dialog) or make it fail there (6a). Never set by the app.
+    public Func<Task>? BeforeMoveForTests { get; set; }
+
+    // D-22: the folder of the last successful export, the initial folder of the next Save As. Session memory only: never
+    // persisted, and the exporter is a singleton of the composition root, so a restart or a Data Path reload starts empty.
+    // Set after a successful move only; a failed export leaves it as it was.
+    public string? LastFolder { get; private set; }
+
+    // The plain cause of the 6a notice: a target open in another program says so; every other cause is the StoreFailure text
+    // (missing folder, no permission, the system's own message for a full disk).
+    public static string DescribeFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is ExportTargetInUseException || IsSharingViolation(current))
+            {
+                return InUseCause;
+            }
+        }
+
+        return StoreFailure.Describe(exception);
+    }
 
     // Export ARCHIVE step 4: "Todo2026-archive-<From>_<To>.<ext>", the dates as yyyy-MM-dd in the invariant culture, so the name
     // is the same whatever the USER's regional settings (a culture with another calendar never changes the year).
@@ -45,8 +78,9 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
         ArgumentNullException.ThrowIfNull(items);
         var exportedAt = time.GetLocalNow();
         var dataPath = _dataPath;
+        var beforeMove = BeforeMoveForTests;
 
-        return Task.Run(() =>
+        return Task.Run(async () =>
         {
             var target = Path.GetFullPath(targetPath);
             var folder = Path.GetDirectoryName(target) ?? throw new IOException("The export file has no folder.");
@@ -68,15 +102,65 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
                     stream.Flush(flushToDisk: true);
                 }
 
-                File.Move(temp, target, overwrite: true);
+                if (beforeMove is not null)
+                {
+                    await beforeMove().ConfigureAwait(false);
+                }
+
+                ReplaceTarget(temp, target);
+                LastFolder = folder;
             }
             catch
             {
+                // Every failure path, the move included: the temporary file goes, the target is as it was (6a, T-06-29).
                 DeleteBestEffort(temp);
                 throw;
             }
         });
     }
+
+    // The move over an existing target fails with "access denied" when another program holds that file (Windows reports no
+    // sharing violation for a replace). An exclusive open of the target then tells "in use" from a real lack of permission.
+    private static void ReplaceTarget(string temp, string target)
+    {
+        try
+        {
+            File.Move(temp, target, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && IsHeldOpen(target))
+        {
+            throw new ExportTargetInUseException(ex);
+        }
+    }
+
+    private static bool IsHeldOpen(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            // Opened and closed at once: nothing is read or written.
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+            }
+
+            return false;
+        }
+        catch (IOException ex) when (IsSharingViolation(ex))
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsSharingViolation(Exception exception) =>
+        exception is IOException && (exception.HResult & 0xFFFF) is ErrorSharingViolation or ErrorLockViolation;
 
     private static void DeleteBestEffort(string path)
     {
@@ -90,3 +174,6 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
         }
     }
 }
+
+// 6a "file locked": the export target is open in another program, so it could not be replaced (and was not changed).
+public sealed class ExportTargetInUseException(Exception inner) : IOException(ArchiveExporter.InUseCause, inner);

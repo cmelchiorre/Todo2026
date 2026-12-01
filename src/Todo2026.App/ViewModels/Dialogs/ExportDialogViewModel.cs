@@ -15,17 +15,25 @@ public sealed record ExportRequest(DateOnly From, DateOnly To, ArchiveExportForm
 // §1.11 required-field pattern). The values are the dialog's own: only Export returns them, Cancel changes nothing (3a).
 public sealed partial class ExportDialogViewModel : DialogViewModel<ExportRequest>
 {
+    // The Cancel of the busy state: never executable (BusyDialogViewModel does the same).
+    private static readonly IRelayCommand NoCancel = new RelayCommand(() => { }, () => false);
+
     private readonly Func<DateOnly, DateOnly, int> _countInRange;
 
     // False while the constructor sets the two dates: the range is counted once, when both are known.
     private readonly bool _initialized;
 
-    public ExportDialogViewModel(DateOnly oldest, DateOnly newest, Func<DateOnly, DateOnly, int> countInRange)
+    // previous seeds the dialog with a request the USER already confirmed (its dates and format replace the pre-filled ones): the
+    // busy dialog shown while the file is written (D-22), and the return to the dialog with its inputs kept (plan 06-13). A
+    // dialog completes only once (Pitfall 13), so going back to it means a new instance seeded this way.
+    public ExportDialogViewModel(
+        DateOnly oldest, DateOnly newest, Func<DateOnly, DateOnly, int> countInRange, ExportRequest? previous = null)
     {
         ArgumentNullException.ThrowIfNull(countInRange);
         _countInRange = countInRange;
-        FromDate = oldest;
-        ToDate = newest;
+        FromDate = previous?.From ?? oldest;
+        ToDate = previous?.To ?? newest;
+        Format = previous?.Format ?? ArchiveExportFormat.Json;
         _initialized = true;
         Recount();
     }
@@ -37,6 +45,30 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     public string DocxLabel { get; } = "DOCX - a document to read";
 
     public string RangeHint { get; } = "The start date must not be later than the end date.";
+
+    // D-22, Pitfall 13: the busy state while the file is written. The dialog is shown again with the confirmed request, the
+    // exporting line replaces the count line, every input and both buttons are disabled, Esc and Enter do nothing, and no command
+    // completes it: the code that opened it closes it with Finish when the write ends. MainWindow refuses to close meanwhile
+    // (Pitfall 18). Set once, at creation.
+    public bool IsBusy { get; init; }
+
+    // The From and To fields, the format and the buttons are enabled only outside the busy state.
+    public bool IsEditable => !IsBusy;
+
+    // The line under the format: the exporting line while busy, else the count line.
+    public string StatusText => IsBusy ? "Exporting…" : CountText;
+
+    // While busy no generic "cancel the open dialog" path (a window close, a dismissal) can end the dialog.
+    public override IRelayCommand CancelCommand => IsBusy ? NoCancel : base.CancelCommand;
+
+    // Ends the busy state: closes the dialog (the caller ignores the result). Does nothing outside the busy state.
+    public void Finish()
+    {
+        if (IsBusy)
+        {
+            Complete(new ExportRequest(FromDate, ToDate, Format));
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FromText), nameof(FromSelection), nameof(IsRangeInvalid), nameof(IsRangeHintVisible))]
@@ -52,7 +84,7 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
 
     // The number of ARCHIVED ITEMs in the range, as of the last date change (0 for an impossible range).
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CountText))]
+    [NotifyPropertyChangedFor(nameof(CountText), nameof(StatusText))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     public partial int Count { get; private set; }
 
@@ -123,7 +155,7 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     [RelayCommand]
     private void PickTo(DateOnly date) => ToDate = date;
 
-    private bool CanConfirm() => !IsRangeInvalid && Count > 0;
+    private bool CanConfirm() => !IsBusy && !IsRangeInvalid && Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private void Confirm()

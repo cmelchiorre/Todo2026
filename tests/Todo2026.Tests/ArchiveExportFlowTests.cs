@@ -68,8 +68,11 @@ public sealed class ArchiveExportFlowTests
     internal static ArchiveExporter NewExporter(BacklogFixture fixture) => new(Startup(fixture.DataPath), fixture.Time);
 
     internal static ArchivePageViewModel NewExportPage(BacklogFixture fixture, FakeFileDialogs fileDialogs) =>
+        NewExportPage(fixture, fileDialogs, NewExporter(fixture));
+
+    internal static ArchivePageViewModel NewExportPage(BacklogFixture fixture, FakeFileDialogs fileDialogs, ArchiveExporter exporter) =>
         new(fixture.ArchiveService, fixture.TagService, fixture.SessionHistory, fixture.Notifications, fixture.Dialogs,
-            fixture.Navigator, fileDialogs, NewExporter(fixture));
+            fixture.Navigator, fileDialogs, exporter);
 
     private static JsonElement ReadJson(string path)
     {
@@ -478,6 +481,284 @@ public sealed class ArchiveExportFlowTests
         Assert.AreEqual("Failed", center.Items.Single().Title);
     }
 
+    // ---- The busy state while the file is written (D-22, Pitfall 13) ----
+
+    // An exporter whose write waits for the returned gate after the temp file is complete, just before the move.
+    private static (ArchiveExporter Exporter, TaskCompletionSource Gate) PausedExporter(BacklogFixture fixture)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var exporter = NewExporter(fixture);
+        exporter.BeforeMoveForTests = () => gate.Task;
+        return (exporter, gate);
+    }
+
+    // The tracer: after Save As the export dialog is shown again, seeded with the confirmed request, in its busy state; while it
+    // is open nothing runs and nothing closes it; it closes when the write ends, then "Export complete" is posted.
+    [TestMethod, TestCategory("Unit")]
+    public async Task WhileTheFileIsWritten_TheBusyExportDialogIsShown_AndNothingCanRun()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+        var path = target.Combine("busy.json");
+        var (exporter, gate) = PausedExporter(fixture);
+        using var page = NewExportPage(fixture, new FakeFileDialogs { SaveAsAnswer = path }, exporter);
+
+        var running = page.ExportCommand.ExecuteAsync(null);
+        var dialog = (ExportDialogViewModel)fixture.Dialogs.Current!;
+        dialog.PickFromCommand.Execute(new DateOnly(2026, 11, 10));
+        dialog.ConfirmCommand.Execute(null);
+        try
+        {
+            var busy = fixture.Dialogs.Current as ExportDialogViewModel;
+            Assert.IsNotNull(busy, "the export dialog is shown again while the file is written");
+            Assert.AreNotSame(dialog, busy, "a new instance: a dialog completes only once (Pitfall 13)");
+            Assert.IsTrue(busy.IsBusy);
+            Assert.AreEqual("Exporting…", busy.StatusText);
+            Assert.AreEqual(new DateOnly(2026, 11, 10), busy.FromDate);
+            Assert.AreEqual(new DateOnly(2026, 11, 21), busy.ToDate);
+            Assert.AreEqual(ArchiveExportFormat.Json, busy.Format);
+            Assert.IsFalse(page.ExportCommand.CanExecute(null));
+
+            busy.CancelCommand.Execute(null);
+            busy.ConfirmCommand.Execute(null);
+
+            Assert.AreSame(busy, fixture.Dialogs.Current, "nothing closes the dialog while the file is written");
+            Assert.AreEqual(0, fixture.Notifications.Items.Count);
+            Assert.IsFalse(File.Exists(path), "the target appears only once the write is complete");
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await running;
+        }
+
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+        Assert.AreEqual("Export complete", fixture.Notifications.Items.Single().Title);
+        CollectionAssert.AreEqual(AllTitles[..4], Titles(ReadJson(path)));
+    }
+
+    // The busy dialog closes first; only then is "Export complete" posted.
+    [TestMethod, TestCategory("Unit")]
+    public async Task TheBusyDialog_ClosesBeforeExportCompleteIsPosted()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+        var (exporter, gate) = PausedExporter(fixture);
+        using var page = NewExportPage(fixture, new FakeFileDialogs { SaveAsAnswer = target.Combine("order.json") }, exporter);
+        bool? dialogOpenAtTheNotice = null;
+        fixture.Notifications.Items.CollectionChanged += (_, _) => dialogOpenAtTheNotice ??= fixture.Dialogs.IsOpen;
+
+        var running = page.ExportCommand.ExecuteAsync(null);
+        ((ExportDialogViewModel)fixture.Dialogs.Current!).ConfirmCommand.Execute(null);
+        var busyWhileWriting = fixture.Dialogs.Current is ExportDialogViewModel { IsBusy: true };
+        gate.TrySetResult();
+        await running;
+
+        Assert.IsTrue(busyWhileWriting, "the busy export dialog is open during the write");
+        Assert.AreEqual(false, dialogOpenAtTheNotice, "the dialog is closed before the notice");
+        Assert.AreEqual("Export complete", fixture.Notifications.Items.Single().Title);
+    }
+
+    // A write that fails closes the busy dialog first, then posts the 6a failure notice.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFailingWrite_ClosesTheBusyDialog_BeforeTheFailureNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var exporter = NewExporter(fixture);
+        exporter.BeforeMoveForTests = async () =>
+        {
+            await gate.Task;
+            throw new IOException("Injected writer failure.");
+        };
+        using var page = NewExportPage(fixture, new FakeFileDialogs { SaveAsAnswer = target.Combine("fails.json") }, exporter);
+        bool? dialogOpenAtTheNotice = null;
+        fixture.Notifications.Items.CollectionChanged += (_, _) => dialogOpenAtTheNotice ??= fixture.Dialogs.IsOpen;
+
+        var running = page.ExportCommand.ExecuteAsync(null);
+        ((ExportDialogViewModel)fixture.Dialogs.Current!).ConfirmCommand.Execute(null);
+        var busyWhileWriting = fixture.Dialogs.Current is ExportDialogViewModel { IsBusy: true };
+        gate.TrySetResult();
+        await running;
+
+        Assert.IsTrue(busyWhileWriting, "the busy export dialog is open during the write");
+        Assert.AreEqual(false, dialogOpenAtTheNotice, "the dialog is closed before the notice");
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The archive could not be exported", notice.Title);
+        StringAssert.EndsWith(notice.Detail, " Your data is unchanged.");
+        Assert.AreEqual(0, Directory.GetFiles(target.Path).Length, "no temp file is left");
+    }
+
+    // ---- 6a on the page: one notice, and the data, the store files and both histories unchanged (D-22) ----
+
+    private static async Task ExportOnce(BacklogFixture fixture, ArchivePageViewModel page)
+    {
+        var running = page.ExportCommand.ExecuteAsync(null);
+        ((ExportDialogViewModel)fixture.Dialogs.Current!).ConfirmCommand.Execute(null);
+        await running;
+    }
+
+    // Runs one export that is expected to fail and returns its single notice, after checking that nothing else changed.
+    private static async Task<Notification> FailingExport(BacklogFixture fixture, ArchiveExporter exporter, string path)
+    {
+        var canUndo = fixture.History.CanUndo;
+        var canRedo = fixture.History.CanRedo;
+        var store = fixture.StoreSnapshot();
+        var files = DirectorySnapshot.Capture(fixture.DataPath);
+        using var page = NewExportPage(fixture, new FakeFileDialogs { SaveAsAnswer = path }, exporter);
+
+        await ExportOnce(fixture, page);
+
+        Assert.AreEqual(store, fixture.StoreSnapshot());
+        files.AssertEqual(DirectorySnapshot.Capture(fixture.DataPath));
+        Assert.AreEqual(canUndo, fixture.History.CanUndo);
+        Assert.AreEqual(canRedo, fixture.History.CanRedo);
+        Assert.IsFalse(fixture.Dialogs.IsOpen);
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual(NotificationKind.Error, notice.Kind);
+        Assert.AreEqual("The archive could not be exported", notice.Title);
+        StringAssert.EndsWith(notice.Detail, " Your data is unchanged.");
+        return notice;
+    }
+
+    private static readonly byte[] OlderExport = "an older export"u8.ToArray();
+
+    // 6a "file locked": the notice says the file is open in another program; that file keeps its bytes.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ExportToAFileOpenInAnotherProgram_SaysSo_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        fixture.Service.Create("a step on the session history", "");
+        using var target = new TempFolder();
+        var path = target.Combine("open.json");
+        await File.WriteAllBytesAsync(path, OlderExport);
+
+        Notification notice;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            notice = await FailingExport(fixture, NewExporter(fixture), path);
+        }
+
+        Assert.AreEqual(ArchiveExporter.InUseCause + " Your data is unchanged.", notice.Detail);
+        CollectionAssert.AreEqual(OlderExport, await File.ReadAllBytesAsync(path));
+        Assert.AreEqual(1, Directory.GetFiles(target.Path).Length, "no temp file is left");
+    }
+
+    // 6a: the folder chosen in Save As is gone by the time the file is written.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ExportIntoAFolderThatNoLongerExists_SaysSo_AndCreatesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+
+        var notice = await FailingExport(fixture, NewExporter(fixture), target.Combine("gone", "export.json"));
+
+        Assert.AreEqual(Todo2026.Core.Storage.StoreFailure.FolderMissing + " Your data is unchanged.", notice.Detail);
+        Assert.IsFalse(Directory.Exists(target.Combine("gone")));
+    }
+
+    // 6a: the writer fails before the temporary file replaces the target; the existing file is intact.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AWriterFailure_KeepsTheExistingFile_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        fixture.Service.Create("a step on the session history", "");
+        using var target = new TempFolder();
+        var path = target.Combine("kept.json");
+        await File.WriteAllBytesAsync(path, OlderExport);
+        var exporter = NewExporter(fixture);
+        exporter.BeforeMoveForTests = () => throw new IOException("Injected writer failure.");
+
+        await FailingExport(fixture, exporter, path);
+
+        CollectionAssert.AreEqual(OlderExport, await File.ReadAllBytesAsync(path));
+        Assert.AreEqual(1, Directory.GetFiles(target.Path).Length, "no temp file is left");
+    }
+
+    // ---- The Save As folder of the session (D-22) ----
+
+    // Save As opens in the folder of the last successful export of the session; a new root (restart, Data Path reload) builds a
+    // new exporter, so Save As opens in Documents again.
+    [TestMethod, TestCategory("Unit")]
+    public async Task SaveAs_OpensInTheFolderOfTheLastExport_AndANewRootStartsInDocuments()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+        Directory.CreateDirectory(target.Combine("a"));
+        var fileDialogs = new FakeFileDialogs { SaveAsAnswer = target.Combine("a", "x.json") };
+        using var page = NewExportPage(fixture, fileDialogs, NewExporter(fixture));
+
+        await ExportOnce(fixture, page);
+        fileDialogs.SaveAsAnswer = null;
+        await ExportOnce(fixture, page);
+
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        Assert.AreEqual(documents, fileDialogs.SaveAsRequests[0].InitialFolder);
+        Assert.AreEqual(target.Combine("a"), fileDialogs.SaveAsRequests[1].InitialFolder);
+
+        var restarted = new FakeFileDialogs();
+        using var newRootPage = NewExportPage(fixture, restarted, NewExporter(fixture));
+        await ExportOnce(fixture, newRootPage);
+        Assert.AreEqual(documents, restarted.SaveAsRequests.Single().InitialFolder);
+    }
+
+    // A failed export does not move the remembered folder.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFailedExport_KeepsTheRememberedFolder()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        using var target = new TempFolder();
+        Directory.CreateDirectory(target.Combine("a"));
+        var fileDialogs = new FakeFileDialogs { SaveAsAnswer = target.Combine("a", "x.json") };
+        using var page = NewExportPage(fixture, fileDialogs, NewExporter(fixture));
+
+        await ExportOnce(fixture, page);
+        fileDialogs.SaveAsAnswer = target.Combine("gone", "y.json");
+        await ExportOnce(fixture, page);
+        fileDialogs.SaveAsAnswer = null;
+        await ExportOnce(fixture, page);
+
+        Assert.AreEqual("The archive could not be exported", fixture.Notifications.Items[1].Title);
+        Assert.AreEqual(target.Combine("a"), fileDialogs.SaveAsRequests[2].InitialFolder);
+    }
+
+    // ARCH-05 idempotency edge on the page: the same range exported twice to the same file (the second time through the overwrite
+    // prompt of Save As) leaves one file with the same ITEMs in the same order; the data and both histories are unchanged.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ExportingTheSameRangeTwice_ToTheSameFile_KeepsTheSameItems_AndChangesNoData()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        SeedAroundTheRange(fixture);
+        fixture.Service.Create("a step on the session history", "");
+        using var target = new TempFolder();
+        var path = target.Combine("twice.json");
+        using var page = NewExportPage(fixture, new FakeFileDialogs { SaveAsAnswer = path }, NewExporter(fixture));
+        var canUndo = fixture.History.CanUndo;
+        var store = fixture.StoreSnapshot();
+
+        await ExportOnce(fixture, page);
+        var first = ReadJson(path);
+        Assert.AreEqual(store, fixture.StoreSnapshot());
+        await ExportOnce(fixture, page);
+        var second = ReadJson(path);
+
+        Assert.AreEqual(first.GetProperty("items").GetRawText(), second.GetProperty("items").GetRawText());
+        CollectionAssert.AreEqual(AllTitles, Titles(second));
+        Assert.AreEqual(1, Directory.GetFiles(target.Path).Length);
+        Assert.AreEqual(store, fixture.StoreSnapshot());
+        Assert.AreEqual(canUndo, fixture.History.CanUndo);
+        Assert.IsFalse(fixture.History.CanRedo);
+    }
+
     // ---- DOCX (ARCH-06) ----
 
     // The DOCX choice reaches Save As (filter and name) and the file is a valid Word document (no "unreadable content").
@@ -732,6 +1013,84 @@ public sealed class ArchiveExportFlowTests
             Assert.AreEqual(new DateOnly(2026, 11, 20), dialog.ToDate);
             Assert.IsFalse(popup.IsOpen);
             Assert.IsFalse(selector.IsClearVisible, "both dates are required: no Clear");
+        });
+    }
+
+    private static readonly string[] DialogButtons = ["ExportDialog.From", "ExportDialog.To", "ExportDialog.Cancel", "ExportDialog.Export"];
+
+    private static ExportDialogViewModel NewBusyDialog() =>
+        new(DialogOldest, DialogNewest, (_, _) => 3, new ExportRequest(DialogOldest, DialogNewest, ArchiveExportFormat.Docx))
+        {
+            IsBusy = true,
+        };
+
+    // D-22: the busy dialog in the real overlay: "Exporting…" in place of the count line, every control disabled, and Esc and
+    // Enter change nothing; only the code that opened it closes it.
+    [TestMethod, TestCategory("Wpf")]
+    public void DialogView_Busy_ShowsExporting_DisablesEveryControl_AndIgnoresEscAndEnter()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var host = new DialogHost();
+            var overlay = new DialogOverlay { DataContext = host };
+            var window = WpfTestHost.Show(new Grid { Children = { overlay } }, 900, 700);
+            window.Activate();
+            try
+            {
+                var busy = NewBusyDialog();
+                var shown = host.ShowAsync(busy);
+                WpfTestHost.DoIdle();
+                var view = Descendants<ExportDialogView>(overlay).Single();
+
+                Assert.AreEqual("Exporting…", WpfTestHost.Find<TextBlock>(view, "ExportDialog.Count").Text);
+                foreach (var id in DialogButtons)
+                {
+                    Assert.IsFalse(WpfTestHost.Find<Button>(view, id).IsEnabled, id);
+                }
+
+                Assert.IsFalse(WpfTestHost.Find<RadioButton>(view, "ExportDialog.Json").IsEnabled);
+                Assert.IsFalse(WpfTestHost.Find<RadioButton>(view, "ExportDialog.Docx").IsEnabled);
+
+                WpfTestHost.PressKey(view, Key.Escape);
+                WpfTestHost.PressKey(view, Key.Enter);
+
+                Assert.AreSame(busy, host.Current, "Esc and Enter change nothing");
+                Assert.IsFalse(shown.IsCompleted);
+
+                busy.Finish();
+                Assert.IsFalse(host.IsOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Pitfall 18: while the export dialog is busy, closing the window is cancelled (the close guard of plan 06-10 extended).
+    [TestMethod, TestCategory("Wpf")]
+    public void MainWindow_WhileTheExportDialogIsBusy_CannotBeClosed()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var busy = NewBusyDialog();
+            var shown = dashboard.Dialogs.ShowAsync(busy);
+            WpfTestHost.DoEvents();
+            try
+            {
+                window.Close();
+                WpfTestHost.DoEvents();
+
+                Assert.IsNotNull(PresentationSource.FromVisual(window), "the close is cancelled while the export writes");
+                Assert.IsTrue(window.IsVisible);
+            }
+            finally
+            {
+                busy.Finish();
+            }
+
+            Assert.IsTrue(shown.IsCompleted);
         });
     }
 }
