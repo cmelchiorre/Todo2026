@@ -330,3 +330,9 @@ None.
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-12-01*
+
+## Self-Check: PASSED
+
+- Created files exist on disk: `tests/Todo2026.Tests/ArchiveExportDeleteTests.cs`, this SUMMARY.
+- All plan commits are ancestors of HEAD on this branch: `e71b269`, `29e1cbe`, `933c44a`, `0b30b57`, `acf9fd0`, `bf80507`, `7821953`.
+- The acceptance greps and `scripts/verify.ps1` passed (see Verification).
