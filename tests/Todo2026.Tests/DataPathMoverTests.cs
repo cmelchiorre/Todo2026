@@ -74,6 +74,33 @@ public sealed class DataPathMoverTests
         Assert.AreEqual("kept", File.ReadAllText(readme), "a file the application did not create stays");
     }
 
+    // 5a: a managed file that cannot be read stops the copy; Partial names what was already created, and the rollback leaves
+    // the target exactly as it was, including the USER's own file.
+    [TestMethod, TestCategory("Unit")]
+    public void Copy_OfALockedFile_Throws_WithThePartialCopy_AndRollbackRestoresTheTarget()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "notes.txt"), "the USER's own file");
+        var before = DirectorySnapshot.Capture(target);
+
+        DataPathMoveException failure;
+        using (new FileStream(Path.Combine(old, ManagedFile), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            failure = Assert.ThrowsExactly<DataPathMoveException>(() => DataPathMover.Copy(old, target));
+        }
+
+        CollectionAssert.Contains(failure.Partial.CreatedFiles.ToList(), Path.Combine(target, StoreFile.FileName), "the store was copied before the failure");
+        CollectionAssert.DoesNotContain(failure.Partial.CreatedFiles.ToList(), Path.Combine(target, ManagedFile), "a file that was never opened is not listed");
+        Assert.AreEqual(StoreFailure.InUse, failure.Cause);
+
+        DataPathMover.Rollback(failure.Partial);
+
+        before.AssertEqual(DirectorySnapshot.Capture(target));
+    }
+
     // A data folder as the application leaves it: the store with one ITEM, optionally a log sidecar, and one managed file.
     internal static string SeedDataFolder(string folder, bool withLog)
     {
