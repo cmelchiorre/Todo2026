@@ -19,13 +19,24 @@
               Content="Cancel"
               Style="{StaticResource Style.Button.Secondary}"
               Command="{Binding CancelCommand}" />
+      <!-- Primary by default; neutral for an irreversible choice the dialog sets IsConfirmNeutral for (D-21). -->
       <Button x:Name="ConfirmButton"
               AutomationProperties.AutomationId="ConfirmDialog.Confirm"
               AutomationProperties.Name="{Binding ConfirmLabel}"
               Content="{Binding ConfirmLabel}"
-              Style="{StaticResource Style.Button.Primary}"
               Margin="{StaticResource Margin.IconGap}"
-              Command="{Binding ConfirmCommand}" />
+              Command="{Binding ConfirmCommand}">
+        <Button.Style>
+          <Style TargetType="Button" BasedOn="{StaticResource Style.Button.Primary}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsConfirmNeutral}" Value="True">
+                <Setter Property="Background" Value="{StaticResource Brush.Separator}" />
+                <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Button.Style>
+      </Button>
     </StackPanel>
   </StackPanel>
 </UserControl>

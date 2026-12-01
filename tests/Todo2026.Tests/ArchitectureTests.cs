@@ -11,8 +11,9 @@ namespace Todo2026.Tests;
 public sealed class ArchitectureTests
 {
     private static readonly string[] ExpectedOffenders = ["StoreFile.cs"];
-    private static readonly string[] ExpectedRepositoryDeleters = ["BacklogService.cs", "ItemRepository.cs"];
+    private static readonly string[] ExpectedRepositoryDeleters = ["ArchiveService.cs", "BacklogService.cs", "ItemRepository.cs"];
     private static readonly string[] ExpectedServiceDeleters = ["BacklogPageViewModel.cs", "BacklogService.cs"];
+    private static readonly string[] ExpectedExportDeleters = ["ArchivePageViewModel.Export.cs", "ArchiveService.cs"];
 
     [TestMethod, TestCategory("Unit")]
     public void OnlyStoreFile_ConstructsTheDatabase()
@@ -28,8 +29,10 @@ public sealed class ArchitectureTests
         CollectionAssert.AreEqual(ExpectedOffenders, offenders);
     }
 
-    // STORE-05: an ITEM is deleted only by the explicit Delete choice of the Archive/Delete dialog. The store's Delete is
-    // called by BacklogService alone, and the service's DeletePermanently only by the page's Delete branch, once.
+    // STORE-05: an ITEM is deleted only by an explicit USER choice, on two user paths: the Delete choice on the BACKLOG and the
+    // export that deletes the exported ITEMs (entity-model 3.1). The store's Delete is called by BacklogService and ArchiveService
+    // alone; the BACKLOG service's DeletePermanently only by the BACKLOG page's Delete branch, once; the ARCHIVE service's
+    // DeleteExported only by the export flow of the ARCHIVE page, once.
     [TestMethod, TestCategory("Unit")]
     public void ItemDeletion_HasExactlyOneUserPath()
     {
@@ -56,6 +59,16 @@ public sealed class ArchitectureTests
 
         var page = files.Single(file => file.Name == "BacklogPageViewModel.cs").Text;
         Assert.AreEqual(1, page.Split("DeletePermanently(").Length - 1, "exactly one call site in the page view model");
+
+        var exportDeleters = files
+            .Where(file => file.Text.Contains("DeleteExported(", StringComparison.Ordinal))
+            .Select(file => file.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        CollectionAssert.AreEqual(ExpectedExportDeleters, exportDeleters);
+
+        var export = files.Single(file => file.Name == "ArchivePageViewModel.Export.cs").Text;
+        Assert.AreEqual(1, export.Split("DeleteExported(").Length - 1, "exactly one call site in the export flow");
     }
 
     [TestMethod, TestCategory("Unit")]

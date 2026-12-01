@@ -46,7 +46,8 @@ public partial class ExportDialogView : UserControl
 
     // D-20: Enter confirms while Export is enabled, except on a focused button, which runs its own action (Cancel, Export, or a
     // date field opening its calendar), and inside an open calendar, where Enter picks the day (DateSelectorView). A radio button
-    // of the format is not such a button: Enter on it confirms. While Export is disabled the key is swallowed and the dialog stays.
+    // of the format and the delete check box are not such buttons: Enter on them confirms (Space toggles the check box). While
+    // Export is disabled the key is swallowed and the dialog stays.
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         // D-22: while the file is written Esc and Enter do nothing, and nothing behind the dialog sees them.
@@ -65,7 +66,7 @@ public partial class ExportDialogView : UserControl
             return;
         }
 
-        if (FromPopup.IsOpen || ToPopup.IsOpen || (e.OriginalSource is ButtonBase and not RadioButton))
+        if (FromPopup.IsOpen || ToPopup.IsOpen || (e.OriginalSource is ButtonBase and not (RadioButton or CheckBox)))
         {
             return;
         }

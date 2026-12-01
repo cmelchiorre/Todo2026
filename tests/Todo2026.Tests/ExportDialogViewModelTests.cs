@@ -243,4 +243,53 @@ public sealed class ExportDialogViewModelTests
         Assert.AreEqual("2 ITEM(s) in this range", dialog.StatusText);
         CollectionAssert.Contains(changed, nameof(ExportDialogViewModel.StatusText));
     }
+
+    // ---- The delete option and its DOCX warning (D-20, alternate flow 2b; plan 06-13) ----
+
+    private const string DocxWarningText =
+        "A DOCX file is a document for reading: it does not keep the ITEMs' data in structured form, so that data is lost once the "
+        + "ITEMs are deleted. Choose JSON to keep it.";
+
+    // 2b: the warning shows only with DOCX and the delete option on; JSON hides it again.
+    [TestMethod, TestCategory("Unit")]
+    public void DocxWarning_ShowsOnlyForDocx_WithTheDeleteOption()
+    {
+        var dialog = NewDialog();
+        Assert.AreEqual(DocxWarningText, dialog.DocxWarning);
+        Assert.IsFalse(dialog.IsDocxWarningVisible, "JSON, option off");
+
+        dialog.IsDocx = true;
+        Assert.IsFalse(dialog.IsDocxWarningVisible, "DOCX, option off");
+
+        dialog.DeleteAfterExport = true;
+        Assert.IsTrue(dialog.IsDocxWarningVisible, "DOCX, option on");
+
+        dialog.IsJson = true;
+        Assert.IsFalse(dialog.IsDocxWarningVisible, "JSON, option on");
+    }
+
+    // The warning follows both inputs: a change of either raises it.
+    [TestMethod, TestCategory("Unit")]
+    public void DocxWarning_IsRaised_WhenTheFormatOrTheOptionChanges()
+    {
+        var dialog = NewDialog();
+        var changed = new List<string?>();
+        dialog.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        dialog.DeleteAfterExport = true;
+        Assert.AreEqual(1, changed.Count(name => name == nameof(ExportDialogViewModel.IsDocxWarningVisible)));
+
+        dialog.IsDocx = true;
+        Assert.AreEqual(2, changed.Count(name => name == nameof(ExportDialogViewModel.IsDocxWarningVisible)));
+    }
+
+    // A seeded dialog with DOCX and the option on shows the warning at once (the return of 3b).
+    [TestMethod, TestCategory("Unit")]
+    public void ASeededDocxDialog_WithTheOption_ShowsTheWarningAtOnce()
+    {
+        var dialog = new ExportDialogViewModel(
+            Oldest, Newest, Count, new ExportRequest(Oldest, Newest, ArchiveExportFormat.Docx, DeleteAfterExport: true));
+
+        Assert.IsTrue(dialog.IsDocxWarningVisible);
+    }
 }

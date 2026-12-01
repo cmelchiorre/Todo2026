@@ -16,6 +16,10 @@ public sealed partial class ConfirmationDialogViewModel(string heading, string m
     // (Open LINK 3d, "Open this file?"; D-17) sets this, so a reflex Enter on an unread dialog cancels. False keeps every other use.
     public bool FocusCancelFirst { get; init; }
 
+    // The confirm button in the neutral style (ui-ux-specs 1.7 neutral button, never the accent): an irreversible choice such as
+    // the deletion of exported ITEMs (Export ARCHIVE 3b, D-21). False keeps the primary style of every other use.
+    public bool IsConfirmNeutral { get; init; }
+
     [RelayCommand]
     private void Confirm() => Complete(true);
 }
