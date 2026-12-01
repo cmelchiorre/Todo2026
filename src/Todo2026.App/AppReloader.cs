@@ -126,7 +126,9 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
     // root and is never awaited; then the provider and the database are disposed before the first byte is copied (Pitfall 1),
     // the copy and its verification run on the thread pool, settings.yaml names the new Data Path only after the verification,
     // the reload rebuilds the root in the same window with SETTINGS active (its new view replaces the busy dialog), and only then
-    // is the old data deleted, by explicit paths. The reloader runs the move because it outlives the root it tears down.
+    // is the old data deleted, by explicit paths. A failure of copy, verification or the settings.yaml write rolls back (5a); a
+    // failure of the deletion does not, and lists what was left. The reloader runs the move because it outlives the root it tears
+    // down.
     public async Task MoveDataPathAsync(DataPathTarget target)
     {
         _ = Window ?? throw new InvalidOperationException("The application has not started.");
@@ -163,7 +165,16 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
             }
 
             Reload(ActionRegistry.DashboardShowSetting.Id, []);
-            DataPathMover.DeleteOld(oldDataPath);
+
+            // D-27 step 5: the move stands whatever happens here. Old data that cannot be deleted is reported on the new root
+            // with the full path of each file left (store files first, then the Files tree); nothing is undone.
+            var left = DataPathMover.DeleteOld(oldDataPath);
+            if (left.Count > 0)
+            {
+                Services!.GetRequiredService<NotificationCenter>().ShowError(
+                    "Some files were left in the old folder",
+                    string.Join(" ", left) + " Your data is in the new folder.");
+            }
         }
         finally
         {
