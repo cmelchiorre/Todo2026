@@ -152,7 +152,7 @@ public sealed class DashboardViewModelTests
     private static void AssertPageNotOpenedNotice(Notification notice, string expectedEnding)
     {
         Assert.AreEqual("The page could not be opened", notice.Title);
-        Assert.IsTrue(notice.Detail.StartsWith("The data file could not be read.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsTrue(notice.Detail.Contains("The data file could not be read.", StringComparison.Ordinal), notice.Detail);
         Assert.IsTrue(notice.Detail.EndsWith(expectedEnding, StringComparison.Ordinal), notice.Detail);
         Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
     }

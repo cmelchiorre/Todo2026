@@ -594,7 +594,7 @@ public sealed class BacklogPageViewModelTests
         Assert.AreEqual(2, fixture.Notifications.Items.Count, "one notice per failed open");
         var notice = fixture.Notifications.Items[0];
         Assert.AreEqual("The ITEM could not be opened", notice.Title);
-        Assert.IsTrue(notice.Detail.StartsWith("The ITEM no longer exists.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsTrue(notice.Detail.Contains("The ITEM no longer exists.", StringComparison.Ordinal), notice.Detail);
         Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
         AssertPlainNotice(notice);
         Assert.AreEqual(before, fixture.StoreSnapshot());

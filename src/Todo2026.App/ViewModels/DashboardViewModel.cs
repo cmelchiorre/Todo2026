@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.Core.Actions;
 using Todo2026.Core.History;
+using Todo2026.Core.Storage;
 
 namespace Todo2026.App.ViewModels;
 
@@ -23,6 +24,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     private readonly bool _initialized;
     private bool _synchronizing;
     private NavigationEntry? _returnEntry;
+
+    // The entry whose page is ActivePage (or, while the ITEM PAGE is open, the entry under it). A failed menu selection puts the
+    // highlight back on it.
+    private NavigationEntry? _activeEntry;
 
     public DashboardViewModel(IReadOnlyList<NavigationEntry> entries, string initialActionId)
         : this(entries, initialActionId, new NotificationCenter())
@@ -72,7 +77,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         foreach (var entry in entries)
         {
             var current = entry;
-            var command = new RelayCommand(() => Activate(current), () => current.IsEnabled && IsMenuVisible && !Dialogs.IsOpen);
+            var command = new RelayCommand(() => SelectFromMenu(current), () => current.IsEnabled && IsMenuVisible && !Dialogs.IsOpen);
             _windowCommands.Add(command);
             commands[current.ActionId] = command;
             current.PropertyChanged += (_, args) => OnEntryPropertyChanged(current, args);
@@ -198,7 +203,9 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public bool IsItemPageOpen => ActivePage is ItemPageViewModel;
 
-    // Commands and keyboard shortcuts call this. Disabled entries and the entry already active are ignored.
+    // Programmatic navigation. Disabled entries and the entry already active are ignored. A page factory that throws reaches the
+    // caller, with the menu and the page as they were; the USER's selections (menu command, Ctrl+1..3, the menu RadioButtons, UI
+    // Automation) go through SelectFromMenu, which turns that failure into a notice.
     public void Activate(NavigationEntry entry)
     {
         if (!entry.IsEnabled || entry.IsActive)
@@ -242,7 +249,22 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
 
         var target = _returnEntry ?? Entries.First(entry => entry.IsActive);
-        var page = target.CreatePage?.Invoke();
+        ObservableObject? page;
+        try
+        {
+            page = target.CreatePage?.Invoke();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // D-30, Phase 2 review IN-06: the return page reads the store. When it cannot be built, the ITEM PAGE, the hidden menu
+            // and the return entry stay as they are and nothing is disposed. The Close may follow a committed Save, so the notice
+            // does not claim "Your data is unchanged."
+            _notifications.ShowError(
+                "The page could not be opened",
+                StoreFailure.Describe(ex) + " The ITEM PAGE stays open; close it again to try once more.");
+            return;
+        }
+
         var closed = ActivePage;
 
         IsMenuVisible = true;
@@ -309,9 +331,29 @@ public sealed partial class DashboardViewModel : ObservableObject
             return;
         }
 
-        if (entry.IsEnabled)
+        SelectFromMenu(entry);
+    }
+
+    // A USER's menu selection: the menu command (Ctrl+1..3) or the view-driven selection (the RadioButton's TwoWay IsChecked
+    // binding, UI Automation), which has already set the entry's IsActive. A page whose factory throws (it reads the store) gives
+    // one calm notice, the highlight goes back to the entry of the page still shown and the page stays; a second selection of the
+    // same entry tries again (D-30, Phase 2 review WR-06). Without this guard the binding engine swallowed the exception and the
+    // highlight stayed on an entry whose page was never shown.
+    private void SelectFromMenu(NavigationEntry entry)
+    {
+        if (!entry.IsEnabled || ReferenceEquals(entry, _activeEntry))
+        {
+            return;
+        }
+
+        try
         {
             ActivateCore(entry);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            SynchronizeActiveFlags(_activeEntry);
+            _notifications.ShowError("The page could not be opened", StoreFailure.Describe(ex) + " Your data is unchanged.");
         }
     }
 
@@ -321,21 +363,27 @@ public sealed partial class DashboardViewModel : ObservableObject
         var page = entry.CreatePage?.Invoke();
         var replaced = ActivePage;
 
+        SynchronizeActiveFlags(entry);
+        _activeEntry = entry;
+        ActivePage = page;
+        DisposeIfDisposable(replaced);
+    }
+
+    // Exactly the given entry is active. Runs under _synchronizing, so these writes are not taken for a USER's selection.
+    private void SynchronizeActiveFlags(NavigationEntry? active)
+    {
         _synchronizing = true;
         try
         {
             foreach (var other in Entries)
             {
-                other.IsActive = ReferenceEquals(other, entry);
+                other.IsActive = ReferenceEquals(other, active);
             }
         }
         finally
         {
             _synchronizing = false;
         }
-
-        ActivePage = page;
-        DisposeIfDisposable(replaced);
     }
 
     private static void DisposeIfDisposable(ObservableObject? page)
