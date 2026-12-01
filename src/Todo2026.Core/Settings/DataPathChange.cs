@@ -55,8 +55,20 @@ public static class DataPathChange
         return null;
     }
 
-    // RED skeleton (plan 06-14 Task 1).
-    public static bool HoldsData(int itemCount, int tagCount, string dataPath) => false;
+    // Change Data Path 3a (D-26): a Data Path holds data when its store has an ITEM of any Status or a TAG (also one that no
+    // ITEM carries), or when there is a file anywhere under <dataPath>\Files. Empty folders under Files do not count, and a
+    // missing Files folder holds no file.
+    public static bool HoldsData(int itemCount, int tagCount, string dataPath)
+    {
+        if (itemCount > 0 || tagCount > 0)
+        {
+            return true;
+        }
+
+        var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
+        return Directory.Exists(filesRoot)
+            && Directory.EnumerateFiles(filesRoot, "*", SearchOption.AllDirectories).Any();
+    }
 
     private static string Normalize(string path) => Path.GetFullPath(path).Replace('/', '\\').TrimEnd('\\', '/');
 

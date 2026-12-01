@@ -146,26 +146,54 @@ public static class DataPathMover
             }
         }
 
-        var filesRoot = Path.Combine(oldDataPath, ManagedPath.FilesFolder);
-        if (Directory.Exists(filesRoot))
+        RemoveEmptyFilesFolders(oldDataPath);
+        return left;
+    }
+
+    // Change Data Path 3a (D-26), after the reload on the new Data Path: removes the empty store left at the old location, that is
+    // Todo2026.db, Todo2026-log.db and the folders of the Files tree, deepest first and only while empty. A file under Files is
+    // never deleted (by definition there is none; if one appeared, it stays and so do its folders). Best effort and silent:
+    // nothing of value can be left behind, so a failure is not reported.
+    public static void RemoveEmptyStore(string dataPath)
+    {
+        foreach (var name in new[] { StoreFile.FileName, StoreFile.LogFileName })
         {
-            IEnumerable<string> folders;
             try
             {
-                folders = Directory.EnumerateDirectories(filesRoot, "*", SearchOption.AllDirectories).ToList();
+                File.Delete(Path.Combine(dataPath, name));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                folders = [];
-            }
-
-            foreach (var folder in folders.Append(filesRoot).OrderByDescending(folder => folder.Length))
-            {
-                TryDeleteEmptyFolder(folder);
+                // Best effort (D-26).
             }
         }
 
-        return left;
+        RemoveEmptyFilesFolders(dataPath);
+    }
+
+    // The folders of <dataPath>\Files, Files itself included, deepest first and only while empty. Best effort.
+    private static void RemoveEmptyFilesFolders(string dataPath)
+    {
+        var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
+        if (!Directory.Exists(filesRoot))
+        {
+            return;
+        }
+
+        List<string> folders;
+        try
+        {
+            folders = Directory.EnumerateDirectories(filesRoot, "*", SearchOption.AllDirectories).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            folders = [];
+        }
+
+        foreach (var folder in folders.Append(filesRoot).OrderByDescending(folder => folder.Length))
+        {
+            TryDeleteEmptyFolder(folder);
+        }
     }
 
     // The data of the application in a Data Path, relative to it: the store, its log sidecar when present, and every file

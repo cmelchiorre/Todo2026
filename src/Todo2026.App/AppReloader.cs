@@ -79,6 +79,49 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
         return written;
     }
 
+    // Change Data Path 3 vs 3a (D-26): whether the current, available Data Path holds data (an ITEM of any Status, a TAG, or a
+    // file under Files). Reads only. When the store cannot be read (or is not open), the answer is "yes": the change then takes
+    // the confirmed, all-or-nothing move, never the path that removes the old store.
+    public bool CurrentHoldsData()
+    {
+        var startup = Startup ?? throw new InvalidOperationException("The application has not started.");
+        if (startup.Status != StoreStatus.Ready || Services is not { } services)
+        {
+            return true;
+        }
+
+        try
+        {
+            return DataPathChange.HoldsData(
+                services.GetRequiredService<ItemRepository>().GetAll().Count,
+                services.GetRequiredService<TagRepository>().GetAll().Count,
+                startup.DataPath);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Debug.WriteLine(ex);
+            return true;
+        }
+    }
+
+    // Change Data Path 3a (D-26, D-28): the current Data Path holds no data, so there is no confirmation and no copy. settings.yaml
+    // names the new folder, the reload disposes the old store and opens a new empty one there with SETTINGS active, and then the
+    // empty store at the old location is removed, best effort and without a notice. A failed settings.yaml write reloads nothing
+    // and removes nothing; the caller reports it, exactly as for the switch.
+    public SettingsWriteResult ChangeToEmptyLocation(DataPathTarget target)
+    {
+        var oldDataPath = (Startup ?? throw new InvalidOperationException("The application has not started.")).DataPath;
+        var written = SettingsFile.Replace(locator.SettingsFilePath, DataPathResolver.ToStored(target.FullPath, baseDirectory));
+        if (written.Outcome == SettingsWriteOutcome.Failed)
+        {
+            return written;
+        }
+
+        Reload(ActionRegistry.DashboardShowSetting.Id, []);
+        DataPathMover.RemoveEmptyStore(oldDataPath);
+        return written;
+    }
+
     // Change Data Path 4-7 on an available Data Path (D-27, D-28): the all-or-nothing move. The busy dialog opens on the current
     // root and is never awaited; then the provider and the database are disposed before the first byte is copied (Pitfall 1),
     // the copy and its verification run on the thread pool, settings.yaml names the new Data Path only after the verification,
