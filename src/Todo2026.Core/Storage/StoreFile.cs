@@ -26,7 +26,15 @@ public sealed record StoreOpenResult(LiteDatabase? Database, bool Created, strin
 public static class StoreFile
 {
     public const string FileName = "Todo2026.db";
+
+    // The LiteDB sidecar next to the data file: it holds writes that are not yet checkpointed. It is data of the application
+    // (Change Data Path 2c) and travels with the store when the Data Path moves (Pitfalls 1, 19).
+    public const string LogFileName = "Todo2026-log.db";
+
     public const int SchemaVersion = 1;
+
+    // RED skeleton (plan 06-10 Task 1): replaced by the read-only verification open.
+    public static bool IsReadableCopy(string absoluteDbPath) => false;
 
     public static LiteDatabase Open(string absoluteDbPath)
     {
