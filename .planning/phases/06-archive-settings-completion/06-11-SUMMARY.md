@@ -276,6 +276,16 @@ None.
   - The range-hint sentence: 1.
   - `ExportDialog.Docx`: 1.
 
+## Requirements Tracking
+
+- `REQUIREMENTS.md` is not updated by this plan. ARCH-05 and ARCH-06 are also declared by 06-12, which has no SUMMARY yet, so the shared-ID gate (#2388) keeps them open until 06-12 completes.
+
+## Self-Check: PASSED
+
+- All 7 created files exist on disk.
+- All plan commits are ancestors of HEAD on this branch: `6778dcf`, `515a9b4`, `1cbd88c`, `9c77f9c`, `62e5f8b`.
+- The acceptance greps and `scripts/verify.ps1` passed (see Verification).
+
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-12-01*
