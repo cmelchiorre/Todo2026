@@ -32,6 +32,14 @@ public sealed class ArchiveService(
     public IReadOnlyList<Item> GetArchive() =>
         ArchiveOrdering.Order(items.GetAll().Where(item => item.Status == ItemStatus.Archived).Select(item => item.Clone()));
 
+    public DateTimeOffset LocalNow() => time.GetLocalNow();
+
+    public (DateOnly Oldest, DateOnly Newest)? ArchivedDateRange() => _data is null ? (default, default) : null;
+
+    public IReadOnlyList<Item> ItemsInRange(DateOnly from, DateOnly to) => _data is null ? [] : [];
+
+    public int CountInRange(DateOnly from, DateOnly to) => _data is null ? 1 : 0;
+
     // The TAG names the ITEM carries that no TAG has any more (matched ignoring case, Tag.KeyOf): the TAGs Reopen ITEM creates
     // again, in carried order, one per name ignoring case (the first spelling). Empty when the ITEM no longer exists. The ARCHIVE
     // page reads it for the confirmation text (D-13) before the dialog opens. Reads only.

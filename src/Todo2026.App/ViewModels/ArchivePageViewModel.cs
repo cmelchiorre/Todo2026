@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Export;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Archive;
 using Todo2026.Core.Domain;
@@ -26,14 +27,23 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     private readonly DialogHost _dialogs;
     private readonly PageNavigator _navigator;
 
+    // Export ARCHIVE (ARCH-05, D-22): Save As and the file write. Optional, so the plan 06-01 constructor stays callable; the
+    // composition root resolves both, and Export is disabled while either is missing.
+    private readonly IFileDialogs? _fileDialogs;
+    private readonly ArchiveExporter? _exporter;
+
     public ArchivePageViewModel(
         ArchiveService archive,
         TagService tags,
         SessionHistoryCommands history,
         NotificationCenter notifications,
         DialogHost dialogs,
-        PageNavigator navigator)
+        PageNavigator navigator,
+        IFileDialogs? fileDialogs = null,
+        ArchiveExporter? exporter = null)
     {
+        _fileDialogs = fileDialogs;
+        _exporter = exporter;
         _archive = archive;
         _tags = tags;
         _notifications = notifications;
