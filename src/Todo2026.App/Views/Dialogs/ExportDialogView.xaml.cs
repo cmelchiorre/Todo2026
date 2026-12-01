@@ -15,6 +15,11 @@ public partial class ExportDialogView : UserControl
     public ExportDialogView()
     {
         InitializeComponent();
+        // Focusable for the programmatic focus of the busy state only (every control is disabled then): never a Tab stop
+        // (ui-ux-specs 1.10) and no focus rectangle, as the busy dialog of a Data Path move.
+        Focusable = true;
+        IsTabStop = false;
+        FocusVisualStyle = null;
         _ = new PopupAnchorToggle(FromPopup, FromButton);
         _ = new PopupAnchorToggle(ToPopup, ToButton);
         Loaded += OnLoaded;
@@ -28,7 +33,8 @@ public partial class ExportDialogView : UserControl
     // only Tab stop. With two choices every arrow goes to the other one; the keys never leave the group.
     private void OnFormatPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (DataContext is not ExportDialogViewModel dialog || e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))
+        if (DataContext is not ExportDialogViewModel { IsBusy: false } dialog
+            || e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))
         {
             return;
         }
@@ -43,6 +49,17 @@ public partial class ExportDialogView : UserControl
     // of the format is not such a button: Enter on it confirms. While Export is disabled the key is swallowed and the dialog stays.
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // D-22: while the file is written Esc and Enter do nothing, and nothing behind the dialog sees them.
+        if (DataContext is ExportDialogViewModel { IsBusy: true })
+        {
+            if (e.Key is Key.Enter or Key.Escape)
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || DataContext is not ExportDialogViewModel dialog)
         {
             return;
@@ -60,15 +77,24 @@ public partial class ExportDialogView : UserControl
         }
     }
 
-    // The initial focus is on Export, the primary action, when the pre-filled range can be exported; otherwise on From.
+    // The initial focus is on Export, the primary action, when the pre-filled range can be exported; otherwise on From. In the
+    // busy state every control is disabled: the panel itself takes the focus, so no control behind the scrim keeps the keyboard.
     private void OnLoaded(object sender, RoutedEventArgs e) =>
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusInitial);
+
+    private void FocusInitial()
+    {
+        if (DataContext is ExportDialogViewModel { IsBusy: true })
         {
-            if (!(ExportButton.IsEnabled && ExportButton.Focus()))
-            {
-                FromButton.Focus();
-            }
-        });
+            Focus();
+            return;
+        }
+
+        if (!(ExportButton.IsEnabled && ExportButton.Focus()))
+        {
+            FromButton.Focus();
+        }
+    }
 
     // A picked day closes its popup; PopupKeyboard then gives the focus back to the date field.
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -84,6 +110,12 @@ public partial class ExportDialogView : UserControl
 
         FromSelector.PickCommand = Closing(dialog.PickFromCommand, FromPopup);
         ToSelector.PickCommand = Closing(dialog.PickToCommand, ToPopup);
+
+        // The overlay may reuse this view for the busy dialog that follows the confirmed one (same type): no Loaded then.
+        if (dialog.IsBusy && IsLoaded)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusInitial);
+        }
     }
 
     private static RelayCommand<DateOnly> Closing(IRelayCommand<DateOnly> pick, Popup popup) =>

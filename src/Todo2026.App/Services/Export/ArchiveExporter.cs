@@ -22,6 +22,8 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
     // The fully qualified Data Path managed LINK targets resolve against in a DOCX (DocxArchiveWriter needs it qualified).
     private readonly string _dataPath = startup.DataPath;
 
+    // Test-only seam (like DataPathMover.AfterCopyForTests): awaited, when set, after the temporary file is complete and before it
+    // replaces the target, so a test can hold the write open (the busy dialog) or make it fail there (6a). Never set by the app.
     public Func<Task>? BeforeMoveForTests { get; set; }
 
     // Export ARCHIVE step 4: "Todo2026-archive-<From>_<To>.<ext>", the dates as yyyy-MM-dd in the invariant culture, so the name
@@ -47,8 +49,9 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
         ArgumentNullException.ThrowIfNull(items);
         var exportedAt = time.GetLocalNow();
         var dataPath = _dataPath;
+        var beforeMove = BeforeMoveForTests;
 
-        return Task.Run(() =>
+        return Task.Run(async () =>
         {
             var target = Path.GetFullPath(targetPath);
             var folder = Path.GetDirectoryName(target) ?? throw new IOException("The export file has no folder.");
@@ -68,6 +71,11 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
                     }
 
                     stream.Flush(flushToDisk: true);
+                }
+
+                if (beforeMove is not null)
+                {
+                    await beforeMove().ConfigureAwait(false);
                 }
 
                 File.Move(temp, target, overwrite: true);

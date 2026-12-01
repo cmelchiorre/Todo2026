@@ -18,6 +18,7 @@
               AutomationProperties.Name="From"
               AutomationProperties.ItemStatus="{Binding FromText}"
               ToolTip="From"
+              IsEnabled="{Binding IsEditable}"
               Style="{StaticResource Style.Button.Toolbar}">
         <StackPanel Orientation="Horizontal">
           <Path Style="{StaticResource Style.Icon.Small}"
@@ -52,6 +53,7 @@
               AutomationProperties.Name="To"
               AutomationProperties.ItemStatus="{Binding ToText}"
               ToolTip="To"
+              IsEnabled="{Binding IsEditable}"
               Margin="{StaticResource Margin.IconGap}"
               Style="{StaticResource Style.Button.Toolbar}">
         <StackPanel Orientation="Horizontal">
@@ -93,7 +95,9 @@
 
     <!-- The format: two radio buttons in one group, one Tab stop (only the chosen one is a stop); the arrow keys switch the
          choice (code-behind). Stacked, because the two D-20 labels side by side are wider than the dialog. -->
-    <Border Style="{StaticResource Style.Segments}" Margin="{StaticResource Margin.StackItemSmall}">
+    <Border Style="{StaticResource Style.Segments}"
+            Margin="{StaticResource Margin.StackItemSmall}"
+            IsEnabled="{Binding IsEditable}">
       <StackPanel x:Name="FormatGroup"
                   AutomationProperties.AutomationId="ExportDialog.Format"
                   AutomationProperties.Name="Format"
@@ -112,9 +116,10 @@
       </StackPanel>
     </Border>
 
-    <!-- Information calculated by the SYSTEM (step 2): the number of ARCHIVED ITEMs in the range, re-counted as a date changes. -->
+    <!-- Information calculated by the SYSTEM (step 2): the number of ARCHIVED ITEMs in the range, re-counted as a date changes.
+         While the file is written (D-22) the same line says that the export is running. -->
     <TextBlock AutomationProperties.AutomationId="ExportDialog.Count"
-               Text="{Binding CountText}"
+               Text="{Binding StatusText}"
                Style="{StaticResource Style.Text.Secondary}" />
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{StaticResource Margin.Section}">
@@ -122,12 +127,14 @@
               AutomationProperties.AutomationId="ExportDialog.Cancel"
               Content="Cancel"
               Style="{StaticResource Style.Button.Secondary}"
+              IsEnabled="{Binding IsEditable}"
               Command="{Binding CancelCommand}" />
       <Button x:Name="ExportButton"
               AutomationProperties.AutomationId="ExportDialog.Export"
               Content="Export"
               Style="{StaticResource Style.Button.Primary}"
               Margin="{StaticResource Margin.IconGap}"
+              IsEnabled="{Binding IsEditable}"
               Command="{Binding ConfirmCommand}" />
     </StackPanel>
   </StackPanel>

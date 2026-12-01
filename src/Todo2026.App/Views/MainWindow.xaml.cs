@@ -39,8 +39,10 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         // Pitfall 18: a busy dialog means a Data Path move is running (the store is closed and files are being copied). Closing
-        // now would leave a partial copy, so the close is refused until the work completes the dialog.
-        if (DataContext is DashboardViewModel { Dialogs.Current: BusyDialogViewModel })
+        // now would leave a partial copy, so the close is refused until the work completes the dialog. The same holds while the
+        // export dialog is busy (D-22): the export file is being written, and the close waits for the write to end.
+        if (DataContext is DashboardViewModel
+            { Dialogs.Current: BusyDialogViewModel or ExportDialogViewModel { IsBusy: true } })
         {
             e.Cancel = true;
             return;
