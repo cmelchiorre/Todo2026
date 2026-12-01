@@ -2,8 +2,10 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Export;
+using Todo2026.App.Services.Links;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 
 namespace Todo2026.App.ViewModels;
@@ -48,6 +50,7 @@ public sealed partial class ArchivePageViewModel
         // because a dialog completes only once (Pitfall 13). Nothing is written or deleted on the way.
         ExportRequest? previous = null;
         ExportRequest request;
+        IReadOnlyList<ManagedLinkFile> filesToDelete = [];
         while (true)
         {
             var answer = await _dialogs.ShowAsync(
@@ -63,15 +66,16 @@ public sealed partial class ArchivePageViewModel
                 break;
             }
 
-            var confirmed = await ConfirmDeletionAsync(answer);
-            if (confirmed is null)
+            var deletion = await ConfirmDeletionAsync(answer);
+            if (deletion is null)
             {
                 return; // the store could not be read: the failure notice is shown, nothing was written
             }
 
-            if (confirmed.Value)
+            if (deletion.Confirmed)
             {
                 request = answer;
+                filesToDelete = deletion.Files;
                 break;
             }
 
@@ -130,22 +134,42 @@ public sealed partial class ArchivePageViewModel
         }
 
         // 6b: the file is complete at its place (File.Move succeeded), so the exported ITEMs are deleted now, in one transaction:
-        // the ones that were written, no other. The service empties the session history.
-        if (DeleteExportedItems(items))
+        // the ones that were written, no other. The service empties the session history. The files of the "ITEMs and files"
+        // choice follow only after the records are gone, through ManagedFileStore, best effort; a file left on disk never undoes the
+        // deletion (3a.3a of Delete or Archive ITEM).
+        if (!DeleteExportedItems(items))
         {
-            _notifications.ShowInfo("Export complete", exported + " They were deleted from Todo2026.");
+            return;
+        }
+
+        _notifications.ShowInfo("Export complete", exported + " They were deleted from Todo2026.");
+        if (filesToDelete.Count > 0 && _files is not null)
+        {
+            ReportFilesLeftOnDisk(_files.DeleteFiles(filesToDelete.Select(file => file.RelativeTarget)));
         }
     }
 
-    // 3b (D-21): the extra confirmation of the deletion, stating the number of ITEMs and that it is permanent. Cancel has the
-    // initial focus and Delete is the neutral button, so a reflex Enter never deletes. True: delete; false: back to the export
-    // dialog; null: the range could not be read (the failure notice is shown).
-    private async Task<bool?> ConfirmDeletionAsync(ExportRequest request)
+    // The USER's answer to the extra confirmation of 3b: whether to delete, and the managed files to delete with the ITEMs (empty
+    // for the two-choice confirmation and for "Delete ITEMs only").
+    private sealed record DeletionAnswer(bool Confirmed, IReadOnlyList<ManagedLinkFile> Files);
+
+    // 3b (D-21): the extra confirmation of the deletion, stating the number of ITEMs and that it is permanent. The managed files of
+    // the ITEMs in the range are read before it opens, and nothing is read or written while it is open. Without such a file it is
+    // the two-choice confirmation: Cancel has the initial focus and Delete is the neutral button, so a reflex Enter never deletes.
+    // With files it is the managed-files dialog of Delete ITEM with the export texts: the files are listed (file name and LINK
+    // caption) and "Delete ITEMs only", which keeps them, has the initial focus. Only the files no ITEM outside the export
+    // references are listed (WR-07), and a folder under Files is never listed (IN-05). Null: the range could not be read (the
+    // failure notice is shown).
+    private async Task<DeletionAnswer?> ConfirmDeletionAsync(ExportRequest request)
     {
-        int count;
+        IReadOnlyList<Guid> ids;
+        IReadOnlyList<ManagedLinkFile> managed;
         try
         {
-            count = _archive.CountInRange(request.From, request.To);
+            ids = [.. _archive.ItemsInRange(request.From, request.To).Select(item => item.Id)];
+            managed = _files is null
+                ? []
+                : [.. _archive.ManagedFilesToDeleteWithExport(ids).Where(file => !_files.IsFolder(file.RelativeTarget))];
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -153,14 +177,31 @@ public sealed partial class ArchivePageViewModel
             return null;
         }
 
-        return await _dialogs.ShowAsync(new ConfirmationDialogViewModel(
-            $"Delete {count} ITEM(s)?",
-            $"After the export, the {count} exported ITEM(s) will be deleted permanently. This cannot be undone.",
-            "Delete")
+        var heading = $"Delete {ids.Count} ITEM(s)?";
+        var message = $"After the export, the {ids.Count} exported ITEM(s) will be deleted permanently. This cannot be undone.";
+        if (managed.Count == 0)
         {
-            FocusCancelFirst = true,
-            IsConfirmNeutral = true,
+            var confirmed = await _dialogs.ShowAsync(new ConfirmationDialogViewModel(heading, message, "Delete")
+            {
+                FocusCancelFirst = true,
+                IsConfirmNeutral = true,
+            });
+            return new DeletionAnswer(confirmed, []);
+        }
+
+        var choice = await _dialogs.ShowAsync(new DeleteItemFilesDialogViewModel(string.Empty, managed)
+        {
+            Heading = heading,
+            Message = message + " They have files the app manages:",
+            ItemAndFilesLabel = "Delete ITEMs and files",
+            ItemOnlyLabel = "Delete ITEMs only",
         });
+        return choice switch
+        {
+            DeleteItemFilesChoice.ItemAndFiles => new DeletionAnswer(true, managed),
+            DeleteItemFilesChoice.ItemOnly => new DeletionAnswer(true, []),
+            _ => new DeletionAnswer(false, []), // Cancel, Esc and every dismissal: back to the export dialog
+        };
     }
 
     // 6b: deletes the exported ITEMs (the second sanctioned deletion path, STORE-05) and refreshes the list, so their cards leave
@@ -182,6 +223,20 @@ public sealed partial class ArchivePageViewModel
 
         TryRefresh(dataChanged: true);
         return true;
+    }
+
+    // 3a.3a of Delete or Archive ITEM, for several ITEMs: one notice names each file left on disk with its cause, in the listed
+    // order, and says the ITEMs were deleted. A file that no longer exists is not a leftover.
+    private void ReportFilesLeftOnDisk(IReadOnlyList<FileLeftOnDisk> leftovers)
+    {
+        if (leftovers.Count == 0)
+        {
+            return;
+        }
+
+        var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause)) + " The ITEMs were deleted.";
+        _notifications.ShowError(title, detail);
     }
 
     // The count line of the dialog re-reads the store as a date changes; a read that fails shows no count rather than a raw error

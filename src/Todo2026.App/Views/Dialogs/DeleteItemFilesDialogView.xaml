@@ -7,7 +7,7 @@
                Style="{StaticResource Style.Text.Subtitle}"
                Margin="{StaticResource Margin.StackItem}" />
 
-    <!-- Delete or Archive ITEM 3a.2: the ITEM has managed files. -->
+    <!-- Delete or Archive ITEM 3a.2: the ITEM has managed files; Export ARCHIVE 3b: the exported ITEMs have (D-21). -->
     <TextBlock AutomationProperties.AutomationId="DeleteFilesDialog.Message"
                Text="{Binding Message}"
                TextWrapping="Wrap"
@@ -48,13 +48,13 @@
               Style="{StaticResource Style.Button.Secondary}"
               Command="{Binding CancelCommand}" />
       <Button AutomationProperties.AutomationId="DeleteFilesDialog.ItemAndFiles"
-              Content="Delete ITEM and files"
+              Content="{Binding ItemAndFilesLabel}"
               Style="{StaticResource Style.Button.Neutral}"
               Margin="{StaticResource Margin.IconGap}"
               Command="{Binding ItemAndFilesCommand}" />
       <Button x:Name="ItemOnlyButton"
               AutomationProperties.AutomationId="DeleteFilesDialog.ItemOnly"
-              Content="Delete ITEM only"
+              Content="{Binding ItemOnlyLabel}"
               Style="{StaticResource Style.Button.Primary}"
               Margin="{StaticResource Margin.IconGap}"
               Command="{Binding ItemOnlyCommand}" />

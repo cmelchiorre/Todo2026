@@ -8,8 +8,8 @@ namespace Todo2026.Core.Links;
 // disk while something still references it. A reference is a LINK target or an embedded link of the Contents (a Hyperlink
 // NavigateUri) that names the same managed file, however its relative path is spelled (the ManagedPath.Normalize key, compared with
 // KeyComparer). Every deletion point asks here, and only when a managed file is about to be offered for deletion or deleted, never on
-// a hot path: Remove LINK (the three-choice dialog), Save ITEM (the staged and unlinked created files) and Delete ITEM (the files the
-// managed-files dialog lists).
+// a hot path: Remove LINK (the three-choice dialog), Save ITEM (the staged and unlinked created files), Delete ITEM (the files the
+// managed-files dialog lists) and Export ARCHIVE with the deletion of the exported ITEMs (the same dialog, D-21).
 //
 // Fail-safe: Contents that cannot be read as XML are searched for the file name instead (ignoring case, as typed or XML-escaped), so
 // an unreadable document keeps every file it mentions. Pure work over the values given, no store and no disk access.
@@ -32,9 +32,16 @@ public static class ManagedFileReferences
 
     // The keys among `keys` that any ITEM of `items` other than `excludedId` references by a LINK or by an embedded link of its
     // Contents. Every stored ITEM counts, whatever its Status (BACKLOG and ARCHIVE alike).
-    public static HashSet<string> ReferencedByOtherItems(IEnumerable<Item> items, Guid excludedId, IEnumerable<string> keys)
+    public static HashSet<string> ReferencedByOtherItems(IEnumerable<Item> items, Guid excludedId, IEnumerable<string> keys) =>
+        ReferencedByItemsOutside(items, new HashSet<Guid> { excludedId }, keys);
+
+    // The multi-ITEM form (Export ARCHIVE 6b, ARCH-07): the keys among `keys` that any ITEM of `items` whose id is not in
+    // `excludedIds` references by a LINK or by an embedded link of its Contents, archived or not. The excluded ITEMs go away
+    // together, so their own references do not count; one rule for one ITEM and for several (WR-07).
+    public static HashSet<string> ReferencedByItemsOutside(IEnumerable<Item> items, IReadOnlySet<Guid> excludedIds, IEnumerable<string> keys)
     {
         ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(excludedIds);
         var wanted = KeySet(keys);
         var found = new HashSet<string>(ManagedPath.KeyComparer);
         foreach (var item in items)
@@ -44,21 +51,13 @@ public static class ManagedFileReferences
                 break; // every key is referenced already
             }
 
-            if (item.Id != excludedId)
+            if (!excludedIds.Contains(item.Id))
             {
                 Collect(item.Links.Select(link => link.Target), item.Contents ?? "", wanted, found);
             }
         }
 
         return found;
-    }
-
-    // RED stub (plan 06-13 Task 2).
-    public static HashSet<string> ReferencedByItemsOutside(IEnumerable<Item> items, IReadOnlySet<Guid> excludedIds, IEnumerable<string> keys)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(excludedIds);
-        return KeySet(keys).Count == 0 ? [] : new HashSet<string>(ManagedPath.KeyComparer);
     }
 
     private static HashSet<string> KeySet(IEnumerable<string> keys)

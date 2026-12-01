@@ -68,12 +68,25 @@ public sealed class ArchiveService(
     private static bool IsInRange(Item item, DateOnly from, DateOnly to) =>
         item.Status == ItemStatus.Archived && item.ArchivedDate is { } date && date >= from && date <= to;
 
-    // RED stub (plan 06-13 Task 2).
+    // Export ARCHIVE 3b and 6b (ARCH-07, D-21): the managed files the deletion of the exported ITEMs may list and delete with them,
+    // the rule of Delete ITEM (3a.2, code review WR-07) for several ITEMs. The exported ITEMs in export order (ArchiveOrdering), the
+    // managed files of their LINKs in that order and LINK order, each file once with the caption of its first LINK
+    // (ManagedPath.ManagedFilesOf), minus the files any ITEM outside the export, archived or not, references by a LINK or an
+    // embedded link. Ids that no longer exist are skipped. Read before the dialog; reads only.
     public IReadOnlyList<ManagedLinkFile> ManagedFilesToDeleteWithExport(IReadOnlyList<Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        _ = _data;
-        return [];
+        var all = items.GetAll();
+        var exportedIds = ids.ToHashSet();
+        var exported = ArchiveOrdering.Order(all.Where(item => exportedIds.Contains(item.Id)));
+        var files = ManagedPath.ManagedFilesOf(exported.SelectMany(item => item.Links));
+        if (files.Count == 0)
+        {
+            return files;
+        }
+
+        var shared = ManagedFileReferences.ReferencedByItemsOutside(all, exportedIds, files.Select(file => file.RelativeTarget));
+        return [.. files.Where(file => !shared.Contains(file.RelativeTarget))];
     }
 
     // Export ARCHIVE 6b (ARCH-07, D-22): the exported ITEMs are deleted permanently, the second sanctioned deletion path of
