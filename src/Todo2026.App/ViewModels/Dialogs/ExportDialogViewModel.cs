@@ -53,12 +53,16 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     public string DeleteLabel { get; } = "Delete the exported ITEMs from the system after export";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDocxWarningVisible))]
     public partial bool DeleteAfterExport { get; set; }
 
-    // RED stub (plan 06-13 Task 3).
-    public string DocxWarning { get; } = "";
+    // Alternate flow 2b (D-20): with the delete option on and DOCX chosen, a warning that the data of the ITEMs is lost with them,
+    // because a DOCX file is a document for reading, not structured data. Shown on the peach pill under the option.
+    public string DocxWarning { get; } =
+        "A DOCX file is a document for reading: it does not keep the ITEMs' data in structured form, so that data is lost once the "
+        + "ITEMs are deleted. Choose JSON to keep it.";
 
-    public bool IsDocxWarningVisible => IsDocx && !IsDocx;
+    public bool IsDocxWarningVisible => IsDocx && DeleteAfterExport;
 
     // D-22, Pitfall 13: the busy state while the file is written. The dialog is shown again with the confirmed request, the
     // exporting line replaces the count line, every input and both buttons are disabled, Esc and Enter do nothing, and no command
@@ -93,7 +97,7 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     public partial DateOnly ToDate { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsJson), nameof(IsDocx))]
+    [NotifyPropertyChangedFor(nameof(IsJson), nameof(IsDocx), nameof(IsDocxWarningVisible))]
     public partial ArchiveExportFormat Format { get; set; }
 
     // The number of ARCHIVED ITEMs in the range, as of the last date change (0 for an impossible range).

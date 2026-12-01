@@ -191,6 +191,20 @@
               IsEnabled="{Binding IsEditable}"
               IsChecked="{Binding DeleteAfterExport}" />
 
+    <!-- 2b (D-20): DOCX with the delete option on loses the ITEMs' data; the warning sits under the option on the peach pill (the
+         pattern of the range hint), collapsed otherwise. Information only, never a Tab stop. -->
+    <Border Background="{StaticResource Brush.Pastel.Peach}"
+            CornerRadius="{StaticResource Radius.Card}"
+            Padding="{StaticResource Inset.Pill}"
+            HorizontalAlignment="Left"
+            Margin="{StaticResource Margin.StackItemSmall}"
+            Visibility="{Binding IsDocxWarningVisible, Converter={StaticResource Converter.BoolToVisibility}}">
+      <TextBlock AutomationProperties.AutomationId="ExportDialog.DocxWarning"
+                 Style="{StaticResource Style.Text.Secondary}"
+                 TextWrapping="Wrap"
+                 Text="{Binding DocxWarning}" />
+    </Border>
+
     <!-- Information calculated by the SYSTEM (step 2): the number of ARCHIVED ITEMs in the range, re-counted as a date changes.
          While the file is written (D-22) the same line says that the export is running. -->
     <TextBlock AutomationProperties.AutomationId="ExportDialog.Count"
