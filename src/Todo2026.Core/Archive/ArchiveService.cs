@@ -32,13 +32,40 @@ public sealed class ArchiveService(
     public IReadOnlyList<Item> GetArchive() =>
         ArchiveOrdering.Order(items.GetAll().Where(item => item.Status == ItemStatus.Archived).Select(item => item.Clone()));
 
+    // The local date and time of "now" (the exportedAt of a JSON export).
     public DateTimeOffset LocalNow() => time.GetLocalNow();
 
-    public (DateOnly Oldest, DateOnly Newest)? ArchivedDateRange() => _data is null ? (default, default) : null;
+    // Export ARCHIVE step 2: the oldest and the newest ArchivedDate of the whole ARCHIVE, the pre-filled From and To of the export
+    // dialog; null on an empty ARCHIVE. The range ignores any filter of the page (Additional Information). Reads only.
+    public (DateOnly Oldest, DateOnly Newest)? ArchivedDateRange()
+    {
+        DateOnly? oldest = null;
+        DateOnly? newest = null;
+        foreach (var date in ArchivedDates())
+        {
+            oldest = oldest is null || date < oldest ? date : oldest;
+            newest = newest is null || date > newest ? date : newest;
+        }
 
-    public IReadOnlyList<Item> ItemsInRange(DateOnly from, DateOnly to) => _data is null ? [] : [];
+        return oldest is { } first && newest is { } last ? (first, last) : null;
+    }
 
-    public int CountInRange(DateOnly from, DateOnly to) => _data is null ? 1 : 0;
+    // Export ARCHIVE step 6: every ARCHIVED ITEM whose ArchivedDate lies between from and to, both inclusive, in ARCHIVE order
+    // (ArchiveOrdering), as copies. The caller reads them here, on the thread that owns the store, and hands the copies to the
+    // background write (RESEARCH anti-patterns). A from later than to is an empty range. Reads only.
+    public IReadOnlyList<Item> ItemsInRange(DateOnly from, DateOnly to) =>
+        ArchiveOrdering.Order(items.GetAll().Where(item => IsInRange(item, from, to)).Select(item => item.Clone()));
+
+    // The number of ITEMs ItemsInRange would return: the count line of the export dialog, re-read as a date changes.
+    public int CountInRange(DateOnly from, DateOnly to) => items.GetAll().Count(item => IsInRange(item, from, to));
+
+    private IEnumerable<DateOnly> ArchivedDates() =>
+        items.GetAll()
+            .Where(item => item.Status == ItemStatus.Archived && item.ArchivedDate is not null)
+            .Select(item => item.ArchivedDate!.Value);
+
+    private static bool IsInRange(Item item, DateOnly from, DateOnly to) =>
+        item.Status == ItemStatus.Archived && item.ArchivedDate is { } date && date >= from && date <= to;
 
     // The TAG names the ITEM carries that no TAG has any more (matched ignoring case, Tag.KeyOf): the TAGs Reopen ITEM creates
     // again, in carried order, one per name ignoring case (the first spelling). Empty when the ITEM no longer exists. The ARCHIVE

@@ -37,6 +37,9 @@
     <DataTemplate DataType="{x:Type dialogs:BusyDialogViewModel}">
       <dialogviews:BusyDialogView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type dialogs:ExportDialogViewModel}">
+      <dialogviews:ExportDialogView />
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid>

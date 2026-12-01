@@ -56,6 +56,7 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 
         // Subscribe only after the first read succeeded, so a constructor that throws leaves no handler on the singleton history.
         History.Applied += OnHistoryApplied;
+        _dialogs.PropertyChanged += OnDialogsChanged;
     }
 
     // The Undo/Redo pair shown in the page header.
@@ -69,12 +70,17 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     [NotifyPropertyChangedFor(nameof(HasNoMatches))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial int TotalCount { get; private set; }
 
     // No ARCHIVED ITEM: the page shows the empty state in place of the list (Show ARCHIVE PAGE 3a, D-05).
     public bool IsEmpty => TotalCount == 0;
 
-    public void Dispose() => History.Applied -= OnHistoryApplied;
+    public void Dispose()
+    {
+        History.Applied -= OnHistoryApplied;
+        _dialogs.PropertyChanged -= OnDialogsChanged;
+    }
 
     // Raised after a reopened card left the list, with the index the card had (D-14): the view focuses the Reopen button of the
     // card now at that index, else of the previous card, else the filter field.
