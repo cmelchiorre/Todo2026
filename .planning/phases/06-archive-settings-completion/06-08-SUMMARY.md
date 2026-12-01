@@ -261,3 +261,10 @@ None - no external service configuration required.
 ---
 *Phase: 06-archive-settings-completion*
 *Completed: 2026-12-01*
+
+## Self-Check: PASSED
+
+- Files: FilterMatch.cs, ArchiveFilter.cs, ArchivePageViewModel.Filter.cs, ArchiveFilterTests.cs, ArchivePageFilterTests.cs and this SUMMARY exist.
+- Commits: 3ddfdb6, 459fd6b, 8adb82a, b4aef9a are on this branch.
+- Acceptance greps: FilterMatch in BacklogFilter = 4, `private static bool Carries` = 0, "No matching items." = 1, Archive.SortBy = 4, SuggestionNames = 1.
+- The plan's verify filters pass. The full gate is blocked only by focus flakes that pass when rerun alone (see Issues Encountered).
