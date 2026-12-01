@@ -11,10 +11,13 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <!-- Header (D-20): page title left, the shared Undo/Redo control right. -->
+    <!-- Header (D-20): page title left, the shared Undo/Redo control right, then the "Export" button (D-01, Archive.Export):
+         secondary style, since Export is a rare maintenance action and the page has no primary accent button. It sits outside
+         the filtering area (ui-ux-specs 2.5) and is disabled while the ARCHIVE is empty or a dialog is open. -->
     <Grid Grid.Row="0" Margin="{StaticResource Margin.StackItem}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <TextBlock Grid.Column="0"
@@ -22,6 +25,23 @@
                  Style="{StaticResource Style.Text.Title}"
                  VerticalAlignment="Center" />
       <views:HistoryButtonsView Grid.Column="1" DataContext="{Binding History}" VerticalAlignment="Center" />
+      <Button Grid.Column="2"
+              AutomationProperties.AutomationId="Archive.Export"
+              AutomationProperties.Name="Export"
+              ToolTip="Export"
+              Margin="{StaticResource Margin.IconGap}"
+              VerticalAlignment="Center"
+              Style="{StaticResource Style.Button.Secondary}"
+              Command="{Binding ExportCommand}">
+        <StackPanel Orientation="Horizontal">
+          <Path Style="{StaticResource Style.Icon.Small}"
+                Data="{StaticResource Icon.Export}"
+                VerticalAlignment="Center" />
+          <TextBlock Text="Export"
+                     Margin="{StaticResource Margin.IconGap}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
     </Grid>
 
     <!-- The filtering area (D-01, Filter ARCHIVE): the toolbar row beneath the header, exactly as the BACKLOG's. The filter field

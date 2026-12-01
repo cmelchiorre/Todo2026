@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Email;
+using Todo2026.App.Services.Export;
 using Todo2026.App.Services.Links;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
@@ -45,6 +46,9 @@ public static class CompositionRoot
             services.AddSingleton<ItemEditService>();
             services.AddSingleton<ArchiveService>();
             services.AddTransient<BacklogPageViewModel>();
+
+            // Export ARCHIVE (ARCH-05, D-22): the file write of an export, over the Data Path startup settled on (DOCX LINK targets).
+            services.AddSingleton<ArchiveExporter>();
 
             // Opening LINK targets (Open LINK, D-01, D-04, D-17): the shell launcher and the association query are the only
             // Windows parts; the opener resolves managed targets against the Data Path startup settled on.

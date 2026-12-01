@@ -60,7 +60,8 @@
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
 
-      <!-- Error notices: non-modal, stay until dismissed (DC-09). -->
+      <!-- Notices: non-modal, stay until dismissed (DC-09). An error is the peach banner with the error icon; an informational
+           notice (D-23, "Export complete") is a pastel-blue banner without an icon, so it never reads as a failure. -->
       <ItemsControl Grid.Row="0"
                     Focusable="False"
                     ItemsSource="{Binding Notifications}"
@@ -68,7 +69,16 @@
                     VerticalAlignment="Top">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Style="{StaticResource Style.Banner}">
+            <Border>
+              <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Style.Banner}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Kind}" Value="Info">
+                      <Setter Property="Background" Value="{StaticResource Brush.Pastel.Blue}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
               <Grid>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
@@ -76,9 +86,18 @@
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Path Grid.Column="0"
-                      Style="{StaticResource Style.Icon}"
                       Data="{StaticResource Icon.Error}"
-                      VerticalAlignment="Top" />
+                      VerticalAlignment="Top">
+                  <Path.Style>
+                    <Style TargetType="Path" BasedOn="{StaticResource Style.Icon}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Kind}" Value="Info">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Path.Style>
+                </Path>
                 <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}">
                   <TextBlock AutomationProperties.AutomationId="Banner.Title"
                              Text="{Binding Title}"

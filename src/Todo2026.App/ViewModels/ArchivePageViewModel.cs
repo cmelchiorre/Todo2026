@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
+using Todo2026.App.Services.Export;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Archive;
 using Todo2026.Core.Domain;
@@ -26,14 +27,23 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     private readonly DialogHost _dialogs;
     private readonly PageNavigator _navigator;
 
+    // Export ARCHIVE (ARCH-05, D-22): Save As and the file write. Optional, so the plan 06-01 constructor stays callable; the
+    // composition root resolves both, and Export is disabled while either is missing.
+    private readonly IFileDialogs? _fileDialogs;
+    private readonly ArchiveExporter? _exporter;
+
     public ArchivePageViewModel(
         ArchiveService archive,
         TagService tags,
         SessionHistoryCommands history,
         NotificationCenter notifications,
         DialogHost dialogs,
-        PageNavigator navigator)
+        PageNavigator navigator,
+        IFileDialogs? fileDialogs = null,
+        ArchiveExporter? exporter = null)
     {
+        _fileDialogs = fileDialogs;
+        _exporter = exporter;
         _archive = archive;
         _tags = tags;
         _notifications = notifications;
@@ -46,6 +56,7 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 
         // Subscribe only after the first read succeeded, so a constructor that throws leaves no handler on the singleton history.
         History.Applied += OnHistoryApplied;
+        _dialogs.PropertyChanged += OnDialogsChanged;
     }
 
     // The Undo/Redo pair shown in the page header.
@@ -59,12 +70,17 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     [NotifyPropertyChangedFor(nameof(HasNoMatches))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial int TotalCount { get; private set; }
 
     // No ARCHIVED ITEM: the page shows the empty state in place of the list (Show ARCHIVE PAGE 3a, D-05).
     public bool IsEmpty => TotalCount == 0;
 
-    public void Dispose() => History.Applied -= OnHistoryApplied;
+    public void Dispose()
+    {
+        History.Applied -= OnHistoryApplied;
+        _dialogs.PropertyChanged -= OnDialogsChanged;
+    }
 
     // Raised after a reopened card left the list, with the index the card had (D-14): the view focuses the Reopen button of the
     // card now at that index, else of the previous card, else the filter field.
