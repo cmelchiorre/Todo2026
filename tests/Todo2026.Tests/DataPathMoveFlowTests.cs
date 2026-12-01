@@ -438,6 +438,61 @@ public sealed class DataPathMoveFlowTests
         });
     }
 
+    // 5a when the rollback itself meets a lock (another program holds a copied file): the rest is removed, settings.yaml and the
+    // old data are unchanged, and the 5a notice names the copied file left in the new folder so the USER can delete it.
+    [TestMethod, TestCategory("Wpf")]
+    public void Move_WhenACopiedFileCannotBeRemovedByTheRollback_NamesItInTheNotice()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new");
+        FileStream? handle = null;
+        string? stuck = null;
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            var titlesBefore = SeedItemsTagAndFile(reloader, old);
+            var settingsBefore = File.ReadAllBytes(locator.SettingsFilePath);
+            var seen = RecordDialogs(firstDashboard);
+
+            // The copied managed file is damaged (the verification fails) and held open (the rollback cannot delete it).
+            DataPathMover.AfterCopyForTests = copy =>
+            {
+                stuck = copy.CreatedFiles[^1];
+                File.WriteAllBytes(stuck, []);
+                handle = new FileStream(stuck, FileMode.Open, FileAccess.Read, FileShare.None);
+            };
+            try
+            {
+                WpfTestHost.Click(OpenSettingsAndType(window, firstDashboard, target));
+                WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"));
+                var busy = seen.OfType<BusyDialogViewModel>().Single();
+                Assert.IsTrue(PumpUntil(() => busy.IsCompleted), "the move ends");
+            }
+            finally
+            {
+                DataPathMover.AfterCopyForTests = null;
+                handle?.Dispose();
+            }
+
+            CollectionAssert.AreEqual(settingsBefore, File.ReadAllBytes(locator.SettingsFilePath), "settings.yaml is unchanged");
+            Assert.AreEqual(old, reloader.Startup!.DataPath);
+            Assert.AreEqual(StoreStatus.Ready, reloader.Startup.Status);
+            CollectionAssert.AreEqual(titlesBefore, reloader.Services!.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Select(item => item.Title).ToList());
+            Assert.IsFalse(File.Exists(Path.Combine(target, StoreFile.FileName)), "the rest of the copy is removed");
+            Assert.IsTrue(File.Exists(stuck), "the held file could not be removed");
+
+            var notice = ((DashboardViewModel)window.DataContext).Notifications.Last();
+            Assert.AreEqual("The data could not be moved", notice.Title);
+            Assert.AreEqual(
+                "The copy could not be verified. Some copied files were left in the new folder: " + stuck + " Your data is unchanged.",
+                notice.Detail);
+        });
+    }
+
     // Pitfall 22 in the real window: the parent of the current Data Path is a valid target. The store and the Files tree move up,
     // the old folder keeps the USER's file and loses only the old store and Files tree.
     [TestMethod, TestCategory("Wpf")]

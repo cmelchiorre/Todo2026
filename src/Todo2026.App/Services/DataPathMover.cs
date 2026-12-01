@@ -93,7 +93,7 @@ public static class DataPathMover
 
     // 5a: deletes the files the copy created, then the folders it created, deepest first and only while empty. Best effort; a
     // file or folder the move did not create is never touched.
-    public static void Rollback(MoveCopy copy)
+    public static IReadOnlyList<string> Rollback(MoveCopy copy)
     {
         foreach (var file in copy.CreatedFiles)
         {
@@ -111,6 +111,8 @@ public static class DataPathMover
         {
             TryDeleteEmptyFolder(folder);
         }
+
+        return [];
     }
 
     // D-27 step 5, after the reload: deletes Todo2026.db, Todo2026-log.db and every file of the Files tree of the old Data Path,

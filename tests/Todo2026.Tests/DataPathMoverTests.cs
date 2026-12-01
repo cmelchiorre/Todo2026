@@ -96,9 +96,31 @@ public sealed class DataPathMoverTests
         CollectionAssert.DoesNotContain(failure.Partial.CreatedFiles.ToList(), Path.Combine(target, ManagedFile), "a file that was never opened is not listed");
         Assert.AreEqual(StoreFailure.InUse, failure.Cause);
 
-        DataPathMover.Rollback(failure.Partial);
+        var leftOnDisk = DataPathMover.Rollback(failure.Partial);
 
+        Assert.AreEqual(0, leftOnDisk.Count);
         before.AssertEqual(DirectorySnapshot.Capture(target));
+    }
+
+    // 5a: a created file the rollback cannot delete is returned with its full path; the other created files are deleted.
+    [TestMethod, TestCategory("Unit")]
+    public void Rollback_OfAHeldCopiedFile_ReturnsItsFullPath_AndDeletesTheRest()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
+        var held = Path.Combine(target, ManagedFile);
+
+        IReadOnlyList<string> leftOnDisk;
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            leftOnDisk = DataPathMover.Rollback(copy);
+        }
+
+        CollectionAssert.AreEqual(new[] { held }, leftOnDisk.ToList());
+        Assert.IsFalse(File.Exists(Path.Combine(target, StoreFile.FileName)));
     }
 
     // SETT-02 empty edge: a store with data whose Files folder is missing or empty moves only the store, and the copy creates no
