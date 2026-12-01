@@ -852,21 +852,24 @@ public sealed class ArchiveExportFlowTests
         return FocusManager.GetFocusedElement(window);
     }
 
-    // The Tab cycle: From, To, the format group (one stop, on the chosen format), Cancel, Export, and back to From.
+    // The Tab cycle: From, To, the format group (one stop, on the chosen format), the delete option (plan 06-13), Cancel, Export,
+    // and back to From.
     [TestMethod, TestCategory("Wpf")]
-    public void DialogView_TabCycle_IsFromToFormatCancelExport()
+    public void DialogView_TabCycle_IsFromToFormatDeleteCancelExport()
     {
         WithDialogView((_, _, view, _, window) =>
         {
             var from = WpfTestHost.Find<Button>(view, "ExportDialog.From");
             var to = WpfTestHost.Find<Button>(view, "ExportDialog.To");
             var json = WpfTestHost.Find<RadioButton>(view, "ExportDialog.Json");
+            var delete = WpfTestHost.Find<CheckBox>(view, "ExportDialog.Delete");
             var cancel = WpfTestHost.Find<Button>(view, "ExportDialog.Cancel");
             var export = WpfTestHost.Find<Button>(view, "ExportDialog.Export");
 
             Assert.AreSame(to, Next(window, from));
             Assert.AreSame(json, Next(window, to));
-            Assert.AreSame(cancel, Next(window, json), "the format group is one Tab stop");
+            Assert.AreSame(delete, Next(window, json), "the format group is one Tab stop");
+            Assert.AreSame(cancel, Next(window, delete));
             Assert.AreSame(export, Next(window, cancel));
             Assert.AreSame(from, Next(window, export), "Tab cycles inside the dialog");
             Assert.AreEqual("From", System.Windows.Automation.AutomationProperties.GetName(from));
@@ -1050,6 +1053,7 @@ public sealed class ArchiveExportFlowTests
 
                 Assert.IsFalse(WpfTestHost.Find<RadioButton>(view, "ExportDialog.Json").IsEnabled);
                 Assert.IsFalse(WpfTestHost.Find<RadioButton>(view, "ExportDialog.Docx").IsEnabled);
+                Assert.IsFalse(WpfTestHost.Find<CheckBox>(view, "ExportDialog.Delete").IsEnabled, "the delete option too (plan 06-13)");
 
                 WpfTestHost.PressKey(view, Key.Escape);
                 WpfTestHost.PressKey(view, Key.Enter);

@@ -4,6 +4,70 @@
              xmlns:views="clr-namespace:Todo2026.App.Views">
   <!-- The export dialog of Export ARCHIVE (D-20). No field labels (§1.11): each field shows only its value, and the range reads
        "<From> – <To>" from its position; "From" and "To" are the tooltips and automation names. -->
+  <UserControl.Resources>
+    <!-- The delete option (D-20): a check box drawn in the icon language of the app, a rounded square outline that takes the accent
+         color and a check mark when ticked. Hover is the shared overlay, the accent Ring is the one focus indicator, disabled is
+         muted (as Style.Segment). It is a normal Tab stop; Space toggles it. -->
+    <Style x:Key="Style.ExportDialog.Option" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+      <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+      <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
+      <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid x:Name="Root" Background="{x:Static Brushes.Transparent}">
+              <Border x:Name="Hover"
+                      Background="{StaticResource Brush.PageBackground}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      IsHitTestVisible="False"
+                      Opacity="0" />
+              <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}">
+                <Grid VerticalAlignment="Center">
+                  <Path x:Name="Box"
+                        Style="{StaticResource Style.Icon}"
+                        Data="M6 3.75H18C19.2426 3.75 20.25 4.75736 20.25 6V18C20.25 19.2426 19.2426 20.25 18 20.25H6C4.75736 20.25 3.75 19.2426 3.75 18V6C3.75 4.75736 4.75736 3.75 6 3.75Z" />
+                  <Path x:Name="Check"
+                        Style="{StaticResource Style.Icon}"
+                        Stroke="{StaticResource Brush.Accent}"
+                        Data="M8.25 12.75L10.875 15.375L15.75 8.625"
+                        Visibility="Hidden" />
+                </Grid>
+                <ContentPresenter Margin="{StaticResource Margin.IconGap}"
+                                  VerticalAlignment="Center"
+                                  RecognizesAccessKey="False" />
+              </StackPanel>
+              <Border x:Name="Ring"
+                      BorderBrush="{StaticResource Brush.Accent}"
+                      BorderThickness="{StaticResource Border.Focus}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      IsHitTestVisible="False"
+                      Visibility="Hidden" />
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Box" Property="Stroke" Value="{StaticResource Brush.Accent}" />
+                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Hover" Property="Opacity" Value="{StaticResource Opacity.HoverOverlay}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
   <StackPanel>
     <TextBlock AutomationProperties.AutomationId="ExportDialog.Heading"
                Text="{Binding Heading}"
@@ -115,6 +179,17 @@
                      IsChecked="{Binding IsDocx}" />
       </StackPanel>
     </Border>
+
+    <!-- Step 2, D-20: "Delete the exported ITEMs from the system after export", off by default; with it on, Export asks the extra
+         confirmation (3b) and the ITEMs are deleted once the file is written (6b). Disabled while the file is written (D-22). -->
+    <CheckBox x:Name="DeleteOption"
+              AutomationProperties.AutomationId="ExportDialog.Delete"
+              AutomationProperties.Name="{Binding DeleteLabel}"
+              Content="{Binding DeleteLabel}"
+              Style="{StaticResource Style.ExportDialog.Option}"
+              Margin="{StaticResource Margin.StackItemSmall}"
+              IsEnabled="{Binding IsEditable}"
+              IsChecked="{Binding DeleteAfterExport}" />
 
     <!-- Information calculated by the SYSTEM (step 2): the number of ARCHIVED ITEMs in the range, re-counted as a date changes.
          While the file is written (D-22) the same line says that the export is running. -->

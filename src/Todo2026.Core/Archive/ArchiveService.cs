@@ -5,9 +5,9 @@ using Todo2026.Core.Tags;
 
 namespace Todo2026.Core.Archive;
 
-// Owns the ARCHIVE: the read of the ARCHIVED ITEMs in ARCHIVE order (Show ARCHIVE PAGE) and Reopen ITEM. Later plans of Phase 6
-// add the date ranges and the deletion after an export to this class; every write runs inside one DataStore.InTransaction and
-// pushes one snapshot step on the session history, the BacklogService pattern.
+// Owns the ARCHIVE: the read of the ARCHIVED ITEMs in ARCHIVE order (Show ARCHIVE PAGE), Reopen ITEM, the date ranges of Export
+// ARCHIVE and the deletion of the exported ITEMs. Every write runs inside one DataStore.InTransaction; Reopen pushes one snapshot
+// step on the session history (the BacklogService pattern), the deletion empties it.
 public sealed class ArchiveService(
     DataStore data,
     ItemRepository items,
@@ -67,11 +67,35 @@ public sealed class ArchiveService(
     private static bool IsInRange(Item item, DateOnly from, DateOnly to) =>
         item.Status == ItemStatus.Archived && item.ArchivedDate is { } date && date >= from && date <= to;
 
-    // RED stub (plan 06-13 Task 1).
+    // Export ARCHIVE 6b (ARCH-07, D-22): the exported ITEMs are deleted permanently, the second sanctioned deletion path of
+    // STORE-05 (entity-model 3.1). The only caller is the export flow of the ARCHIVE page, after the export file was written
+    // completely and the USER confirmed the extra deletion (3b). Every ITEM leaves the store in ONE transaction, or none does: an id
+    // that no longer exists or whose ITEM is no longer ARCHIVED (reopened meanwhile) throws and rolls back. An ARCHIVED ITEM is not
+    // on the BACKLOG ordering, which stays as it is. Like Delete ITEM it records the record deletion only (the managed files follow
+    // in the page, after the commit, best effort) and is not an undoable step: only after the commit the session history is
+    // emptied, so no Undo or Redo can overwrite later work (Undo Last Change). A failed deletion changes nothing and keeps the
+    // history.
     public void DeleteExported(IReadOnlyCollection<Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        _ = _data;
+        _data.InTransaction(() =>
+        {
+            foreach (var id in ids.Distinct())
+            {
+                var current = items.FindById(id) ?? throw new InvalidOperationException("The ITEM no longer exists.");
+                if (current.Status != ItemStatus.Archived)
+                {
+                    throw new InvalidOperationException("The ITEM is no longer archived.");
+                }
+
+                if (!items.Delete(id))
+                {
+                    throw new InvalidOperationException("The ITEM no longer exists.");
+                }
+            }
+        });
+
+        _history.Clear();
     }
 
     // The TAG names the ITEM carries that no TAG has any more (matched ignoring case, Tag.KeyOf): the TAGs Reopen ITEM creates

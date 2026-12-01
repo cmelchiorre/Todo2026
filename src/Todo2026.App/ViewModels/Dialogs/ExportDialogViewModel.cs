@@ -6,7 +6,8 @@ using Todo2026.App.Services.Export;
 
 namespace Todo2026.App.ViewModels.Dialogs;
 
-// What the USER confirmed in the export dialog: the inclusive range and the format. A null dialog result means Cancel (3a).
+// What the USER confirmed in the export dialog: the inclusive range, the format and whether the exported ITEMs are deleted from
+// the system after the export (off by default; ARCH-07). A null dialog result means Cancel (3a).
 public sealed record ExportRequest(DateOnly From, DateOnly To, ArchiveExportFormat Format, bool DeleteAfterExport = false);
 
 // The export dialog of Export ARCHIVE (step 2, alternate flow 2a, D-20): From and To pre-filled with the oldest and the newest
@@ -34,6 +35,7 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
         FromDate = previous?.From ?? oldest;
         ToDate = previous?.To ?? newest;
         Format = previous?.Format ?? ArchiveExportFormat.Json;
+        DeleteAfterExport = previous?.DeleteAfterExport ?? false;
         _initialized = true;
         Recount();
     }
@@ -46,7 +48,9 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
 
     public string RangeHint { get; } = "The start date must not be later than the end date.";
 
-    public string DeleteLabel { get; } = "";
+    // Step 2, D-20: the option "Delete the exported ITEMs from the system after export", off by default. When it is on, Export
+    // asks the extra confirmation of 3b and the ITEMs are deleted only after the file was written (6b).
+    public string DeleteLabel { get; } = "Delete the exported ITEMs from the system after export";
 
     [ObservableProperty]
     public partial bool DeleteAfterExport { get; set; }
@@ -57,7 +61,7 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     // (Pitfall 18). Set once, at creation.
     public bool IsBusy { get; init; }
 
-    // The From and To fields, the format and the buttons are enabled only outside the busy state.
+    // The From and To fields, the format, the delete option and the buttons are enabled only outside the busy state.
     public bool IsEditable => !IsBusy;
 
     // The line under the format: the exporting line while busy, else the count line.
@@ -71,7 +75,7 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     {
         if (IsBusy)
         {
-            Complete(new ExportRequest(FromDate, ToDate, Format));
+            Complete(Request());
         }
     }
 
@@ -167,7 +171,9 @@ public sealed partial class ExportDialogViewModel : DialogViewModel<ExportReques
     {
         if (CanConfirm())
         {
-            Complete(new ExportRequest(FromDate, ToDate, Format));
+            Complete(Request());
         }
     }
+
+    private ExportRequest Request() => new(FromDate, ToDate, Format, DeleteAfterExport);
 }
