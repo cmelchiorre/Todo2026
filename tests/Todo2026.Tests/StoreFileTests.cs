@@ -88,4 +88,52 @@ public sealed class StoreFileTests
             result.Database?.Dispose();
         }
     }
+
+    // D-27 step 3: the copied store is opened read-only for verification; the open changes nothing on disk.
+    [TestMethod, TestCategory("Unit")]
+    public void IsReadableCopy_IsTrueForAStore_AndLeavesItsWriteTimeUnchanged()
+    {
+        using var folder = new TempFolder();
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: true))
+        {
+            store.Database!.GetCollection(StoreCollections.Items).Insert(new BsonDocument { ["_id"] = Guid.NewGuid(), ["Title"] = "Kept" });
+        }
+
+        var path = Path.Combine(folder.Path, StoreFile.FileName);
+        var writtenAt = File.GetLastWriteTimeUtc(path);
+        var length = new FileInfo(path).Length;
+
+        Assert.IsTrue(StoreFile.IsReadableCopy(path));
+        Assert.AreEqual(writtenAt, File.GetLastWriteTimeUtc(path), "the read-only open does not write");
+        Assert.AreEqual(length, new FileInfo(path).Length);
+        Assert.IsFalse(File.Exists(Path.Combine(folder.Path, StoreFile.LogFileName)), "no log file is left behind");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void IsReadableCopy_IsFalseForRandomBytes_AndForAMissingFile()
+    {
+        using var folder = new TempFolder();
+        var garbage = Path.Combine(folder.Path, StoreFile.FileName);
+        var bytes = new byte[8192];
+        new Random(20261201).NextBytes(bytes);
+        File.WriteAllBytes(garbage, bytes);
+
+        Assert.IsFalse(StoreFile.IsReadableCopy(garbage));
+        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(garbage), "a foreign file is not changed");
+        Assert.IsFalse(StoreFile.IsReadableCopy(Path.Combine(folder.Path, "missing", StoreFile.FileName)));
+    }
+
+    // A store of a newer schema is not a readable copy for this version.
+    [TestMethod, TestCategory("Unit")]
+    public void IsReadableCopy_IsFalseForAStoreOfAnotherSchemaVersion()
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, StoreFile.FileName);
+        using (var database = StoreFile.Open(path))
+        {
+            database.UserVersion = StoreFile.SchemaVersion + 1;
+        }
+
+        Assert.IsFalse(StoreFile.IsReadableCopy(path));
+    }
 }

@@ -1,0 +1,16 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.BusyDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Non-cancellable busy state (D-27, Pitfall 13): heading and message only, no buttons and no key bindings. -->
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="BusyDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <TextBlock AutomationProperties.AutomationId="BusyDialog.Message"
+               Text="{Binding Message}"
+               TextWrapping="Wrap"
+               Style="{StaticResource Style.Text.Body}" />
+  </StackPanel>
+</UserControl>

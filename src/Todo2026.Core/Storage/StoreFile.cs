@@ -26,7 +26,51 @@ public sealed record StoreOpenResult(LiteDatabase? Database, bool Created, strin
 public static class StoreFile
 {
     public const string FileName = "Todo2026.db";
+
+    // The LiteDB sidecar next to the data file: it holds writes that are not yet checkpointed. It is data of the application
+    // (Change Data Path 2c) and travels with the store when the Data Path moves (Pitfalls 1, 19).
+    public const string LogFileName = "Todo2026-log.db";
+
     public const int SchemaVersion = 1;
+
+    // D-27 step 3: opens a copied data file read-only and reports whether it is a store of this schema whose ITEMs can be read.
+    // The read-only open writes nothing (the file timestamp stays). Any failure means "not a usable copy".
+    public static bool IsReadableCopy(string absoluteDbPath)
+    {
+        if (!File.Exists(absoluteDbPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var connection = new ConnectionString
+            {
+                Filename = absoluteDbPath,
+                Connection = ConnectionType.Direct,
+                ReadOnly = true,
+                Collation = new Collation(CultureInfo.InvariantCulture.LCID, CompareOptions.Ordinal),
+            };
+
+            using var database = new LiteDatabase(connection, StoreMapper.Create());
+            if (database.UserVersion != SchemaVersion)
+            {
+                return false;
+            }
+
+            // An empty store has no items collection yet; when it exists it must be countable.
+            if (database.CollectionExists(StoreCollections.Items))
+            {
+                _ = database.GetCollection(StoreCollections.Items).Count();
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
 
     public static LiteDatabase Open(string absoluteDbPath)
     {

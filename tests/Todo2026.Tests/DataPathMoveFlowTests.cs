@@ -1,0 +1,392 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Controls;
+using Microsoft.Extensions.DependencyInjection;
+using Todo2026.App;
+using Todo2026.App.Services;
+using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.Core.Actions;
+using Todo2026.Core.Backlog;
+using Todo2026.Core.History;
+using Todo2026.Core.Settings;
+using Todo2026.Core.Startup;
+using Todo2026.Core.Storage;
+using Todo2026.Core.Tags;
+using Todo2026.Tests.Support;
+
+namespace Todo2026.Tests;
+
+// Change Data Path on an available Data Path (SETT-02, SETT-03; D-25, D-27, D-28): the "Move data?" confirmation, the busy
+// dialog, the move through the AppReloader and the reload in the same window. Temp folders only.
+[TestClass]
+public sealed class DataPathMoveFlowTests
+{
+    private const string ManagedFile = @"Files\2026\11\note-a.docx";
+
+    // SETT-02 tracer: type an empty folder, Change, Move: the data is moved and the app reloads in the same window.
+    [TestMethod, TestCategory("Wpf")]
+    public void Tracer_AvailableDataPath_ChangeThenMove_MovesTheData_AndReloadsInTheSameWindow()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("moved");
+        Directory.CreateDirectory(target);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            var titlesBefore = SeedItemsTagAndFile(reloader, old);
+            Assert.IsTrue(reloader.Services!.GetRequiredService<ChangeHistory>().CanUndo);
+            var managedBytes = File.ReadAllBytes(Path.Combine(old, ManagedFile));
+
+            var seen = new List<DialogViewModel>();
+            firstDashboard.Dialogs.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(DialogHost.Current) && firstDashboard.Dialogs.Current is { } current)
+                {
+                    seen.Add(current);
+                }
+            };
+
+            var change = OpenSettingsAndType(window, firstDashboard, target);
+            Assert.IsTrue(change.IsEnabled, "Change is enabled for an available Data Path (D-24)");
+            WpfTestHost.Click(change);
+
+            var question = firstDashboard.Dialogs.Current as ConfirmationDialogViewModel;
+            Assert.IsNotNull(question, "the Move confirmation is shown");
+            Assert.AreEqual("Move data?", question.Heading);
+            Assert.AreEqual($"Todo2026 will move all its data from {old} to {target}.", question.Message);
+            Assert.AreEqual("Move", question.ConfirmLabel);
+            Assert.IsFalse(question.FocusCancelFirst, "Move is the primary button with the initial focus");
+
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"));
+            var busy = seen.OfType<BusyDialogViewModel>().SingleOrDefault();
+            Assert.IsNotNull(busy, "the busy dialog is shown while the data moves");
+            Assert.AreEqual("Move data", busy.Heading);
+            Assert.AreEqual("Moving data…", busy.Message);
+            Assert.IsTrue(PumpUntil(() => busy.IsCompleted), "the move completes");
+
+            Assert.AreSame(window, reloader.Window, "the same window object is kept");
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.AreNotSame(firstDashboard, dashboard, "the window shows the new composition root");
+            Assert.IsInstanceOfType<SettingsPageViewModel>(dashboard.ActivePage, "SETTINGS stays the active page");
+            Assert.AreEqual(target, SettingsFile.Load(locator.SettingsFilePath).StoredDataPath, "settings.yaml names the new folder");
+            Assert.AreEqual(target, reloader.Startup!.DataPath);
+
+            var services = reloader.Services!;
+            CollectionAssert.AreEqual(titlesBefore, services.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Select(item => item.Title).ToList(), "same BACKLOG order");
+            Assert.AreEqual("Work", services.GetRequiredService<TagRepository>().GetAll().Single().Name);
+            CollectionAssert.AreEqual(managedBytes, File.ReadAllBytes(Path.Combine(target, ManagedFile)), "the managed file moved");
+            Assert.IsFalse(services.GetRequiredService<ChangeHistory>().CanUndo, "the session history is empty after the move");
+
+            Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)), "the old store is gone");
+            Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.LogFileName)));
+            Assert.IsFalse(Directory.Exists(Path.Combine(old, "Files")), "the old Files tree is gone");
+        });
+    }
+
+    // D-25 2b: the current Data Path typed in another letter case with a trailing separator is the same folder.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_ToTheCurrentDataPath_IsRefused_AndChangesNothing()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            AssertRefused(reloader, locator, old.ToUpperInvariant() + "\\", "The new folder is the current Data Path. Your data is unchanged.");
+        });
+    }
+
+    // D-25 2b: a folder inside the current Data Path is refused; the folder the 2a preparation created for it is taken back.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_ToAFolderInsideTheCurrentDataPath_IsRefused_AndTheCreatedFolderIsRemoved()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            AssertRefused(reloader, locator, Path.Combine(old, "Sub", "New"), "The new folder is inside the current Data Path. Your data is unchanged.");
+            Assert.IsFalse(Directory.Exists(Path.Combine(old, "Sub")), "the folders the check created are gone");
+        });
+    }
+
+    // D-25 2c, Pitfall 19: a target that holds data of Todo2026 is refused; its files are not touched.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_ToAFolderWithDataOfTodo2026_IsRefused_AndItsFilesAreUntouched()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("populated");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, StoreFile.LogFileName), "a stray log");
+        var snapshot = DirectorySnapshot.Capture(target);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            AssertRefused(reloader, locator, target, "The new folder already contains data of Todo2026. Your data is unchanged.");
+            snapshot.AssertEqual(DirectorySnapshot.Capture(target));
+        });
+    }
+
+    // D-25: 2b applies to the switch of an unavailable Data Path too (2c does not).
+    [TestMethod, TestCategory("Wpf")]
+    public void Switch_OfAnUnavailableDataPath_ToTheSameFolder_IsRefused_AndCreatesNothing()
+    {
+        using var root = new TempFolder();
+        var missing = root.Combine("gone", "Data");
+
+        DataPathReloadTests.RunReloader(root, missing, (reloader, locator) =>
+        {
+            AssertRefused(reloader, locator, missing, "The new folder is the current Data Path. Your data is unchanged.");
+            Assert.IsFalse(Directory.Exists(root.Combine("gone")), "the folder created by the check is taken back");
+        });
+    }
+
+    // 4a, Pitfall 20: Cancel moves nothing, puts the current path back in the field and removes the folder this run created.
+    [TestMethod, TestCategory("Wpf")]
+    public void Cancel_OnMoveData_ChangesNothing_ResetsTheField_AndRemovesTheCreatedFolder()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new", "Deep");
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var dashboard = (DashboardViewModel)window.DataContext;
+            SeedItemsTagAndFile(reloader, old);
+            var settingsBefore = File.ReadAllBytes(locator.SettingsFilePath);
+            var oldSnapshot = DirectorySnapshot.Capture(old);
+
+            WpfTestHost.Click(OpenSettingsAndType(window, dashboard, target));
+            Assert.IsInstanceOfType<ConfirmationDialogViewModel>(dashboard.Dialogs.Current);
+            Assert.IsTrue(Directory.Exists(target), "the 2a preparation created the folder");
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Cancel"));
+
+            Assert.IsFalse(dashboard.Dialogs.IsOpen);
+            Assert.AreSame(dashboard, window.DataContext, "no reload");
+            Assert.AreEqual(old, ((SettingsPageViewModel)dashboard.ActivePage!).DataPathText, "the field shows the current path again");
+            Assert.IsFalse(Directory.Exists(root.Combine("new")), "the folders this run created are removed");
+            CollectionAssert.AreEqual(settingsBefore, File.ReadAllBytes(locator.SettingsFilePath));
+            oldSnapshot.AssertEqual(DirectorySnapshot.Capture(old));
+            Assert.AreEqual(2, reloader.Services!.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Count, "the store is still open and usable");
+        });
+    }
+
+    // 4a, Pitfall 20: a target folder that existed before the run is never removed by Cancel.
+    [TestMethod, TestCategory("Wpf")]
+    public void Cancel_OnMoveData_KeepsATargetFolderThatExistedBefore()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("existing");
+        Directory.CreateDirectory(target);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, _) =>
+        {
+            var window = reloader.Window!;
+            var dashboard = (DashboardViewModel)window.DataContext;
+            WpfTestHost.Click(OpenSettingsAndType(window, dashboard, target));
+            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            WpfTestHost.DoEvents();
+
+            Assert.IsTrue(Directory.Exists(target));
+            Assert.AreEqual(old, ((SettingsPageViewModel)dashboard.ActivePage!).DataPathText);
+        });
+    }
+
+    // Pitfall 13, 18: while the busy dialog is open the window cannot be closed, and Esc does not dismiss the dialog.
+    [TestMethod, TestCategory("Wpf")]
+    public void WhileTheBusyDialogIsOpen_TheWindowCannotBeClosed_AndEscapeDoesNothing()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, _) =>
+        {
+            var window = reloader.Window!;
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var busy = new BusyDialogViewModel("Move data", "Moving data…");
+            var shown = dashboard.Dialogs.ShowAsync(busy);
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressKey(WpfTestHost.Find<TextBlock>(window, "BusyDialog.Heading"), System.Windows.Input.Key.Escape);
+            Assert.AreSame(busy, dashboard.Dialogs.Current, "Esc does nothing");
+            Assert.IsFalse(busy.CancelCommand.CanExecute(null), "no generic dismissal can end the busy state");
+
+            window.Close();
+            WpfTestHost.DoEvents();
+            Assert.IsNotNull(System.Windows.PresentationSource.FromVisual(window), "the close is cancelled while the move runs");
+            Assert.IsTrue(window.IsVisible);
+
+            busy.Finish();
+            Assert.IsFalse(dashboard.Dialogs.IsOpen);
+            Assert.IsTrue(shown.IsCompleted, "only the code that opened it completes it");
+        });
+    }
+
+    // 5a in the real window: a managed file locked by another program makes the copy fail; everything is as before.
+    [TestMethod, TestCategory("Wpf")]
+    public void Move_WhenAFileIsLocked_RollsBack_ReloadsOnTheOldDataPath_AndSaysYourDataIsUnchanged()
+    {
+        using var root = new TempFolder();
+        RunFailingMove(root, (old, _) => new FileStream(Path.Combine(old, ManagedFile), FileMode.Open, FileAccess.Read, FileShare.None));
+    }
+
+    // 5a: a copy whose verification fails (a copied file damaged between Copy and Verify) is rolled back the same way.
+    [TestMethod, TestCategory("Wpf")]
+    public void Move_WhenTheVerificationFails_RollsBack_ReloadsOnTheOldDataPath_AndSaysYourDataIsUnchanged()
+    {
+        using var root = new TempFolder();
+        DataPathMover.AfterCopyForTests = copy => File.WriteAllBytes(copy.CreatedFiles[^1], []);
+        try
+        {
+            RunFailingMove(root, (_, _) => null);
+        }
+        finally
+        {
+            DataPathMover.AfterCopyForTests = null;
+        }
+    }
+
+    // A move into an existing target with an unrelated file, made to fail by the fault: settings.yaml, the old data and the target
+    // are as before, the reload ran on the old Data Path and the new root shows the 5a notice.
+    private static void RunFailingMove(TempFolder root, Func<string, string, IDisposable?> fault)
+    {
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("target");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "notes.txt"), "the USER's own file");
+        var targetBefore = DirectorySnapshot.Capture(target);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            var titlesBefore = SeedItemsTagAndFile(reloader, old);
+            var managedBytes = File.ReadAllBytes(Path.Combine(old, ManagedFile));
+            var settingsBefore = File.ReadAllBytes(locator.SettingsFilePath);
+
+            // The store files change when the store is closed and reopened (checkpoint); their content is compared below.
+            var oldBefore = DirectorySnapshot.Capture(old, StoreFile.FileName, StoreFile.LogFileName);
+
+            var seen = new List<DialogViewModel>();
+            firstDashboard.Dialogs.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(DialogHost.Current) && firstDashboard.Dialogs.Current is { } current)
+                {
+                    seen.Add(current);
+                }
+            };
+
+            WpfTestHost.Click(OpenSettingsAndType(window, firstDashboard, target));
+            Exception? escaped = null;
+            using (fault(old, target))
+            {
+                try
+                {
+                    WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"));
+                    var busy = seen.OfType<BusyDialogViewModel>().Single();
+                    Assert.IsTrue(PumpUntil(() => busy.IsCompleted), "the move ends");
+                }
+                catch (Exception ex) when (ex is not AssertFailedException)
+                {
+                    escaped = ex;
+                }
+            }
+
+            Assert.IsNull(escaped, "a failed move is handled, never thrown: " + escaped);
+            CollectionAssert.AreEqual(settingsBefore, File.ReadAllBytes(locator.SettingsFilePath), "settings.yaml is unchanged");
+            targetBefore.AssertEqual(DirectorySnapshot.Capture(target));
+            oldBefore.AssertEqual(DirectorySnapshot.Capture(old, StoreFile.FileName, StoreFile.LogFileName));
+            CollectionAssert.AreEqual(managedBytes, File.ReadAllBytes(Path.Combine(old, ManagedFile)));
+
+            var dashboard = (DashboardViewModel)window.DataContext;
+            Assert.AreNotSame(firstDashboard, dashboard, "the app reloaded on the old Data Path");
+            Assert.AreEqual(old, reloader.Startup!.DataPath);
+            Assert.AreEqual(StoreStatus.Ready, reloader.Startup.Status);
+            Assert.IsTrue(dashboard.Entries.Single(entry => entry.ActionId == ActionRegistry.DashboardShowBacklog.Id).IsEnabled, "the BACKLOG is available");
+            CollectionAssert.AreEqual(titlesBefore, reloader.Services!.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Select(item => item.Title).ToList());
+            var notice = dashboard.Notifications.Last();
+            Assert.AreEqual("The data could not be moved", notice.Title);
+            Assert.IsTrue(notice.Detail.EndsWith(" Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+            Assert.IsFalse(notice.Detail.Contains("..", StringComparison.Ordinal), notice.Detail);
+        });
+    }
+
+    private static void AssertRefused(AppReloader reloader, SettingsLocator locator, string typed, string expectedDetail)
+    {
+        var window = reloader.Window!;
+        var dashboard = (DashboardViewModel)window.DataContext;
+        var settingsBefore = File.ReadAllBytes(locator.SettingsFilePath);
+
+        WpfTestHost.Click(OpenSettingsAndType(window, dashboard, typed));
+
+        Assert.IsFalse(dashboard.Dialogs.IsOpen, "no Move confirmation");
+        Assert.AreSame(dashboard, window.DataContext, "no reload");
+        var notice = dashboard.Notifications.Last();
+        Assert.AreEqual("The Data Path was not changed", notice.Title);
+        Assert.AreEqual(expectedDetail, notice.Detail);
+        CollectionAssert.AreEqual(settingsBefore, File.ReadAllBytes(locator.SettingsFilePath), "settings.yaml is byte-identical");
+    }
+
+    // Two ITEMs (the second created comes first), one TAG and a managed file, written through the app's own services.
+    internal static List<string> SeedItemsTagAndFile(AppReloader reloader, string dataPath)
+    {
+        var services = reloader.Services!;
+        var backlog = services.GetRequiredService<BacklogService>();
+        backlog.Create("First", "one");
+        backlog.Create("Second", "two");
+        services.GetRequiredService<TagService>().CreateOrRecolor("Work", "#3F4FA0");
+        var managed = Path.Combine(dataPath, ManagedFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(managed)!);
+        File.WriteAllBytes(managed, [80, 75, 3, 4, 1, 2, 3]);
+        return services.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Select(item => item.Title).ToList();
+    }
+
+    // Activates SETTINGS through its window command, types into the Data Path field and returns the Change button.
+    internal static Button OpenSettingsAndType(System.Windows.Window window, DashboardViewModel dashboard, string text)
+    {
+        if (dashboard.ActivePage is not SettingsPageViewModel)
+        {
+            dashboard.CommandsByActionId[ActionRegistry.DashboardShowSetting.Id].Execute(null);
+            WpfTestHost.DoEvents();
+        }
+
+        WpfTestHost.Find<TextBox>(window, "Settings.DataPath").Text = text;
+        WpfTestHost.DoEvents();
+        return WpfTestHost.Find<Button>(window, "Settings.ChangeDataPath");
+    }
+
+    // The move awaits background work; its continuations run on this dispatcher, so the test pumps it until done.
+    internal static bool PumpUntil(Func<bool> condition, int milliseconds = 15000)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (clock.ElapsedMilliseconds > milliseconds)
+            {
+                return false;
+            }
+
+            WpfTestHost.DoEvents();
+            Thread.Sleep(5);
+        }
+
+        WpfTestHost.DoEvents();
+        return true;
+    }
+}
