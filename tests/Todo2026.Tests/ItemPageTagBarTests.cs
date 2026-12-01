@@ -17,6 +17,7 @@ public sealed class ItemPageTagBarTests
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] Errands = ["errands"];
+    private static readonly string[] InvisibleThenHome = ["a\u200Bb", "home"];
 
     private static string[] DraftTags(ItemPageViewModel page) => [.. page.Draft.Tags.Names];
 
@@ -244,6 +245,53 @@ public sealed class ItemPageTagBarTests
             Assert.AreEqual(Todo2026.Core.Tags.TagRules.NoControlCharacters, page.TagHint);
             Assert.AreEqual(0, fixture.Tags.GetAll().Count);
         }
+    }
+
+    // D-30 tracer (Phase 4 review IN-02): a new name with an invisible format character is not added, creates no TAG, and the hint
+    // says why until the entry changes.
+    [TestMethod, TestCategory("Unit")]
+    public void ANameWithAnInvisibleCharacter_IsNotAdded_CreatesNoTag_AndTheHintSaysWhy()
+    {
+        var (fixture, page) = OpenPage(WorkAndWeb);
+        using (fixture)
+        using (page)
+        {
+            var before = fixture.StoreSnapshot();
+            var steps = page.History.UndoToolTip;
+
+            page.TagEntryText = "#a\u200Bb";
+            page.CommitTagEntry();
+
+            Assert.AreEqual("Invisible characters are not allowed.", page.TagHint);
+            Assert.AreEqual("#a\u200Bb", page.TagEntryText, "the entry keeps the text");
+            Assert.AreEqual(0, page.TagBadges.Count);
+            Assert.AreEqual(0, DraftTags(page).Length);
+            Assert.AreEqual(before, fixture.StoreSnapshot(), "no TAG is created");
+            Assert.AreEqual(steps, page.History.UndoToolTip, "no page step");
+
+            page.TagEntryText = "#ab";
+            Assert.AreEqual("", page.TagHint, "the hint goes with the change");
+        }
+    }
+
+    // RESEARCH Pitfall 11: an ITEM that already carries such a name (stored data) still saves, and its badge has the TAG's color.
+    [TestMethod, TestCategory("Unit")]
+    public void AnItemThatCarriesAStoredNameWithAnInvisibleCharacter_StillSaves()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(7));
+        fixture.SeedTag("a\u200Bb", "#E3EBFB");
+        var item = Item.Create("Pay rent", "", Today);
+        item.Tags = ["a\u200Bb"];
+        fixture.Seed(item);
+        using var page = fixture.NewItemPage(item.Id);
+
+        Assert.AreEqual(new TagBadgeViewModel("a\u200Bb", "#E3EBFB"), page.TagBadges.Single());
+        page.TagEntryText = "#home";
+        page.CommitTagEntry();
+
+        Assert.IsTrue(page.TrySave());
+
+        CollectionAssert.AreEqual(InvisibleThenHome, fixture.Items.FindById(item.Id)!.Tags);
     }
 
     // P4-06: whitespace in pasted text ends each name; each complete piece is added in order, an unfinished last one stays.

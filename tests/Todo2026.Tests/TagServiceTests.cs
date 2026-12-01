@@ -263,6 +263,83 @@ public sealed class TagServiceTests
         Assert.AreEqual(0, fixture.Tags.GetAll().Count);
     }
 
+    // ---- Invisible characters in a new name (D-30, IN-02) and stored names (RESEARCH Pitfall 11) ----
+
+    private const string Invisible = "a\u200Bb";
+    private static readonly string[] InvisibleOnly = [Invisible];
+
+    [TestMethod, TestCategory("Unit")]
+    public void CreateOrRecolor_ANameWithAnInvisibleCharacter_IsRejectedBeforeAnyWrite()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var before = fixture.StoreSnapshot();
+
+        var error = Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.CreateOrRecolor(Invisible, "#E3EBFB"));
+
+        StringAssert.Contains(error.Message, TagRules.NoInvisibleCharacters);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EnsureForItem_OfANameWithAnInvisibleCharacter_Throws_AndCreatesNoTag()
+    {
+        using var fixture = BacklogFixture.Create(Today, new Random(3));
+        var before = fixture.StoreSnapshot();
+
+        var error = Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.EnsureForItem("ab\u202E"));
+
+        StringAssert.Contains(error.Message, TagRules.NoInvisibleCharacters);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_AStoredNameWithAnInvisibleCharacter_CanBeRecoloredUnderTheSameName()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var stored = fixture.SeedTag(Invisible, "#E3EBFB");
+
+        Assert.IsTrue(fixture.TagService.Edit(stored.Id, Invisible, "#E1F3E6"));
+
+        var edited = fixture.Tags.FindById(stored.Id)!;
+        Assert.AreEqual(Invisible, edited.Name);
+        Assert.AreEqual("#E1F3E6", edited.Color);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_RenamingToANameWithAnInvisibleCharacter_IsRejected_ARenameWithoutOneIsAllowed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var stored = fixture.SeedTag(Invisible, "#E3EBFB");
+        var before = fixture.StoreSnapshot();
+
+        var error = Assert.ThrowsExactly<ArgumentException>(() => fixture.TagService.Edit(stored.Id, "c\u200Bd", "#E3EBFB"));
+
+        StringAssert.Contains(error.Message, TagRules.NoInvisibleCharacters);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        Assert.AreEqual(0, fixture.History.UndoCount);
+
+        Assert.IsTrue(fixture.TagService.Edit(stored.Id, "ab", "#E3EBFB"), "the USER can rename it to a visible name");
+        Assert.AreEqual("ab", fixture.Tags.FindById(stored.Id)!.Name);
+    }
+
+    // ARCH-03 compatibility: an ARCHIVED ITEM may carry a name stored before the rule; Reopen re-creates its TAG as stored.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_OfAnItemCarryingAStoredNameWithAnInvisibleCharacter_RecreatesThatTag()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Item.Create("Pay rent", "", Today);
+        item.Tags = [Invisible];
+        item.Status = ItemStatus.Archived;
+        item.ArchivedDate = Today;
+        fixture.Items.Insert(item);
+
+        fixture.ArchiveService.Reopen(item.Id);
+
+        Assert.AreEqual(Invisible, fixture.Tags.FindByName(Invisible)?.Name);
+        CollectionAssert.AreEqual(InvisibleOnly, fixture.Items.FindById(item.Id)!.Tags);
+    }
+
     // ---- Edit TAG (SETT-06) ----
 
     [TestMethod, TestCategory("Unit")]

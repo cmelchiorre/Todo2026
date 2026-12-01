@@ -10,6 +10,7 @@ public static class TagRules
     public const string NameTooLong = "A TAG name can have at most 100 characters.";
     public const string NameTaken = "A TAG with this name already exists.";
     public const string ColorFormat = "Enter a color as #RRGGBB.";
+    public const string NoInvisibleCharacters = "Invisible characters are not allowed.";
 
     // The unique NameKey index stores the key; LiteDB index keys are limited in size, so an unbounded name would
     // surface as a raw store failure instead of a message the USER can act on.
@@ -37,6 +38,9 @@ public static class TagRules
 
         return name.Length > MaxNameLength ? NameTooLong : null;
     }
+
+    // RED stub (06-17 Task 1): replaced by the invisible-character rule in GREEN.
+    public static string? NewNameError(string? name) => NameError(name);
 
     // " #e3ebfb " becomes "#E3EBFB"; anything that is not '#' plus six hexadecimal digits gives null.
     public static string? NormalizeColor(string? text)
