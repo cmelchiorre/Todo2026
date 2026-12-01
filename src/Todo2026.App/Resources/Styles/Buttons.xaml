@@ -352,6 +352,83 @@
     </Setter>
   </Style>
 
+  <!-- One segment of a segmented toggle (Archive.SortBy, D-02): a RadioButton drawn as a rounded label inside the raised container
+       of Style.Segments. The chosen segment is tinted pastel blue; hover is the shared overlay; the accent Ring is the one focus
+       indicator; disabled is muted. Only the chosen segment is a Tab stop, so the whole toggle is one Tab stop (§1.10); the
+       arrows switch the segment (the host handles them). -->
+  <Style x:Key="Style.Segment" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="IsTabStop" Value="{Binding IsChecked, RelativeSource={RelativeSource Self}}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid x:Name="Root">
+            <Border x:Name="Fill"
+                    Background="{x:Static Brushes.Transparent}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="Hover"
+                    Background="{StaticResource Brush.PageBackground}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    IsHitTestVisible="False"
+                    Opacity="0" />
+            <Border x:Name="Ring"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Focus}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    IsHitTestVisible="False"
+                    Visibility="Hidden" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Fill" Property="Background" Value="{StaticResource Brush.Pastel.Blue}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
+            </Trigger>
+            <EventTrigger RoutedEvent="Mouse.MouseEnter">
+              <BeginStoryboard>
+                <Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Hover"
+                                   Storyboard.TargetProperty="Opacity"
+                                   To="{StaticResource Opacity.HoverOverlay}"
+                                   Duration="{StaticResource Duration.Fast}" />
+                </Storyboard>
+              </BeginStoryboard>
+            </EventTrigger>
+            <EventTrigger RoutedEvent="Mouse.MouseLeave">
+              <BeginStoryboard>
+                <Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Hover"
+                                   Storyboard.TargetProperty="Opacity"
+                                   To="0"
+                                   Duration="{StaticResource Duration.Fast}" />
+                </Storyboard>
+              </BeginStoryboard>
+            </EventTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The raised rounded container of a segmented toggle: the segments sit side by side on it, so they read as one control. -->
+  <Style x:Key="Style.Segments" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+  </Style>
+
   <!-- Neutral action (§2.3): non-saturated, never the accent. Used for the irreversible Delete choice (D-10, P2-13). -->
   <Style x:Key="Style.Button.Neutral" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.Separator}" />

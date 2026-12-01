@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Archive;
 
 namespace Todo2026.App.Views;
 
@@ -25,6 +26,7 @@ public partial class ArchivePageView : UserControl
         FilterBox.TextChanged += (_, _) => UpdateSuggestions();
         FilterBox.SelectionChanged += (_, _) => UpdateSuggestions();
         FilterBox.PreviewKeyDown += OnFilterPreviewKeyDown;
+        SortBy.PreviewKeyDown += OnSortByPreviewKeyDown;
     }
 
     // Follows the current view model only: the old one is unsubscribed, so a replaced page never drives this view.
@@ -68,6 +70,21 @@ public partial class ArchivePageView : UserControl
     private void UpdateSuggestions() => (DataContext as ArchivePageViewModel)?.UpdateSuggestions(FilterBox.CaretIndex);
 
     private void OnCaretRequested(object? sender, int caret) => FilterBox.CaretIndex = caret;
+
+    // D-02: Left and Right switch the segment of the sort toggle (a pointer-free path, §1.10), and the keyboard focus follows the
+    // chosen segment, the toggle's only Tab stop. With two segments both arrows go to the other one; while Relevance is disabled
+    // the choice stays Archive date. The arrows are handled here, so they never leave the toggle.
+    private void OnSortByPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not ArchivePageViewModel page || e.Key is not (Key.Left or Key.Right))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        page.SortChoice = page.SortChoice == ArchiveSort.ArchiveDate ? ArchiveSort.Relevance : ArchiveSort.ArchiveDate;
+        (page.SortChoice == ArchiveSort.Relevance ? SortByRelevance : SortByArchiveDate).Focus();
+    }
 
     private void OnFilterPreviewKeyDown(object sender, KeyEventArgs e)
     {

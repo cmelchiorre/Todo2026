@@ -127,6 +127,8 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
             Items.RemoveAt(index);
         }
 
+        ForgetMatch(id);
+
         TotalCount = Math.Max(0, TotalCount - 1);
         ReopenFocusRequested?.Invoke(this, Math.Max(0, index));
     }
@@ -156,10 +158,8 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     {
         var archive = _archive.GetArchive();
         var tags = _tags.GetAllSorted();
-        var colors = tags.ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
-        _suggestionNames = [.. tags.Select(tag => tag.Name)];
 
-        Reconcile(ArchiveFilter.Apply(archive, _appliedFilter, ArchiveSort.ArchiveDate), colors);
+        ShowMatches(archive, tags);
         TotalCount = archive.Count;
         OnPropertyChanged(nameof(HasNoMatches));
     }

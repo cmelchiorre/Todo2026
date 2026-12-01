@@ -74,6 +74,33 @@
           <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Search}" />
         </Button>
       </Grid>
+      <!-- The sort control on the right (D-02, Archive.SortBy): a two-segment toggle, "Archive date" | "Relevance", with no field
+           label (§1.11); "Sort by" is its tooltip and automation name. One Tab stop (only the chosen segment is one); Left and
+           Right switch the segment (code-behind). Relevance is disabled while the applied criteria carry no free text. -->
+      <Border Grid.Column="1"
+              Margin="{StaticResource Margin.IconGap}"
+              VerticalAlignment="Center"
+              Style="{StaticResource Style.Segments}">
+        <StackPanel x:Name="SortBy"
+                    Orientation="Horizontal"
+                    AutomationProperties.AutomationId="Archive.SortBy"
+                    AutomationProperties.Name="Sort by"
+                    ToolTip="Sort by"
+                    KeyboardNavigation.TabNavigation="Once"
+                    KeyboardNavigation.DirectionalNavigation="Cycle">
+          <RadioButton x:Name="SortByArchiveDate"
+                       AutomationProperties.AutomationId="Archive.SortBy.ArchiveDate"
+                       Content="Archive date"
+                       Style="{StaticResource Style.Segment}"
+                       IsChecked="{Binding IsArchiveDateSort}" />
+          <RadioButton x:Name="SortByRelevance"
+                       AutomationProperties.AutomationId="Archive.SortBy.Relevance"
+                       Content="Relevance"
+                       Style="{StaticResource Style.Segment}"
+                       IsEnabled="{Binding IsRelevanceAvailable}"
+                       IsChecked="{Binding IsRelevanceSort}" />
+        </StackPanel>
+      </Border>
     </Grid>
 
     <!-- A filter with no result (4a, D-05): distinct from the empty ARCHIVE; the filter stays active. -->
