@@ -71,6 +71,9 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // True when the editor lost the keyboard focus while a dialog was open: the focus that comes back is a return, not an entry.
     private bool _leftForADialog;
 
+    // True while a toolbar action gives the keyboard focus back to the editor: that is a return (the selection stays), not an entry.
+    private bool _toolbarReturnsTheFocus;
+
     // Ctrl+T on the editor itself (assumption A2): see Attach.
     private KeyBinding? _titleBinding;
 
@@ -411,7 +414,13 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
         var cameFromDialog = _leftForADialog;
         _leftForADialog = false;
-        var cameFromAnotherElement = e.OldFocus is DependencyObject previous && !ReferenceEquals(previous, Editor) && !IsAncestorOf(previous);
+
+        // A Tab from a color button of the toolbar is an entry from another element of the page (D-29); the return of a toolbar
+        // action is not.
+        var cameFromAnotherElement = !_toolbarReturnsTheFocus
+            && e.OldFocus is DependencyObject previous
+            && !ReferenceEquals(previous, Editor)
+            && (!IsAncestorOf(previous) || ReferenceEquals(previous, TextColorButton) || ReferenceEquals(previous, BackgroundButton));
         if (ShouldMoveCaretToStart(Mouse.LeftButton == MouseButtonState.Pressed, cameFromDialog, cameFromAnotherElement))
         {
             Editor.CaretPosition = Editor.Document.ContentStart;
@@ -679,9 +688,19 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // the editor, which then takes the focus back so the change is part of its "Edit contents" visit and not a step without one.
     private void KeepTheEditorFocused()
     {
-        if (!Editor.IsKeyboardFocused)
+        if (Editor.IsKeyboardFocused)
+        {
+            return;
+        }
+
+        _toolbarReturnsTheFocus = true;
+        try
         {
             Editor.Focus();
+        }
+        finally
+        {
+            _toolbarReturnsTheFocus = false;
         }
     }
 
