@@ -122,8 +122,20 @@ public sealed partial class ItemPageViewModel
             ? StepName(visit.Field)
             : null;
 
-    // IPendingEdit: commits the typing as a step before an Undo or Redo runs.
-    public void Flush() => FlushTextEdit();
+    // IPendingEdit: commits the typing as a step before an Undo or Redo runs. False when the Contents typed could not be
+    // serialized (its notice is shown): the Undo or Redo must not run, or its restore would replace the typing (D-30, WR-04).
+    public bool Flush()
+    {
+        // The Contents typed after the visit ended (the leave-sync failed) still wait in the editor: retry them too.
+        var visitSyncs = _visit is { Field: ItemTextField.Contents };
+        FlushTextEdit();
+        if (!visitSyncs)
+        {
+            SyncContents();
+        }
+
+        return !ContentsDirty;
+    }
 
     // Raised when an undo or redo shortcut arrives while a text field has the focus: the view performs the field's own
     // native undo or redo (D-04). Nothing else happens, so the page history is never touched in that case.

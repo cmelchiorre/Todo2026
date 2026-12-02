@@ -13,8 +13,9 @@ public interface IPendingEdit
     // The name of the pending edit ("Edit title"), or null when there is none.
     string? PendingDescription { get; }
 
-    // Commits the pending edit as a step of the history, so the next Undo or Redo sees it.
-    void Flush();
+    // Commits the pending edit as a step of the history, so the next Undo or Redo sees it. False when it could not be committed
+    // (its own notice is shown): the Undo or Redo then does not run and the pending edit is kept.
+    bool Flush();
 }
 
 // The one Undo/Redo command pair of the session history: the circular header buttons and the window shortcuts
@@ -132,7 +133,11 @@ public sealed partial class SessionHistoryCommands : ObservableObject, IDisposab
         }
 
         // The uncommitted typing becomes the newest step first, so this Undo undoes it (D-04).
-        PendingEdit?.Flush();
+        if (PendingEdit is { } pendingUndo && !pendingUndo.Flush())
+        {
+            return;
+        }
+
         if (_history.NextUndo is not { } step)
         {
             return;
@@ -213,7 +218,11 @@ public sealed partial class SessionHistoryCommands : ObservableObject, IDisposab
         }
 
         // A pending edit is a new edit: committing it discards the redo steps, so there is then nothing to redo.
-        PendingEdit?.Flush();
+        if (PendingEdit is { } pendingRedo && !pendingRedo.Flush())
+        {
+            return;
+        }
+
         if (_history.NextRedo is not { } step)
         {
             return;

@@ -26,6 +26,7 @@ public sealed class BacklogFilterViewModelTests
     private static readonly string[] HomeItems = ["Pay rent", "Walk dog"];
     private static readonly string[] HomeItemsWithRead = ["Pay rent", "Walk dog", "Read"];
     private static readonly string[] TaggedOrder = ["Pay rent", "Plan sprint", "Rent the car", "Walk dog", "Read"];
+    private static readonly string[] AstralTitle = ["\U0001D400\U0001D401\U0001D402 report"];
     private const string Lavender = "#C9D6F5";
     private const string Indigo = "#2E3A6E";
 
@@ -104,6 +105,42 @@ public sealed class BacklogFilterViewModelTests
         Assert.AreEqual("", page.FilterText);
         Assert.IsFalse(page.IsFiltered);
         CollectionAssert.AreEqual(AllThree, Titles(page));
+    }
+
+    // D-30, Phase 4 review WR-03: a refresh failure while clearing keeps the shown text, the filter and the list consistent, and
+    // says so once (the ARCHIVE does the same, plan 06-08).
+    [TestMethod, TestCategory("Unit")]
+    public void ClearFilter_WhenTheReadFails_KeepsTheTextAndTheFilter()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var other = SeededFixture();
+        using var page = new BacklogPageViewModel(
+            fixture.Service, other.Backlog, fixture.Dialogs, fixture.Navigator, fixture.SessionHistory, fixture.Notifications, fixture.TagService, fixture.FileStore);
+        page.FilterText = "pay rent";
+        page.ApplyFilterCommand.Execute(null);
+        CollectionAssert.AreEqual(PayRentThenGroceries, Titles(page));
+        other.Database.Dispose();
+
+        page.ClearFilterCommand.Execute(null);
+
+        Assert.AreEqual("pay rent", page.FilterText, "the field still shows the query of the list on screen");
+        Assert.IsTrue(page.IsFiltered);
+        CollectionAssert.AreEqual(PayRentThenGroceries, Titles(page));
+        Assert.AreEqual("The list could not be refreshed", fixture.Notifications.Items.Single().Title);
+    }
+
+    // D-30, Phase 4 review IN-05: the BACKLOG finds a Title whose first word is made of letters outside the Basic Multilingual Plane.
+    [TestMethod, TestCategory("Unit")]
+    public void ApplyFilter_FindsATitleWithLettersOutsideTheBasicMultilingualPlane()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Seed(NewItem("\U0001D400\U0001D401\U0001D402 report"), NewItem("Groceries"));
+        using var page = fixture.NewPage();
+
+        page.FilterText = "\U0001D400\U0001D401\U0001D402";
+        page.ApplyFilterCommand.Execute(null);
+
+        CollectionAssert.AreEqual(AstralTitle, Titles(page));
     }
 
     [TestMethod, TestCategory("Unit")]

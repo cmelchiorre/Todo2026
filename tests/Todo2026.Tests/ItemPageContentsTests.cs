@@ -4,6 +4,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Contents;
@@ -363,10 +364,13 @@ public sealed class ItemPageContentsTests
 
         public int SerializeCalls { get; private set; }
 
+        // When set, Serialize throws it: a document XamlWriter cannot write (D-30, Phase 4 review WR-04).
+        public Exception? Failure { get; set; }
+
         public string Serialize()
         {
             SerializeCalls++;
-            return Xaml;
+            return Failure is { } failure ? throw failure : Xaml;
         }
 
         public LinkContext GetLinkContext() => new("", "", false, null);
@@ -533,6 +537,121 @@ public sealed class ItemPageContentsTests
 
         Assert.AreEqual(1, closes, "the sync before the check shows the draft equals the ITEM");
         Assert.IsFalse(fixture.Dialogs.IsOpen);
+    }
+
+    // ----- A Contents that cannot be serialized (D-30, Phase 4 review WR-04, T-06-43) -----
+
+    private const string NoticeTitle = "The Contents could not be saved";
+
+    private static void AssertOneSerializationNotice(BacklogFixture fixture)
+    {
+        Assert.AreEqual(1, fixture.Notifications.Items.Count, "one notice");
+        Assert.AreEqual(NoticeTitle, fixture.Notifications.Items[0].Title);
+        StringAssert.EndsWith(fixture.Notifications.Items[0].Detail, "Your data is unchanged.");
+    }
+
+    // Tracer (D-30, WR-04): Save with a Contents the serializer cannot write: nothing is written, one notice, the draft is kept.
+    [TestMethod, TestCategory("Unit")]
+    public void Save_WhenTheContentsCannotBeSerialized_WritesNothing_ShowsOneNotice_AndKeepsTheDraft_ThenSavesOnceItCan()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var typed = $"<FlowDocument xmlns=\"{Presentation}\"><Paragraph>typed</Paragraph></FlowDocument>";
+        var editor = new FakeEditor { Xaml = typed, Failure = new InvalidOperationException("The document could not be written.") };
+        page.AttachContentsEditor(editor);
+        page.BeginTextEdit(ItemTextField.Contents);
+        page.MarkContentsDirty();
+        page.Title = "Pay the rent";
+
+        var saved = page.TrySave();
+
+        Assert.IsFalse(saved, "Save refuses while the Contents is unsynchronized");
+        AssertOneSerializationNotice(fixture);
+        StringAssert.Contains(fixture.Notifications.Items[0].Detail, "The document could not be written.");
+        Assert.IsTrue(page.ContentsDirty, "the typing is still the editor's: nothing was lost");
+        Assert.IsTrue(page.HasChanges);
+        Assert.AreEqual("Pay the rent", page.Title, "the draft is kept as the USER typed it");
+        var stored = fixture.Items.FindById(item.Id)!;
+        Assert.AreEqual("Pay rent", stored.Title, "nothing was written to the store");
+        Assert.AreEqual("", stored.Contents);
+
+        editor.Failure = null;
+        Assert.IsTrue(page.TrySave(), "once the editor serializes again, Save succeeds");
+
+        Assert.AreEqual(1, fixture.Notifications.Items.Count, "the notice count does not grow");
+        Assert.AreEqual(typed, fixture.Items.FindById(item.Id)!.Contents);
+        Assert.IsFalse(page.ContentsDirty);
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Close_WhenTheContentsCannotBeSerialized_ShowsOneNotice_AndStillAsksBeforeLosingTheTyping()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        var closes = 0;
+        fixture.Navigator.ItemCloseRequested += (_, _) => closes++;
+        using var page = fixture.NewItemPage(item.Id);
+        page.AttachContentsEditor(new FakeEditor { Failure = new InvalidOperationException("cannot write") });
+        page.BeginTextEdit(ItemTextField.Contents);
+        page.MarkContentsDirty();
+
+        page.CloseCommand.Execute(null);
+
+        AssertOneSerializationNotice(fixture);
+        Assert.IsNotNull(fixture.UnsavedChangesDialog, "the unsynced typing counts as an unsaved change");
+        Assert.AreEqual(0, closes);
+        Assert.IsTrue(page.ContentsDirty);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Undo_WhenTheContentsCannotBeSerialized_ShowsOneNotice_AndNeitherUndoesNorLosesTheTyping()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var editor = new FakeEditor();
+        page.AttachContentsEditor(editor);
+
+        page.BeginTextEdit(ItemTextField.Title);
+        page.Title = "Pay the rent";
+        page.EndTextEdit();
+        Assert.AreEqual(1, page.PageUndoCount);
+
+        page.BeginTextEdit(ItemTextField.Contents);
+        page.MarkContentsDirty();
+        editor.Failure = new InvalidOperationException("cannot write");
+
+        page.History.UndoCommand.Execute(null);
+
+        AssertOneSerializationNotice(fixture);
+        Assert.AreEqual("Pay the rent", page.Title, "the Undo did not run over the typing");
+        Assert.AreEqual(1, page.PageUndoCount);
+        Assert.IsTrue(page.ContentsDirty, "the typing is kept");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public async Task EditLink_WhenTheContentsCannotBeSerialized_ShowsOneNotice_AndPushesNoStep()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        using var page = fixture.NewItemPage(item.Id);
+        var editor = new FakeEditor { Failure = new InvalidOperationException("cannot write") };
+        page.AttachContentsEditor(editor);
+
+        var running = page.EditLinkCommand.ExecuteAsync(null);
+        var dialog = fixture.Dialogs.Current as LinkDialogViewModel
+            ?? throw new AssertFailedException("The link dialog is not open.");
+        dialog.Caption = "portal";
+        dialog.Target = "https://example.com";
+        dialog.ConfirmCommand.Execute(null);
+        await running;
+
+        AssertOneSerializationNotice(fixture);
+        Assert.AreEqual(0, page.PageUndoCount, "no \"Set link\" step");
+        Assert.IsTrue(page.ContentsDirty, "the editor holds a link the draft does not hold yet");
+        Assert.IsTrue(page.HasChanges);
     }
 
     [TestMethod, TestCategory("Wpf")]

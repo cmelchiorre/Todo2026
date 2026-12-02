@@ -530,10 +530,11 @@ public sealed class SessionHistoryCommandsTests
 
         public Action? OnFlush { get; set; }
 
-        public void Flush()
+        public bool Flush()
         {
             log.Add("flush");
             OnFlush?.Invoke();
+            return true;
         }
     }
 

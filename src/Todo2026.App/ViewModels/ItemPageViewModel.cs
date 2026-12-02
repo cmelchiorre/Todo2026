@@ -147,6 +147,13 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         // The Contents typed so far enter the draft first, so Ctrl+S with the caret still in the editor saves what was typed.
         SyncContents();
 
+        // A Contents the serializer could not write is still dirty (its notice is shown): nothing is written, the draft and the
+        // editor keep what the USER typed (D-30, WR-04).
+        if (ContentsDirty)
+        {
+            return false;
+        }
+
         // The text being typed is committed first, so a failed Save keeps it as a step and a successful one empties it with the rest.
         FlushTextEdit();
 
