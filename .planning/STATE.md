@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 8 of 14 done (17/26 plans)
+stopped_at: Phase 6 executing, wave 9 of 14 done (20/26 plans); paused by the USER, wave 10 not dispatched
 last_updated: "2026-12-02T12:07:04.222Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 80
+  completed_plans: 83
   percent: 83
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 18 of 26 (06-01..06-17 complete; wave 9 of 14 = 06-18, 06-19, 06-20 next)
+Plan: 21 of 26 (06-01..06-20 complete; wave 10 of 14 = 06-21, 06-22 next)
 Status: Executing Phase 06
 Last activity: 2026-12-02 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 83% (5 of 6 phases; 80 of 89 plans complete)
+Progress: [████████░░] 83% (5 of 6 phases; 83 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -96,6 +96,7 @@ Recent decisions affecting current work:
 - [Phase 6, W8 INTERRUPTED + RE-DISPATCHED 2026-12-02]: the first W8 session ended mid-plan: 06-15 (RED+GREEN task 1, Foreground.cs uncommitted), 06-16 (RED+GREEN task 1, task 2 RED tests uncommitted), 06-17 (task 1 RED committed, GREEN uncommitted), no SUMMARY. Safe-resume decision (assistant, YOLO, USER mandate): RESUME, not re-execute. The orchestrator committed the uncommitted work as `wip(06-xx)` on the old branches (06-15 98d975d, 06-16 832c7d6, 06-17 cc5aa2d, never built), then dispatched three continuation executors (Pattern C) from base 1f8df48 that cherry-pick the old commits first (06-15: 0518537 1e805c5 98d975d; 06-16: 92779e2 7280209 832c7d6; 06-17: 04a0b76 cc5aa2d) and verify/finish. New agents: 06-15 -> agent-a7fbcaf50b00cf62c, 06-16 -> agent-a4099d30c6426c14e, 06-17 -> agent-a662755c138578551 (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-BRbj6u.json. The old manifest tlBZYJ must NOT be cleaned up (its branches have no SUMMARY and are superseded). `worktree.reap-orphans` was skipped on purpose. AFTER the new branches merge: remove the three old worktrees (agent-a6de02548cbcf921b, agent-aa05222cacc8eb6a4, agent-a48f458d77e3b185e) and their branches. If the session dies before the merge: for each new branch with its SUMMARY committed, clear the line-ending-only .claude/settings.local.json in the worktree and run worktree.cleanup-wave --manifest <BRbj6u>, then scripts/verify.ps1, roadmap.update-plan-progress, commit tracking; a branch without SUMMARY = partial plan, resume again from it (old branches stay as the fallback).
 - [Phase 6, WAVE 8 DONE 2026-12-02]: 06-15, 06-16, 06-17 merged (bec9ce2, 6674f36, 1ce2e60) via cleanup-wave, no scope warnings; post-merge verify.ps1 PASSED 2241/0/2. Old interrupted worktrees/branches removed. Resume note is in each SUMMARY. 06-15: first window fits the work area of its monitor, one Foreground test helper (draft bug fixed: Ensure threw OverflowException), hover waits raised to a 3 s ceiling; one unexplained failed focus run during parallel suites (not reproduced in 18 runs); end-of-phase human check on the 4K monitor pending. 06-16: guarded menu selection / Close ITEM PAGE / card open, ChangeHistory isolates throwing Changed AND Applied subscribers (Rule 2 deviation) and reports them as a refresh failure. 06-17: NewNameError refuses Cf and lone surrogates for typed names only (stored names keep working), IN-01 badge color survives a failed re-read, IN-04 Tab never traps the keyboard (criterion widened to "entry text changed"). Spec write-backs for the 06-26 batch: 06-16 ui-ux-specs 1.11 (three failure notices: page could not be opened / ITEM PAGE stays open / ITEM could not be opened); 06-17 entity-model 2.2, ui-ux-specs 1.11, 2.4. NEXT: wave 9 = 06-18, 06-19, 06-20.
 - [Phase 6, W9 DISPATCHED 2026-12-02]: base d8faa57; 06-18 -> agent-a8c1d6b4db49ef364, 06-19 -> agent-a429c43e17fd4a438, 06-20 -> agent-a7b9e2a40c224384a (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-J5LKKE.json. Same merge/resume routine as wave 8 (clear line-ending-only .claude/settings.local.json per worktree, worktree.cleanup-wave --manifest, scripts/verify.ps1, roadmap.update-plan-progress, commit tracking). A branch with commits but no SUMMARY = partial plan: commit loose work as wip on its branch and re-dispatch a continuation executor that cherry-picks it.
+- [Phase 6, WAVE 9 DONE 2026-12-02]: 06-18, 06-19, 06-20 merged (4b26641, f498669, ef520ae) via cleanup-wave after the USER approved clearing the line-ending-only .claude/settings.local.json in the worktrees (the auto-mode classifier had denied the first bundled attempt); post-merge verify.ps1 PASSED 2287/0/2 on the first run on an idle desktop (executors saw 4-19 focus failures only while three suites ran in parallel, so that flake class is load-induced). Advisory scope warnings (documented deviations): 06-18 SessionHistoryCommands.cs, ItemPageViewModel.History.cs, SessionHistoryCommandsTests.cs (IPendingEdit.Flush now returns bool; a failed flush skips Undo/Redo); 06-19 Fixtures/Email/README.md; 06-20 Support/FakeDataObject.cs. 06-18: Contents that cannot be serialized -> one notice, draft kept (WR-04); Clear keeps the field honest (WR-03); FuzzyScorer reads code points (IN-05); SC-10 closed as built. 06-19: .lnk asks then opens via the shell; association checked before the question; launch/delete at the final path; In-Reply-To and References kept in the converted .eml. 06-20: observed drop task (IN-08), byte-exact .eml (IN-02), no disk access in the drop (IN-03), closed-page guard (IN-07), single pending-copy tracking (IN-06), grip-drag focus. Spec write-backs for the 06-26 batch (NOT applied): 06-18 ui-ux-specs 1.11 notice "The Contents could not be saved", optional architectural-decisions 1.4a "code point"; 06-19 Open LINK 3a + Additional Information, architectural-decisions 1.5 (.eml keeps Message-Id, first In-Reply-To id, References); 06-20 ui-ux-specs 1.10 (grip drag moves focus to the LINK caption), 1.11 "The link could not be added", candidate cause "The ITEM PAGE was closed before the document was linked.". Human checks at phase end: desktop .lnk on the Debug build (06-19); type in the Description, drag a LINK by its grip, Ctrl+Z twice (06-20); 4K monitor first window (06-15). SESSION PAUSED at the USER request after wave 9: main clean, no worktrees alive. RESUME: /gsd-execute-phase 6 -> wave 10 = 06-21 + 06-22, then 06-23, 06-24, 06-25, 06-26 (spec batch, USER confirmation).
 
 ### Pending Todos
 

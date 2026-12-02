@@ -205,7 +205,7 @@ Plans:
   3. The USER exports the archived ITEMs of an inclusive date range to one JSON or DOCX file chosen in Save As (suggested name `Todo2026-archive-<From>_<To>.<ext>`): JSON holds all data fields with Contents as `text` and `html`, DOCX has one section per ITEM preserving formatting and links; the USER may delete the exported ITEMs afterwards with an extra confirmation, a DOCX data-loss warning and the managed-files choice; the export itself leaves the histories untouched.
   4. The USER changes the Data Path on the SETTINGS PAGE and, after a Move/Cancel confirmation, all data and managed files move all-or-nothing and `settings.yaml` is updated (the move empties the session history); an invalid, nested, same or already-populated target is rejected with an error and nothing changes; when the current Data Path is unavailable the USER can switch to a folder, even one with existing data, without moving anything, and the app reloads and Backlog and Archive become usable again.
   5. Every action in the Action Registry exists with its specified trigger, shortcut and label, and every operation of the app is reachable from the keyboard where practical (checked across all pages as the last step of the project).
-**Plans**: 17/26 plans executed
+**Plans**: 20/26 plans executed
 
 Plans:
 **Wave 1**
@@ -242,9 +242,9 @@ Plans:
 - [x] 06-17-PLAN.md — Hardening: Phase 4 IN-01, IN-02, IN-04 (invisible characters in TAG names, badge color, Tab in the tag bar) (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 06-18-PLAN.md — Hardening: Phase 4 WR-03, WR-04, IN-05; SC-10 closed (wave 9)
-- [ ] 06-19-PLAN.md — Hardening: Phase 5 IN-01, IN-04 (.lnk), In-Reply-To/References (wave 9)
-- [ ] 06-20-PLAN.md — Hardening: Phase 5 IN-02, IN-03, IN-06, IN-07, IN-08; focus off a text field at a LINK grip drag (wave 9)
+- [x] 06-18-PLAN.md — Hardening: Phase 4 WR-03, WR-04, IN-05; SC-10 closed (wave 9)
+- [x] 06-19-PLAN.md — Hardening: Phase 5 IN-01, IN-04 (.lnk), In-Reply-To/References (wave 9)
+- [x] 06-20-PLAN.md — Hardening: Phase 5 IN-02, IN-03, IN-06, IN-07, IN-08; focus off a text field at a LINK grip drag (wave 9)
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 06-21-PLAN.md — Audit fix: keyboard access of the Contents color palettes (wave 10)
@@ -286,4 +286,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
 | 4. Rich Contents, TAGs & Filter | 14/14 | Complete    | 2026-11-23 |
 | 5. LINKs & Windows Integration | 18/18 | Complete    | 2026-11-27 |
-| 6. Archive & Settings Completion | 17/26 | In Progress | - |
+| 6. Archive & Settings Completion | 20/26 | In Progress | - |
