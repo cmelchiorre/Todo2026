@@ -184,12 +184,15 @@ public sealed class ManagedFileStore(string dataPath)
             // T-5-24: the text resolved inside Files\, but a junction on the way could lead elsewhere. Only a file whose final
             // path lies inside the final path of the Files folder is deleted; anything else is reported and left alone. A file
             // that disappeared meanwhile cannot be opened for its final path: it is gone, which is no problem.
-            if (!IsInsideManagedFiles(full))
+            if (!IsInsideManagedFiles(full, out var real))
             {
                 return File.Exists(full) ? new FileLeftOnDisk(name, OutsideFilesFolder) : null;
             }
 
-            File.Delete(full);
+            // D-30, IN-01 (05-SECURITY R-1): the deletion acts on the final path that passed the check, so a junction swapped in
+            // after it cannot redirect it. What stays is a component of that final path replaced in between, which needs write
+            // access to the Data Path (the AR-1 trust assumption).
+            File.Delete(real);
             return null;
         }
         catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
@@ -233,11 +236,11 @@ public sealed class ManagedFileStore(string dataPath)
         }
     }
 
-    // The final path of the file (junctions followed) must lie inside the final path of <DataPath>\Files\. Either path that
-    // cannot be read counts as outside: fail closed.
-    private bool IsInsideManagedFiles(string full)
+    // The final path of the file (junctions followed) must lie inside the final path of <DataPath>\Files\; it is returned in
+    // real for the caller to act on (D-30, IN-01). Either path that cannot be read counts as outside: fail closed.
+    private bool IsInsideManagedFiles(string full, out string real)
     {
-        if (!FinalPath.TryGet(full, out var real)
+        if (!FinalPath.TryGet(full, out real)
             || !FinalPath.TryGet(Path.GetFullPath(ManagedPath.FilesFolder, _dataPath), out var root))
         {
             return false;
