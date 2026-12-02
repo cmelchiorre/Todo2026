@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -328,7 +329,14 @@ public sealed class ItemPageFocusTests
             host.Editor.CaretPosition = host.Editor.Document.ContentEnd;
             FocusHost.Focus(host.TagEntry);
 
+            // D-29: the two Contents color buttons are Tab stops between the tag entry and the editor.
             host.TagEntry.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("ItemPage.Contents.TextColor", AutomationProperties.GetAutomationId((DependencyObject)Keyboard.FocusedElement));
+            ((UIElement)Keyboard.FocusedElement).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("ItemPage.Contents.Background", AutomationProperties.GetAutomationId((DependencyObject)Keyboard.FocusedElement));
+            ((UIElement)Keyboard.FocusedElement).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             WpfTestHost.DoEvents();
 
             Assert.IsTrue(host.Editor.IsKeyboardFocused);

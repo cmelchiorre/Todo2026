@@ -4,8 +4,10 @@
              xmlns:views="clr-namespace:Todo2026.App.Views"
              xmlns:services="clr-namespace:Todo2026.App.Services">
   <!-- The Contents editor of the ITEM PAGE (ITEM-06): a toolbar row above the RichTextBox. IsDocumentEnabled stays False: links
-       are edited, not followed, in this phase (D-OPEN-5). Tab keeps moving focus (AcceptsTab False). Every toolbar control is
-       not focusable, so the editor keeps the keyboard focus and its selection while a button is clicked (P4-07). -->
+       are edited, not followed, in this phase (D-OPEN-5). Tab keeps moving focus (AcceptsTab False). Bold, italic, underline and
+       link are not focusable (they have Ctrl+B, Ctrl+I, Ctrl+U and Ctrl+K), so the editor keeps the keyboard focus and its
+       selection while they are clicked (P4-07). The two color buttons are the only toolbar Tab stops (D-29): a click on them
+       still leaves the focus in the editor (the view opens the palette from the mouse press). -->
   <Grid>
     <Grid.Resources>
       <!-- An embedded link reads as an underlined caption in the accent color. The style is a resource, never part of the stored
@@ -60,14 +62,16 @@
       </ToggleButton>
 
       <!-- Text color and background color (D-OPEN-3): each opens a popup of round swatches from the fixed C# palettes, with a
-           "Default" / "None" choice. A swatch applies its color to the selection and closes the popup. The color popups are
-           mouse-driven: a swatch is not focusable (Phase 6 keyboard audit, UI-07). -->
+           "Default" / "None" choice. A swatch applies its color to the selection and closes the popup. The keyboard path (D-29,
+           UI-07): Space or Enter on the focused color button opens the palette; while it is open the keyboard focus stays where
+           it was and the swatches stay non-focusable (the tag-suggestion pattern); the view moves a highlight with the arrow
+           keys, Enter or Space chooses, Esc closes without a change and Tab closes and moves on. -->
       <Button x:Name="TextColorButton"
               Margin="{StaticResource Margin.IconGap}"
               AutomationProperties.AutomationId="ItemPage.Contents.TextColor"
               AutomationProperties.Name="Text color"
               ToolTip="Text color"
-              Focusable="False"
+              Focusable="True"
               Style="{StaticResource Style.IconButton.Circular}">
         <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.TextColor}" />
       </Button>
@@ -116,7 +120,7 @@
               AutomationProperties.AutomationId="ItemPage.Contents.Background"
               AutomationProperties.Name="Background color"
               ToolTip="Background color"
-              Focusable="False"
+              Focusable="True"
               Style="{StaticResource Style.IconButton.Circular}">
         <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Highlight}" />
       </Button>

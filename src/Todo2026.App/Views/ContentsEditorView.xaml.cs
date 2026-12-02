@@ -71,6 +71,9 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // True when the editor lost the keyboard focus while a dialog was open: the focus that comes back is a return, not an entry.
     private bool _leftForADialog;
 
+    // True while a toolbar action gives the keyboard focus back to the editor: that is a return (the selection stays), not an entry.
+    private bool _toolbarReturnsTheFocus;
+
     // Ctrl+T on the editor itself (assumption A2): see Attach.
     private KeyBinding? _titleBinding;
 
@@ -82,6 +85,23 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // The window whose Ctrl keys and deactivation the link pointer follows (see HookWindow).
     private Window? _window;
 
+    // The two color buttons open their palette from the mouse press (see OnColorButtonPreviewMouseLeftButtonDown); the toggle owns
+    // the rule "a click on the open control closes it".
+    private readonly PopupAnchorToggle _textColorToggle;
+    private readonly PopupAnchorToggle _backgroundToggle;
+
+    // The position of the highlight in the palette that is open (index 0 is the "Default" / "None" choice).
+    private int _highlight;
+
+    // The highlighted choice of an open color palette (D-29): the palette keeps the keyboard focus where it was, so the choice
+    // that Enter would apply is marked by this flag instead, and Style.Swatch / Style.Swatch.Label draw the ring for it.
+    public static readonly DependencyProperty IsHighlightedProperty = DependencyProperty.RegisterAttached(
+        "IsHighlighted", typeof(bool), typeof(ContentsEditorView), new PropertyMetadata(false));
+
+    public static bool GetIsHighlighted(DependencyObject element) => (bool)element.GetValue(IsHighlightedProperty);
+
+    public static void SetIsHighlighted(DependencyObject element, bool value) => element.SetValue(IsHighlightedProperty, value);
+
     public ContentsEditorView()
     {
         InitializeComponent();
@@ -92,8 +112,17 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
         Editor.TextChanged += OnTextChanged;
         Editor.SelectionChanged += (_, _) => RefreshToggles();
-        _ = new PopupAnchorToggle(TextColorPopup, TextColorButton);
-        _ = new PopupAnchorToggle(BackgroundPopup, BackgroundButton);
+        _textColorToggle = new PopupAnchorToggle(TextColorPopup, TextColorButton);
+        _backgroundToggle = new PopupAnchorToggle(BackgroundPopup, BackgroundButton);
+
+        // D-29: the color buttons are Tab stops, but a mouse press on them must leave the keyboard focus (and the selection) in the
+        // editor, so the press opens the palette itself and never reaches the button's own focus handling.
+        TextColorButton.PreviewMouseLeftButtonDown += OnColorButtonPreviewMouseLeftButtonDown;
+        BackgroundButton.PreviewMouseLeftButtonDown += OnColorButtonPreviewMouseLeftButtonDown;
+        TextColorPopup.Opened += (_, _) => OnPaletteOpened(TextColorPopup);
+        BackgroundPopup.Opened += (_, _) => OnPaletteOpened(BackgroundPopup);
+        TextColorPopup.Closed += (_, _) => ClearHighlight(TextColorPopup);
+        BackgroundPopup.Closed += (_, _) => ClearHighlight(BackgroundPopup);
         DataObject.AddPastingHandler(Editor, (_, e) => FilterToPlainText(e));
 
         // D-04: all the typing and formatting of one focus visit is one page-history step; native undo never reaches back
@@ -279,6 +308,8 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         {
             RefreshLinkPointerAtMouse(Keyboard.Modifiers | ModifierKeys.Control);
         }
+
+        HandlePaletteKey(e);
     }
 
     private void OnWindowPreviewKeyUp(object sender, KeyEventArgs e)
@@ -383,7 +414,13 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
         var cameFromDialog = _leftForADialog;
         _leftForADialog = false;
-        var cameFromAnotherElement = e.OldFocus is DependencyObject previous && !ReferenceEquals(previous, Editor) && !IsAncestorOf(previous);
+
+        // A Tab from a color button of the toolbar is an entry from another element of the page (D-29); the return of a toolbar
+        // action is not.
+        var cameFromAnotherElement = !_toolbarReturnsTheFocus
+            && e.OldFocus is DependencyObject previous
+            && !ReferenceEquals(previous, Editor)
+            && (!IsAncestorOf(previous) || ReferenceEquals(previous, TextColorButton) || ReferenceEquals(previous, BackgroundButton));
         if (ShouldMoveCaretToStart(Mouse.LeftButton == MouseButtonState.Pressed, cameFromDialog, cameFromAnotherElement))
         {
             Editor.CaretPosition = Editor.Document.ContentStart;
@@ -431,6 +468,17 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
             return;
         }
 
+        ApplyColor(color, property);
+        swatch.IsChecked = false;
+
+        // Closing inside the click that chose would swallow the rest of it (the same rule as the Priority popup).
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => popup.IsOpen = false);
+    }
+
+    // The color goes to the selection (one code path for the mouse and the keyboard choice) and the editor takes the keyboard
+    // focus back, keeping that selection.
+    private void ApplyColor(ContentsColor color, DependencyProperty property)
+    {
         if (color.IsDefault)
         {
             ClearColor(property);
@@ -440,11 +488,156 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
             Editor.Selection.ApplyPropertyValue(property, color.Brush);
         }
 
-        swatch.IsChecked = false;
         KeepTheEditorFocused();
+    }
 
-        // Closing inside the click that chose would swallow the rest of it (the same rule as the Priority popup).
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => popup.IsOpen = false);
+    // ----- The keyboard path of the color palettes (D-29, UI-07) -----
+
+    // The palette that is open, or null. Only one can be: a press outside the open popup closes it.
+    private Popup? OpenPalette() => TextColorPopup.IsOpen ? TextColorPopup : BackgroundPopup.IsOpen ? BackgroundPopup : null;
+
+    private IReadOnlyList<ContentsColor> ColorsOf(Popup popup) =>
+        ReferenceEquals(popup, TextColorPopup) ? ContentsPalette.TextColors : ContentsPalette.BackgroundColors;
+
+    private DependencyProperty PropertyOf(Popup popup) =>
+        ReferenceEquals(popup, TextColorPopup) ? TextElement.ForegroundProperty : TextElement.BackgroundProperty;
+
+    // A mouse press on a color button opens (or closes) its palette without the button taking the keyboard focus.
+    private void OnColorButtonPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        (ReferenceEquals(sender, TextColorButton) ? _textColorToggle : _backgroundToggle).OnAnchorClick();
+        e.Handled = true;
+    }
+
+    // Routed from the window, before any control: while a palette is open its keys belong to it and never reach the document or
+    // the page (T-06-51). Space or Enter on a focused color button opens its palette.
+    private void HandlePaletteKey(KeyEventArgs e)
+    {
+        var plain = Keyboard.Modifiers == ModifierKeys.None;
+        if (OpenPalette() is not { } palette)
+        {
+            if (plain && e.Key is Key.Space or Key.Enter && (ReferenceEquals(e.OriginalSource, TextColorButton) || ReferenceEquals(e.OriginalSource, BackgroundButton)))
+            {
+                (ReferenceEquals(e.OriginalSource, TextColorButton) ? TextColorPopup : BackgroundPopup).IsOpen = true;
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Left or Key.Up when plain:
+                MovePaletteHighlight(-1);
+                e.Handled = true;
+                break;
+            case Key.Right or Key.Down when plain:
+                MovePaletteHighlight(1);
+                e.Handled = true;
+                break;
+            case Key.Enter or Key.Space when plain:
+                ApplyColor(ColorsOf(palette)[_highlight], PropertyOf(palette));
+                palette.IsOpen = false;
+                e.Handled = true;
+                break;
+            case Key.Escape when plain:
+                // The first Esc only closes the palette: handled, so the ITEM PAGE stays open.
+                palette.IsOpen = false;
+                e.Handled = true;
+                break;
+            case Key.Tab:
+                // Closes without a change and lets the focus move as usual.
+                palette.IsOpen = false;
+                break;
+        }
+    }
+
+    // The palette opened (by the mouse or the keyboard): the highlight starts on the color of the selection.
+    private void OnPaletteOpened(Popup palette)
+    {
+        _highlight = IndexOfSelectionColor(palette);
+        ShowHighlight(palette);
+    }
+
+    // The swatch whose color the whole selection has; "Default" / "None" when it has none or several (a mixed selection has no
+    // single value).
+    private int IndexOfSelectionColor(Popup palette)
+    {
+        var colors = ColorsOf(palette);
+        if (Editor.Selection.GetPropertyValue(PropertyOf(palette)) is SolidColorBrush { Color: var current })
+        {
+            for (var i = 1; i < colors.Count; i++)
+            {
+                if (colors[i].Brush.Color == current)
+                {
+                    return i;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    // Left and Up go back, Right and Down go on, wrapping around; the "Default" / "None" choice comes first.
+    private void MovePaletteHighlight(int step)
+    {
+        if (OpenPalette() is not { } palette)
+        {
+            return;
+        }
+
+        var count = ColorsOf(palette).Count;
+        _highlight = (((_highlight + step) % count) + count) % count;
+        ShowHighlight(palette);
+    }
+
+    private void ShowHighlight(Popup palette)
+    {
+        if (palette.Child is not { } content)
+        {
+            return;
+        }
+
+        // The swatches are generated by the layout of the opened popup.
+        content.UpdateLayout();
+        var highlighted = ColorsOf(palette)[_highlight];
+        foreach (var radio in ChoicesOf(content))
+        {
+            SetIsHighlighted(radio, radio.DataContext is ContentsColor color && color == highlighted);
+        }
+    }
+
+    private static void ClearHighlight(Popup palette)
+    {
+        if (palette.Child is { } content)
+        {
+            foreach (var radio in ChoicesOf(content))
+            {
+                SetIsHighlighted(radio, false);
+            }
+        }
+    }
+
+    // The choices of a palette in document order: the "Default" / "None" label, then the swatches.
+    private static IEnumerable<RadioButton> ChoicesOf(DependencyObject node)
+    {
+        if (node is RadioButton radio)
+        {
+            yield return radio;
+        }
+
+        if (node is not Visual)
+        {
+            yield break;
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            foreach (var found in ChoicesOf(VisualTreeHelper.GetChild(node, i)))
+            {
+                yield return found;
+            }
+        }
     }
 
     // A brush that no Run keeps: it marks the Runs the selection was split into, so their local value can be taken away again.
@@ -495,9 +688,19 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // the editor, which then takes the focus back so the change is part of its "Edit contents" visit and not a step without one.
     private void KeepTheEditorFocused()
     {
-        if (!Editor.IsKeyboardFocused)
+        if (Editor.IsKeyboardFocused)
+        {
+            return;
+        }
+
+        _toolbarReturnsTheFocus = true;
+        try
         {
             Editor.Focus();
+        }
+        finally
+        {
+            _toolbarReturnsTheFocus = false;
         }
     }
 
