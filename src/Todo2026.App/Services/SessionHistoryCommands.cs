@@ -43,6 +43,10 @@ public sealed partial class SessionHistoryCommands : ObservableObject, IDisposab
             RefreshToolTips();
         };
         _history.Applied += (_, args) => ForwardApplied(args);
+
+        // A view subscriber of Changed or Applied threw after the change committed: the data did change, the view may be
+        // stale, so the notice says the list could not be refreshed and never "Your data is unchanged." (D-30, IN-07).
+        _history.SubscriberFailed += (_, failure) => _notifications.ShowRefreshFailed(failure);
         _onDialogsChanged = (_, args) =>
         {
             if (args.PropertyName == nameof(DialogHost.IsOpen))
