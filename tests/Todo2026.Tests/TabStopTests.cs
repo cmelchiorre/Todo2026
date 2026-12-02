@@ -191,6 +191,7 @@ public sealed class TabStopTests
         "ItemPage.Priority", "ItemPage.Deadline", "ItemPage.Deadline.Clear", "ItemPage.Reminder", "ItemPage.Reminder.Refresh",
         "ItemPage.Reminder.Clear", "History.Undo", "History.Redo", "ItemPage.Save", "ItemPage.TagEntry", "ItemPage.RemoveTag",
         "ItemPage.Link.Edit", "ItemPage.Link.Remove", "ItemPage.AddLink", "ItemPage.NewDocument",
+        "ItemPage.Contents.TextColor", "ItemPage.Contents.Background",
     ];
 
     // The fields of a viewed ITEM PAGE that stay focusable for reading and copying (D-10).
@@ -233,6 +234,35 @@ public sealed class TabStopTests
             foreach (var id in ViewedPageNonStops)
             {
                 CollectionAssert.DoesNotContain(ids, id, $"{id} is not a Tab stop on a viewed page");
+            }
+        });
+    }
+
+    private static readonly string[] EditablePageToolbarStops = ["ItemPage.Contents.TextColor", "ItemPage.Contents.Background", "ItemPage.Contents"];
+
+    private static readonly string[] ShortcutToolbarButtons = ["Bold", "Italic", "Underline", "Link"];
+
+    // D-29, UI-07, ui-ux-specs 1.11: on an editable ITEM PAGE the two Contents color buttons are the only toolbar Tab stops, placed
+    // after the tag entry and before the editor; bold, italic, underline and link are never Tab stops.
+    [TestMethod, TestCategory("Wpf")]
+    public void TabCycle_OnAnEditableItemPage_VisitsTheTagEntry_TheTwoColorButtons_ThenTheContentsEditor()
+    {
+        MainWindowHost.Run(window =>
+        {
+            CreateItem(window, "Editable");
+            WpfTestHost.DoIdle();
+
+            var visited = WalkOneTabCycle(window, WpfTestHost.Find<TextBox>(window, "ItemPage.TagEntry"));
+
+            AssertOnlyInteractive(visited, "editable ITEM PAGE");
+            var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
+            CollectionAssert.AreEqual(
+                EditablePageToolbarStops,
+                ids.Take(3).ToList(),
+                $"after the tag entry: the two color buttons, then the editor: {string.Join(", ", ids)}");
+            foreach (var id in ShortcutToolbarButtons)
+            {
+                CollectionAssert.DoesNotContain(ids, "ItemPage.Contents." + id, $"{id} is not a Tab stop");
             }
         });
     }
