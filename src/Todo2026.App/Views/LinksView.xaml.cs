@@ -138,6 +138,8 @@ public partial class LinksView : UserControl
         return effect;
     }
 
+    public static Task ObserveDropAsync(Task drop, ItemPageViewModel page) => Task.CompletedTask;
+
     private void OnDragEnter(object sender, DragEventArgs e)
     {
         e.Effects = EnterDrag(e.Data) & e.AllowedEffects;

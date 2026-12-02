@@ -302,6 +302,81 @@ public sealed class ItemPageDropTests
         });
     }
 
+    // D-30, Phase 5 IN-08 (05-SECURITY R-2) tracer: a drop whose work fails after its first await (a dialog host or an edit that
+    // throws) is reported with one notice, never lost in an unobserved task; the draft and the page history stay as they were.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ADropThatFailsAfterItsFirstAwait_ShowsOneNotice_AndChangesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+        var before = page.Draft;
+        var failing = Task.Run(async () =>
+        {
+            await Task.Yield();
+            throw new InvalidOperationException("The dialog host failed.");
+        });
+
+        await LinksView.ObserveDropAsync(failing, page);
+
+        Assert.AreEqual(1, fixture.Notifications.Items.Count);
+        Assert.AreEqual("The link could not be added", fixture.Notifications.Items[0].Title);
+        StringAssert.EndsWith(fixture.Notifications.Items[0].Detail, "The dialog host failed. Your data is unchanged.");
+        Assert.AreEqual(before, page.Draft);
+        Assert.AreEqual(0, page.PageUndoCount);
+        Assert.IsFalse(page.HasChanges);
+    }
+
+    // D-30, IN-08: the observer never faults (the discarded task of the view cannot become an unobserved exception) and a drop
+    // that works posts no notice and adds its LINK as before.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ASuccessfulObservedDrop_PostsNoNotice_AndAddsTheLink()
+    {
+        using var temp = new TempFolder();
+        var file = NewFile(temp, "a.txt");
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+
+        var observed = LinksView.ObserveDropAsync(page.DropAsync(DropReaderTests.FileDrop(file)), page);
+        LinkDialog(fixture).ConfirmCommand.Execute(null);
+        await observed;
+
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+        Assert.AreEqual(LinkList.From([new LinkDraft("a.txt", file)]), page.Draft.Links);
+    }
+
+    // D-30, IN-08: the view hands the started drop to the observer. A dialog host that fails when the dialog opens makes the
+    // drop task fail; DropData returns normally and the USER sees the one notice.
+    [TestMethod, TestCategory("Wpf")]
+    public void ADropThatFails_IsReportedByTheLinksControl()
+    {
+        using var temp = new TempFolder();
+        var file = NewFile(temp, "a.txt");
+        using var fixture = BacklogFixture.Create(Today);
+        using var page = NewPage(fixture);
+
+        WpfTestHost.Run(() =>
+        {
+            var view = new ItemPageView { DataContext = page };
+            var window = WpfTestHost.Show(view);
+            try
+            {
+                var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
+                fixture.Dialogs.PropertyChanged += (_, _) => throw new InvalidOperationException("The dialog host failed.");
+
+                links.DropData(DropReaderTests.FileDrop(file));
+                WpfTestHost.DoEvents();
+
+                Assert.AreEqual(1, fixture.Notifications.Items.Count);
+                Assert.AreEqual("The link could not be added", fixture.Notifications.Items[0].Title);
+                Assert.AreEqual(0, page.Draft.Links.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // D-18: an acceptable or a recognisable-but-refused drag gets the Copy effect (so Drop fires and the notice can be shown); a drag
     // with none of the known formats gets None.
     [TestMethod, TestCategory("Unit")]

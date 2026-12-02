@@ -181,6 +181,12 @@ public sealed partial class ItemPageViewModel
             draft => draft with { Links = draft.Links.Add(new LinkDraft(caption, relative)) });
     }
 
+    public void ReportDropFailure(Exception exception)
+    {
+        _ = _notifications;
+        _ = exception;
+    }
+
     private void ShowEmailFailure(string cause) => _notifications.ShowError(EmailFailureTitle, cause + " Your data is unchanged.");
 
     // A subject is one line in the Caption field: line breaks and tabs (a folded header, a careless sender) become spaces.
