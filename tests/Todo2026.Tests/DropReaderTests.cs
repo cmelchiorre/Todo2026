@@ -20,7 +20,7 @@ public sealed class DropReaderTests
     }
 
     // INTEG-02 tracer: the standard Windows file drop is a string[] of full paths; one existing file is a LocalItem with the path
-    // normalised by Path.GetFullPath (spaces and non-ASCII characters kept verbatim) and IsFolder false.
+    // normalised by Path.GetFullPath (spaces and non-ASCII characters kept verbatim) and no folder flag.
     [TestMethod, TestCategory("Unit")]
     public void OneFile_IsALocalItem_WithTheNormalisedFullPath()
     {
@@ -32,7 +32,7 @@ public sealed class DropReaderTests
 
         var result = DropReader.Read(FileDrop(written));
 
-        Assert.AreEqual(new DropResult.LocalItem(Path.GetFullPath(written), false), result);
+        Assert.AreEqual(new DropResult.LocalItem(Path.GetFullPath(written)), result);
         Assert.AreEqual(DropCheck.Acceptable, DropReader.Inspect(FileDrop(written)));
     }
 
@@ -222,7 +222,7 @@ public sealed class DropReaderTests
         var data = FileDrop(file);
         data.SetData(UrlW, Utf16("https://example.com\0"));
 
-        Assert.AreEqual(new DropResult.LocalItem(file, false), DropReader.Read(data));
+        Assert.AreEqual(new DropResult.LocalItem(file), DropReader.Read(data));
     }
 
     // D-18: no known format is no drop at all (None); a virtual mail alone, without the FileContents to read it from, is

@@ -118,6 +118,7 @@ public sealed class ItemPageDropTests
 
         Assert.AreEqual(("Steuer 2026", folder), shown);
         Assert.AreEqual(LinkList.From([new LinkDraft("Steuer 2026", folder)]), page.Draft.Links);
+        Assert.AreEqual(LinkKind.Folder, LinkKinds.Of(page.Draft.Links.Items[0].Target), "the kind is decided by the text, not the disk");
     }
 
     // ITEM-12: a drive root has no name, so its path is the Caption.

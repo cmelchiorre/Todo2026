@@ -254,7 +254,7 @@ public sealed class DropReaderEmailTests
             Assert.Inconclusive("The test binaries are inside the temp folder; the rule cannot be told apart here.");
         }
 
-        Assert.AreEqual(new DropResult.LocalItem(fixture, false), DropReader.Read(DropReaderTests.FileDrop(fixture)));
+        Assert.AreEqual(new DropResult.LocalItem(fixture), DropReader.Read(DropReaderTests.FileDrop(fixture)));
     }
 
     // Code review WR-05 (regression guard): a mail dropped under its 8.3 short path is still a temporary mail, copied and named by

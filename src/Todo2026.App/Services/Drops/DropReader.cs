@@ -48,6 +48,12 @@ public static class DropReader
     private const int DescriptorNameOffset = 72;
     private const int DescriptorNameBytes = 520;
 
+    // The size fields of a FILEDESCRIPTORW, valid when dwFlags (offset 0) has FD_FILESIZE: nFileSizeHigh at offset 64 and
+    // nFileSizeLow at offset 68 (D-30, Phase 5 IN-02).
+    private const uint FdFileSize = 0x40;
+    private const int DescriptorSizeHighOffset = 64;
+    private const int DescriptorSizeLowOffset = 68;
+
     // The URL formats are small; a larger stream is refused rather than read (T-5-21).
     private const int MaxFormatBytes = 64 * 1024;
 
@@ -130,6 +136,27 @@ public static class DropReader
         return names;
     }
 
+    // The size the descriptor of the first virtual file declares (FD_FILESIZE), or null when it declares none or the descriptor is
+    // malformed. The message of a memory block ends there, whatever the block holds after it (D-30, Phase 5 IN-02).
+    private static long? DeclaredSize(IDataObject data)
+    {
+        var bytes = FormatBytes(data, GroupDescriptorFormat);
+        if (bytes is null || bytes.Length < 4 + DescriptorSize)
+        {
+            return null;
+        }
+
+        if ((BitConverter.ToUInt32(bytes, 4) & FdFileSize) == 0)
+        {
+            return null;
+        }
+
+        var high = BitConverter.ToUInt32(bytes, 4 + DescriptorSizeHighOffset);
+        var low = BitConverter.ToUInt32(bytes, 4 + DescriptorSizeLowOffset);
+        var size = ((long)high << 32) | low;
+        return size > 0 ? size : null; // a declared zero is a source that does not know the length, never an empty message
+    }
+
     // Null when the drag has none of the known formats. touchDisk is false for the drag feedback (Inspect): then nothing is read
     // from the disk and no FileContents is requested; an email the drop would read is reported by an empty placeholder.
     private static DropResult? Examine(IDataObject data, bool touchDisk)
@@ -208,7 +235,7 @@ public static class DropReader
             byte[]? bytes;
             try
             {
-                bytes = ReadContents(source, request);
+                bytes = ReadContents(source, request, format, DeclaredSize(data));
             }
 #pragma warning disable CA1031 // A medium the source cannot render or we cannot read: the next medium is tried, then flow 5a.
             catch (Exception)
@@ -236,8 +263,11 @@ public static class DropReader
     };
 
     // The bytes of the medium the source rendered, or null when it is larger than the cap. Throws when the medium cannot be read
-    // (Read turns that into a refusal). The medium belongs to us once GetData returned: it is released in every case.
-    private static byte[]? ReadContents(ComTypes.IDataObject source, ComTypes.FORMATETC request)
+    // (Read turns that into a refusal). The medium belongs to us once GetData returned: it is released in every case. A memory
+    // block is cut to the size the descriptor declares; without one the trailing NUL bytes of an .eml are removed. A .msg is a
+    // compound file whose zero padding belongs to the format and whose bytes feed EmailConverter (plan 06-19), so it is cut to
+    // the declared size only, never trimmed (D-30, Phase 5 IN-02).
+    private static byte[]? ReadContents(ComTypes.IDataObject source, ComTypes.FORMATETC request, EmailFormat format, long? declaredSize)
     {
         source.GetData(ref request, out var medium);
         try
@@ -246,7 +276,8 @@ public static class DropReader
             {
                 OleInterop.TymedIStorage => OleInterop.StorageToBytes(medium.unionmember, MaxEmailBytes),
                 OleInterop.TymedIStream => StreamBytes(medium.unionmember),
-                OleInterop.TymedHGlobal => OleInterop.HGlobalToBytes(medium.unionmember, MaxEmailBytes),
+                OleInterop.TymedHGlobal => OleInterop.HGlobalToBytes(
+                    medium.unionmember, MaxEmailBytes, declaredSize, trimTrailingNuls: format == EmailFormat.Eml),
                 _ => throw new InvalidDataException("The drag source rendered the mail in an unexpected medium."),
             };
         }
@@ -271,7 +302,8 @@ public static class DropReader
 
     // (a) INTEG-02: the standard Windows file drop (CF_HDROP) is a string[] of full paths from Explorer and any other file source
     // (research Pattern 4). Exactly one path is accepted; it must be a complete local path the opener can open (a relative or
-    // device path from a foreign source is refused). The folder check is the only disk access, and only at the drop.
+    // device path from a foreign source is refused). The only disk access left is the temporary-mail check of a mail file, at the
+    // drop (05-13 D-21 rule); whether the path is a folder is never asked.
     private static DropResult? ReadFileDrop(IDataObject data, bool touchDisk)
     {
         if (!Has(data, DataFormats.FileDrop))
@@ -303,7 +335,9 @@ public static class DropReader
             return touchDisk ? ReadMailFile(full, format) : new DropResult.Email(Path.GetFileName(full), [], format);
         }
 
-        return new DropResult.LocalItem(full, touchDisk && Directory.Exists(full));
+        // No disk probe for a folder (D-30, Phase 5 IN-03, 05-SECURITY R-3): the LINK kind is decided by the text (LinkKinds), and a
+        // dead network share must not freeze the UI thread at a drop.
+        return new DropResult.LocalItem(full);
     }
 
     // D-21: a mail client that drags a message as a real file (the new Outlook, research Pitfall 13) writes it into the USER's temp

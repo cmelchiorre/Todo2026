@@ -11,8 +11,9 @@ public abstract record DropResult
     {
     }
 
-    // One file or folder: the absolute path (normalised by Path.GetFullPath) and whether it is a folder.
-    public sealed record LocalItem(string FullPath, bool IsFolder) : DropResult;
+    // One file or folder: the absolute path (normalised by Path.GetFullPath). Whether it is a folder is not asked of the disk at a
+    // drop (D-30, Phase 5 IN-03); the LINK kind is decided by the text (LinkKinds).
+    public sealed record LocalItem(string FullPath) : DropResult;
 
     // One http, https or mailto address as the drag source provided it, and the page title when the source supplied one.
     public sealed record Url(string Address, string? Title) : DropResult;
