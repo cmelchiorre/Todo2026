@@ -52,23 +52,134 @@ public sealed class ActionRegistryConformanceTests
 
     private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
 
-    private static Dictionary<string, HashSet<string>> SpecShortcuts()
+    // D-29: the use-case ids are the <Action:ID> tags of system-use-cases.md (distinct, compared whole and ordinal).
+    private static readonly Regex UseCaseActionPattern = new(@"<Action:(?<id>[^>]+)>");
+
+    // D-29 label rule: the spec's Label cell is compared with the registry label as follows.
+    //  - a non-empty cell is compared up to its first ";" (Backlog.ToggleStatus: "Status icon (OPEN / SCHEDULED); tooltip ...");
+    //  - a cell that starts with "Tooltip `X: ...`" describes the control rather than names it and expects the label X
+    //    (Undo, Redo);
+    //  - an empty cell (the three Dashboard rows) expects the registry label to be the menu entry named in the trigger
+    //    ("Click on the Backlog item in the DASHBOARD main menu" gives "Backlog").
+    // Only the cell is trimmed: the spec's characters stay as written (the ellipsis U+2026 of "Add a description…").
+    private static readonly Regex TooltipLabelPattern = new(@"^Tooltip `(?<label>[^:`]+):");
+
+    private static readonly Regex MenuEntryPattern = new(@"Click on the (?<entry>\S+) item");
+
+    private const int MinimumSpecRows = 59;
+
+    private sealed record SpecRow(string Id, string Trigger, HashSet<string> Shortcuts, string Label);
+
+    private static string SpecText(string file) => File.ReadAllText(Path.Combine(RepoRoot.Find(), ".specs", file));
+
+    // Every section 2 row in file order; an id that occurs in two rows is kept twice so the duplicate check can see it.
+    private static List<SpecRow> SpecRows()
     {
-        var text = File.ReadAllText(Path.Combine(RepoRoot.Find(), ".specs", "ui-ux-specs.md"));
-        var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (Match row in RowPattern.Matches(text))
+        var rows = new List<SpecRow>();
+        foreach (Match row in RowPattern.Matches(SpecText("ui-ux-specs.md")))
         {
-            var id = row.Groups["id"].Value;
             var shortcuts = new HashSet<string>(StringComparer.Ordinal);
             foreach (Match token in BacktickedPattern.Matches(row.Groups["shortcut"].Value))
             {
                 shortcuts.Add(token.Groups[1].Value);
             }
 
-            result[id] = shortcuts;
+            rows.Add(new SpecRow(row.Groups["id"].Value, row.Groups["trigger"].Value, shortcuts, row.Groups["label"].Value.Trim()));
+        }
+
+        return rows;
+    }
+
+    private static Dictionary<string, HashSet<string>> SpecShortcuts()
+    {
+        var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var row in SpecRows())
+        {
+            result[row.Id] = row.Shortcuts;
         }
 
         return result;
+    }
+
+    private static string[] UseCaseActionIds() =>
+        UseCaseActionPattern.Matches(SpecText("system-use-cases.md"))
+            .Select(m => m.Groups["id"].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    private static string ExpectedLabel(SpecRow row)
+    {
+        if (row.Label.Length == 0)
+        {
+            var entry = MenuEntryPattern.Match(row.Trigger);
+            Assert.IsTrue(entry.Success, $"{row.Id}: empty label cell and no menu entry in the trigger \"{row.Trigger.Trim()}\"");
+            return entry.Groups["entry"].Value;
+        }
+
+        var tooltip = TooltipLabelPattern.Match(row.Label);
+        if (tooltip.Success)
+        {
+            return tooltip.Groups["label"].Value;
+        }
+
+        var semicolon = row.Label.IndexOf(';');
+        return (semicolon < 0 ? row.Label : row.Label[..semicolon]).Trim();
+    }
+
+    // T-06-53: a spec format change must never make the three-way check pass vacuously.
+    [TestMethod, TestCategory("Unit")]
+    public void TheSpecTables_AreParsed_WithoutDuplicates()
+    {
+        var rows = SpecRows();
+        var useCaseIds = UseCaseActionIds();
+
+        Assert.IsTrue(rows.Count >= MinimumSpecRows, $"only {rows.Count} Action Registry rows were parsed from ui-ux-specs.md section 2 (expected at least {MinimumSpecRows}); did the table format change?");
+        Assert.IsTrue(useCaseIds.Length > 0, "no <Action:...> id was found in system-use-cases.md; did the tag format change?");
+
+        var duplicates = rows.GroupBy(r => r.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
+        Assert.AreEqual(0, duplicates.Length, "ids in two rows of section 2: " + string.Join(", ", duplicates));
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EveryUseCaseAction_HasASpecRow()
+    {
+        var rowIds = new HashSet<string>(SpecRows().Select(r => r.Id), StringComparer.Ordinal);
+        var useCaseIds = UseCaseActionIds();
+
+        Assert.IsTrue(useCaseIds.Length > 0, "no <Action:...> id was found in system-use-cases.md");
+        var missing = useCaseIds.Where(id => !rowIds.Contains(id)).ToArray();
+        Assert.AreEqual(0, missing.Length, "use-case actions without a ui-ux-specs section 2 row: " + string.Join(", ", missing));
+    }
+
+    // Ids are compared whole and ordinal: Archive.Filter and Archive.Filter:Clear are two actions, never merged by prefix.
+    [TestMethod, TestCategory("Unit")]
+    public void EverySpecRow_HasARegistryDefinition()
+    {
+        var rows = SpecRows();
+        Assert.IsTrue(rows.Count >= MinimumSpecRows, $"only {rows.Count} section 2 rows were parsed");
+
+        var registryIds = new HashSet<string>(ActionRegistry.All.Select(a => a.Id), StringComparer.Ordinal);
+        var missing = rows.Select(r => r.Id).Where(id => !registryIds.Contains(id)).ToArray();
+        Assert.AreEqual(0, missing.Length, "section 2 rows without an ActionRegistry definition: " + string.Join(", ", missing));
+
+        var specIds = new HashSet<string>(rows.Select(r => r.Id), StringComparer.Ordinal);
+        var extra = registryIds.Where(id => !specIds.Contains(id)).ToArray();
+        Assert.AreEqual(0, extra.Length, "ActionRegistry definitions without a section 2 row: " + string.Join(", ", extra));
+        Assert.AreEqual(ActionRegistry.All.Count, registryIds.Count, "an id is defined twice in ActionRegistry.All");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void EveryRegisteredLabel_MatchesTheSpecLabel()
+    {
+        var rows = SpecRows();
+        Assert.IsTrue(rows.Count >= MinimumSpecRows, $"only {rows.Count} section 2 rows were parsed");
+
+        var byId = rows.ToDictionary(r => r.Id, StringComparer.Ordinal);
+        foreach (var action in ActionRegistry.All)
+        {
+            Assert.IsTrue(byId.TryGetValue(action.Id, out var row), $"{action.Id} has no row in ui-ux-specs.md");
+            Assert.AreEqual(ExpectedLabel(row), action.Label.Trim(), $"{action.Id}: label differs from the spec");
+        }
     }
 
     [TestMethod, TestCategory("Unit")]
