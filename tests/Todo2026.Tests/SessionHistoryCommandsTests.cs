@@ -4,6 +4,7 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Tests.Support;
 
