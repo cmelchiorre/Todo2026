@@ -377,8 +377,9 @@ public sealed class ItemPageEmailDropTests
         Assert.IsTrue(File.Exists(FilesFolder(fixture)), "the file in the way is untouched");
     }
 
-    // ITEM-13 concurrency edge, plan 05-18 seam: a confirmed copy is in flight until the file is written and linked;
-    // PendingEmailCopies lets a page operation wait for it, and completes once the LINK is in the draft.
+    // ITEM-13 concurrency edge, plan 05-18 seam, D-30 (Phase 5 IN-06): a confirmed copy is in flight until the file is written and
+    // linked, tracked once, in the page's pending operations: HasPendingOperations is true while it runs, and false once the LINK is
+    // in the draft (a leave waits for the same set).
     [TestMethod, TestCategory("Unit")]
     public async Task ACopyInFlight_IsPending_UntilTheLinkIsAppended()
     {
@@ -387,22 +388,20 @@ public sealed class ItemPageEmailDropTests
         using var entered = new ManualResetEventSlim();
         fixture.EmailConverter = Gated(gate, entered);
         using var page = NewPage(fixture);
-        Assert.IsTrue(page.PendingEmailCopies.IsCompleted, "nothing in flight at first");
+        Assert.IsFalse(page.HasPendingOperations, "nothing in flight at first");
 
         var drop = page.DropAsync(FakeDataObject.Mail("Quarterly report.msg", RtfMsg()));
         LinkDialog(fixture).ConfirmCommand.Execute(null);
         Assert.IsTrue(entered.Wait(TimeSpan.FromSeconds(10)), "the conversion started");
-        Assert.IsTrue(SpinWait.SpinUntil(() => !page.PendingEmailCopies.IsCompleted, TimeSpan.FromSeconds(10)), "the copy is pending");
-        var pending = page.PendingEmailCopies;
+        Assert.IsTrue(page.HasPendingOperations, "the copy is pending");
         Assert.AreEqual(0, page.Draft.Links.Count, "no LINK before the file exists");
 
         gate.Set();
-        await pending.WaitAsync(TimeSpan.FromSeconds(10));
-        await drop;
+        await drop.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.AreEqual(1, page.Draft.Links.Count);
         Assert.AreEqual(1, page.CreatedFiles.Count);
-        Assert.IsTrue(page.PendingEmailCopies.IsCompleted);
+        Assert.IsFalse(page.HasPendingOperations);
     }
 
     // T-5-33: a page closed (disposed) while its copy was in flight cannot hold the LINK; the new file is removed again and the

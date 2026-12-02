@@ -33,14 +33,9 @@ public sealed partial class ItemPageViewModel
     // The read-only Target of the link dialog for an email: the file does not exist yet and its name is computed at Confirm (D-22).
     private const string EmailTargetDisplay = "Email (saved as an .eml copy)";
 
-    // The .eml copies being converted and written after a confirmed dialog (no dialog is open then). Leaving the page waits for
-    // them (PendingEmailCopies), so a copy is never written after the page decided what to keep.
-    private readonly List<Task> _emailCopies = [];
-
+    // True once the page is disposed. A confirmed .eml copy is tracked as a pending operation (TrackPendingOperation, one place,
+    // D-30 Phase 5 IN-06): leaving the page waits for it, so a copy is never written after the page decided what to keep.
     private bool _disposed;
-
-    // Completes when every confirmed email copy of this page has been written and linked, or has failed with its notice. Never faults.
-    public Task PendingEmailCopies => _emailCopies.Count == 0 ? Task.CompletedTask : Task.WhenAll([.. _emailCopies]);
 
     // What a drag over the Links control would do (D-10, D-18): nothing on a page opened for viewing or behind an open dialog.
     public DropCheck CheckDrop(System.Windows.IDataObject data)
@@ -131,16 +126,7 @@ public sealed partial class ItemPageViewModel
         }
 
         // Tracked like a New document in flight (05-18): a leave waits for the copy, so it is linked and in the created files first.
-        var copy = TrackPendingOperation(CopyEmailAsync(email, result.Caption));
-        _emailCopies.Add(copy);
-        try
-        {
-            await copy;
-        }
-        finally
-        {
-            _emailCopies.Remove(copy);
-        }
+        await TrackPendingOperation(CopyEmailAsync(email, result.Caption));
     }
 
     // Step 5: the .eml is built and written on a worker (a large message or a slow Data Path must not freeze the page); the page
@@ -165,7 +151,9 @@ public sealed partial class ItemPageViewModel
         }
 
         // A page that was closed meanwhile can no longer hold the LINK: the new file is removed again, and a file that cannot be
-        // removed is named in the notice, never left behind silently (T-5-33).
+        // removed is named in the notice, never left behind silently (T-5-33). A leave waits for this copy, but the guard stays
+        // (D-30, Phase 5 IN-07): the ARCHIVE now opens ITEM PAGEs too (plan 06-03), and a page can be disposed by a path that does
+        // not wait for pending operations.
         if (_disposed)
         {
             var leftovers = _files.DeleteFiles([relative]);
