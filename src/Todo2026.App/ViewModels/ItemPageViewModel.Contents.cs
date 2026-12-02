@@ -60,6 +60,13 @@ public sealed partial class ItemPageViewModel
         }
 
         FlushTextEdit();
+
+        // The typing before the link could not be serialized (its notice is shown): the dialog would only fail the same way.
+        if (ContentsDirty)
+        {
+            return;
+        }
+
         var context = editor.GetLinkContext();
         var result = await _dialogs.ShowAsync(new LinkDialogViewModel(context));
         if (result is null || !ReferenceEquals(editor, _contentsEditor))
@@ -67,10 +74,37 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
-        editor.ApplyLink(context, result.Caption, result.Target);
-        var xaml = editor.Serialize();
+        string xaml;
+        try
+        {
+            editor.ApplyLink(context, result.Caption, result.Target);
+            xaml = editor.Serialize();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // D-30 (WR-04): the editor may hold a link the draft does not hold, so the Contents count as typed and unsaved; no
+            // "Set link" step is recorded and nothing reaches the global handler.
+            MarkContentsDirty();
+            ReportContentsNotSaved(ex);
+            return;
+        }
+
         ContentsDirty = false;
         Edit(context.IsExisting ? "Edit link" : "Set link", draft => draft with { Contents = xaml });
+    }
+
+    // D-30 (Phase 4 review WR-04): the editor's document could not be serialized (Save, Close, Undo, Redo, the typing debounce and
+    // the link dialog all reach the serializer). One calm notice; the Contents stay dirty, so the typing is neither lost nor
+    // written, and a later Save serializes it again. The cause is the exception's own message: it is not a storage failure.
+    private void ReportContentsNotSaved(Exception ex)
+    {
+        var cause = ex.Message.Trim();
+        if (cause.Length > 0 && cause[^1] is not ('.' or '!' or '?'))
+        {
+            cause += ".";
+        }
+
+        _notifications.ShowError("The Contents could not be saved", (cause.Length > 0 ? cause + " " : "") + "Your data is unchanged.");
     }
 
     // An editor is attached and no dialog is open (the command is re-evaluated when either changes); never on a page opened for
@@ -99,7 +133,8 @@ public sealed partial class ItemPageViewModel
     // Brings the typed Contents into the draft: serializes once, clears the flag, and replaces Draft.Contents only when the
     // string differs (typing a character and deleting it again leaves the draft equal to the baseline). Called by the debounce
     // tick and forced by Save, Close, Undo, Redo and leaving the editor, so Ctrl+S with the caret still in the editor saves
-    // what was typed (research Pitfall 1).
+    // what was typed (research Pitfall 1). A document the serializer cannot write leaves the Contents dirty (WR-04, see
+    // ReportContentsNotSaved): the draft is unchanged and Save refuses until a later sync succeeds.
     public void SyncContents()
     {
         if (!ContentsDirty || _contentsEditor is null || IsReadOnly)
@@ -107,7 +142,17 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
-        var xaml = _contentsEditor.Serialize();
+        string xaml;
+        try
+        {
+            xaml = _contentsEditor.Serialize();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ReportContentsNotSaved(ex);
+            return;
+        }
+
         ContentsDirty = false;
         if (xaml != Draft.Contents)
         {
