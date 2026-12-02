@@ -13,7 +13,15 @@
     <ItemsControl x:Name="Badges"
                   AutomationProperties.AutomationId="ItemPage.Tags"
                   Focusable="False"
+                  views:AutomationRefresh.IsEnabled="True"
                   ItemsSource="{Binding TagBadges}">
+      <!-- D-29: the container is what the item's automation peer reads, so each badge is announced by its TAG name (not the view
+           model's type name); the inner text keeps its own id and name. AutomationRefresh keeps the children current. -->
+      <ItemsControl.ItemContainerStyle>
+        <Style TargetType="ContentPresenter">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        </Style>
+      </ItemsControl.ItemContainerStyle>
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <WrapPanel />
