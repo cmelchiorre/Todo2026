@@ -1,3 +1,7 @@
+using System.Buffers;
+using System.Globalization;
+using System.Text;
+
 namespace Todo2026.Core.Tags;
 
 // The name and color rules of a TAG (entity-model §2.2, Create new TAG 3b), checked in Core before any write (ASVS V5).
@@ -39,8 +43,34 @@ public static class TagRules
         return name.Length > MaxNameLength ? NameTooLong : null;
     }
 
-    // RED stub (06-17 Task 1): replaced by the invisible-character rule in GREEN.
-    public static string? NewNameError(string? name) => NameError(name);
+    // The rules of a name the USER types: a new TAG, a rename, a name added in the tag bar (D-30, Phase 4 review IN-02). On top
+    // of NameError, an invisible format character (Unicode category Cf: zero-width, bidirectional marks and overrides, the
+    // byte order mark) or a surrogate that is not half of a valid pair is refused, so no new name can look like another one or
+    // reorder a badge. NameError alone stays the rule of stored data: a name stored before this rule keeps working for display,
+    // filtering, recoloring, saving an ITEM and Reopen (RESEARCH Pitfall 11).
+    public static string? NewNameError(string? name)
+    {
+        if (NameError(name) is { } error)
+        {
+            return error;
+        }
+
+        // Read as Unicode scalar values, so a valid pair is one character (a Cf character outside the BMP, like the tag
+        // characters from U+E0001, is caught too) and a lone surrogate is invalid data.
+        var rest = name.AsSpan();
+        while (!rest.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(rest, out var rune, out var consumed) != OperationStatus.Done
+                || Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format)
+            {
+                return NoInvisibleCharacters;
+            }
+
+            rest = rest[consumed..];
+        }
+
+        return null;
+    }
 
     // " #e3ebfb " becomes "#E3EBFB"; anything that is not '#' plus six hexadecimal digits gives null.
     public static string? NormalizeColor(string? text)
