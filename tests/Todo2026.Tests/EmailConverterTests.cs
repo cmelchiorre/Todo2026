@@ -12,6 +12,8 @@ public sealed class EmailConverterTests
 {
     private const string RtfSubject = "RtfSampleEmail";
 
+    private static readonly string[] TwoReferences = ["r1@x", "r2@x"];
+
     [TestMethod, TestCategory("Unit")]
     public void ToEml_RealOutlookRtfMessage_ParsesBackWithSubjectSenderRecipientsAndBody()
     {
@@ -188,6 +190,72 @@ public sealed class EmailConverterTests
         var text = Encoding.UTF8.GetString(eml);
         Assert.IsFalse(text.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase), "The .eml names this machine.");
         Assert.IsFalse(text.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase), "The .eml names this user.");
+    }
+
+    // D-30, Phase 5 COVERAGE "msg:message-ids": the thread headers of the message are copied like the Message-Id. Outlook keeps
+    // the ids with or without angle brackets; the copy holds the bare ids in MimeKit (which adds the brackets) in the stored order.
+    [TestMethod, TestCategory("Unit")]
+    public void CopyThreadHeaders_SetsInReplyToAndReferences_InTheirStoredOrder()
+    {
+        var mime = new MimeMessage();
+
+        MsgEmailConverter.CopyThreadHeaders(mime, "<a@x>", "<r1@x> <r2@x>");
+
+        Assert.AreEqual("a@x", mime.InReplyTo);
+        CollectionAssert.AreEqual(TwoReferences, mime.References.ToArray());
+        var written = Written(mime);
+        StringAssert.Contains(written, "In-Reply-To: <a@x>");
+        StringAssert.Contains(written, "References: <r1@x> <r2@x>");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("a@x", "r1@x  r2@x", DisplayName = "bare ids, extra spaces")]
+    [DataRow("  <a@x> ", "<r1@x>\r\n <r2@x>", DisplayName = "surrounding blanks, a folded list")]
+    public void CopyThreadHeaders_AcceptsBareIdsAndFoldedLists(string inReplyTo, string references)
+    {
+        var mime = new MimeMessage();
+
+        MsgEmailConverter.CopyThreadHeaders(mime, inReplyTo, references);
+
+        Assert.AreEqual("a@x", mime.InReplyTo);
+        CollectionAssert.AreEqual(TwoReferences, mime.References.ToArray());
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(null, null)]
+    [DataRow("", "")]
+    [DataRow("   ", "\t \r\n")]
+    [DataRow("<>", "< >")]
+    public void CopyThreadHeaders_BlankValues_SetNeitherHeader(string? inReplyTo, string? references)
+    {
+        var mime = new MimeMessage();
+
+        MsgEmailConverter.CopyThreadHeaders(mime, inReplyTo, references);
+
+        Assert.IsNull(mime.InReplyTo);
+        Assert.AreEqual(0, mime.References.Count);
+        var written = Written(mime);
+        Assert.IsFalse(written.Contains("In-Reply-To", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(written.Contains("References", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // A message without the headers (all three fixtures) converts as before: neither header appears.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("outlook-rtf.msg")]
+    [DataRow("outlook-attachment.msg")]
+    public void ToEml_RealMessageWithoutThreadHeaders_HasNeitherHeader(string fixture)
+    {
+        var parsed = Parse(new MsgEmailConverter().ToEml(Fixture(fixture), EmailFormat.Msg));
+
+        Assert.IsNull(parsed.InReplyTo);
+        Assert.AreEqual(0, parsed.References.Count);
+    }
+
+    private static string Written(MimeMessage mime)
+    {
+        using var stream = new MemoryStream();
+        mime.WriteTo(stream);
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     [TestMethod, TestCategory("Unit")]

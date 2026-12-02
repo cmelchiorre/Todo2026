@@ -226,6 +226,11 @@ public sealed class MsgEmailConverter : IEmailConverter
         }
     }
 
+    // RED stub (plan 06-19 Task 3): replaced in the GREEN commit.
+    public static void CopyThreadHeaders(MimeMessage mime, string? inReplyTo, string? references)
+    {
+    }
+
     private static bool IsPlainEmail(Storage.Message msg) => !IsSecured(msg) && EmailTypes.Contains(msg.Type);
 
     private static bool IsSecured(Storage.Message msg) =>
