@@ -156,10 +156,10 @@ public sealed class AutomationNameTests
         });
     }
 
-    // D-29: the TAG list of the SETTINGS PAGE is announced by TAG name in the alphabetical order of the list; a created TAG shows
-    // at once.
+    // D-29: the TAG list of the SETTINGS PAGE is announced by TAG name in the alphabetical order of the list; a TAG that comes back
+    // (Redo of its creation) shows at once and one that goes (Undo) leaves at once.
     [TestMethod, TestCategory("Wpf")]
-    public void SettingsTagList_IsNamedByTagName_InListOrder_ANewTagAppearsAtOnce()
+    public void SettingsTagList_IsNamedByTagName_InListOrder_ARestoredTagAppearsAtOnce()
     {
         using var fixture = BacklogFixture.Create(Today);
         fixture.SeedTag("work", "#E3EBFB");
@@ -176,9 +176,14 @@ public sealed class AutomationNameTests
                 AssertNames(names(), "the TAGs", "Home", "work");
 
                 fixture.TagService.CreateOrRecolor("errands", "#C9D6F5");
+                Assert.IsTrue(fixture.History.Undo());
+                Assert.IsTrue(fixture.History.Redo());
                 WpfTestHost.DoEvents();
-
                 AssertNames(names(), "the created TAG", "errands", "Home", "work");
+
+                Assert.IsTrue(fixture.History.Undo());
+                WpfTestHost.DoEvents();
+                AssertNames(names(), "the undone TAG is gone", "Home", "work");
             }
             finally
             {
@@ -207,12 +212,12 @@ public sealed class AutomationNameTests
                 fixture.Service.Create("Water plants", "");
                 page.Refresh();
                 WpfTestHost.DoEvents();
-                AssertNames(names(), "the created card", "Pay rent", "Call mum", "Water plants");
+                AssertNames(names(), "the created card, first on the BACKLOG", "Water plants", "Pay rent", "Call mum");
 
                 fixture.Service.Archive(seeded[0].Id);
                 page.Refresh();
                 WpfTestHost.DoEvents();
-                AssertNames(names(), "the archived card is gone", "Call mum", "Water plants");
+                AssertNames(names(), "the archived card is gone", "Water plants", "Call mum");
             }
             finally
             {
