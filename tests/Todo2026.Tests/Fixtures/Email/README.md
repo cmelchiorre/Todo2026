@@ -59,3 +59,5 @@ Read with MsgReader 6.2.1 on 2026-11-26.
 - Body: HTML, plain text and RTF.
 - Attachments (1): an attached Outlook message with the subject `Msg Attachment Test` (becomes a
   `message/rfc822` part).
+- In-Reply-To and References (read with MsgReader 6.2.1 on 2026-12-02, plan 06-19): both hold the one id
+  `DU2P193MB2002BFDF69BC4B02DF594370B35CA@DU2P193MB2002.EURP193.PROD.OUTLOOK.COM`. The other two fixtures have neither.

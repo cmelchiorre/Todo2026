@@ -40,4 +40,10 @@ public static class ExecutableTypes
         var extension = Path.GetExtension(path ?? "");
         return extension.Length > 0 && Extensions.Contains(extension);
     }
+
+    // D-30, Phase 5 review IN-04: true for a shortcut (.lnk). The shell resolves a shortcut to its own target, and the association
+    // query reports no application for .lnk (probed in Phase 5: 0x80070483), so a shortcut is launched without the query. It stays
+    // in the list above: a shortcut can start any program, so it keeps the "Open this file?" confirmation (Open LINK 3d).
+    public static bool ResolvedByShell(string path) =>
+        string.Equals(Path.GetExtension(path ?? ""), ".lnk", StringComparison.OrdinalIgnoreCase);
 }

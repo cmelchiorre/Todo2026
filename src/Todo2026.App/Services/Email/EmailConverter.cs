@@ -226,6 +226,43 @@ public sealed class MsgEmailConverter : IEmailConverter
         }
     }
 
+    // D-30, Phase 5 COVERAGE "msg:message-ids": the headers that tie a message to its conversation are kept like the Message-Id.
+    // Public only so that a test can reach it without a message that carries them (no sample .msg of the pinned fixtures does).
+    // Ids may come with or without angle brackets and are written bare (MimeKit adds the brackets); the stored order is kept.
+    // Blank values set no header. MimeKit holds one In-Reply-To id, so the first one is kept (a reply answers one message). An
+    // id that is not a plain message id is dropped rather than failing the conversion: the values come from a foreign message.
+    public static void CopyThreadHeaders(MimeMessage mime, string? inReplyTo, string? references)
+    {
+        ArgumentNullException.ThrowIfNull(mime);
+
+        if (IdsOf(inReplyTo).FirstOrDefault() is { } replyTo)
+        {
+            try
+            {
+                mime.InReplyTo = replyTo;
+            }
+            catch (ArgumentException)
+            {
+                // MimeKit refused the id as malformed: the copy simply has no In-Reply-To.
+            }
+        }
+
+        foreach (var id in IdsOf(references))
+        {
+            mime.References.Add(id);
+        }
+    }
+
+    private static IEnumerable<string> IdsOf(string? text) =>
+        (text ?? "")
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(token => token.TrimStart('<').TrimEnd('>'))
+            .Where(IsPlainMessageId);
+
+    // A message id on one line without brackets, blanks or control and non-ASCII characters.
+    private static bool IsPlainMessageId(string id) =>
+        id.Length > 0 && id.All(c => c is > ' ' and < (char)0x7f && c is not ('<' or '>'));
+
     private static bool IsPlainEmail(Storage.Message msg) => !IsSecured(msg) && EmailTypes.Contains(msg.Type);
 
     private static bool IsSecured(Storage.Message msg) =>
@@ -269,6 +306,12 @@ public sealed class MsgEmailConverter : IEmailConverter
         // never went through a mail server (a draft, a message saved before sending) has none, and gets one in the reserved domain.
         var id = msg.Id?.Trim().TrimStart('<').TrimEnd('>');
         mime.MessageId = string.IsNullOrWhiteSpace(id) ? MimeUtils.GenerateMessageId(GeneratedIdDomain) : id;
+
+        // The conversation headers exist only on a message that went through a mail server (Headers is null otherwise).
+        if (msg.Headers is { } headers)
+        {
+            CopyThreadHeaders(mime, string.Join(' ', headers.InReplyTo ?? []), string.Join(' ', headers.References ?? []));
+        }
 
         var html = BodyHtmlOf(msg.BodyHtml, msg.BodyText, msg.BodyRtf);
         var body = new BodyBuilder { TextBody = msg.BodyText, HtmlBody = html };

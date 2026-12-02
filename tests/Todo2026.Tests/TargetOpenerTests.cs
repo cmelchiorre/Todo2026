@@ -335,6 +335,46 @@ public sealed class TargetOpenerTests
         Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
     }
 
+    // D-30, Phase 5 review IN-01 (05-SECURITY R-1): a junction inside Files\ that leads to another folder inside Files\ is fine,
+    // and the launcher receives the final path that passed the containment check, not the text path.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AManagedTargetThroughAJunctionInsideFiles_IsStartedAtItsFinalPath()
+    {
+        using var rig = new Rig();
+        var real = rig.File("Files", "2026", "real", "a.txt");
+        var junction = rig.Combine("Files", "2026", "via");
+        if (!Junction.TryCreate(junction, Path.GetDirectoryName(real)!))
+        {
+            Assert.Inconclusive("A directory junction could not be created in the temp folder.");
+        }
+
+        try
+        {
+            var outcome = await rig.Opener.OpenAsync(@"Files\2026\via\a.txt");
+
+            Assert.AreEqual(OpenOutcome.Launched, outcome);
+            Assert.AreEqual(real, string.Join("|", rig.Launcher.Started), "the final path, not Files\\2026\\via\\a.txt");
+            Assert.AreEqual(0, rig.Notifications.Items.Count);
+        }
+        finally
+        {
+            Junction.Remove(junction);
+        }
+    }
+
+    // A local (not managed) file keeps being started with its full path: the final path only replaces the text of managed targets.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ALocalFile_IsStillStartedWithItsFullPath()
+    {
+        using var rig = new Rig();
+        var file = rig.File("local", "a.txt");
+
+        var outcome = await rig.Opener.OpenAsync(file);
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+    }
+
     // Open LINK 3b for a file: the launcher throws, the notice carries the plain cause.
     [TestMethod, TestCategory("Unit")]
     public async Task AFileLaunchThatThrows_ShowsThePlainCause()
@@ -353,7 +393,8 @@ public sealed class TargetOpenerTests
     // ----- Plan 05-16: the "Open this file?" confirmation for a file that runs code (Open LINK 3d; D-01, D-17) -----
 
     // Open LINK 3d tracer: an existing setup.EXE with a handler asks first. The dialog names the file, its confirm button is
-    // "Open" and Cancel has the initial focus; nothing is asked about or started before the answer.
+    // "Open" and Cancel has the initial focus; nothing is started before the answer. D-30 (IN-04): the association was already
+    // checked once before the question, so the USER is never asked about a file that cannot be opened.
     [TestMethod, TestCategory("Unit")]
     public async Task AFileThatRunsCode_AsksFirst_NamingTheFile_WithCancelFocused()
     {
@@ -370,7 +411,7 @@ public sealed class TargetOpenerTests
         Assert.IsTrue(dialog.FocusCancelFirst, "Cancel has the initial focus (D-17)");
         Assert.IsFalse(opening.IsCompleted, "the opener waits for the answer");
         rig.AssertNothingStarted();
-        Assert.AreEqual(0, rig.Associations.Queries.Count, "the confirmation comes before the association query");
+        Assert.AreEqual(".EXE", string.Join("|", rig.Associations.Queries), "the association is checked once, before the question");
 
         dialog.CancelCommand.Execute(null);
         await opening.WaitAsync(TimeSpan.FromSeconds(10));
@@ -390,12 +431,12 @@ public sealed class TargetOpenerTests
 
         Assert.AreEqual(OpenOutcome.Cancelled, outcome);
         rig.AssertNothingStarted();
-        Assert.AreEqual(0, rig.Associations.Queries.Count);
+        Assert.AreEqual(".EXE", string.Join("|", rig.Associations.Queries), "asked once, before the question");
         Assert.AreEqual(0, rig.Notifications.Items.Count, "a cancel is no failure");
         Assert.IsNull(rig.Dialogs.Current, "the dialog is closed");
     }
 
-    // Open LINK 3d: Open continues with the association query and starts the confirmed full path once.
+    // Open LINK 3d: Open starts the confirmed full path once; the association was asked once, before the question.
     [TestMethod, TestCategory("Unit")]
     public async Task AFileThatRunsCode_Confirmed_IsStartedOnce()
     {
@@ -409,6 +450,91 @@ public sealed class TargetOpenerTests
 
         Assert.AreEqual(OpenOutcome.Launched, outcome);
         Assert.AreEqual(".EXE", string.Join("|", rig.Associations.Queries));
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+        Assert.AreEqual(0, rig.Notifications.Items.Count);
+    }
+
+    // D-30, Phase 5 review IN-04 (USER decision): a shortcut asks like any file that runs code, and once confirmed it is handed
+    // to the shell, which resolves it, without the association query (there is none for .lnk: 0x80070483).
+    [TestMethod, TestCategory("Unit")]
+    public async Task AShortcut_AsksFirst_ThenIsStartedThroughTheShell_WithoutAnAssociationQuery()
+    {
+        using var rig = new Rig();
+        rig.Associations.Missing.Add(".lnk");
+        var file = rig.File("desk", "Report.lnk");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        var dialog = await shown.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual("Open this file?", dialog.Heading);
+        StringAssert.Contains(dialog.Message, "Report.lnk");
+        Assert.IsTrue(dialog.FocusCancelFirst, "Cancel has the initial focus (D-17)");
+        rig.AssertNothingStarted();
+
+        dialog.ConfirmCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+        Assert.AreEqual(0, rig.Associations.Queries.Count, "the shell resolves a shortcut: it is never asked about .lnk");
+        Assert.AreEqual(0, rig.Notifications.Items.Count, "no 'No application is associated with .lnk files.'");
+    }
+
+    // The same shortcut with the dialog cancelled starts nothing and says nothing.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AShortcut_Cancelled_StartsNothing()
+    {
+        using var rig = new Rig();
+        rig.Associations.Missing.Add(".lnk");
+        var file = rig.File("desk", "Report.lnk");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        (await shown.WaitAsync(TimeSpan.FromSeconds(10))).CancelCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Cancelled, outcome);
+        rig.AssertNothingStarted();
+        Assert.AreEqual(0, rig.Associations.Queries.Count);
+        Assert.AreEqual(0, rig.Notifications.Items.Count);
+    }
+
+    // D-30, Phase 5 review IN-04 (second half): a file that runs code but has no application (.hta on the development machine)
+    // is reported without a question: nothing asks and then fails.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileThatRunsCode_WithoutAHandler_ShowsTheNotice_WithoutAsking()
+    {
+        using var rig = new Rig();
+        rig.Associations.Missing.Add(".hta");
+        var file = rig.File("tools", "tool.hta");
+        var asked = false;
+        rig.Dialogs.PropertyChanged += (_, _) => asked |= rig.Dialogs.Current is not null;
+
+        var outcome = await rig.Opener.OpenAsync(file).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.NoApplication, outcome);
+        Assert.IsFalse(asked, "the USER is never asked about a file that cannot be opened");
+        Assert.AreEqual(".hta", string.Join("|", rig.Associations.Queries));
+        rig.AssertNothingStarted();
+        rig.AssertOneNotice("No application is associated with .hta files.");
+    }
+
+    // The same order for a program with a handler: it asks first and starts only after the confirmation (Open LINK 3d unchanged).
+    [TestMethod, TestCategory("Unit")]
+    public async Task AFileThatRunsCode_WithAHandler_AsksFirst_ThenIsStartedAfterTheConfirmation()
+    {
+        using var rig = new Rig();
+        var file = rig.File("tools", "run.cmd");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        var dialog = await shown.WaitAsync(TimeSpan.FromSeconds(10));
+        rig.AssertNothingStarted();
+        dialog.ConfirmCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
         Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
         Assert.AreEqual(0, rig.Notifications.Items.Count);
     }
@@ -488,7 +614,6 @@ public sealed class TargetOpenerTests
             Assert.AreEqual(OpenOutcome.Cancelled, opening.Result);
             Assert.AreSame(other, rig.Dialogs.Current, "the other dialog stays the only one");
             rig.AssertNothingStarted();
-            Assert.AreEqual(0, rig.Associations.Queries.Count);
             Assert.AreEqual(0, rig.Notifications.Items.Count);
         }
         finally

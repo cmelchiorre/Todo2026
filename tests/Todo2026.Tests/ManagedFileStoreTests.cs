@@ -198,6 +198,34 @@ public sealed class ManagedFileStoreTests
         }
     }
 
+    // D-30, Phase 5 review IN-01 (05-SECURITY R-1): with Files\2026\via a junction to Files\2026\real (both inside Files\), the
+    // file reached through the junction is deleted at its real location and nothing is reported.
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteFiles_AFileReachedThroughAJunctionInsideFiles_IsDeletedAtItsRealLocation()
+    {
+        using var folder = new TempFolder();
+        var real = Write(folder, @"Files\2026\real\b.txt");
+        var junction = folder.Combine("Files", "2026", "via");
+        if (!Junction.TryCreate(junction, Path.GetDirectoryName(real)!))
+        {
+            Assert.Inconclusive("A directory junction could not be created in the temp folder.");
+        }
+
+        try
+        {
+            var store = new ManagedFileStore(folder.Path);
+
+            var leftovers = store.DeleteFiles([@"Files\2026\via\b.txt"]);
+
+            Assert.AreEqual(0, leftovers.Count);
+            Assert.IsFalse(File.Exists(real), "the real file is deleted");
+        }
+        finally
+        {
+            Junction.Remove(junction);
+        }
+    }
+
     // Ordering edge: the files are handled in the given order; one that cannot be deleted does not stop the others.
     [TestMethod, TestCategory("Unit")]
     public void DeleteFiles_OneFailure_DoesNotStopTheOthers_AndLeftoversKeepTheGivenOrder()

@@ -61,6 +61,29 @@ public sealed class ExecutableTypesTests
     public void RunsCode_IsFalseForDocumentsAndNamesWithoutExtension(string path) =>
         Assert.IsFalse(ExecutableTypes.RunsCode(path), path);
 
+    // D-30, Phase 5 review IN-04: a shortcut is resolved by the shell itself, so only .lnk is handed over without an association
+    // query, in any case; it still runs code (the confirmation stays).
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"C:\x\Report.lnk")]
+    [DataRow(@"C:\x\Report.LNK")]
+    [DataRow(@"C:\x\Report.Lnk")]
+    public void ResolvedByShell_IsTrueForAShortcut_InAnyCase_AndItStillRunsCode(string path)
+    {
+        Assert.IsTrue(ExecutableTypes.ResolvedByShell(path), path);
+        Assert.IsTrue(ExecutableTypes.RunsCode(path), path);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"C:\x\a.exe")]
+    [DataRow(@"C:\x\a.cmd")]
+    [DataRow(@"C:\x\a.url")]
+    [DataRow(@"C:\x\a.txt")]
+    [DataRow(@"C:\x\a.lnk.txt", DisplayName = "only the last extension counts")]
+    [DataRow(@"C:\x\README")]
+    [DataRow("")]
+    public void ResolvedByShell_IsFalseForEveryOtherType(string path) =>
+        Assert.IsFalse(ExecutableTypes.ResolvedByShell(path), path);
+
     [TestMethod, TestCategory("Unit")]
     public void All_HoldsLowerCaseExtensionsWithALeadingDot()
     {
