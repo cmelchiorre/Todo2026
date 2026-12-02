@@ -43,7 +43,7 @@ internal static class Foreground
 
         var timeout = required ? RequiredTimeout : BestEffortTimeout;
         var clock = Stopwatch.StartNew();
-        var lastAttempt = TimeSpan.MinValue;
+        var lastAttempt = -RetryInterval;
         while (true)
         {
             if (IsForeground(window, handle))
@@ -87,6 +87,9 @@ internal static class Foreground
             + $"{timeout.TotalSeconds:0.#} s (window active: {window.IsActive}, keyboard focus: {Keyboard.FocusedElement?.GetType().Name ?? "none"}). "
             + "Is the workstation locked, or does an elevated or full-screen application hold the foreground?");
     }
+
+    // The handle of the window that holds the foreground now (zero while the foreground is in transition). For tests of the helper.
+    public static IntPtr Current() => NativeMethods.GetForegroundWindow();
 
     private static bool IsForeground(Window window, IntPtr handle) =>
         NativeMethods.GetForegroundWindow() == handle && window.IsActive;
