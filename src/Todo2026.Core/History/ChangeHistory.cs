@@ -39,6 +39,10 @@ public sealed class ChangeHistory
     // Raised after Changed, only when an Undo or Redo delegate returned: views refresh and reveal the affected ITEM.
     public event EventHandler<HistoryAppliedEventArgs>? Applied;
 
+    // Raised once per exception thrown by a Changed or Applied subscriber. The change had already committed when the
+    // subscriber ran, so the failure concerns the view only (it may be stale); it never fails the change itself (D-30, IN-07).
+    public event EventHandler<Exception>? SubscriberFailed;
+
     public void Push(HistoryStep step)
     {
         _undo.AddLast(step);
@@ -48,13 +52,13 @@ public sealed class ChangeHistory
         }
 
         _redo.Clear();
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
     }
 
     // The step leaves the stack only after its delegate returns, so a throwing delegate leaves both stacks unchanged.
-    // Changed and Applied are raised after the step moved, so an exception thrown by a subscriber escapes Undo and Redo
-    // although the restore committed; callers must not report it as a failed restore (SessionHistoryCommands forwards
-    // Applied per subscriber for that reason).
+    // Changed and Applied are raised after the step moved, each subscriber in its own try: a committed change is never
+    // reported as failed by a subscriber. A throwing subscriber neither stops the others nor escapes Push, Undo, Redo or
+    // Clear; the failure is reported through SubscriberFailed (SessionHistoryCommands turns it into a refresh notice).
     public bool Undo()
     {
         if (_undo.Last is null)
@@ -66,8 +70,8 @@ public sealed class ChangeHistory
         step.Undo();
         _undo.RemoveLast();
         _redo.AddLast(step);
-        Changed?.Invoke(this, EventArgs.Empty);
-        Applied?.Invoke(this, new HistoryAppliedEventArgs(step, isUndo: true));
+        RaiseChanged();
+        RaiseApplied(new HistoryAppliedEventArgs(step, isUndo: true));
         return true;
     }
 
@@ -82,8 +86,8 @@ public sealed class ChangeHistory
         step.Redo();
         _redo.RemoveLast();
         _undo.AddLast(step);
-        Changed?.Invoke(this, EventArgs.Empty);
-        Applied?.Invoke(this, new HistoryAppliedEventArgs(step, isUndo: false));
+        RaiseChanged();
+        RaiseApplied(new HistoryAppliedEventArgs(step, isUndo: false));
         return true;
     }
 
@@ -91,7 +95,68 @@ public sealed class ChangeHistory
     {
         _undo.Clear();
         _redo.Clear();
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
+    }
+
+    private void RaiseChanged()
+    {
+        if (Changed is null)
+        {
+            return;
+        }
+
+        foreach (var handler in Changed.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler)handler)(this, EventArgs.Empty);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ReportSubscriberFailure(ex);
+            }
+        }
+    }
+
+    private void RaiseApplied(HistoryAppliedEventArgs args)
+    {
+        if (Applied is null)
+        {
+            return;
+        }
+
+        foreach (var handler in Applied.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<HistoryAppliedEventArgs>)handler)(this, args);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ReportSubscriberFailure(ex);
+            }
+        }
+    }
+
+    // A SubscriberFailed handler that throws is dropped: the reporter must not fail the change either.
+    private void ReportSubscriberFailure(Exception failure)
+    {
+        if (SubscriberFailed is null)
+        {
+            return;
+        }
+
+        foreach (var handler in SubscriberFailed.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<Exception>)handler)(this, failure);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Dropped on purpose: the reporter must not fail the committed change.
+            }
+        }
     }
 }
 

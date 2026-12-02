@@ -563,6 +563,44 @@ public sealed class BacklogPageViewModelTests
         Assert.AreEqual(0, fixture.History.UndoCount);
     }
 
+    // D-30, Phase 2 review IN-06: a card click whose ITEM PAGE cannot be built (the ITEM vanished, a damaged record) gives one calm
+    // notice; nothing escapes to the global handler and the BACKLOG stays the active page.
+    [TestMethod, TestCategory("Unit")]
+    public void OpenItem_FailingItemPage_ShowsOneNotice_AndTheBacklogStaysActive()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one", "two");
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () => fixture.NewPage()),
+        };
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            _ => throw new InvalidOperationException("The ITEM no longer exists."));
+        var backlog = (BacklogPageViewModel)dashboard.ActivePage!;
+        var before = fixture.StoreSnapshot();
+        var cards = backlog.Items.ToArray();
+
+        backlog.Items[0].OpenCommand.Execute(null);
+        backlog.OpenItem(seeded[1].Id);
+
+        Assert.AreSame(backlog, dashboard.ActivePage, "the BACKLOG stays active");
+        Assert.IsTrue(dashboard.IsMenuVisible);
+        Assert.IsTrue(entries[0].IsActive);
+        Assert.AreEqual(2, fixture.Notifications.Items.Count, "one notice per failed open");
+        var notice = fixture.Notifications.Items[0];
+        Assert.AreEqual("The ITEM could not be opened", notice.Title);
+        Assert.IsTrue(notice.Detail.Contains("The ITEM no longer exists.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
+        AssertPlainNotice(notice);
+        Assert.AreEqual(before, fixture.StoreSnapshot());
+        CollectionAssert.AreEqual(cards, backlog.Items.ToArray());
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void CancelledDialog_LeavesTheStoreUnchanged()
     {

@@ -353,8 +353,20 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
         _notifications.ShowError(title, detail);
     }
 
-    // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE.
-    public void OpenItem(Guid id) => _navigator.OpenItem(id);
+    // Open ITEM for Editing (BKLG-16): a navigation, not a modification. The DASHBOARD shows the ITEM PAGE. An ITEM PAGE that cannot
+    // be built (the ITEM vanished, a damaged record) gives one calm notice and the BACKLOG stays (D-30, Phase 2 review IN-06; the
+    // ARCHIVE's Open ITEM for Viewing has the same guard).
+    public void OpenItem(Guid id)
+    {
+        try
+        {
+            _navigator.OpenItem(id);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The ITEM could not be opened", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+    }
 
     // After every Undo or Redo the list is re-read from the committed data, then the affected card is revealed (D-17).
     // A card is revealed only from a list that was actually re-read.

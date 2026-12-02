@@ -4,6 +4,7 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Tests.Support;
 
@@ -764,6 +765,62 @@ public sealed class SessionHistoryCommandsTests
         Assert.IsFalse(notice.Detail.Contains("Your data is unchanged", StringComparison.Ordinal), notice.Detail);
         Assert.AreEqual(1, fixture.History.UndoCount);
         Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    // D-30, Phase 2 review IN-07: a ChangeHistory.Changed subscriber that throws after a committed change is a refresh failure,
+    // never "Undo failed ... Your data is unchanged." nor an exception out of the write.
+    private static void AssertRefreshNoticeOnly(BacklogFixture fixture)
+    {
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The list could not be refreshed", notice.Title);
+        Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Your data is unchanged", StringComparison.Ordinal), notice.Detail);
+        AssertCalm(notice.Detail);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ThrowingChangedSubscriber_AfterACommittedUndo_ShowsTheRefreshNotice_NotUndoFailed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.History.Changed += (_, _) => throw new InvalidOperationException("the view failed");
+
+        fixture.SessionHistory.UndoCommand.Execute(null);
+
+        AssertRefreshNoticeOnly(fixture);
+        Assert.AreEqual(0, fixture.History.UndoCount);
+        Assert.AreEqual(1, fixture.History.RedoCount, "the committed step moved to the other stack");
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(seeded[0].Id)!.Status, "the Undo committed");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ThrowingChangedSubscriber_AfterACommittedRedo_ShowsTheRefreshNotice_NotRedoFailed()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var seeded = fixture.Seed("one");
+        fixture.Service.ToggleStatus(seeded[0].Id);
+        fixture.SessionHistory.UndoCommand.Execute(null);
+        fixture.History.Changed += (_, _) => throw new InvalidOperationException("the view failed");
+
+        fixture.SessionHistory.RedoCommand.Execute(null);
+
+        AssertRefreshNoticeOnly(fixture);
+        Assert.AreEqual(1, fixture.History.UndoCount);
+        Assert.AreEqual(0, fixture.History.RedoCount);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ThrowingChangedSubscriber_AfterACommittedWrite_DoesNotEscapeTheWrite()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.History.Changed += (_, _) => throw new InvalidOperationException("the view failed");
+
+        var created = fixture.Service.Create("Pay rent", "");
+
+        Assert.AreEqual("Pay rent", fixture.Items.FindById(created.Id)!.Title);
+        Assert.AreEqual(1, fixture.History.UndoCount, "the step was recorded");
+        AssertRefreshNoticeOnly(fixture);
     }
 
     // No technical dump and no blaming wording (prohibition on the Undo failed and Redo failed notices).

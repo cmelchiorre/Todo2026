@@ -1,7 +1,11 @@
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
+using Todo2026.App.Views;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
@@ -109,6 +113,185 @@ public sealed class DashboardViewModelTests
         Assert.IsFalse(entries[1].IsActive);
         Assert.AreEqual(ActionRegistry.DashboardShowBacklog.Id, ((TestPage)viewModel.ActivePage!).ActionId);
     }
+
+    // D-30, Phase 2 review WR-06. A BACKLOG entry and an ARCHIVE entry whose page factory throws (a failing store) and counts its
+    // attempts.
+    private sealed class FailingArchiveRig
+    {
+        public FailingArchiveRig()
+        {
+            Entries =
+            [
+                new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true,
+                    () => new TestPage(ActionRegistry.DashboardShowBacklog.Id)),
+                new(ActionRegistry.DashboardShowArchive, "Icon.Backlog", "Nav.Archive", true, () =>
+                {
+                    ArchiveAttempts++;
+                    throw new InvalidOperationException("The data file could not be read.");
+                }),
+            ];
+            Dashboard = new DashboardViewModel(Entries, ActionRegistry.DashboardShowBacklog.Id, Notifications);
+        }
+
+        public NotificationCenter Notifications { get; } = new();
+
+        public List<NavigationEntry> Entries { get; }
+
+        public DashboardViewModel Dashboard { get; }
+
+        public int ArchiveAttempts { get; private set; }
+
+        public void AssertStillOnTheBacklog(ObservableObject? pageBefore)
+        {
+            Assert.IsTrue(Entries[0].IsActive, "the highlight goes back to the BACKLOG entry");
+            Assert.IsFalse(Entries[1].IsActive, "the ARCHIVE entry is not highlighted");
+            Assert.AreSame(pageBefore, Dashboard.ActivePage, "the active page is unchanged");
+        }
+    }
+
+    private static void AssertPageNotOpenedNotice(Notification notice, string expectedEnding)
+    {
+        Assert.AreEqual("The page could not be opened", notice.Title);
+        Assert.IsTrue(notice.Detail.Contains("The data file could not be read.", StringComparison.Ordinal), notice.Detail);
+        Assert.IsTrue(notice.Detail.EndsWith(expectedEnding, StringComparison.Ordinal), notice.Detail);
+        Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void MenuSelectionThroughIsActive_PageFactoryThrows_RestoresTheHighlight_AndShowsOneNotice()
+    {
+        var rig = new FailingArchiveRig();
+        var pageBefore = rig.Dashboard.ActivePage;
+
+        // The binding path: the RadioButton's TwoWay IsChecked binding sets IsActive before anything else runs.
+        rig.Entries[1].IsActive = true;
+
+        rig.AssertStillOnTheBacklog(pageBefore);
+        AssertPageNotOpenedNotice(rig.Notifications.Items.Single(), "Your data is unchanged.");
+        Assert.AreEqual(1, rig.ArchiveAttempts);
+
+        // A second selection of the same entry tries again.
+        rig.Entries[1].IsActive = true;
+
+        Assert.AreEqual(2, rig.ArchiveAttempts, "the second selection tried the page again");
+        rig.AssertStillOnTheBacklog(pageBefore);
+        Assert.AreEqual(2, rig.Notifications.Items.Count, "one notice per failed attempt");
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void MenuCommand_PageFactoryThrows_ShowsOneNotice_AndChangesNothing()
+    {
+        var rig = new FailingArchiveRig();
+        var pageBefore = rig.Dashboard.ActivePage;
+        var command = rig.Dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id];
+
+        // Ctrl+2 runs the window command: the failure is a notice, not an exception for the global handler.
+        command.Execute(null);
+
+        rig.AssertStillOnTheBacklog(pageBefore);
+        AssertPageNotOpenedNotice(rig.Notifications.Items.Single(), "Your data is unchanged.");
+        Assert.IsTrue(command.CanExecute(null), "the entry can be tried again");
+
+        command.Execute(null);
+        Assert.AreEqual(2, rig.ArchiveAttempts);
+    }
+
+    [TestMethod, TestCategory("Wpf")]
+    public void MenuSelectionInTheView_PageFactoryThrows_MovesTheHighlightBack_AndShowsOneNotice()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var rig = new FailingArchiveRig();
+            var pageBefore = rig.Dashboard.ActivePage;
+            var window = WpfTestHost.Show(new DashboardView { DataContext = rig.Dashboard });
+            try
+            {
+                var backlog = WpfTestHost.Find<RadioButton>(window, "Nav.Backlog");
+                var archive = WpfTestHost.Find<RadioButton>(window, "Nav.Archive");
+
+                SelectThroughUiAutomation(archive);
+
+                Assert.IsTrue(backlog.IsChecked == true, "the BACKLOG entry is highlighted again");
+                Assert.IsFalse(archive.IsChecked == true, "the ARCHIVE entry is not highlighted");
+                rig.AssertStillOnTheBacklog(pageBefore);
+                AssertPageNotOpenedNotice(rig.Notifications.Items.Single(), "Your data is unchanged.");
+
+                SelectThroughUiAutomation(archive);
+
+                Assert.AreEqual(2, rig.ArchiveAttempts, "a second click on the same entry tries again");
+                Assert.IsTrue(backlog.IsChecked == true);
+                Assert.IsFalse(archive.IsChecked == true);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static void SelectThroughUiAutomation(RadioButton button)
+    {
+        var peer = UIElementAutomationPeer.CreatePeerForElement(button);
+        var select = (ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem);
+        select.Select();
+        WpfTestHost.DoEvents();
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void CloseItemPage_ReturnPageFactoryThrows_KeepsTheItemPageOpen_AndShowsOneNotice()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var failBacklog = false;
+        var backlogPages = 0;
+        var entries = new List<NavigationEntry>
+        {
+            new(ActionRegistry.DashboardShowBacklog, "Icon.Backlog", "Nav.Backlog", true, () =>
+            {
+                if (failBacklog)
+                {
+                    throw new InvalidOperationException("The data file could not be read.");
+                }
+
+                backlogPages++;
+                return new TestPage(ActionRegistry.DashboardShowBacklog.Id);
+            }),
+            Entry(ActionRegistry.DashboardShowArchive),
+        };
+        var dashboard = new DashboardViewModel(
+            entries,
+            ActionRegistry.DashboardShowBacklog.Id,
+            fixture.Notifications,
+            fixture.Dialogs,
+            fixture.Navigator,
+            _ => fixture.NewItemPage(Item.Create("Pay rent", "Monthly", Today)));
+        dashboard.ShowItemPage(Guid.NewGuid());
+        var itemPage = (ItemPageViewModel)dashboard.ActivePage!;
+        failBacklog = true;
+
+        dashboard.CloseItemPage();
+
+        Assert.AreSame(itemPage, dashboard.ActivePage, "the ITEM PAGE stays open");
+        Assert.IsFalse(dashboard.IsMenuVisible, "the menu stays hidden");
+        Assert.IsFalse(IsDisposed(itemPage), "the open ITEM PAGE is not disposed");
+        AssertPageNotOpenedNotice(
+            fixture.Notifications.Items.Single(), "The ITEM PAGE stays open; close it again to try once more.");
+
+        // Closing again once the store answers returns to a fresh BACKLOG page and disposes the ITEM PAGE once.
+        failBacklog = false;
+        dashboard.CloseItemPage();
+
+        Assert.IsTrue(dashboard.IsMenuVisible);
+        Assert.AreEqual(2, backlogPages, "a fresh BACKLOG page was built");
+        Assert.AreEqual(ActionRegistry.DashboardShowBacklog.Id, ((TestPage)dashboard.ActivePage!).ActionId);
+        Assert.IsTrue(entries[0].IsActive);
+        Assert.IsTrue(IsDisposed(itemPage), "the closed ITEM PAGE is disposed");
+        Assert.AreEqual(1, fixture.Notifications.Items.Count, "no further notice");
+    }
+
+    private static bool IsDisposed(ItemPageViewModel page) =>
+        (bool)typeof(ItemPageViewModel)
+            .GetField("_disposed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(page)!;
 
     [TestMethod, TestCategory("Unit")]
     public void DismissNotificationCommand_RemovesTheNotification()
