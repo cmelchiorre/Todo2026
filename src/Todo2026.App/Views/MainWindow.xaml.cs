@@ -13,11 +13,18 @@ public partial class MainWindow : Window
     // Set once the USER has answered the unsaved-changes dialog with Save or Discard: the next Closing lets the window go.
     private bool _closeConfirmed;
 
+    // True until the first placement is over (FitToMonitor): only the window's first placement is ever changed by the app.
+    private bool _firstPlacementOpen = true;
+    private bool _firstDpiChangeSeen;
+
     public MainWindow(DashboardViewModel viewModel)
     {
         InitializeComponent();
         Rebind(viewModel);
         Closing += OnClosing;
+        SourceInitialized += OnSourceInitialized;
+        DpiChanged += OnFirstDpiChanged;
+        ContentRendered += OnFirstContentRendered;
     }
 
     // Shows a DASHBOARD in this window: its view model and the window-level keys of its commands. A reload (D-28) calls this
@@ -30,6 +37,68 @@ public partial class MainWindow : Window
         {
             InputBindings.Add(binding);
         }
+    }
+
+    // D-30, the first placement. Measured on the USER's desk (STATE "[Phase 2, product, open]": primary 2560x1600 at 200 %,
+    // a 4K secondary at 200 % to its right): with the pointer on the secondary monitor at launch, the 1280x800 DIP window was
+    // created at DPI 96 and came out 5120x3200 physical after WPF rescaled it to the monitor's DPI, partly outside every
+    // monitor (a real click landed outside them all). The window is fitted to the work area of the monitor it is on
+    // (WindowPlacement.Fit) at SourceInitialized, again after the first DpiChanged once WPF has applied its own rescale, and a
+    // last time when the first frame has rendered; then the placement is over. A window that fits keeps its size and its
+    // CenterScreen position. The USER's own moves and sizes, and WPF's per-monitor scaling when the window is dragged to
+    // another monitor, are never changed by the app afterwards.
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        SourceInitialized -= OnSourceInitialized;
+        FitToMonitor();
+    }
+
+    private void OnFirstDpiChanged(object sender, DpiChangedEventArgs e)
+    {
+        if (!_firstPlacementOpen || _firstDpiChangeSeen)
+        {
+            return;
+        }
+
+        _firstDpiChangeSeen = true;
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(FitToMonitor));
+    }
+
+    private void OnFirstContentRendered(object? sender, EventArgs e)
+    {
+        ContentRendered -= OnFirstContentRendered;
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            FitToMonitor();
+            _firstPlacementOpen = false;
+        }));
+    }
+
+    private void FitToMonitor()
+    {
+        if (!_firstPlacementOpen || WindowState != WindowState.Normal || double.IsNaN(Left) || double.IsNaN(Top))
+        {
+            return;
+        }
+
+        var width = ActualWidth > 0 ? ActualWidth : Width;
+        var height = ActualHeight > 0 ? ActualHeight : Height;
+        if (double.IsNaN(width) || double.IsNaN(height))
+        {
+            return;
+        }
+
+        var current = new Rect(Left, Top, width, height);
+        var fitted = WindowPlacement.Fit(current, WindowPlacement.WorkAreaOf(this));
+        if (fitted == current)
+        {
+            return;
+        }
+
+        Left = fitted.Left;
+        Top = fitted.Top;
+        Width = fitted.Width;
+        Height = fitted.Height;
     }
 
     // D-08: closing the application (title bar, Alt+F4, CloseMainWindow) while the ITEM PAGE has unsaved changes is

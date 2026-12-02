@@ -30,6 +30,9 @@ internal static class MainWindowHost
                 try
                 {
                     WpfTestHost.DoEvents();
+
+                    // Best effort: tests that need real keyboard focus call Foreground.Ensure(window) themselves and fail there, by name.
+                    Foreground.Ensure(window, required: false);
                     body(window, provider);
                 }
                 finally

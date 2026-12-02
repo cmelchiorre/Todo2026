@@ -52,6 +52,7 @@ public sealed class UndoRedoFlowTests
                 try
                 {
                     WpfTestHost.DoEvents();
+                    Foreground.Ensure(window, required: false);
                     var repository = new BacklogRepository(startup.Database!);
 
                     // Create "Pay rent" through the dialog, then close the ITEM PAGE.
@@ -109,6 +110,7 @@ public sealed class UndoRedoFlowTests
             Assert.AreEqual("Undo", confirm.Content);
             Assert.AreSame(confirm, FocusManager.GetFocusedElement(window), "logical focus is on the primary button");
 
+            Foreground.Ensure(window);
             WpfTestHost.PressKey((Button)FocusManager.GetFocusedElement(window), Key.Escape);
             Assert.IsFalse(WpfTestHost.Exists(window, "ConfirmDialog.Confirm"), "Esc closed the dialog");
             Assert.AreEqual(0, undone);
@@ -147,6 +149,7 @@ public sealed class UndoRedoFlowTests
             var confirm = WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm");
             Assert.AreSame(confirm, FocusManager.GetFocusedElement(window), "logical focus is on the primary button");
 
+            Foreground.Ensure(window);
             WpfTestHost.PressKey((Button)FocusManager.GetFocusedElement(window), Key.Escape);
             Assert.IsFalse(WpfTestHost.Exists(window, "ConfirmDialog.Confirm"), "Esc closed the dialog");
             Assert.IsTrue(WpfTestHost.Exists(window, "Backlog.Card"), "the card is unchanged");
@@ -216,6 +219,7 @@ public sealed class UndoRedoFlowTests
                 try
                 {
                     WpfTestHost.DoEvents();
+                    Foreground.Ensure(window, required: false);
                     body(window, provider, startup.Database!);
                 }
                 finally

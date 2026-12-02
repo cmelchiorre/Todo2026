@@ -388,12 +388,12 @@ public sealed class BacklogFilterViewTests
     // Gives the field the keyboard focus the way the USER does (the popup shows only while it has it).
     private static TextBox FocusedFilterBox(BacklogPageView view, Window window)
     {
-        window.Activate();
+        Foreground.Ensure(window);
         var box = WpfTestHost.Find<TextBox>(view, "Backlog.Filter");
         box.Focus();
         Keyboard.Focus(box);
         WpfTestHost.DoEvents();
-        Assert.IsTrue(box.IsKeyboardFocused, "the filter field has the keyboard focus (desktop-dependent: rerun once on an in-use desktop)");
+        Assert.IsTrue(box.IsKeyboardFocused, "the filter field has the keyboard focus");
         return box;
     }
 
