@@ -226,8 +226,11 @@ internal static class OleInterop
         }
     }
 
-    // The bytes of a global memory block (an RFC 822 message handed over as HGLOBAL). Its size is GlobalSize.
-    public static byte[]? HGlobalToBytes(IntPtr hGlobal, long maxBytes)
+    // The bytes of a global memory block (an RFC 822 message handed over as HGLOBAL). The block can be larger than the message
+    // (GlobalSize rounds up, a source can pad it), so the copy is cut to the message (D-30, Phase 5 IN-02): to `exactSize` when
+    // the file descriptor declared one (FD_FILESIZE), never more than the block holds; otherwise the whole block, and only when
+    // `trimTrailingNuls` is true the trailing 0x00 bytes are dropped. The cap is checked on the size to copy, before the copy.
+    public static byte[]? HGlobalToBytes(IntPtr hGlobal, long maxBytes, long? exactSize = null, bool trimTrailingNuls = false)
     {
         if (hGlobal == IntPtr.Zero)
         {
@@ -235,13 +238,18 @@ internal static class OleInterop
         }
 
         var size = (long)NativeMethods.GlobalSize(hGlobal);
-        return size > maxBytes ? null : CopyOut(hGlobal, (int)size);
+        if (exactSize is { } exact)
+        {
+            size = Math.Min(size, Math.Max(exact, 0));
+        }
+
+        return size > maxBytes ? null : CopyOut(hGlobal, (int)size, trimTrailingNuls && exactSize is null);
     }
 
     // Releases a medium the drag source handed over (its storage, stream or memory), as the OLE contract asks of the receiver.
     public static void Release(ref ComTypes.STGMEDIUM medium) => NativeMethods.ReleaseStgMedium(ref medium);
 
-    private static byte[] CopyOut(IntPtr hGlobal, int size)
+    private static byte[] CopyOut(IntPtr hGlobal, int size, bool trimTrailingNuls = false)
     {
         var pointer = NativeMethods.GlobalLock(hGlobal);
         if (pointer == IntPtr.Zero)
@@ -251,6 +259,12 @@ internal static class OleInterop
 
         try
         {
+            // The padding is found in place, so only the message itself is copied.
+            while (trimTrailingNuls && size > 0 && Marshal.ReadByte(pointer, size - 1) == 0)
+            {
+                size--;
+            }
+
             var bytes = new byte[size];
             Marshal.Copy(pointer, bytes, 0, size);
             return bytes;

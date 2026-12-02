@@ -363,6 +363,68 @@ public sealed class ItemPageNewDocumentTests
         Assert.AreEqual(1, page.Draft.Links.Count, "the LINK is added after the launch");
     }
 
+    // D-30, Phase 5 IN-07: a page closed while the note is being created cannot hold the LINK. The new file is removed again, the
+    // one notice has the New document failure title, and no LINK is added to the disposed page. (The page is disposed from the
+    // launcher, which runs on the worker while the page waits for it.)
+    [TestMethod, TestCategory("Unit")]
+    public async Task APageClosedWhileTheNoteIsCreated_RemovesTheNewFile_AndAddsNoLink()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        ItemPageViewModel? page = null;
+        var launcher = new InspectingLauncher(_ => page!.Dispose());
+        var opener = new TargetOpener(launcher, fixture.Associations, fixture.Dialogs, fixture.Notifications, fixture.DataPath);
+        page = new ItemPageViewModel(
+            fixture.Items.FindById(item.Id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
+            fixture.TagService, opener, fixture.FileStore);
+
+        await CreateAsync(fixture, page, "Meeting notes");
+
+        Assert.AreEqual(1, launcher.Calls);
+        Assert.AreEqual(0, page.Draft.Links.Count, "no LINK on a closed page");
+        Assert.AreEqual(0, page.CreatedFiles.Count);
+        Assert.IsFalse(File.Exists(Path.Combine(fixture.DataPath, MeetingNotes)), "the new file is removed again");
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual(NoticeTitle, notice.Title);
+        Assert.AreEqual("The ITEM PAGE was closed before the document was linked. Your data is unchanged.", notice.Detail);
+    }
+
+    // D-30, IN-07, T-5-33: a note that cannot be removed from a closed page (something holds it open) is named in the one notice.
+    [TestMethod, TestCategory("Unit")]
+    public async Task APageClosedWhileTheNoteIsCreated_NamesTheFileThatCannotBeRemoved()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = fixture.Seed("Pay rent")[0];
+        ItemPageViewModel? page = null;
+        FileStream? held = null;
+        var launcher = new InspectingLauncher(path =>
+        {
+            held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            page!.Dispose();
+        });
+        var opener = new TargetOpener(launcher, fixture.Associations, fixture.Dialogs, fixture.Notifications, fixture.DataPath);
+        page = new ItemPageViewModel(
+            fixture.Items.FindById(item.Id)!, fixture.EditService, fixture.Dialogs, fixture.Notifications, fixture.Navigator,
+            fixture.TagService, opener, fixture.FileStore);
+
+        try
+        {
+            await CreateAsync(fixture, page, "Meeting notes");
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+
+        Assert.AreEqual(0, page.Draft.Links.Count);
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual(NoticeTitle, notice.Title);
+        Assert.AreEqual(
+            "The ITEM PAGE was closed before the document was linked. The new file was left on disk: "
+            + "note-20261126-120000-meeting-notes.docx: " + ManagedFileStore.FileInUse + " Your data is unchanged.",
+            notice.Detail);
+    }
+
     // The view: "New document" sits next to "Add link" under the list, and the New document dialog shows only the Caption, with
     // the heading "New document" and the button "Create".
     [TestMethod, TestCategory("Wpf")]

@@ -24,6 +24,7 @@ public sealed partial class ItemPageViewModel
     private const string NewDocumentNoticeTitle = "The document could not be created";
     private const string DefaultNoteCaption = "Note";
     private const string DocxExtension = ".docx";
+    private const string DocumentPageClosed = "The ITEM PAGE was closed before the document was linked.";
 
     private readonly List<string> _createdFiles = [];
 
@@ -73,6 +74,15 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
+        // A page that was closed meanwhile can no longer hold the LINK (D-30, Phase 5 IN-07). A leave waits for this operation
+        // today, but the ARCHIVE now opens ITEM PAGEs too (plan 06-03), so a page can be disposed by a path that does not: the new
+        // file is removed again before anything is opened for it.
+        if (_disposed)
+        {
+            ReportClosedPage(relative);
+            return;
+        }
+
         // 6, 6a: the closed file is handed to the shell; a launch failure removes the new file again and adds nothing. A file that
         // cannot be removed (something holds it open) is never left behind silently: the one notice names it (T-5-33).
         var full = _files.Resolve(relative) ?? throw new InvalidOperationException("A created file is always a managed file.");
@@ -84,12 +94,28 @@ public sealed partial class ItemPageViewModel
             return;
         }
 
+        // The page was closed while the shell was opening the note: the same guard once more, now that the last await is over.
+        if (_disposed)
+        {
+            ReportClosedPage(relative);
+            return;
+        }
+
         // 7: the LINK is appended. No page step: the page history is emptied (D-08), like a Save re-bases an open text visit.
         _createdFiles.Add(relative);
         var linked = Draft with { Links = Draft.Links.Add(new LinkDraft(caption, relative)) };
         RebaseTextEdit(linked);
         _pageHistory.Clear();
         Draft = linked;
+    }
+
+    // The page was disposed before the LINK could be added: the new file goes again through the managed file store, and the one
+    // notice names any file that could not be removed, never leaving it behind silently (T-5-33).
+    private void ReportClosedPage(string relative)
+    {
+        var leftovers = _files.DeleteFiles([relative]);
+        ShowNewDocumentFailure(DocumentPageClosed + string.Concat(
+            leftovers.Select(leftover => " The new file was left on disk: " + leftover.FileName + ": " + leftover.Cause)));
     }
 
     private void ShowNewDocumentFailure(string cause) =>

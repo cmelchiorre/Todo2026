@@ -457,6 +457,69 @@ public sealed class LinkReorderControllerTests
         });
     }
 
+    // ----- D-30 (Phase 5 UAT observation, UI-07): a grip drag takes the focus out of a text field -----
+
+    // The mouse press on a grip does not move the keyboard focus, so the caret stayed in the Description and Ctrl+Z went to the
+    // field instead of the move. A drag that starts while a text field of the page has the focus moves the focus to the dragged
+    // row's caption button; the field's typing is committed as its own step first, so after the drop Ctrl+Z undoes the move and
+    // the next one the typing.
+    [TestMethod, TestCategory("Wpf")]
+    public void ADragStartedInATextField_MovesTheFocusToTheRowCaption_SoUndoUndoesTheMove()
+    {
+        WithThreeLinks(rig =>
+        {
+            Foreground.Ensure(rig.Window);
+            var description = WpfTestHost.Find<TextBox>(rig.View, "ItemPage.Description");
+            Keyboard.Focus(description);
+            Assert.IsTrue(description.IsKeyboardFocused, "the Description has the keyboard focus");
+            description.Text = "Monthly rent";
+            WpfTestHost.DoEvents();
+            Assert.AreEqual("Monthly rent", rig.Page.Description);
+            Assert.IsTrue(rig.Page.IsTextFieldFocused);
+
+            rig.Start(1);
+
+            var open = WpfTestHost.Find<Button>(rig.Container(1), "ItemPage.Link.Open");
+            Assert.AreSame(open, Keyboard.FocusedElement, "the focus is on the caption of the dragged row");
+            Assert.IsFalse(rig.Page.IsTextFieldFocused, "no text field visit is open any more");
+            Assert.AreEqual(1, rig.Page.PageUndoCount, "the typing is its own step");
+            Assert.AreEqual("Undo: Edit description", rig.Page.History.UndoToolTip);
+
+            rig.PointerAboveTheMidpointOf(0);
+            rig.Delta();
+            rig.Complete();
+            CollectionAssert.AreEqual(BacLinks, DraftCaptions(rig.Page));
+            Assert.AreEqual("Undo: Move LINK 'B'", rig.Page.History.UndoToolTip);
+
+            rig.Page.UndoFromShortcut();
+            CollectionAssert.AreEqual(Abc, DraftCaptions(rig.Page), "the first Ctrl+Z undoes the move");
+            Assert.AreEqual("Monthly rent", rig.Page.Description, "the typing stays");
+            Assert.AreEqual("Undo: Edit description", rig.Page.History.UndoToolTip);
+
+            rig.Page.UndoFromShortcut();
+            Assert.AreEqual("Pay rent", rig.Page.Title);
+            Assert.AreEqual("", rig.Page.Description, "the next Ctrl+Z undoes the typing");
+        });
+    }
+
+    // Only a text field gives up the focus: a drag that starts while something else has it leaves it there.
+    [TestMethod, TestCategory("Wpf")]
+    public void ADragStartedWhileNoTextFieldHasTheFocus_LeavesTheFocusWhereItWas()
+    {
+        WithThreeLinks(rig =>
+        {
+            Foreground.Ensure(rig.Window);
+            var other = WpfTestHost.Find<Button>(rig.Container(0), "ItemPage.Link.Open");
+            Keyboard.Focus(other);
+            Assert.AreSame(other, Keyboard.FocusedElement);
+
+            rig.Start(2);
+
+            Assert.IsTrue(rig.Controller.IsDragging);
+            Assert.AreSame(other, Keyboard.FocusedElement, "the focus stays where it was");
+        });
+    }
+
     // Lets the dispatcher run timers for about the given time.
     private static void Pump(int milliseconds)
     {

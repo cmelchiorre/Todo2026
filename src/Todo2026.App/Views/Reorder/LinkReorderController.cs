@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
@@ -80,6 +81,9 @@ public sealed class LinkReorderController
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(16);
 
+    // The caption button of a row (EditItem.OpenLink): where the focus goes when a grip drag starts in a text field.
+    private const string CaptionButtonId = "ItemPage.Link.Open";
+
     private readonly ScrollViewer _scroller;
     private readonly ItemsControl _rows;
     private readonly Action<int, int> _onMove;
@@ -153,6 +157,7 @@ public sealed class LinkReorderController
         }
 
         CancelActiveDrag();
+        MoveFocusOffTextField(sourceIndex);
 
         // The drag is assigned before any state is applied, so EndDrag can undo exactly what was applied when a later step throws.
         var drag = new Drag(row, thumb, Mouse.OverrideCursor);
@@ -167,6 +172,58 @@ public sealed class LinkReorderController
             CancelActiveDrag();
             throw;
         }
+    }
+
+    // D-30 (Phase 5 UAT observation, UI-07): pressing a grip does not move the keyboard focus, so a caret left in a text field of the
+    // page (Title, Description, tag entry, Contents) stayed there and Ctrl+Z, after the drop, went to the field instead of undoing
+    // the move (ui-ux-specs 2.1: a focused text field keeps Ctrl+Z). When the drag starts while such a field has the focus, the
+    // focus moves to the dragged row's caption button. The field loses it, its visit ends and its typing is committed as its own
+    // page step before the "Move LINK" step. Best effort: with no such field, or no caption button, nothing moves.
+    private void MoveFocusOffTextField(int sourceIndex)
+    {
+        if (Keyboard.FocusedElement is not TextBoxBase field
+            || AncestorOf<ItemPageView>(_scroller) is not { } itemPage
+            || !itemPage.IsAncestorOf(field)
+            || _rows.ItemContainerGenerator.ContainerFromIndex(sourceIndex) is not { } container
+            || FindCaptionButton(container) is not { } caption)
+        {
+            return;
+        }
+
+        Keyboard.Focus(caption);
+    }
+
+    private static T? AncestorOf<T>(DependencyObject start)
+        where T : DependencyObject
+    {
+        for (var node = VisualTreeHelper.GetParent(start); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is T found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static ButtonBase? FindCaptionButton(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is ButtonBase button && AutomationProperties.GetAutomationId(button) == CaptionButtonId)
+            {
+                return button;
+            }
+
+            if (FindCaptionButton(child) is { } nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private void OnDragDelta(object sender, DragDeltaEventArgs e) => UpdateFeedbackOrCancel();
