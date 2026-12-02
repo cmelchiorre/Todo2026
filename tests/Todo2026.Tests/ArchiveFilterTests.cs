@@ -20,6 +20,7 @@ public sealed class ArchiveFilterTests
     private static readonly string[] RentByRelevance = ["Rent", "Pay rent", "Groceries"];
     private static readonly string[] RentByArchiveDate = ["Groceries", "Rent", "Pay rent"];
     private static readonly string[] SuggestedNames = ["work", "Home", "old-tag", "zeta"];
+    private static readonly string[] AstralTitle = ["\U0001D400\U0001D401\U0001D402 report"];
 
     private static Item Archived(string title, DateOnly archivedDate, DateOnly createdDate, params string[] tags)
     {
@@ -50,6 +51,19 @@ public sealed class ArchiveFilterTests
         ];
 
         CollectionAssert.AreEqual(ContentsThenDepositThenTitle, Titles(archive, "rent"), "Weekly report does not match and is dropped");
+    }
+
+    // D-30, Phase 4 review IN-05: the ARCHIVE shares the scorer, so a letter outside the Basic Multilingual Plane is found too.
+    [TestMethod, TestCategory("Unit")]
+    public void FreeText_FindsATitleWithLettersOutsideTheBasicMultilingualPlane()
+    {
+        Item[] archive =
+        [
+            Archived("\U0001D400\U0001D401\U0001D402 report", new(2026, 11, 20), new(2026, 11, 1)),
+            Archived("Groceries", new(2026, 11, 25), new(2026, 11, 1)),
+        ];
+
+        CollectionAssert.AreEqual(AstralTitle, Titles(archive, "\U0001D400\U0001D401\U0001D402"));
     }
 
     // Ordering edge (step 4, Archive date): with free text, equal ArchivedDates are ordered by relevance, not by CreatedDate.

@@ -9,6 +9,8 @@ public sealed class FuzzyScorerTests
     private static readonly string[] CafeDejaVu = ["cafe", "deja", "vu"];
     private static readonly string[] PayGroceries = ["pay", "groceries"];
     private static readonly string[] BrokenText = ["broken", "text"];
+    private static readonly string[] AstralDigits = ["\U0001D7CE\U0001D7CF"];
+    private static readonly string[] AAndB = ["a", "b"];
 
     [TestMethod, TestCategory("Unit")]
     public void WeightsKeepTheSpecOrdering()
@@ -28,6 +30,22 @@ public sealed class FuzzyScorerTests
         CollectionAssert.AreEqual(CafeDejaVu, FuzzyScorer.Tokenize("Café, déjà-vu!").ToArray());
         Assert.IsEmpty(FuzzyScorer.Tokenize(""));
         Assert.IsEmpty(FuzzyScorer.Tokenize("  ?! -- "));
+    }
+
+    // D-30, Phase 4 review IN-05: a letter outside the Basic Multilingual Plane is two UTF-16 units but one letter. The Title
+    // "𝐀𝐁𝐂 report" (U+1D400 to U+1D402, mathematical bold capitals) holds the word "𝐀𝐁𝐂", not two stray surrogates.
+    [TestMethod, TestCategory("Unit")]
+    public void Tokenize_ReadsLettersAndDigitsOutsideTheBasicMultilingualPlane_ByCodePoint()
+    {
+        var tokens = FuzzyScorer.Tokenize("\U0001D400\U0001D401\U0001D402 report");
+
+        Assert.HasCount(2, tokens);
+        Assert.AreEqual("\U0001D400\U0001D401\U0001D402", tokens[0]);
+        Assert.AreEqual(6, tokens[0].Length, "three code points, six UTF-16 units");
+        Assert.AreEqual("report", tokens[1]);
+        Assert.AreEqual(1.0, FuzzyScorer.Field(FuzzyScorer.Tokenize("\U0001D400\U0001D401\U0001D402"), tokens), 1e-9);
+        CollectionAssert.AreEqual(AstralDigits, FuzzyScorer.Tokenize("\U0001D7CE\U0001D7CF!").ToArray(), "astral digits count too");
+        CollectionAssert.AreEqual(AAndB, FuzzyScorer.Tokenize("a\U0001F600b").ToArray(), "an emoji is a separator");
     }
 
     [TestMethod, TestCategory("Unit")]
