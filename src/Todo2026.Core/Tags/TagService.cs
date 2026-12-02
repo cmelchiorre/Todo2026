@@ -34,10 +34,11 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
     }
 
     // Create new TAG (SETT-05). A name that already exists is not created again: its color changes, or, with the same
-    // color, nothing is written and no step is pushed (Create new TAG 4a).
+    // color, nothing is written and no step is pushed (Create new TAG 4a). The name is one the USER typed, so it must pass the
+    // new-name rules (D-30, IN-02); a stored TAG whose name breaks them is recolored through Edit.
     public TagWriteResult CreateOrRecolor(string name, string color)
     {
-        var nameError = TagRules.NameError(name);
+        var nameError = TagRules.NewNameError(name);
         if (nameError is not null)
         {
             throw new ArgumentException(nameError, nameof(name));
@@ -96,10 +97,11 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
     // Add TAG to ITEM (ITEM-03): the TAG with this name, ignoring case, or a new one with a random color no TAG uses. The TAG
     // enters the global set at once, in one transaction, even if the ITEM PAGE draft is later discarded, and it is NOT a history
     // step: the step of the page is the add to the draft (Add TAG Additional Information, P4-11, research Pitfall 8). The name is
-    // validated here before anything is written (T-4-20).
+    // validated here, against the rules of a typed name (D-30, IN-02), before anything is written (T-4-20). Reopen does not come
+    // here: it re-creates stored names with Tag.Create (RESEARCH Pitfall 11).
     public Tag EnsureForItem(string name)
     {
-        var nameError = TagRules.NameError(name);
+        var nameError = TagRules.NewNameError(name);
         if (nameError is not null)
         {
             throw new ArgumentException(nameError, nameof(name));
@@ -122,10 +124,13 @@ public sealed class TagService(DataStore data, TagRepository tags, ItemRepositor
     // Edit TAG (SETT-06): renames and/or recolors in ONE transaction. A rename reaches every OPEN or SCHEDULED ITEM that
     // carries the old name, at the same index of its Tags; ARCHIVED ITEMs, every LastModifiedDate and the BACKLOG ordering
     // stay as they are (entity-model §2.1). Returns false when neither name nor color differs: nothing is written and no
-    // step is pushed (Edit TAG 3b). A name used by another TAG is rejected; a case-only rename is allowed.
+    // step is pushed (Edit TAG 3b). A name used by another TAG is rejected; a case-only rename is allowed. A new name must pass
+    // the rules of a typed name (D-30, IN-02); the unchanged stored name only the stored-data rules, so a TAG named before
+    // those rules can still be recolored (RESEARCH Pitfall 11).
     public bool Edit(Guid id, string name, string color)
     {
-        var nameError = TagRules.NameError(name);
+        var storedName = tags.FindById(id)?.Name;
+        var nameError = string.Equals(name, storedName, StringComparison.Ordinal) ? TagRules.NameError(name) : TagRules.NewNameError(name);
         if (nameError is not null)
         {
             throw new ArgumentException(nameError, nameof(name));

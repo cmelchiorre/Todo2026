@@ -114,7 +114,7 @@ public sealed partial class TagEditorDialogViewModel : DialogViewModel<TagEditor
     {
         get
         {
-            if (Name.Length > 0 && TagRules.NameError(Name) is { } nameError)
+            if (Name.Length > 0 && CurrentNameError() is { } nameError)
             {
                 return nameError;
             }
@@ -137,6 +137,13 @@ public sealed partial class TagEditorDialogViewModel : DialogViewModel<TagEditor
 
     private string? NormalizedColor => TagRules.NormalizeColor(Hex);
 
+    // A typed name follows the new-name rules (invisible characters refused, D-30, IN-02). The stored name of the TAG being
+    // edited, left as it is, follows the stored-data rules only: such a TAG can still be recolored (RESEARCH Pitfall 11).
+    private string? CurrentNameError() =>
+        _mode == TagEditorMode.Edit && string.Equals(Name, _initialName, StringComparison.Ordinal)
+            ? TagRules.NameError(Name)
+            : TagRules.NewNameError(Name);
+
     partial void OnHexChanged(string value) => SyncSwatches();
 
     [RelayCommand]
@@ -152,7 +159,7 @@ public sealed partial class TagEditorDialogViewModel : DialogViewModel<TagEditor
 
     private bool CanConfirm()
     {
-        if (Name.Length == 0 || TagRules.NameError(Name) is not null || NormalizedColor is not { } color)
+        if (Name.Length == 0 || CurrentNameError() is not null || NormalizedColor is not { } color)
         {
             return false;
         }

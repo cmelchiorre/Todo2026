@@ -241,4 +241,44 @@ public sealed class TagEditorDialogViewModelTests
         Assert.IsTrue(shown.IsCompletedSuccessfully);
         Assert.AreEqual(new TagEditorResult("job", Indigo), shown.Result);
     }
+
+    // ---- Invisible characters (D-30, IN-02; RESEARCH Pitfall 11) ----
+
+    private const string Invisible = "a\u200Bb";
+
+    [TestMethod, TestCategory("Unit")]
+    public void Create_ANameWithAnInvisibleCharacter_DisablesCreate_AndSaysSo()
+    {
+        var dialog = Create();
+
+        dialog.Name = Invisible;
+
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+        Assert.AreEqual("Invisible characters are not allowed.", dialog.Message);
+        Assert.IsTrue(dialog.HasMessage);
+    }
+
+    // The stored name of the edited TAG stays usable: only a new color can be saved under it.
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_AStoredNameWithAnInvisibleCharacter_CanBeSavedWithANewColor()
+    {
+        var dialog = Edit(Invisible, Indigo);
+
+        Assert.AreEqual("", dialog.Message);
+        dialog.SelectSwatchCommand.Execute(Lavender);
+
+        Assert.IsTrue(dialog.ConfirmCommand.CanExecute(null));
+        Assert.AreEqual("", dialog.Message);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void Edit_RenamingToANameWithAnInvisibleCharacter_DisablesSave_AndSaysSo()
+    {
+        var dialog = Edit("work", Indigo);
+
+        dialog.Name = "wo\u200Brk";
+
+        Assert.IsFalse(dialog.ConfirmCommand.CanExecute(null));
+        Assert.AreEqual("Invisible characters are not allowed.", dialog.Message);
+    }
 }
