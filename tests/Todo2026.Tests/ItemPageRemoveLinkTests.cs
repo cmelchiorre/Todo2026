@@ -567,6 +567,7 @@ public sealed class ItemPageRemoveLinkTests
         MainWindowHost.Run(window =>
         {
             var dashboard = (DashboardViewModel)window.DataContext;
+            Foreground.Ensure(window);
             var pending = dashboard.Dialogs.ShowAsync(new RemoveLinkDialogViewModel("Mail", "a.eml"));
             WpfTestHost.DoIdle();
 
@@ -575,6 +576,7 @@ public sealed class ItemPageRemoveLinkTests
                 FocusManager.GetFocusedElement(window),
                 "\"Remove link only\" has the initial focus");
 
+            Foreground.Ensure(window);
             WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
 
             Assert.IsTrue(pending.IsCompleted, "Esc completed the dialog");
@@ -620,6 +622,7 @@ public sealed class ItemPageRemoveLinkTests
 
                 Assert.IsTrue(remove.Focusable && KeyboardNavigation.GetIsTabStop(remove), "the x is a Tab stop");
                 Assert.IsFalse(container.Focusable, "the row container is not focusable");
+                Foreground.Ensure(window);
                 Assert.IsTrue(remove.Focus(), "the x takes the keyboard focus");
                 WpfTestHost.DoEvents();
                 var ring = (FrameworkElement)remove.Template.FindName("Ring", remove);

@@ -228,11 +228,13 @@ public sealed class DialogOverlayTests
             var newItem = WpfTestHost.Find<Button>(window, "Backlog.NewItem");
             for (var round = 1; round <= 2; round++)
             {
+                Foreground.Ensure(window);
                 newItem.Focus();
                 WpfTestHost.DoEvents();
                 WpfTestHost.Click(newItem);
                 Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"), $"round {round}: the dialog is open");
 
+                Foreground.Ensure(window);
                 WpfTestHost.PressKey(WpfTestHost.Find<TextBox>(window, "Capture.Title"), Key.Escape);
                 WpfTestHost.DoIdle();
 
@@ -250,9 +252,11 @@ public sealed class DialogOverlayTests
         {
             var dashboard = (DashboardViewModel)window.DataContext;
             var newItem = WpfTestHost.Find<Button>(window, "Backlog.NewItem");
+            Foreground.Ensure(window);
             newItem.Focus();
             WpfTestHost.DoEvents();
             WpfTestHost.Click(newItem);
+            Foreground.Ensure(window);
             WpfTestHost.PressKey(WpfTestHost.Find<TextBox>(window, "Capture.Title"), Key.Escape);
 
             _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("x"));

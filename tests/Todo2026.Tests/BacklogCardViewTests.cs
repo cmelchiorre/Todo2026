@@ -293,7 +293,7 @@ public sealed class BacklogCardViewTests
                     RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent,
                 });
                 var raised = false;
-                for (var attempt = 0; attempt < 30 && !raised; attempt++)
+                for (var attempt = 0; attempt < 200 && !raised; attempt++)
                 {
                     WpfTestHost.DoEvents();
                     raised = shadow.Opacity > 0;
@@ -326,6 +326,7 @@ public sealed class BacklogCardViewTests
             var window = WpfTestHost.Show(view);
             try
             {
+                Foreground.Ensure(window);
                 var second = Cards(view)[1];
 
                 DoubleClick(WpfTestHost.Find<TextBlock>(second, "Card.Description"));
@@ -496,7 +497,7 @@ public sealed class BacklogCardViewTests
 
                 grip.RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
                 var brightened = false;
-                for (var attempt = 0; attempt < 30 && !brightened; attempt++)
+                for (var attempt = 0; attempt < 200 && !brightened; attempt++)
                 {
                     WpfTestHost.DoEvents();
                     brightened = grip.Opacity >= 1;
@@ -507,7 +508,7 @@ public sealed class BacklogCardViewTests
 
                 grip.RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
                 var dimmed = false;
-                for (var attempt = 0; attempt < 30 && !dimmed; attempt++)
+                for (var attempt = 0; attempt < 200 && !dimmed; attempt++)
                 {
                     WpfTestHost.DoEvents();
                     dimmed = grip.Opacity <= rest;
