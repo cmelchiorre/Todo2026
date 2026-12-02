@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 10 of 14 done (22/26 plans)
+stopped_at: Phase 6 executing, wave 11 of 14 done (23/26 plans)
 last_updated: "2026-12-02T12:07:04.222Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 85
+  completed_plans: 86
   percent: 83
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 23 of 26 (06-01..06-22 complete; wave 11 of 14 = 06-23 next)
+Plan: 24 of 26 (06-01..06-23 complete; wave 12 of 14 = 06-24 next)
 Status: Executing Phase 06
 Last activity: 2026-12-02 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 83% (5 of 6 phases; 85 of 89 plans complete)
+Progress: [████████░░] 83% (5 of 6 phases; 86 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -100,6 +100,7 @@ Recent decisions affecting current work:
 - [Phase 6, W10 DISPATCHED 2026-12-02]: resumed by /gsd-execute-phase 6 (USER: decide autonomously, ask only when strictly necessary); base 91af658; 06-21 -> agent-abe68dddbcdb5b242, 06-22 -> agent-aec406532b2e29fa9 (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-XtsELr.json; no files_modified overlap. Same merge/resume routine as wave 9: clear the line-ending-only .claude/settings.local.json in each worktree (`git -C <wt> checkout -- .claude/settings.local.json`; the auto-mode classifier asked for the USER approval once in a bundled command, so run it as its own step), worktree.cleanup-wave --manifest, scripts/verify.ps1 on an idle desktop, roadmap.update-plan-progress, commit tracking. A branch with commits but no SUMMARY = partial plan: commit loose work as wip on its branch and re-dispatch a continuation executor that cherry-picks it.
 - [Phase 6, WAVE 10 DONE 2026-12-02]: 06-21, 06-22 merged (cdbf769, a7b6528) via cleanup-wave; post-merge verify.ps1 PASSED 2307/0/2 on the first run on an idle desktop (executors again saw changing focus/popup failures only while the two suites ran in parallel). Advisory scope warning (documented deviation): 06-21 edited ItemPageFocusTests.cs (Tab from the tag entry now stops on the two color buttons; a Tab from a color button counts as an entry so the caret still goes to the start of the Contents, P4-04). 06-21 deviation: no separate RED commit (tests and feature committed together per task; workflow.tdd_mode is off, accepted). 06-21: text and background color buttons are Tab stops, both palettes keyboard driven (Space/Enter open, arrows move and wrap, Enter/Space apply, Esc closes without closing the page, Tab closes), IsHighlighted ring tokens only. 06-22: list items named for UI Automation (tag bar badges, LINK rows, SETTINGS TAGs, BACKLOG and ARCHIVE cards, card badge rows) + AutomationRefresh behavior resets the children cache of dynamic lists; Archive virtualization untouched. Spec write-backs for the 06-26 batch (NOT applied): 06-21 ui-ux-specs 1.11 Contents editor bullet (color buttons are Tab stops, palettes are keyboard driven, exact wording in 06-21-SUMMARY, plus the caret-at-start note); 06-22 ui-ux-specs 1.10 one sentence (every list item exposed with its own name, new items announced at once). Human check at phase end: 06-21 Debug build, Shift+Tab twice, Space, arrows, Enter, Esc on both palettes. NEXT: wave 11 = 06-23 (Action Registry conformance).
 - [Phase 6, W11 DISPATCHED 2026-12-02]: base 1b0239d; 06-23 -> agent-ad29b87cbd36f8b90 (branch worktree-agent-ad29b87cbd36f8b90), recorded in manifest %TEMP%/gsd-worktree-wave-9Oo2Mm.json (single-plan wave, desktop otherwise idle). Same merge/resume routine as wave 10 (clear the line-ending-only .claude/settings.local.json as its own step, cleanup-wave --manifest, verify.ps1 on an idle desktop, roadmap.update-plan-progress, commit tracking). NEXT: wave 12 = 06-24 (smoke Archive + Export), wave 13 = 06-25 (smoke DataPath + KeyboardAudit), wave 14 = 06-26 (autonomous: false, USER spec batch + human checks).
+- [Phase 6, WAVE 11 DONE 2026-12-02]: 06-23 merged (c59720d) via cleanup-wave, no scope warnings; post-merge verify.ps1 PASSED 2322/0/2. ActionRegistryConformanceTests now checks use cases, spec section 2 and ActionRegistry against each other (57 ids, 59 rows, 59 definitions; no registry correction needed); KeyboardAuditChecklist has one entry per action (59), KeyboardAuditTests covers 6 page states, one audit covers the 20 dialogs (initial focus, Tab cycle, Esc, Enter). Mutation-checked, not vacuous. No keyboard gap found, no view change. DECISION (assistant, USER mandate "decide yourself"): the 3 drag-only actions (Backlog.MoveItem, EditItem.ReorderTags, EditItem.MoveLink) stay drag-only for Phase 6 (UI-07 says "where practical"; a keyboard move needs 3 new registry shortcuts + spec rows, which need the USER). Goes to the 06-26 spec batch as a RECOMMENDED FOLLOW-UP: Alt+Up/Alt+Down on the focused card, badge or row, same undo step names. Spec write-back for the 06-26 batch (NOT applied): ui-ux-specs 2.1 and 2.2 Label cells to the plain labels "Undo", "Redo", "Backlog", "Archive", "Settings" with the Undo/Redo tooltip wording moved to the Trigger column (wording only). One unexplained single "expected Set / actual open" line in a mutation-check run (Link or Reminder Enter row), not reproduced in 11 runs: watch for a rare focus flake. NEXT: wave 12 = 06-24 (smoke Archive + Export; drives the real app with injected input, desktop must stay idle).
 
 ### Pending Todos
 

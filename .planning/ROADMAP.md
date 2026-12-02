@@ -205,7 +205,7 @@ Plans:
   3. The USER exports the archived ITEMs of an inclusive date range to one JSON or DOCX file chosen in Save As (suggested name `Todo2026-archive-<From>_<To>.<ext>`): JSON holds all data fields with Contents as `text` and `html`, DOCX has one section per ITEM preserving formatting and links; the USER may delete the exported ITEMs afterwards with an extra confirmation, a DOCX data-loss warning and the managed-files choice; the export itself leaves the histories untouched.
   4. The USER changes the Data Path on the SETTINGS PAGE and, after a Move/Cancel confirmation, all data and managed files move all-or-nothing and `settings.yaml` is updated (the move empties the session history); an invalid, nested, same or already-populated target is rejected with an error and nothing changes; when the current Data Path is unavailable the USER can switch to a folder, even one with existing data, without moving anything, and the app reloads and Backlog and Archive become usable again.
   5. Every action in the Action Registry exists with its specified trigger, shortcut and label, and every operation of the app is reachable from the keyboard where practical (checked across all pages as the last step of the project).
-**Plans**: 22/26 plans executed
+**Plans**: 23/26 plans executed
 
 Plans:
 **Wave 1**
@@ -251,7 +251,7 @@ Plans:
 - [x] 06-22-PLAN.md — Audit fix: accessible names and fresh UI Automation children of every dynamic list (wave 10)
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 06-23-PLAN.md — Action Registry conformance (use cases, spec, registry) and the in-process keyboard audit per page and dialog (wave 11)
+- [x] 06-23-PLAN.md — Action Registry conformance (use cases, spec, registry) and the in-process keyboard audit per page and dialog (wave 11)
 
 **Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 06-24-PLAN.md — Smoke scenarios Archive and Export with real input (wave 12)
@@ -286,4 +286,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. ITEM Page Core | 9/9 | Complete | 2026-11-18 |
 | 4. Rich Contents, TAGs & Filter | 14/14 | Complete    | 2026-11-23 |
 | 5. LINKs & Windows Integration | 18/18 | Complete    | 2026-11-27 |
-| 6. Archive & Settings Completion | 22/26 | In Progress | - |
+| 6. Archive & Settings Completion | 23/26 | In Progress | - |
