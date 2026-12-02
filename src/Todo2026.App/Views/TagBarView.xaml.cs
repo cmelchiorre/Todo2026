@@ -183,9 +183,13 @@ public partial class TagBarView : UserControl
                 break;
 
             case Key.Tab when Keyboard.Modifiers == ModifierKeys.None && TagEntry.Text.Length > 0:
-                // Tab ends the name and the entry keeps the focus; on an empty entry it moves the focus as usual.
+                // Tab ends the name and the entry keeps the focus when the text was taken (a TAG added, or the entry changed);
+                // on an empty entry, and after text that adds nothing (a lone "#", a refused or too long name), it moves the
+                // focus as usual, so the keyboard is never trapped (UI-07, D-30, Phase 4 review IN-04). The hint of a refused
+                // name stays under the bar.
+                var before = page.TagEntryText;
                 page.CommitTagEntry();
-                e.Handled = true;
+                e.Handled = !string.Equals(page.TagEntryText, before, StringComparison.Ordinal);
                 break;
 
             case Key.Up or Key.Down when page.Suggestions.IsOpen:

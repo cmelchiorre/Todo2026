@@ -185,6 +185,15 @@ public sealed partial class ItemPageViewModel
         }
 
         LoadTagColors();
+
+        // The re-read may have failed: the TAG that EnsureForItem returned is known, so its own color and name are patched in
+        // and the badge is never shown neutral by mistake (D-30, Phase 4 review IN-01).
+        _tagColors[Tag.KeyOf(tag.Name)] = tag.Color;
+        if (!_tagNames.Contains(tag.Name, StringComparer.Ordinal))
+        {
+            _tagNames = [.. _tagNames, tag.Name];
+        }
+
         Edit($"Add tag '{ShortTagName(tag.Name)}'", draft => draft with { Tags = draft.Tags.Add(tag.Name) });
         return null;
     }
