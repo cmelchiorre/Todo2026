@@ -251,6 +251,23 @@ public sealed class EmailConverterTests
         Assert.AreEqual(0, parsed.References.Count);
     }
 
+    // D-30: a real message that carries both headers (the forwarded reply of outlook-nested.msg) keeps them in the .eml.
+    [TestMethod, TestCategory("Unit")]
+    public void ToEml_RealMessageWithThreadHeaders_KeepsInReplyToAndReferences()
+    {
+        const string Id = "DU2P193MB2002BFDF69BC4B02DF594370B35CA@DU2P193MB2002.EURP193.PROD.OUTLOOK.COM";
+        var eml = new MsgEmailConverter().ToEml(Fixture("outlook-nested.msg"), EmailFormat.Msg);
+
+        var parsed = Parse(eml);
+
+        Assert.AreEqual(Id, parsed.InReplyTo);
+        Assert.AreEqual(1, parsed.References.Count);
+        Assert.AreEqual(Id, parsed.References[0]);
+        var text = Encoding.UTF8.GetString(eml);
+        StringAssert.Contains(text, "In-Reply-To: <" + Id + ">");
+        StringAssert.Contains(text, "References: <" + Id + ">");
+    }
+
     private static string Written(MimeMessage mime)
     {
         using var stream = new MemoryStream();
