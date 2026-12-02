@@ -22,7 +22,7 @@ namespace Todo2026.Tests;
 [TestClass]
 public sealed class ContentsToolbarTests
 {
-    private static readonly DateOnly Today = new(2026, 11, 20);
+    internal static readonly DateOnly Today = new(2026, 11, 20);
 
     // The text and surface colors the palettes are measured against (Tokens.xaml: Color.SurfaceRaised, Color.TextPrimary).
     private const string SurfaceRaised = "#FFFFFF";
@@ -85,7 +85,7 @@ public sealed class ContentsToolbarTests
 
     // ----- The toolbar on a laid-out editor -----
 
-    private sealed class ToolbarHost : IDisposable
+    internal sealed class ToolbarHost : IDisposable
     {
         private ToolbarHost(BacklogFixture fixture, Guid id)
         {
@@ -143,7 +143,7 @@ public sealed class ContentsToolbarTests
         }
     }
 
-    private static TextRange FindText(FlowDocument document, string text)
+    internal static TextRange FindText(FlowDocument document, string text)
     {
         for (var pointer = document.ContentStart; pointer is not null; pointer = pointer.GetNextContextPosition(LogicalDirection.Forward))
         {
@@ -162,7 +162,7 @@ public sealed class ContentsToolbarTests
         throw new AssertFailedException($"The text '{text}' is not in one run of the document.");
     }
 
-    private static Guid SeedWithText(BacklogFixture fixture, string text)
+    internal static Guid SeedWithText(BacklogFixture fixture, string text)
     {
         var item = Item.Create("Pay rent", "", Today.AddDays(-1));
         item.Contents = ContentsCodec.Serialize(new FlowDocument(new Paragraph(new Run(text))));
@@ -180,12 +180,14 @@ public sealed class ContentsToolbarTests
         range.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection { Count: > 0 } decorations
         && decorations.Any(d => d.Location == TextDecorationLocation.Underline);
 
-    private static Color ColorOf(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+    internal static Color ColorOf(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
-    private static Color? BrushColor(object value) => value is SolidColorBrush brush ? brush.Color : null;
+    internal static Color? BrushColor(object value) => value is SolidColorBrush brush ? brush.Color : null;
 
+    // ui-ux-specs 1.11 (D-29): bold, italic, underline and link have shortcuts and never take the keyboard focus (P4-07); the two
+    // color buttons are the only Tab stops of the toolbar, so the palettes can be reached from the keyboard.
     [TestMethod, TestCategory("Wpf")]
-    public void TheToolbarHasSixRoundButtons_NoneOfThemFocusable()
+    public void TheToolbarHasSixRoundButtons_OnlyTheTwoColorButtonsAreTabStops()
     {
         using var fixture = BacklogFixture.Create(Today);
         var id = SeedWithText(fixture, "Pay rent today");
@@ -193,10 +195,14 @@ public sealed class ContentsToolbarTests
         WpfTestHost.Run(() =>
         {
             using var host = ToolbarHost.Open(fixture, id);
+            Assert.AreEqual(6, ToolbarControls.Length, "six round buttons");
             foreach (var name in ToolbarControls)
             {
                 var control = WpfTestHost.Find<ButtonBase>(host.View, "ItemPage.Contents." + name);
-                Assert.IsFalse(control.Focusable, $"{name} never takes the keyboard focus (P4-07)");
+                var isColorButton = name is "TextColor" or "Background";
+                Assert.AreEqual(isColorButton, control.Focusable, isColorButton
+                    ? $"{name} is a Tab stop (D-29)"
+                    : $"{name} never takes the keyboard focus (P4-07)");
             }
         });
     }
