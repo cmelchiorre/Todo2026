@@ -116,7 +116,14 @@
           <!-- An ItemsControl is a container: only the controls on the badges are Tab stops, never the list itself. -->
           <ItemsControl AutomationProperties.AutomationId="Settings.Tags"
                         Focusable="False"
+                        views:AutomationRefresh.IsEnabled="True"
                         ItemsSource="{Binding Tags}">
+            <!-- D-29: each TAG of the list is announced by its name, not the record text. -->
+            <ItemsControl.ItemContainerStyle>
+              <Style TargetType="ContentPresenter">
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+              </Style>
+            </ItemsControl.ItemContainerStyle>
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel />

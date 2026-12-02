@@ -152,6 +152,7 @@
                   Grid.Row="2"
                   Focusable="False"
                   AutomationProperties.AutomationId="Archive.Cards"
+                  views:AutomationRefresh.IsEnabled="True"
                   ItemsSource="{Binding Items}"
                   ScrollViewer.CanContentScroll="True"
                   VirtualizingPanel.IsVirtualizing="True"
@@ -181,6 +182,13 @@
           </ScrollViewer>
         </ControlTemplate>
       </ItemsControl.Template>
+      <!-- D-29: each realized card is announced by its Title. The setter is a binding, so a recycled container takes the name of
+           the item it now shows (the recycling virtualization is untouched). -->
+      <ItemsControl.ItemContainerStyle>
+        <Style TargetType="ContentPresenter">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        </Style>
+      </ItemsControl.ItemContainerStyle>
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <VirtualizingStackPanel />

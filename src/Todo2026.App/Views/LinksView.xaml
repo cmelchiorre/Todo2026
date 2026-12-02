@@ -50,7 +50,14 @@
         <ItemsControl x:Name="Rows"
                       AutomationProperties.AutomationId="ItemPage.LinkRows"
                       Focusable="False"
+                      views:AutomationRefresh.IsEnabled="True"
                       ItemsSource="{Binding LinkRows}">
+          <!-- D-29: each row is announced by its caption (not the record text); the buttons inside keep their own names. -->
+          <ItemsControl.ItemContainerStyle>
+            <Style TargetType="ContentPresenter">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Caption}" />
+            </Style>
+          </ItemsControl.ItemContainerStyle>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <!-- The row body takes a Ctrl+Click as EditItem.EditLink (code-behind); the transparent fill makes all of it hit-testable. -->

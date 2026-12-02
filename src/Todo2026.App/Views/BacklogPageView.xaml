@@ -130,8 +130,15 @@
         <ItemsControl x:Name="CardList"
                       Focusable="False"
                       AutomationProperties.AutomationId="Backlog.Items"
+                      views:AutomationRefresh.IsEnabled="True"
                       ItemsSource="{Binding Items}"
                       Margin="{StaticResource Inset.CardList}">
+          <!-- D-29: each card is announced by its Title (the card itself carries the same name). -->
+          <ItemsControl.ItemContainerStyle>
+            <Style TargetType="ContentPresenter">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            </Style>
+          </ItemsControl.ItemContainerStyle>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <views:BacklogCardView Margin="{StaticResource Margin.StackItem}" />
