@@ -24,7 +24,7 @@ public static class FuzzyScorer
 
     private const int LongTokenEdits = 2;
 
-    // Lowercase, strip diacritics, split on every character that is not a letter or a digit (1.4a Normalization).
+    // Lowercase, strip diacritics, split on every code point that is not a letter or a digit (1.4a Normalization).
     public static IReadOnlyList<string> Tokenize(string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -46,16 +46,18 @@ public static class FuzzyScorer
 
         List<string> tokens = [];
         StringBuilder current = new();
-        foreach (var character in decomposed)
+        // By code point, not by UTF-16 unit: a letter outside the Basic Multilingual Plane is two units that are no letters alone
+        // (D-30, Phase 4 review IN-05). An unpaired surrogate is read as U+FFFD, which is a separator.
+        foreach (var rune in decomposed.EnumerateRunes())
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.NonSpacingMark)
             {
                 continue;
             }
 
-            if (char.IsLetterOrDigit(character))
+            if (Rune.IsLetterOrDigit(rune))
             {
-                current.Append(character);
+                current.Append(rune.ToString());
             }
             else if (current.Length > 0)
             {

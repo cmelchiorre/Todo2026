@@ -109,16 +109,23 @@ public sealed partial class BacklogPageViewModel
         CaretRequested?.Invoke(this, caret);
     }
 
-    // BKLG-13: empties the field and shows the whole BACKLOG in the current ordering.
+    // BKLG-13: empties the field and shows the whole BACKLOG in the current ordering. When the list cannot be re-read,
+    // RefreshFiltered keeps the previous filter, so the field gets the text of that filter back: text, filter and list stay
+    // consistent (D-30, Phase 4 review WR-03).
     [RelayCommand]
     private void ClearFilter()
     {
         var previous = _appliedFilter;
+        var previousText = FilterText;
         FilterText = "";
         _appliedFilter = null;
         if (previous is not null)
         {
             RefreshFiltered(previous);
+            if (_appliedFilter is not null)
+            {
+                FilterText = previousText;
+            }
         }
     }
 
