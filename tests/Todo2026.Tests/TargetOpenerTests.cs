@@ -413,6 +413,52 @@ public sealed class TargetOpenerTests
         Assert.AreEqual(0, rig.Notifications.Items.Count);
     }
 
+    // D-30, Phase 5 review IN-04 (USER decision): a shortcut asks like any file that runs code, and once confirmed it is handed
+    // to the shell, which resolves it, without the association query (there is none for .lnk: 0x80070483).
+    [TestMethod, TestCategory("Unit")]
+    public async Task AShortcut_AsksFirst_ThenIsStartedThroughTheShell_WithoutAnAssociationQuery()
+    {
+        using var rig = new Rig();
+        rig.Associations.Missing.Add(".lnk");
+        var file = rig.File("desk", "Report.lnk");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        var dialog = await shown.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual("Open this file?", dialog.Heading);
+        StringAssert.Contains(dialog.Message, "Report.lnk");
+        Assert.IsTrue(dialog.FocusCancelFirst, "Cancel has the initial focus (D-17)");
+        rig.AssertNothingStarted();
+
+        dialog.ConfirmCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Launched, outcome);
+        Assert.AreEqual(file, string.Join("|", rig.Launcher.Started));
+        Assert.AreEqual(0, rig.Associations.Queries.Count, "the shell resolves a shortcut: it is never asked about .lnk");
+        Assert.AreEqual(0, rig.Notifications.Items.Count, "no 'No application is associated with .lnk files.'");
+    }
+
+    // The same shortcut with the dialog cancelled starts nothing and says nothing.
+    [TestMethod, TestCategory("Unit")]
+    public async Task AShortcut_Cancelled_StartsNothing()
+    {
+        using var rig = new Rig();
+        rig.Associations.Missing.Add(".lnk");
+        var file = rig.File("desk", "Report.lnk");
+        var shown = ConfirmationShown(rig.Dialogs);
+
+        var opening = rig.Opener.OpenAsync(file);
+        (await shown.WaitAsync(TimeSpan.FromSeconds(10))).CancelCommand.Execute(null);
+        var outcome = await opening.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(OpenOutcome.Cancelled, outcome);
+        rig.AssertNothingStarted();
+        Assert.AreEqual(0, rig.Associations.Queries.Count);
+        Assert.AreEqual(0, rig.Notifications.Items.Count);
+    }
+
     // D-01, Open LINK 2a before 3d: a missing program is Missing, without ever asking.
     [TestMethod, TestCategory("Unit")]
     public async Task AMissingFileThatWouldRunCode_IsMissing_WithoutAsking()

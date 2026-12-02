@@ -40,4 +40,7 @@ public static class ExecutableTypes
         var extension = Path.GetExtension(path ?? "");
         return extension.Length > 0 && Extensions.Contains(extension);
     }
+
+    // RED stub (plan 06-19 Task 1): replaced in the GREEN commit.
+    public static bool ResolvedByShell(string path) => false;
 }
