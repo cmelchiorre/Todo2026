@@ -24,8 +24,6 @@ namespace Todo2026.Tests;
 [TestClass]
 public sealed class TabStopTests
 {
-    private const int MaxTabSteps = 80;
-
     private static readonly string[] LinksNonStops =
         ["ItemPage.Links", "ItemPage.LinkScroller", "ItemPage.LinkRows", "ItemPage.Link.Icon", "ItemPage.Link.Caption", "ItemPage.Link.Grip"];
 
@@ -49,9 +47,9 @@ public sealed class TabStopTests
             CreateCards(window, "First", "Second", "Third");
             var start = WpfTestHost.Find<RadioButton>(window, "Nav.Backlog");
 
-            var visited = WalkOneTabCycle(window, start);
+            var visited = TabCycle.Walk(window, start);
 
-            AssertOnlyInteractive(visited, "BACKLOG with three cards");
+            TabCycle.AssertOnlyInteractive(visited, "BACKLOG with three cards");
 
             // A cycle that never reached the page or the cards would prove nothing: the walk really covers them.
             var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
@@ -64,14 +62,14 @@ public sealed class TabStopTests
             // Status button and its Archive/Delete button. The grip is never a Tab stop.
             CollectionAssert.DoesNotContain(ids, "Card.Grip", "the grip is not a Tab stop");
             var cards = visited.OfType<BacklogCardView>().ToList();
-            Assert.AreEqual(3, cards.Count, $"each card is a Tab stop once: {string.Join(" > ", visited.Select(Describe))}");
+            Assert.AreEqual(3, cards.Count, $"each card is a Tab stop once: {string.Join(" > ", visited.Select(TabCycle.Describe))}");
             var backlog = (BacklogPageViewModel)((DashboardViewModel)window.DataContext).ActivePage!;
             var firstCard = visited.IndexOf(cards[0]);
             var pageControlsAfterTheCards = visited
                 .Select((element, index) => (Id: AutomationProperties.GetAutomationId(element), Index: index))
                 .Where(entry => entry.Index > firstCard && entry.Id.StartsWith("Backlog.", StringComparison.Ordinal) && entry.Id != "Backlog.Card")
                 .ToList();
-            Assert.AreEqual(0, pageControlsAfterTheCards.Count, $"header and filter controls come before the cards: {string.Join(" > ", visited.Select(Describe))}");
+            Assert.AreEqual(0, pageControlsAfterTheCards.Count, $"header and filter controls come before the cards: {string.Join(" > ", visited.Select(TabCycle.Describe))}");
             for (var i = 0; i < cards.Count; i++)
             {
                 Assert.AreSame(backlog.Items[i], cards[i].DataContext, $"card {i} in list order");
@@ -102,12 +100,12 @@ public sealed class TabStopTests
                 WpfTestHost.DoEvents();
                 Assert.IsTrue(WpfTestHost.Exists(window, pageId), $"{pageId} is shown");
 
-                var visited = WalkOneTabCycle(window, WpfTestHost.Find<RadioButton>(window, entryId));
+                var visited = TabCycle.Walk(window, WpfTestHost.Find<RadioButton>(window, entryId));
 
-                AssertOnlyInteractive(visited, pageId);
+                TabCycle.AssertOnlyInteractive(visited, pageId);
 
                 // UI-07 empty edge: no card on the page, so no card Tab stop; the cycle holds only the page controls.
-                Assert.IsFalse(visited.Any(IsAdmittedCard), $"{pageId}: no card Tab stop without cards");
+                Assert.IsFalse(visited.Any(TabCycle.IsAdmittedCard), $"{pageId}: no card Tab stop without cards");
             }
         });
     }
@@ -134,11 +132,11 @@ public sealed class TabStopTests
             var archive = (ArchivePageViewModel)dashboard.ActivePage!;
             Assert.AreEqual(2, archive.Items.Count, "two cards on the ARCHIVE");
 
-            var visited = WalkOneTabCycle(window, WpfTestHost.Find<RadioButton>(window, "Nav.Archive"));
+            var visited = TabCycle.Walk(window, WpfTestHost.Find<RadioButton>(window, "Nav.Archive"));
 
-            AssertOnlyInteractive(visited, "ARCHIVE with two cards");
+            TabCycle.AssertOnlyInteractive(visited, "ARCHIVE with two cards");
             var cards = visited.OfType<ArchiveCardView>().ToList();
-            Assert.AreEqual(2, cards.Count, $"each card is a Tab stop once: {string.Join(" > ", visited.Select(Describe))}");
+            Assert.AreEqual(2, cards.Count, $"each card is a Tab stop once: {string.Join(" > ", visited.Select(TabCycle.Describe))}");
             var previous = -1;
             for (var i = 0; i < cards.Count; i++)
             {
@@ -166,9 +164,9 @@ public sealed class TabStopTests
             var page = (ItemPageViewModel)dashboard.ActivePage!;
             AddTwoLinks(dashboard, page);
 
-            var visited = WalkOneTabCycle(window, WpfTestHost.Find<Button>(window, "ItemPage.AddLink"));
+            var visited = TabCycle.Walk(window, WpfTestHost.Find<Button>(window, "ItemPage.AddLink"));
 
-            AssertOnlyInteractive(visited, "ITEM PAGE with two LINKs");
+            TabCycle.AssertOnlyInteractive(visited, "ITEM PAGE with two LINKs");
             var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
             Assert.AreEqual(2, ids.Count(id => id == "ItemPage.Link.Edit"), $"the pencil of each row is a Tab stop: {string.Join(", ", ids)}");
             Assert.AreEqual(2, ids.Count(id => id == "ItemPage.Link.Open"), $"the caption of each row is a Tab stop: {string.Join(", ", ids)}");
@@ -178,7 +176,7 @@ public sealed class TabStopTests
                 CollectionAssert.DoesNotContain(ids, id, $"{id} is not a Tab stop");
             }
 
-            var stops = TabStopsIn(WpfTestHost.Find<LinksView>(window, "ItemPage.Links"))
+            var stops = TabCycle.StopsIn(WpfTestHost.Find<LinksView>(window, "ItemPage.Links"))
                 .Select(stop => AutomationProperties.GetAutomationId(stop))
                 .ToList();
             CollectionAssert.AreEquivalent(LinksStopsWithTwoRows, stops);
@@ -219,10 +217,10 @@ public sealed class TabStopTests
             WpfTestHost.DoIdle();
             Assert.IsTrue(((ItemPageViewModel)dashboard.ActivePage!).IsReadOnly, "the page is open for viewing");
 
-            var visited = WalkOneTabCycle(window, WpfTestHost.Find<Button>(window, "ItemPage.Close"));
+            var visited = TabCycle.Walk(window, WpfTestHost.Find<Button>(window, "ItemPage.Close"));
 
-            AssertOnlyInteractive(visited, "viewed ITEM PAGE");
-            var disabled = visited.OfType<UIElement>().Where(element => !element.IsEnabled).Select(Describe).ToList();
+            TabCycle.AssertOnlyInteractive(visited, "viewed ITEM PAGE");
+            var disabled = visited.OfType<UIElement>().Where(element => !element.IsEnabled).Select(TabCycle.Describe).ToList();
             Assert.AreEqual(0, disabled.Count, $"disabled Tab stops: {string.Join(", ", disabled)}");
             var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
             foreach (var id in ViewedPageReadableStops)
@@ -252,9 +250,9 @@ public sealed class TabStopTests
             CreateItem(window, "Editable");
             WpfTestHost.DoIdle();
 
-            var visited = WalkOneTabCycle(window, WpfTestHost.Find<TextBox>(window, "ItemPage.TagEntry"));
+            var visited = TabCycle.Walk(window, WpfTestHost.Find<TextBox>(window, "ItemPage.TagEntry"));
 
-            AssertOnlyInteractive(visited, "editable ITEM PAGE");
+            TabCycle.AssertOnlyInteractive(visited, "editable ITEM PAGE");
             var ids = visited.Select(AutomationProperties.GetAutomationId).ToList();
             CollectionAssert.AreEqual(
                 EditablePageToolbarStops,
@@ -291,9 +289,9 @@ public sealed class TabStopTests
             var offenders = new List<string>();
             foreach (var (state, stops) in AuditEveryState(window))
             {
-                foreach (var stop in stops.Where(HasTheDefaultFocusVisual))
+                foreach (var stop in stops.Where(TabCycle.HasTheDefaultFocusVisual))
                 {
-                    offenders.Add($"{state}: {Describe(stop)}");
+                    offenders.Add($"{state}: {TabCycle.Describe(stop)}");
                 }
             }
 
@@ -319,7 +317,7 @@ public sealed class TabStopTests
                     var indicators = (stop.FocusVisualStyle is not null ? 1 : 0) + (TemplateShowsFocus(stop) ? 1 : 0);
                     if (indicators != 1)
                     {
-                        problems.Add($"{state}: {Describe(stop)} has {indicators} focus indicators (focus-visual style {(stop.FocusVisualStyle is null ? "null" : "set")}, template trigger {TemplateShowsFocus(stop)})");
+                        problems.Add($"{state}: {TabCycle.Describe(stop)} has {indicators} focus indicators (focus-visual style {(stop.FocusVisualStyle is null ? "null" : "set")}, template trigger {TemplateShowsFocus(stop)})");
                     }
                 }
             }
@@ -355,49 +353,6 @@ public sealed class TabStopTests
         Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), $"the ITEM PAGE of '{title}' is open");
     }
 
-    // Focuses the start element and presses Tab (MoveFocus Next) until focus is back on it; returns every element visited on the way.
-    private static List<DependencyObject?> WalkOneTabCycle(MainWindow window, UIElement start)
-    {
-        start.Focus();
-        WpfTestHost.DoEvents();
-        Assert.AreSame(start, FocusManager.GetFocusedElement(window), "the cycle starts on the given element");
-
-        var visited = new List<DependencyObject?>();
-        for (var step = 0; step < MaxTabSteps; step++)
-        {
-            var focused = (UIElement)FocusManager.GetFocusedElement(window);
-            focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-            var now = FocusManager.GetFocusedElement(window) as DependencyObject;
-            if (ReferenceEquals(now, start))
-            {
-                return visited;
-            }
-
-            visited.Add(now);
-        }
-
-        Assert.Fail($"Tab never came back to the start element within {MaxTabSteps} steps: {string.Join(" > ", visited.Select(Describe))}");
-        return visited;
-    }
-
-    private static void AssertOnlyInteractive(IReadOnlyList<DependencyObject?> visited, string where)
-    {
-        var offenders = visited.Where(element => !IsInteractiveControl(element)).Select(Describe).ToList();
-        Assert.AreEqual(
-            0,
-            offenders.Count,
-            $"{where}: Tab stops that are not interactive controls: {string.Join(", ", offenders)}. Full order: {string.Join(" > ", visited.Select(Describe))}");
-    }
-
-    // Real interactive controls only; never a page, host, ScrollViewer, ItemsControl, panel or border. TextBoxBase covers the
-    // text fields and the RichTextBox of the Contents editor (the first ITEM PAGE cycle walked, plan 05-15). The one admitted
-    // non-control is a card that is the keyboard path to its open action (C-2 option a, USER 2026-11-27; ui-ux-specs 1.10 write-back).
-    private static bool IsInteractiveControl(DependencyObject? element) =>
-        element is Button or RadioButton or ToggleButton or CheckBox or TextBoxBase || IsAdmittedCard(element);
-
-    // C-2: Enter on the focused card opens its ITEM (Backlog.OpenEditItem for editing, Archive.OpenItem for viewing).
-    private static bool IsAdmittedCard(DependencyObject? element) => element is BacklogCardView or ArchiveCardView;
-
     // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the dialogs (capture,
     // Archive/Delete, confirmation, unsaved changes with a valid and a blank Title, Reminder editor), ARCHIVE and SETTINGS.
     private static List<(string State, List<FrameworkElement> Stops)> AuditEveryState(MainWindow window)
@@ -406,10 +361,10 @@ public sealed class TabStopTests
         var states = new List<(string, List<FrameworkElement>)>();
 
         CreateCards(window, "First", "Second");
-        states.Add(("BACKLOG with cards", TabStopsIn(window)));
+        states.Add(("BACKLOG with cards", TabCycle.StopsIn(window)));
 
         CreateItem(window, "Third");
-        states.Add(("ITEM PAGE", TabStopsIn(window)));
+        states.Add(("ITEM PAGE", TabCycle.StopsIn(window)));
 
         // D-11: the page with a Deadline set (the "x" appears), and with the date selector open in its popup.
         WpfTestHost.DoIdle();
@@ -419,25 +374,25 @@ public sealed class TabStopTests
         page.TagEntryText = "errands";
         page.CommitTagEntry();
         WpfTestHost.DoEvents();
-        states.Add(("ITEM PAGE, TAG added", TabStopsIn(window)));
+        states.Add(("ITEM PAGE, TAG added", TabCycle.StopsIn(window)));
 
         // ITEM-11, D-05: two LINKs bring a pencil per row; the list, its scroll viewer and the icons are not Tab stops.
         AddTwoLinks(dashboard, page);
-        states.Add(("ITEM PAGE, two LINKs", TabStopsIn(window)));
+        states.Add(("ITEM PAGE, two LINKs", TabCycle.StopsIn(window)));
 
         page.SetDeadlineCommand.Execute(new DateOnly(2026, 11, 20));
         WpfTestHost.DoEvents();
-        states.Add(("ITEM PAGE, Deadline set", TabStopsIn(window)));
+        states.Add(("ITEM PAGE, Deadline set", TabCycle.StopsIn(window)));
 
         WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Deadline"));
         WpfTestHost.DoIdle();
-        states.Add(("DEADLINE selector open", TabStopsIn(window)));
+        states.Add(("DEADLINE selector open", TabCycle.StopsIn(window)));
         WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
         WpfTestHost.DoIdle();
 
         WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Priority"));
         WpfTestHost.DoIdle();
-        states.Add(("PRIORITY popup open", TabStopsIn(window)));
+        states.Add(("PRIORITY popup open", TabCycle.StopsIn(window)));
         WpfTestHost.PressKey(Keyboard.FocusedElement, Key.Escape);
         WpfTestHost.DoIdle();
 
@@ -448,7 +403,7 @@ public sealed class TabStopTests
         editor.IntervalText = "7";
         editor.ConfirmCommand.Execute(null);
         WpfTestHost.DoIdle();
-        states.Add(("ITEM PAGE, Reminder expired and recurring", TabStopsIn(window)));
+        states.Add(("ITEM PAGE, Reminder expired and recurring", TabCycle.StopsIn(window)));
 
         // The page now has unsaved changes: Esc asks first, and Discard leaves for the BACKLOG.
         WpfTestHost.PressKey(window, Key.Escape);
@@ -458,47 +413,47 @@ public sealed class TabStopTests
 
         _ = dashboard.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
         WpfTestHost.DoEvents();
-        states.Add(("CAPTURE dialog", TabStopsIn(window)));
+        states.Add(("CAPTURE dialog", TabCycle.StopsIn(window)));
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
         _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("First"));
         WpfTestHost.DoEvents();
-        states.Add(("ARCHIVE-DELETE dialog", TabStopsIn(window)));
+        states.Add(("ARCHIVE-DELETE dialog", TabCycle.StopsIn(window)));
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
         _ = dashboard.Dialogs.ShowAsync(new ConfirmationDialogViewModel("Undo?", "Undo it?", "Undo"));
         WpfTestHost.DoEvents();
-        states.Add(("CONFIRMATION dialog", TabStopsIn(window)));
+        states.Add(("CONFIRMATION dialog", TabCycle.StopsIn(window)));
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
         _ = dashboard.Dialogs.ShowAsync(new UnsavedChangesDialogViewModel(true));
         WpfTestHost.DoEvents();
-        states.Add(("UNSAVED-CHANGES dialog", TabStopsIn(window)));
+        states.Add(("UNSAVED-CHANGES dialog", TabCycle.StopsIn(window)));
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
         _ = dashboard.Dialogs.ShowAsync(new UnsavedChangesDialogViewModel(false));
         WpfTestHost.DoEvents();
-        states.Add(("UNSAVED-CHANGES dialog, Title blank", TabStopsIn(window)));
+        states.Add(("UNSAVED-CHANGES dialog, Title blank", TabCycle.StopsIn(window)));
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
         _ = dashboard.Dialogs.ShowAsync(new ReminderEditorDialogViewModel(new ReminderDraft(new DateOnly(2026, 11, 20), 7), new DateOnly(2026, 11, 15)));
         WpfTestHost.DoEvents();
-        states.Add(("REMINDER dialog", TabStopsIn(window)));
+        states.Add(("REMINDER dialog", TabCycle.StopsIn(window)));
         dashboard.Dialogs.Current!.CancelCommand.Execute(null);
         WpfTestHost.DoIdle();
 
         dashboard.CommandsByActionId[ActionRegistry.DashboardShowArchive.Id].Execute(null);
         WpfTestHost.DoEvents();
-        states.Add(("ARCHIVE", TabStopsIn(window)));
+        states.Add(("ARCHIVE", TabCycle.StopsIn(window)));
 
         dashboard.CommandsByActionId[ActionRegistry.DashboardShowSetting.Id].Execute(null);
         WpfTestHost.DoEvents();
-        states.Add(("SETTINGS", TabStopsIn(window)));
+        states.Add(("SETTINGS", TabCycle.StopsIn(window)));
 
         Assert.IsTrue(states.All(state => state.Item2.Count > 0), "every audited state has Tab stops");
 
@@ -545,69 +500,6 @@ public sealed class TabStopTests
         return states;
     }
 
-    // Every visible element that can take keyboard focus by Tab.
-    private static List<FrameworkElement> TabStopsIn(DependencyObject root)
-    {
-        var stops = new List<FrameworkElement>();
-        Collect(root, stops);
-        return stops;
-    }
-
-    private static void Collect(DependencyObject node, List<FrameworkElement> stops)
-    {
-        if (node is FrameworkElement { IsVisible: true, Focusable: true } element && KeyboardNavigation.GetIsTabStop(element))
-        {
-            stops.Add(element);
-        }
-
-        if (node is not Visual and not System.Windows.Media.Media3D.Visual3D)
-        {
-            return;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(node);
-        for (var i = 0; i < count; i++)
-        {
-            Collect(VisualTreeHelper.GetChild(node, i), stops);
-        }
-
-        // The content of an open Popup lives in its own window, not under the Popup in the visual tree (the rule of WpfTestHost).
-        if (node is Popup { IsOpen: true, Child: { } popupContent })
-        {
-            Collect(popupContent, stops);
-        }
-    }
-
-    // True when the element would draw the framework's own (dotted) focus rectangle on keyboard focus: its FocusVisualStyle
-    // is set, and it is not one of the project's focus-visual styles. The framework default is not a single object: the
-    // property default and the Windows theme styles of Button, RadioButton and the like each carry their own dotted style.
-    private static bool HasTheDefaultFocusVisual(FrameworkElement element) =>
-        element.FocusVisualStyle is { } style && !ProjectFocusVisualStyles.Value.Contains(style);
-
-    // The styles the project names as its own focus visuals: keyed "Style.FocusVisual.*" anywhere in the application resources.
-    private static readonly Lazy<HashSet<Style>> ProjectFocusVisualStyles = new(() =>
-    {
-        var found = new HashSet<Style>();
-        CollectFocusVisualStyles(Application.Current.Resources, found);
-        return found;
-    });
-
-    private static void CollectFocusVisualStyles(ResourceDictionary dictionary, HashSet<Style> found)
-    {
-        foreach (var merged in dictionary.MergedDictionaries)
-        {
-            CollectFocusVisualStyles(merged, found);
-        }
-
-        foreach (System.Collections.DictionaryEntry entry in dictionary)
-        {
-            if (entry is { Key: string key, Value: Style style } && key.StartsWith("Style.FocusVisual.", StringComparison.Ordinal))
-            {
-                found.Add(style);
-            }
-        }
-    }
-
     // The control's own template reacts to keyboard focus (the Ring of the buttons, the accent border of the inputs).
     private static bool TemplateShowsFocus(FrameworkElement element) =>
         element is Control { Template: { } template }
@@ -615,18 +507,4 @@ public sealed class TabStopTests
             trigger.Property == UIElement.IsKeyboardFocusedProperty
             || trigger.Property == UIElement.IsFocusedProperty
             || trigger.Property == UIElement.IsKeyboardFocusWithinProperty);
-
-    private static string Describe(DependencyObject? element)
-    {
-        if (element is null)
-        {
-            return "<nothing>";
-        }
-
-        var id = AutomationProperties.GetAutomationId(element);
-        var focusVisual = element is FrameworkElement frameworkElement
-            ? (frameworkElement.FocusVisualStyle is null ? "null" : HasTheDefaultFocusVisual(frameworkElement) ? "DEFAULT" : "project")
-            : "n/a";
-        return $"{element.GetType().Name}[id='{id}', focusVisual={focusVisual}]";
-    }
 }
