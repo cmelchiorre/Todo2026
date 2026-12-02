@@ -168,7 +168,7 @@ public sealed partial class ItemPageViewModel
     // told the USER, T-4-21: the draft stays exactly as it was).
     private string? AddTag(string name)
     {
-        if (TagRules.NameError(name) is { } rule)
+        if (TagRules.NewNameError(name) is { } rule)
         {
             return rule;
         }
