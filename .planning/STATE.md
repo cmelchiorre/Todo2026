@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 9 of 14 done (20/26 plans); paused by the USER, wave 10 not dispatched
+stopped_at: Phase 6 executing, wave 10 of 14 done (22/26 plans)
 last_updated: "2026-12-02T12:07:04.222Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 83
+  completed_plans: 85
   percent: 83
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 21 of 26 (06-01..06-20 complete; wave 10 of 14 = 06-21, 06-22 next)
+Plan: 23 of 26 (06-01..06-22 complete; wave 11 of 14 = 06-23 next)
 Status: Executing Phase 06
 Last activity: 2026-12-02 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 83% (5 of 6 phases; 83 of 89 plans complete)
+Progress: [████████░░] 83% (5 of 6 phases; 85 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -98,6 +98,7 @@ Recent decisions affecting current work:
 - [Phase 6, W9 DISPATCHED 2026-12-02]: base d8faa57; 06-18 -> agent-a8c1d6b4db49ef364, 06-19 -> agent-a429c43e17fd4a438, 06-20 -> agent-a7b9e2a40c224384a (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-J5LKKE.json. Same merge/resume routine as wave 8 (clear line-ending-only .claude/settings.local.json per worktree, worktree.cleanup-wave --manifest, scripts/verify.ps1, roadmap.update-plan-progress, commit tracking). A branch with commits but no SUMMARY = partial plan: commit loose work as wip on its branch and re-dispatch a continuation executor that cherry-picks it.
 - [Phase 6, WAVE 9 DONE 2026-12-02]: 06-18, 06-19, 06-20 merged (4b26641, f498669, ef520ae) via cleanup-wave after the USER approved clearing the line-ending-only .claude/settings.local.json in the worktrees (the auto-mode classifier had denied the first bundled attempt); post-merge verify.ps1 PASSED 2287/0/2 on the first run on an idle desktop (executors saw 4-19 focus failures only while three suites ran in parallel, so that flake class is load-induced). Advisory scope warnings (documented deviations): 06-18 SessionHistoryCommands.cs, ItemPageViewModel.History.cs, SessionHistoryCommandsTests.cs (IPendingEdit.Flush now returns bool; a failed flush skips Undo/Redo); 06-19 Fixtures/Email/README.md; 06-20 Support/FakeDataObject.cs. 06-18: Contents that cannot be serialized -> one notice, draft kept (WR-04); Clear keeps the field honest (WR-03); FuzzyScorer reads code points (IN-05); SC-10 closed as built. 06-19: .lnk asks then opens via the shell; association checked before the question; launch/delete at the final path; In-Reply-To and References kept in the converted .eml. 06-20: observed drop task (IN-08), byte-exact .eml (IN-02), no disk access in the drop (IN-03), closed-page guard (IN-07), single pending-copy tracking (IN-06), grip-drag focus. Spec write-backs for the 06-26 batch (NOT applied): 06-18 ui-ux-specs 1.11 notice "The Contents could not be saved", optional architectural-decisions 1.4a "code point"; 06-19 Open LINK 3a + Additional Information, architectural-decisions 1.5 (.eml keeps Message-Id, first In-Reply-To id, References); 06-20 ui-ux-specs 1.10 (grip drag moves focus to the LINK caption), 1.11 "The link could not be added", candidate cause "The ITEM PAGE was closed before the document was linked.". Human checks at phase end: desktop .lnk on the Debug build (06-19); type in the Description, drag a LINK by its grip, Ctrl+Z twice (06-20); 4K monitor first window (06-15). SESSION PAUSED at the USER request after wave 9: main clean, no worktrees alive. RESUME: /gsd-execute-phase 6 -> wave 10 = 06-21 + 06-22, then 06-23, 06-24, 06-25, 06-26 (spec batch, USER confirmation).
 - [Phase 6, W10 DISPATCHED 2026-12-02]: resumed by /gsd-execute-phase 6 (USER: decide autonomously, ask only when strictly necessary); base 91af658; 06-21 -> agent-abe68dddbcdb5b242, 06-22 -> agent-aec406532b2e29fa9 (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-XtsELr.json; no files_modified overlap. Same merge/resume routine as wave 9: clear the line-ending-only .claude/settings.local.json in each worktree (`git -C <wt> checkout -- .claude/settings.local.json`; the auto-mode classifier asked for the USER approval once in a bundled command, so run it as its own step), worktree.cleanup-wave --manifest, scripts/verify.ps1 on an idle desktop, roadmap.update-plan-progress, commit tracking. A branch with commits but no SUMMARY = partial plan: commit loose work as wip on its branch and re-dispatch a continuation executor that cherry-picks it.
+- [Phase 6, WAVE 10 DONE 2026-12-02]: 06-21, 06-22 merged (cdbf769, a7b6528) via cleanup-wave; post-merge verify.ps1 PASSED 2307/0/2 on the first run on an idle desktop (executors again saw changing focus/popup failures only while the two suites ran in parallel). Advisory scope warning (documented deviation): 06-21 edited ItemPageFocusTests.cs (Tab from the tag entry now stops on the two color buttons; a Tab from a color button counts as an entry so the caret still goes to the start of the Contents, P4-04). 06-21 deviation: no separate RED commit (tests and feature committed together per task; workflow.tdd_mode is off, accepted). 06-21: text and background color buttons are Tab stops, both palettes keyboard driven (Space/Enter open, arrows move and wrap, Enter/Space apply, Esc closes without closing the page, Tab closes), IsHighlighted ring tokens only. 06-22: list items named for UI Automation (tag bar badges, LINK rows, SETTINGS TAGs, BACKLOG and ARCHIVE cards, card badge rows) + AutomationRefresh behavior resets the children cache of dynamic lists; Archive virtualization untouched. Spec write-backs for the 06-26 batch (NOT applied): 06-21 ui-ux-specs 1.11 Contents editor bullet (color buttons are Tab stops, palettes are keyboard driven, exact wording in 06-21-SUMMARY, plus the caret-at-start note); 06-22 ui-ux-specs 1.10 one sentence (every list item exposed with its own name, new items announced at once). Human check at phase end: 06-21 Debug build, Shift+Tab twice, Space, arrows, Enter, Esc on both palettes. NEXT: wave 11 = 06-23 (Action Registry conformance).
 
 ### Pending Todos
 
