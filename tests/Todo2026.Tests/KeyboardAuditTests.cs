@@ -309,6 +309,193 @@ public sealed class KeyboardAuditTests
         });
     }
 
+    [TestMethod, TestCategory("Unit")]
+    public void EveryDialogEntry_IsUnique_AndEveryDialogOfTheChecklistHasOne()
+    {
+        var names = KeyboardAuditChecklist.DialogEntries.Select(entry => entry.Name).ToList();
+        Assert.AreEqual(names.Count, names.Distinct(StringComparer.Ordinal).Count(), "a dialog is listed twice");
+
+        var dialogsOfEntries = KeyboardAuditChecklist.Entries
+            .Select(entry => entry.PageOrDialog)
+            .Where(place => !PageStates.Contains(place))
+            .Distinct(StringComparer.Ordinal);
+        foreach (var dialog in dialogsOfEntries)
+        {
+            CollectionAssert.Contains(names, dialog, $"the checklist entries of '{dialog}' have no DialogEntry to prove them");
+        }
+
+        // The dialogs of the app (D-29): one row each, so no dialog escapes the audit.
+        foreach (var required in RequiredDialogs)
+        {
+            CollectionAssert.Contains(names, required, $"{required} is missing from the dialog audit");
+        }
+    }
+
+    // D-29, ui-ux-specs 1.11 and 2.1 Rules: every dialog is shown through the real DialogOverlay and has its specified initial
+    // focus, a Tab cycle that stays inside it and visits only enabled interactive controls (and reaches the Tab-stop entries of the
+    // checklist), closes with Esc as specified (a busy dialog ignores it), and confirms with Enter where its rule says so.
+    [TestMethod, TestCategory("Wpf")]
+    public void EveryDialog_HasItsInitialFocus_ItsTabCycleInside_ItsEscAndItsEnter()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            var failures = new List<string>();
+            foreach (var entry in KeyboardAuditChecklist.DialogEntries)
+            {
+                try
+                {
+                    AuditDialog(window, dashboard.Dialogs, entry);
+                }
+                catch (AssertFailedException ex)
+                {
+                    failures.Add($"{entry.Name}: {ex.Message}");
+                }
+                finally
+                {
+                    CloseOpenDialog(dashboard.Dialogs);
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count, "dialogs that fail the keyboard audit:\n" + string.Join("\n", failures));
+        });
+    }
+
+    // The PageOrDialog values of the checklist that are page states; every other value names a dialog.
+    private static readonly string[] PageStates =
+    [
+        KeyboardAuditChecklist.AnyPage,
+        KeyboardAuditChecklist.Backlog,
+        KeyboardAuditChecklist.ItemPage,
+        KeyboardAuditChecklist.DeadlineSelector,
+        KeyboardAuditChecklist.Archive,
+        KeyboardAuditChecklist.Settings,
+    ];
+
+    private static readonly string[] RequiredDialogs =
+    [
+        KeyboardAuditChecklist.CaptureDialog,
+        KeyboardAuditChecklist.ArchiveDeleteDialog,
+        KeyboardAuditChecklist.UndoConfirmation,
+        KeyboardAuditChecklist.RedoConfirmation,
+        KeyboardAuditChecklist.ReopenConfirmation,
+        KeyboardAuditChecklist.MoveDataConfirmation,
+        KeyboardAuditChecklist.DeleteTagConfirmation,
+        KeyboardAuditChecklist.OpenFileConfirmation,
+        KeyboardAuditChecklist.ExportDeleteConfirmation,
+        KeyboardAuditChecklist.UnsavedChangesDialog,
+        KeyboardAuditChecklist.ReminderEditor,
+        KeyboardAuditChecklist.LinkDialog,
+        KeyboardAuditChecklist.RemoveLinkDialog,
+        KeyboardAuditChecklist.DeleteItemFilesDialog,
+        KeyboardAuditChecklist.TagEditor,
+        KeyboardAuditChecklist.ExportDialog,
+        KeyboardAuditChecklist.BusyDialog,
+    ];
+
+    private static void AuditDialog(MainWindow window, DialogHost host, DialogEntry entry)
+    {
+        // 1. Shown: the specified initial focus.
+        var run = entry.Open(host);
+        WpfTestHost.DoIdle();
+        Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"), "the dialog is shown");
+        var overlay = WpfTestHost.Find<UserControl>(window, "Dialog.Overlay");
+        var focused = FocusManager.GetFocusedElement(window) as DependencyObject;
+        AssertFocusIs(focused, entry.InitialFocus, "initial focus");
+
+        // 2. The Tab cycle stays inside the dialog and visits only enabled interactive controls.
+        // A disabled control is listed by StopsIn but Tab skips it: the busy export dialog keeps its controls, all disabled (D-22).
+        var stopsInside = TabCycle.StopsIn(overlay).Where(stop => stop.IsEnabled).ToList();
+        if (entry.CyclesInsideWithNoStops)
+        {
+            Assert.AreEqual(0, stopsInside.Count, $"a busy dialog has no Tab stop: {string.Join(", ", stopsInside.Select(TabCycle.Describe))}");
+        }
+        else
+        {
+            var visited = TabCycle.Walk(window, (UIElement)focused!);
+            TabCycle.AssertOnlyInteractive(visited, entry.Name);
+            AssertAllEnabled(visited, entry.Name);
+            var outside = visited.Where(element => !IsInside(element, overlay)).Select(TabCycle.Describe).ToList();
+            Assert.AreEqual(0, outside.Count, $"the Tab cycle left the dialog: {string.Join(", ", outside)}");
+            var ids = TabCycle.Ids(visited);
+            ids.Add(AutomationProperties.GetAutomationId(focused!));
+            foreach (var stop in KeyboardAuditChecklist.Entries.Where(e => e.PageOrDialog == entry.Name && e.Path == AuditPath.TabStop))
+            {
+                CollectionAssert.Contains(ids, stop.AutomationId, $"{stop.ActionId}: {stop.AutomationId} is not reached by the Tab cycle of the dialog. Cycle: {string.Join(" > ", visited.Select(TabCycle.Describe))}");
+            }
+        }
+
+        // 3. Esc.
+        WpfTestHost.PressKey((IInputElement)FocusManager.GetFocusedElement(window), Key.Escape);
+        WpfTestHost.DoIdle();
+        Assert.AreEqual(entry.EscOutcome, run.Outcome(), "the outcome of Esc");
+        Assert.AreEqual(entry.EscOutcome == "open", host.IsOpen, "the dialog is " + (entry.EscOutcome == "open" ? "still open after Esc" : "closed by Esc"));
+        CloseOpenDialog(host);
+        WpfTestHost.DoIdle();
+
+        // 4. Enter, on a fresh instance of the dialog for each rule.
+        foreach (var rule in entry.Enters)
+        {
+            var again = entry.Open(host);
+            WpfTestHost.DoIdle();
+            rule.Prepare?.Invoke(again.Dialog);
+            WpfTestHost.DoEvents();
+            var target = rule.TargetId is null
+                ? (DependencyObject?)FocusManager.GetFocusedElement(window)
+                : WpfTestHost.Find<DependencyObject>(window, rule.TargetId);
+            Assert.IsNotNull(target, $"Enter target '{rule.TargetId}'");
+            WpfTestHost.PressKey((IInputElement)target, Key.Enter);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(rule.Outcome, again.Outcome(), $"the outcome of Enter on {rule.TargetId ?? "the focused element"}");
+            CloseOpenDialog(host);
+            WpfTestHost.DoIdle();
+        }
+    }
+
+    // The initial focus is an automation id, or "type:<TypeName>" for a control without one.
+    private static void AssertFocusIs(DependencyObject? focused, string expected, string what)
+    {
+        Assert.IsNotNull(focused, $"{what}: nothing has focus");
+        var actual = expected.StartsWith("type:", StringComparison.Ordinal)
+            ? "type:" + focused.GetType().Name
+            : AutomationProperties.GetAutomationId(focused);
+        Assert.AreEqual(expected, actual, $"{what}: focus is on {TabCycle.Describe(focused)}");
+    }
+
+    private static bool IsInside(DependencyObject? node, DependencyObject ancestor)
+    {
+        for (var current = node; current is not null; current = ParentOf(current))
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Leaves no dialog open: Cancel, or Finish for the busy states that have no Cancel.
+    private static void CloseOpenDialog(DialogHost host)
+    {
+        switch (host.Current)
+        {
+            case null:
+                return;
+            case BusyDialogViewModel busy:
+                busy.Finish();
+                break;
+            case ExportDialogViewModel { IsBusy: true } export:
+                export.Finish();
+                break;
+            default:
+                host.Current.CancelCommand.Execute(null);
+                break;
+        }
+
+        WpfTestHost.DoIdle();
+    }
+
     // Runs the shared Tab cycle from start and checks the page state: only interactive, enabled controls; every TabStop entry of
     // the page, and every field that binds a key of the page, is among the stops (start included).
     private static List<DependencyObject?> AssertCycle(Window window, UIElement start, string page)
