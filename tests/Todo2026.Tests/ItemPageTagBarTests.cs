@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Todo2026.App.ViewModels;
 using Todo2026.App.Views;
 using Todo2026.Core.Domain;
+using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -337,6 +338,32 @@ public sealed class ItemPageTagBarTests
 
             CollectionAssert.AreEqual(Errands, DraftTags(page));
             Assert.AreEqual(1, page.TagBadges.Count);
+        }
+    }
+
+    // D-30, Phase 4 review IN-01: when the re-read of the TAG set fails, the badge still shows the color of the TAG that
+    // EnsureForItem returned, and the suggestions know its name. A document that cannot be read makes every full read throw,
+    // while the lookup of one name (an index query) still finds the TAG.
+    [TestMethod, TestCategory("Unit")]
+    public void ATagAddedWhileTheTagSetCannotBeReRead_ShowsItsOwnColor_AndIsOfferedAsASuggestion()
+    {
+        var (fixture, page) = OpenPage();
+        using (fixture)
+        {
+            fixture.SeedTag("errands", "#E1F3E6");
+            fixture.Database.GetCollection(StoreCollections.Tags).Insert(
+                new LiteDB.BsonDocument { ["_id"] = "not-a-guid", ["Name"] = "broken", ["NameKey"] = "broken" });
+            using (page)
+            {
+                Assert.ThrowsExactly<InvalidCastException>(() => fixture.TagService.GetAllSorted(), "precondition: a full read of the TAGs fails");
+                page.TagEntryText = "errands";
+                page.CommitTagEntry();
+
+                AssertDraft(page, "errands");
+                Assert.AreEqual(new TagBadgeViewModel("errands", "#E1F3E6"), page.TagBadges.Single(), "not neutral");
+                page.TagEntryText = "err";
+                AssertDraftSuggestions(page, "errands");
+            }
         }
     }
 

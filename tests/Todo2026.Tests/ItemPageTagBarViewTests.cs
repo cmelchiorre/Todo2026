@@ -98,6 +98,38 @@ public sealed class ItemPageTagBarViewTests
         });
     }
 
+    // D-30, Phase 4 review IN-04 (UI-07, ui-ux-specs 2.4): Tab after text that adds nothing moves the focus like Tab on an empty
+    // entry, so the keyboard is never trapped; the hint of a refused name stays under the bar.
+    [TestMethod, TestCategory("Wpf")]
+    public void Tab_AfterTextThatAddsNothing_IsLeftToTheFocusNavigation_ARefusedNameKeepsItsHint()
+    {
+        WithTheEntryFocused((page, _, entry, fixture) =>
+        {
+            entry.Text = "#";
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(PreviewHandled(entry, Key.Tab), "a lone '#' adds nothing: Tab moves on");
+            AssertDraft(page);
+
+            entry.Text = "#a​b";
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(PreviewHandled(entry, Key.Tab), "a refused name adds nothing: Tab moves on");
+            Assert.AreEqual(TagRules.NoInvisibleCharacters, page.TagHint);
+            AssertDraft(page);
+            Assert.IsNull(fixture.Tags.FindByName("a​b"), "no TAG is created");
+
+            entry.Text = new string('x', TagRules.MaxNameLength + 1);
+            WpfTestHost.DoEvents();
+            Assert.IsFalse(PreviewHandled(entry, Key.Tab), "a name that is too long adds nothing: Tab moves on");
+            Assert.AreEqual(TagRules.NameTooLong, page.TagHint);
+
+            entry.Text = "#home";
+            WpfTestHost.DoEvents();
+            Assert.IsTrue(PreviewHandled(entry, Key.Tab), "an addable name: Tab ends it and the entry keeps the focus");
+            AssertDraft(page, "Home");
+            Assert.IsTrue(entry.IsKeyboardFocused);
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void Typing_OpensTheSharedPopup_DownThenEnterAddsTheHighlighted_AClickAddsThatOne_AndFocusStaysInTheEntry()
     {
