@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 7 of 14 done (14/26 plans)
+stopped_at: Phase 6 executing, wave 8 of 14 done (17/26 plans)
 last_updated: "2026-12-02T12:07:04.222Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 77
+  completed_plans: 80
   percent: 83
 ---
 
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 15 of 26 (06-01..06-14 complete; wave 8 of 14 = 06-15, 06-16, 06-17 next)
+Plan: 18 of 26 (06-01..06-17 complete; wave 9 of 14 = 06-18, 06-19, 06-20 next)
 Status: Executing Phase 06
 Last activity: 2026-12-02 — Phase 06 execution resumed (wave continue)
 
-Progress: [████████░░] 83% (5 of 6 phases; 77 of 89 plans complete)
+Progress: [████████░░] 83% (5 of 6 phases; 80 of 89 plans complete)
 
 ## Performance Metrics
 
@@ -94,6 +94,7 @@ Recent decisions affecting current work:
 - [Phase 6, WAVE 7 DONE 2026-12-01]: 06-13 merged (b901498); advisory scope warnings ExportDialogView.xaml.cs, ArchiveExportFlowTests.cs (documented deviations: tab cycle includes the delete checkbox, local checkbox style); post-merge verify.ps1 PASSED 2191/0/2. Drift gates clear; UI safety gate acknowledged (standing decision). ARCH-07 left open in REQUIREMENTS (also declared by 06-19, 06-24, 06-26). 6 spec write-backs in 06-13-SUMMARY. Human check at phase end: checkbox look, neutral Delete button, note left on disk after Delete ITEMs only. NEXT: wave 8 = 06-15, 06-16, 06-17.
 - [Phase 6, W8 DISPATCHED 2026-12-01]: base aaca259; 06-15 -> agent-a6de02548cbcf921b, 06-16 -> agent-aa05222cacc8eb6a4, 06-17 -> agent-a48f458d77e3b185e (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-tlBZYJ.json. Same merge/resume routine as wave 4.
 - [Phase 6, W8 INTERRUPTED + RE-DISPATCHED 2026-12-02]: the first W8 session ended mid-plan: 06-15 (RED+GREEN task 1, Foreground.cs uncommitted), 06-16 (RED+GREEN task 1, task 2 RED tests uncommitted), 06-17 (task 1 RED committed, GREEN uncommitted), no SUMMARY. Safe-resume decision (assistant, YOLO, USER mandate): RESUME, not re-execute. The orchestrator committed the uncommitted work as `wip(06-xx)` on the old branches (06-15 98d975d, 06-16 832c7d6, 06-17 cc5aa2d, never built), then dispatched three continuation executors (Pattern C) from base 1f8df48 that cherry-pick the old commits first (06-15: 0518537 1e805c5 98d975d; 06-16: 92779e2 7280209 832c7d6; 06-17: 04a0b76 cc5aa2d) and verify/finish. New agents: 06-15 -> agent-a7fbcaf50b00cf62c, 06-16 -> agent-a4099d30c6426c14e, 06-17 -> agent-a662755c138578551 (branches worktree-agent-<id>), recorded in manifest %TEMP%/gsd-worktree-wave-BRbj6u.json. The old manifest tlBZYJ must NOT be cleaned up (its branches have no SUMMARY and are superseded). `worktree.reap-orphans` was skipped on purpose. AFTER the new branches merge: remove the three old worktrees (agent-a6de02548cbcf921b, agent-aa05222cacc8eb6a4, agent-a48f458d77e3b185e) and their branches. If the session dies before the merge: for each new branch with its SUMMARY committed, clear the line-ending-only .claude/settings.local.json in the worktree and run worktree.cleanup-wave --manifest <BRbj6u>, then scripts/verify.ps1, roadmap.update-plan-progress, commit tracking; a branch without SUMMARY = partial plan, resume again from it (old branches stay as the fallback).
+- [Phase 6, WAVE 8 DONE 2026-12-02]: 06-15, 06-16, 06-17 merged (bec9ce2, 6674f36, 1ce2e60) via cleanup-wave, no scope warnings; post-merge verify.ps1 PASSED 2241/0/2. Old interrupted worktrees/branches removed. Resume note is in each SUMMARY. 06-15: first window fits the work area of its monitor, one Foreground test helper (draft bug fixed: Ensure threw OverflowException), hover waits raised to a 3 s ceiling; one unexplained failed focus run during parallel suites (not reproduced in 18 runs); end-of-phase human check on the 4K monitor pending. 06-16: guarded menu selection / Close ITEM PAGE / card open, ChangeHistory isolates throwing Changed AND Applied subscribers (Rule 2 deviation) and reports them as a refresh failure. 06-17: NewNameError refuses Cf and lone surrogates for typed names only (stored names keep working), IN-01 badge color survives a failed re-read, IN-04 Tab never traps the keyboard (criterion widened to "entry text changed"). Spec write-backs for the 06-26 batch: 06-16 ui-ux-specs 1.11 (three failure notices: page could not be opened / ITEM PAGE stays open / ITEM could not be opened); 06-17 entity-model 2.2, ui-ux-specs 1.11, 2.4. NEXT: wave 9 = 06-18, 06-19, 06-20.
 
 ### Pending Todos
 
@@ -108,9 +109,9 @@ None yet.
 - [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist audit (`/gsd-validate-phase 1`) was not completed, and `/gsd-ui-review 1` was not run (no UI-SPEC.md). Both are advisory.
 - [Phase 1, observation] The default stored Data Path `Data` is relative and resolves against the executable's folder, while `settings.yaml` lives in `%APPDATA%`. A different build folder (Debug vs publish) with the same settings file shows "Data Path unavailable" (by design, DC-07). Decide whether that is acceptable or a spec question.
 - [Phase 1] Scaling check (UAT 8) ran in the unavailable state: the menu and Settings page were checked at 100/150/200%, the Backlog and Archive pages were not.
-- [Phase 2, product, open] On the USER's machine (primary 2560x1600 at 200%, secondary 4K at 200% placed to its right) the app's first window is created at DPI 96 and oversized (5120x3200 physical, partly off-screen) when the mouse pointer is on the secondary monitor at launch; with the pointer on the primary it opens normally (DPI 192, 2560x1600). Found by the plan 02-14 smoke (a real click landed outside every monitor); the smoke harness now launches with the pointer on the primary monitor. Product fix not made in the gap run (outside its plans, would stale the verification): candidates are clamping/re-centering the window on its monitor's work area after Loaded and handling the initial WM_DPICHANGED; decide in Phase 6 polish or as a gap plan. WindowStartupLocation is CenterScreen, 1280x800 DIPs, which is the exact size of that primary monitor.
+- [Phase 2, product, open; CODE FIXED by 06-15 2026-12-02, awaiting the USER human check on the 4K secondary monitor] On the USER's machine (primary 2560x1600 at 200%, secondary 4K at 200% placed to its right) the app's first window is created at DPI 96 and oversized (5120x3200 physical, partly off-screen) when the mouse pointer is on the secondary monitor at launch; with the pointer on the primary it opens normally (DPI 192, 2560x1600). Found by the plan 02-14 smoke (a real click landed outside every monitor); the smoke harness now launches with the pointer on the primary monitor. Product fix not made in the gap run (outside its plans, would stale the verification): candidates are clamping/re-centering the window on its monitor's work area after Loaded and handling the initial WM_DPICHANGED; decide in Phase 6 polish or as a gap plan. WindowStartupLocation is CenterScreen, 1280x800 DIPs, which is the exact size of that primary monitor.
 - [Phase 2, review, deferred to Phase 6 hardening] WR-06 (menu `IsActive` two-way binding flips the highlight when the page factory throws on a store failure, DashboardViewModel.cs:222-257), IN-06 (unguarded `OpenItem` from a card and `CloseItemPage`), IN-07 (`ChangeHistory.Changed` subscribers not isolated). IN-04 stays open: unit tests for the drag are synthetic, the real drag is covered by the 02-14 smoke (not part of verify.ps1). Security note N1 (02-SECURITY.md): `StoreFailure.Describe` and `SettingsFile` show raw exception messages, same class as the accepted Phase 1 risk AR-4.
-- [Phase 2, tests, open] Some WPF tests that depend on real keyboard focus or foreground state flake when `scripts/verify.ps1` runs on a live, in-use desktop (seen: DoubleClickOnTheBody_OpensTheItem, UndoOfACreatedItem_AsksFirst_EscKeepsIt_ConfirmRemovesIt, Focus_ReturnsToNewItem_AfterTwoOpenCancelRounds, ANewDialogOpenedBeforeTheRestore_KeepsItsInitialFocus; 3 of 6 runs failed during the Nyquist audit while the desktop was in use; all green on idle runs: 443/0 failed). Not a product defect as far as known. Candidates: make those tests independent of OS foreground state (explicit window activation, no reliance on the real pointer) or tag them for an idle-desktop run; schedule in Phase 6 hardening.
+- [Phase 2, tests, open; ADDRESSED by 06-15 2026-12-02 (one Foreground helper, 12 consecutive green focus runs); close after a clean idle-desktop run] Some WPF tests that depend on real keyboard focus or foreground state flake when `scripts/verify.ps1` runs on a live, in-use desktop (seen: DoubleClickOnTheBody_OpensTheItem, UndoOfACreatedItem_AsksFirst_EscKeepsIt_ConfirmRemovesIt, Focus_ReturnsToNewItem_AfterTwoOpenCancelRounds, ANewDialogOpenedBeforeTheRestore_KeepsItsInitialFocus; 3 of 6 runs failed during the Nyquist audit while the desktop was in use; all green on idle runs: 443/0 failed). Not a product defect as far as known. Candidates: make those tests independent of OS foreground state (explicit window activation, no reliance on the real pointer) or tag them for an idle-desktop run; schedule in Phase 6 hardening.
 - [Phase 6 hardening, from Phase 4] (04-SECURITY R-1, attribute VALUES of the stored Contents, was closed in Phase 5 by D-15.) Still open: WR-03/WR-04, IN-01..IN-05, IN-02 (Unicode format characters in TAG names), TAG badge accessible name and stale UIA peers (UI-07), keyboard access of the colour popups, and open question SC-10 (fuzzy scoring per field).
 - [Phase 4, advisory, not run] `04-VALIDATION.md` is still `draft` (Nyquist audit `/gsd-validate-phase 4` not run) and `/gsd-ui-review 4` was not run; both advisory.
 - [Phase 4, housekeeping] Delete the 24 `Todo2026.Smoke.*` folders in %TEMP% and the empty `.claude/worktrees/agent-a1afb2c7a333f926c`; `run.ps1` (repo root, launches the Debug app with `.\run`) is untracked and `_SCRATCHPAD/` is git-ignored.
