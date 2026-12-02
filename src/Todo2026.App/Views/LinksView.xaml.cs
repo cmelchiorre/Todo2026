@@ -115,7 +115,7 @@ public partial class LinksView : UserControl
     // Drop returns while the dialog is open and the drag source is released at once. Nothing of the data object is kept. Reading a
     // dragged mail calls into the source process (Outlook renders the message on request) and can take a moment, so the wait cursor
     // is shown for exactly that synchronous part: when DropAsync returns its task, the read is over (research "Threading and slow
-    // sources", T-5-35).
+    // sources", T-5-35). The rest of the drop runs on, observed by ObserveDropAsync: a failure after the first await is reported.
     public DragDropEffects DropData(IDataObject data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -127,7 +127,7 @@ public partial class LinksView : UserControl
             Mouse.OverrideCursor = Cursors.Wait;
             try
             {
-                _ = page.DropAsync(data);
+                _ = ObserveDropAsync(page.DropAsync(data), page);
             }
             finally
             {
@@ -138,7 +138,22 @@ public partial class LinksView : UserControl
         return effect;
     }
 
-    public static Task ObserveDropAsync(Task drop, ItemPageViewModel page) => Task.CompletedTask;
+    // D-30, Phase 5 IN-08 (05-SECURITY R-2): the drop task was discarded, so a failure after its first await (a dialog host or an
+    // edit that throws) was lost in an unobserved task. This awaits it and reports any failure through the page; it never faults,
+    // so discarding the observer's own task is safe. Public (like the other helpers of this view) so a test drives it with a task.
+    public static async Task ObserveDropAsync(Task drop, ItemPageViewModel page)
+    {
+        ArgumentNullException.ThrowIfNull(drop);
+        ArgumentNullException.ThrowIfNull(page);
+        try
+        {
+            await drop;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            page.ReportDropFailure(ex);
+        }
+    }
 
     private void OnDragEnter(object sender, DragEventArgs e)
     {

@@ -181,10 +181,12 @@ public sealed partial class ItemPageViewModel
             draft => draft with { Links = draft.Links.Add(new LinkDraft(caption, relative)) });
     }
 
+    // D-30, Phase 5 IN-08: a drop whose work failed after its first await (the dialog host, the edit) tells the USER with one notice.
+    // A drop only ever changes the draft, never the store, so the data is unchanged. Public so the view (and a test) calls it.
     public void ReportDropFailure(Exception exception)
     {
-        _ = _notifications;
-        _ = exception;
+        ArgumentNullException.ThrowIfNull(exception);
+        _notifications.ShowError("The link could not be added", StoreFailure.Describe(exception) + " Your data is unchanged.");
     }
 
     private void ShowEmailFailure(string cause) => _notifications.ShowError(EmailFailureTitle, cause + " Your data is unchanged.");
