@@ -131,6 +131,13 @@ public sealed class TargetOpener
             return new Result(OpenOutcome.Cancelled, "");
         }
 
+        // D-30, IN-04: the shell resolves a shortcut itself, so it goes to the shell without the association query, which has no
+        // answer for .lnk. The confirmation above has already been given.
+        if (ExecutableTypes.ResolvedByShell(full))
+        {
+            return await Task.Run(() => Launch(full));
+        }
+
         return await Task.Run(() => OpenFile(full));
     }
 
