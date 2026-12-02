@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using Todo2026.App.Services.Drops;
+using Todo2026.Core.Links;
 using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
@@ -73,15 +74,21 @@ public sealed class DropReaderTests
     internal const string MozUrl = "text/x-moz-url";
     internal const string Descriptor = "FileGroupDescriptorW";
 
-    // ITEM-12: one folder is a LocalItem with IsFolder true.
+    // ITEM-12, D-30 (Phase 5 IN-03, 05-SECURITY R-3): one folder is a LocalItem with its full path. The drop never asks the disk
+    // whether a path is a folder (a dead network share would freeze the UI thread), so the LocalItem has no IsFolder; the LINK
+    // kind is decided by the text (LinkKinds), and a path without an extension is a folder LINK.
     [TestMethod, TestCategory("Unit")]
-    public void OneFolder_IsALocalItem_ThatIsAFolder()
+    public void OneFolder_IsALocalItem_WithItsPath_AndNoDiskProbe()
     {
         using var temp = new TempFolder();
         var folder = temp.Combine("Steuer 2026");
         Directory.CreateDirectory(folder);
 
-        Assert.AreEqual(new DropResult.LocalItem(folder, true), DropReader.Read(FileDrop(folder)));
+        var result = DropReader.Read(FileDrop(folder)) as DropResult.LocalItem ?? throw new AssertFailedException("Not a local item.");
+
+        Assert.AreEqual(folder, result.FullPath);
+        Assert.IsNull(typeof(DropResult.LocalItem).GetProperty("IsFolder"), "the drop does not probe the disk for a folder");
+        Assert.AreEqual(LinkKind.Folder, LinkKinds.Of(result.FullPath));
         Assert.AreEqual(DropCheck.Acceptable, DropReader.Inspect(FileDrop(folder)));
     }
 

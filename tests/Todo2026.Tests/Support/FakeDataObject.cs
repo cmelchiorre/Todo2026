@@ -66,6 +66,17 @@ internal sealed class FakeDataObject : System.Windows.IDataObject, ComTypes.IDat
 
     public FakeDataObject WithGroup(params string[] names) => With(GroupDescriptor, GroupDescriptorBytes(names));
 
+    // One virtual file whose descriptor carries its size (FD_FILESIZE 0x40 in dwFlags, nFileSizeHigh at offset 64 and nFileSizeLow
+    // at 68 of the descriptor), as a source that knows the length of the message declares it.
+    public FakeDataObject WithSizedGroup(string name, long size)
+    {
+        var bytes = GroupDescriptorBytes(name);
+        BitConverter.GetBytes(0x40u).CopyTo(bytes, 4);
+        BitConverter.GetBytes((uint)(size >> 32)).CopyTo(bytes, 4 + 64);
+        BitConverter.GetBytes((uint)(size & 0xFFFFFFFF)).CopyTo(bytes, 4 + 68);
+        return With(GroupDescriptor, bytes);
+    }
+
     public FakeDataObject WithContents(int index, int tymed, byte[] bytes)
     {
         _contents[index] = (tymed, bytes, 0);

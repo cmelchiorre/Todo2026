@@ -88,6 +88,60 @@ public sealed class DropReaderEmailTests
         CollectionAssert.AreEqual(PlainEml, email.Bytes);
     }
 
+    // D-30, Phase 5 IN-02: a memory block can be larger than the message it carries. When the descriptor declares the size
+    // (FD_FILESIZE), exactly that many bytes are the message and nothing after them reaches the stored .eml.
+    [TestMethod, TestCategory("Unit")]
+    public void AMemoryBlock_WithJunkAfterTheMessage_IsCutToTheDescriptorSize()
+    {
+        byte[] block = [.. PlainEml, .. Enumerable.Repeat((byte)0xAB, 16)];
+        var drag = new FakeDataObject()
+            .WithSizedGroup("note.eml", PlainEml.Length)
+            .WithContents(0, FakeDataObject.TymedHGlobal, block);
+
+        var email = DropReader.Read(drag) as DropResult.Email ?? throw new AssertFailedException("Not an email.");
+
+        Assert.AreEqual(PlainEml.Length, email.Bytes.Length);
+        CollectionAssert.AreEqual(PlainEml, email.Bytes);
+    }
+
+    // D-30, IN-02: without a declared size the trailing NUL bytes of an .eml memory block are padding and are removed; a block that
+    // does not end in NUL bytes is returned unchanged.
+    [TestMethod, TestCategory("Unit")]
+    public void AnEmlMemoryBlock_WithoutADeclaredSize_LosesItsTrailingNuls()
+    {
+        byte[] padded = [.. PlainEml, .. new byte[16]];
+
+        var withPadding = DropReader.Read(FakeDataObject.Mail("note.eml", padded, FakeDataObject.TymedHGlobal)) as DropResult.Email;
+        var without = DropReader.Read(FakeDataObject.Mail("note.eml", PlainEml, FakeDataObject.TymedHGlobal)) as DropResult.Email;
+
+        CollectionAssert.AreEqual(PlainEml, withPadding?.Bytes);
+        CollectionAssert.AreEqual(PlainEml, without?.Bytes);
+    }
+
+    // D-30, IN-02: a .msg is a compound file whose zero padding belongs to the format, and its bytes feed the converter (06-19), so
+    // without a declared size it is returned as it is, trailing NUL bytes included.
+    [TestMethod, TestCategory("Unit")]
+    public void AMsgMemoryBlock_WithoutADeclaredSize_IsNeverTrimmed()
+    {
+        byte[] block = [.. RtfMsg(), .. new byte[16]];
+
+        var email = DropReader.Read(FakeDataObject.Mail("Invoice.msg", block, FakeDataObject.TymedHGlobal)) as DropResult.Email;
+
+        Assert.AreEqual(EmailFormat.Msg, email?.Format);
+        CollectionAssert.AreEqual(block, email?.Bytes);
+    }
+
+    // D-30, IN-02: a declared size does not lift the cap; a block above it is still refused before any copy.
+    [TestMethod, TestCategory("Unit")]
+    public void AnOversizedMemoryBlock_WithADeclaredSize_IsStillRefused()
+    {
+        var drag = new FakeDataObject()
+            .WithSizedGroup("Huge.eml", DropReader.MaxEmailBytes + 1)
+            .WithOversizedContents(0, FakeDataObject.TymedHGlobal, DropReader.MaxEmailBytes + 1);
+
+        Assert.AreEqual(new DropResult.Rejected(DropRejection.TooLarge), DropReader.Read(drag));
+    }
+
     // The name rule is case-insensitive (Outlook keeps the subject's case, the extension may be upper case).
     [TestMethod, TestCategory("Unit")]
     public void TheMailExtension_IsMatchedInAnyCase()
