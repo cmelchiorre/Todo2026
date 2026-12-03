@@ -22,11 +22,11 @@ Found while executing a plan, outside that plan's files. Not fixed.
 
 ## 06-25 (keyboard audit smoke, 2026-12-03)
 
-### DI-03 (open, minor, needs a USER decision; action id `Settings.CreateNewTag`, same dialog for `Settings.EditTag`): `Enter` on a focused TAG swatch confirms the previously chosen color
+### DI-03 (FIXED 2026-12-03, per the Phase 4 decision "Enter on a swatch selects it and confirms"; action id `Settings.CreateNewTag`, same dialog for `Settings.EditTag`): `Enter` on a focused TAG swatch confirms the previously chosen color
 
 - **Where:** `src/Todo2026.App/Views/Dialogs/TagEditorDialogView.xaml.cs`, `OnPreviewKeyDown` (lines 25-35); swatch list in `TagEditorDialogView.xaml` (lines 22-43).
 - **Effect:** in the TAG dialog the arrow keys move the focus ring to another swatch without choosing it; `Enter` there creates or saves the TAG with the color still in the "#RRGGBB" field, not with the focused swatch. `Space` chooses the focused swatch, after which `Enter` confirms it.
 - **Evidence:** smoke `KeyboardAudit`: Tab to the swatches, Right, Enter on swatch #BFE3F5 created the TAG with the preselected color instead (#1A5F5B in one run, #C9D6F5 in the All run; printed as a NOTE line). Space on a focused swatch writes its color into the field (asserted).
 - **Root cause:** arrow navigation in the `ItemsControl` only moves focus, and the `Enter` handler runs `ConfirmCommand` without checking the focused `RadioButton`.
 - **Spec:** ui-ux-specs 1.11 says "`Enter` confirms from either field and from a color swatch"; it does not say which color is meant.
-- **Fix idea (not applied):** set the focused `RadioButton`'s `IsChecked = true` before `ConfirmCommand`, or choose a swatch as soon as an arrow key focuses it.
+- **Fix:** `Enter` sets the focused swatch's `IsChecked = true` before `ConfirmCommand`; test `EnterOnAnUnchosenSwatch_ChoosesIt`. The ui-ux-specs 1.11 wording goes into the phase spec write-back batch.

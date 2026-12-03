@@ -137,6 +137,26 @@ public sealed class SettingsTagViewTests
         });
     }
 
+    // DI-03: the arrow keys move the focus without choosing, so Enter chooses the focused swatch before it confirms. The name
+    // stays blank here to keep the dialog open and the choice observable.
+    [TestMethod, TestCategory("Wpf")]
+    public void EnterOnAnUnchosenSwatch_ChoosesIt()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenSettings(window);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.NewTag"));
+            WpfTestHost.DoIdle();
+            var other = Swatches(window).First(swatch => swatch.IsChecked != true);
+
+            WpfTestHost.PressKey(other, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsTrue(other.IsChecked);
+            Assert.AreEqual(AutomationProperties.GetName(other), WpfTestHost.Find<TextBox>(window, "TagDialog.Hex").Text);
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void EnterOnASwatch_WhileTheNameIsBlank_KeepsTheDialogOpen()
     {
