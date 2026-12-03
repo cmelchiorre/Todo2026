@@ -21,8 +21,7 @@ key-decisions:
   - "No spec file was edited; every spec change waits for the USER's confirmation"
   - "DI-01 and DI-03 are fixed and are not open decisions; the DI-03 wording is in the write-back list (U8)"
 
-requirements-completed: []
-# Pending the USER's hands-off run (Task 3): ARCH-01..ARCH-08, SETT-02, SETT-03, SETT-04, UI-06, UI-07
+requirements-completed: [ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05, ARCH-06, ARCH-07, ARCH-08, SETT-02, SETT-03, SETT-04, UI-06, UI-07]
 
 coverage:
   - id: D1
@@ -55,13 +54,12 @@ plan_head_after: 97e128c317109bb5b0f3e6edb4585931da4a2a08
 
 duration: 15min
 completed: 2026-12-03
-status: halted
-# halted = designed stop at the blocking-human checkpoint of Task 3. Set to complete once the USER's run is recorded.
+status: complete
 ---
 
 # Phase 6 Plan 26: phase gate, spec write-back list and decision requests
 
-**Tasks 1 and 2 are done; Task 3 (the USER's hands-off run, `checkpoint:human-verify`, blocking-human) is open.**
+**All three tasks are done. The USER ran Task 3 and applied-spec approval followed on 2026-12-03.**
 
 ## Status of the tasks
 
@@ -69,7 +67,7 @@ status: halted
 |------|------|--------|
 | 1 | Tracer: verify, publish, 23 smoke scenarios on the published build | done: `VERIFY PASSED`, `PUBLISH PASSED`, `SMOKE PASSED` (23) |
 | 2 | SUMMARY lists | done |
-| 3 | USER runs verify, publish and the smoke, hands off the desktop | **open** |
+| 3 | USER runs verify, publish and the smoke, hands off the desktop | done |
 
 ## Smoke runs
 
@@ -123,7 +121,11 @@ Afterwards no `Todo2026.exe` or `testhost` process was running, and `%TEMP%` hel
 
 ## USER smoke run
 
-Open (Task 3). To be filled with the `Scenarios run:` line and `SMOKE PASSED` from the USER's output.
+The USER reported on 2026-12-03: `VERIFY PASSED`, `PUBLISH PASSED`, `SMOKE PASSED` (final lines only; the `Scenarios run:` line was not pasted).
+
+## Spec write-back outcome
+
+The USER, 2026-12-03: "you can change the specs to align with code". Read by the orchestrator as approving the write-back list below, with every open question recorded as built: DR1 drag-only (no spec change), DR2 A, DR3 A, DR4 A, DR5 A (oldest created first), DR7 accept all. No code changed. Applied: architectural-decisions 1.17, entity-model 1.8, system-use-cases 1.59, ui-ux-specs 1.24. `verify.ps1` afterwards: 2323 passed, 0 failed, 2 ignored. DR6a (DI-02) and DR6b stay as built; DI-02 remains open in deferred-items.md.
 
 ---
 

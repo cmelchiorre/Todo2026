@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.58
+version: 1.59
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-11-27
+last-updated: 2026-12-03
 ---
 
 # 0. Document Scope
@@ -76,7 +76,7 @@ This document describes one system:
 **Alternate Flows:**
 * 1a. The applicable history has no step to undo: <Action:Undo> is not available and nothing happens.
 * 1b. The step belongs to the *session history* and (a) was made on a page other than the active one, or (b) its reversal removes an ITEM or a TAG (undoing *Create New ITEM* or *Create new TAG*): before step 2 the SYSTEM asks for confirmation, naming the step and, for (b), the entity that will be removed. If the USER cancels, nothing happens and the history is unchanged.
-* 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Undo. This includes a step that can no longer be applied, e.g. undoing *Delete TAG* after a TAG with the same name was created again; the history keeps the step.
+* 3a. The restored data cannot be persisted: the SYSTEM displays an error notification; the data and the history are as before the Undo. This includes a step that can no longer be applied, e.g. undoing *Delete TAG* after a TAG with the same name was created again; the history keeps the step. The Undo of a *Reopen ITEM* step also fails, and keeps the step, when a TAG it re-created was renamed, recolored or deleted since; its Redo fails when a TAG with that name exists again.
 
 **Postconditions:**
 * *Undone*: the data is as it was before the reverted step; the step becomes available to *Redo Last Undone Change*.
@@ -91,7 +91,7 @@ This document describes one system:
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
 * Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
 * The session history is shared by the BACKLOG, ARCHIVE and SETTINGS PAGES and is not reset when the USER changes page. Each step records the page on which it was made, which is what flow 1b(a) compares against.
-* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule and Unschedule. A step of a TAG change is named "Create TAG", "Edit TAG" or "Delete TAG", followed by the TAG name (the name after the edit for Edit TAG). The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
+* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule, Unschedule and Reopen. A Reopen step records the ARCHIVE PAGE as its page. A step of a TAG change is named "Create TAG", "Edit TAG" or "Delete TAG", followed by the TAG name (the name after the edit for Edit TAG). The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
 * Undoing or redoing a step scrolls the affected ITEM into view and highlights it briefly.
 * A confirmed Undo (Redo) runs only if the step named in the confirmation is still the next one; if the history changed or was emptied while the confirmation was open, confirming changes nothing and shows no message. Undo and Redo do nothing, and open no confirmation, while the ITEM PAGE is the active view or another dialog is open, however they are triggered.
 * An active filter on the BACKLOG PAGE or the ARCHIVE PAGE remains in effect and is re-evaluated on the restored data.
@@ -1035,7 +1035,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 2a. The Target is a local file or folder and does not exist at the target path (e.g. moved, renamed, or deleted externally): the SYSTEM displays an error notification and aborts the operation.
-* 3a. The Target is a file, or a mailto address, and no application is associated with its file extension (or with mailto) on the operating system, or the file has no extension: the SYSTEM displays an error notification and aborts the operation. The SYSTEM checks the association before launching any file or non-web address; it never relies on the launch to report a missing application. Folders, http and https addresses are launched without this check.
+* 3a. The Target is a file other than a shortcut, or a mailto address, and no application is associated with its file extension (or with mailto) on the operating system, or the file has no extension: the SYSTEM displays an error notification and aborts the operation. The SYSTEM checks the association before launching any such file or non-web address, and before the confirmation of 3d; it never relies on the launch to report a missing application. A shortcut (`.lnk`) is handed to the operating system, which resolves it; no association is queried for it. Folders, http and https addresses are launched without this check.
 * 3b. The operating system fails to launch the target (e.g. invalid URL or execution failure): the SYSTEM displays an error notification and aborts the operation.
 * 3c. The Target is a URL whose scheme is not http, https or mailto, or a relative Target that resolves outside the `Files` folder of the Data Path: the SYSTEM displays an error notification and aborts the operation; nothing is launched. Device paths (`\\?\`, `\\.\`), drive-relative paths (`C:x`) and rooted paths without a drive (`\x`) are refused like other targets that are not complete paths; a relative Target is accepted by the link dialog only inside the managed files folder. A mailto address without a recipient is refused.
 * 3d. The Target is a file of a type that can run code (for example .exe, .com, .bat, .cmd, .ps1, .vbs, .js, .msi, .scr, .lnk): the SYSTEM asks for confirmation, naming the file; if the USER cancels, nothing is launched. The confirmation reads "Open this file?" / "<file name> can run programs on this computer. Open it only if you trust it.", with the buttons Cancel and Open (initial focus: `ui-ux-specs.md` §1.11).
@@ -1052,6 +1052,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * A relative Target is resolved against the Data Path and must stay inside its `Files` folder, also after following junctions and links on the way (its real location is checked, not only its text). The Target is checked when it is opened, whatever was stored.
 * The list of file types that run code is kept in one place in the code; it extends the examples of 3d with the widely published high-risk types; macro-enabled Office files are not in it.
 * Managed LINK files store their Target relative to the Data Path (see §3 shared behavior) and are resolved dynamically when opening.
+* A managed Target is launched and deleted at the real location that was checked, not through its text path.
+* The type rules (code-running, shortcut, association) apply to the final path of a managed Target.
 
 
 ## Save ITEM
@@ -1108,7 +1110,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 1a. If the SYSTEM is still creating a file for the ITEM (New document: the file is being written or opened; a dropped email: its `.eml` copy is being written), it finishes that first. The file is then linked in the draft and counts as created since the last save; if creating it failed, nothing was added. The flow then continues with the check for unsaved changes.
-* 2a. The page is in read-only mode: no change is possible, so the check is skipped and the flow continues at step 3.
+* 2a. The page is in read-only mode: no change is possible, so the check is skipped and the flow continues at step 3. Nothing is written; the ARCHIVE PAGE is shown fresh (empty filter, sort choice Archive date). Closing the application from such a page closes it at once.
 * 2b. The draft has unsaved changes: the SYSTEM presents a dialog offering exactly three choices — Save, Discard, Cancel — which are the level-2 actions <Action:EditItem.Close:Save>, <Action:EditItem.Close:Discard> and <Action:EditItem.Close:Cancel>.
   * 2b.1 The draft Title is blank or whitespace-only: <Action:EditItem.Close:Save> is disabled and the dialog states that the Title is required; Discard and Cancel remain available.
   * 2b.2 The USER selects Save: the SYSTEM performs steps 2–5 of *Save ITEM*, then closes the ITEM PAGE and makes the originating page the active view. If the save fails (alternate flow 2a of *Save ITEM*), the page stays open in editable mode with the draft kept.
@@ -1145,7 +1147,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Main Flow:**
 1. The USER selects <Action:Dashboard.ShowArchive> in the DASHBOARD main menu.
 2. The SYSTEM makes the ARCHIVE PAGE the active view.
-3. The SYSTEM shows the ARCHIVE as a scrollable list of ITEMs: every ITEM whose Status is ARCHIVED, sorted by ArchivedDate, most recent first; ITEMs with the same ArchivedDate are ordered by CreatedDate, most recent first. The filter field is empty and the sort choice is Archive date (see *Filter ARCHIVE*).
+3. The SYSTEM shows the ARCHIVE as a scrollable list of ITEMs: every ITEM whose Status is ARCHIVED, sorted by ArchivedDate, most recent first; ITEMs with the same ArchivedDate are ordered by CreatedDate, most recent first; ITEMs with both dates equal are listed in the order they were created, oldest first. The filter field is empty and the sort choice is Archive date (see *Filter ARCHIVE*).
 4. Each ITEM is presented as a card showing:
    - the ITEM's Title;
    - the ITEM's Description, below the Title;
@@ -1206,9 +1208,9 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 1. The USER triggers <Action:Archive.ReopenItem> on an ITEM of the ARCHIVE PAGE.
 2. The SYSTEM presents a confirmation dialog offering exactly two choices — Confirm, Cancel.
 3. The USER confirms.
-4. The SYSTEM sets the ITEM's Status to OPEN, clears its ArchivedDate and sets its LastModifiedDate to the current date. The SYSTEM re-creates in the global set of available TAGs each TAG carried by the ITEM that no longer exists there, with a random color not already used (as in *Add TAG to ITEM*, 2a).
+4. The SYSTEM sets the ITEM's Status to OPEN, clears its ArchivedDate and sets its LastModifiedDate to the current date. The SYSTEM re-creates in the global set of available TAGs each TAG carried by the ITEM that no longer exists there, with a random color not already used (as in *Add TAG to ITEM*, 2a). A carried TAG name is matched ignoring case; names that differ only in case create one TAG, spelled as first carried; the ITEM keeps its own spelling. A blank name is not re-created.
 5. The SYSTEM inserts the ITEM at the first position of the BACKLOG, before all existing ITEMs.
-6. The SYSTEM removes the ITEM from the ARCHIVE PAGE list, without re-ordering the remaining ITEMs.
+6. The SYSTEM removes the ITEM from the ARCHIVE PAGE list, without re-ordering the remaining ITEMs. The keyboard focus goes to the Reopen button of the next card, or of the previous card when the reopened card was the last one, or to the filter field when no card is left.
 7. The SYSTEM persists the changes.
 
 **Alternate Flows:**
@@ -1243,10 +1245,10 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 1a. While typing, the USER enters `#`: the SYSTEM suggests the existing TAGs and the TAG names carried by ARCHIVED ITEMs, as in alternate flow 1a of *Filter BACKLOG*.
-* 2a. The filter field is empty or contains only whitespace: <Action:Archive.Filter> behaves like <Action:Archive.Filter:Clear> for the list (see 5a); the field is unchanged.
+* 2a. The filter field is empty or contains only whitespace: <Action:Archive.Filter> behaves like <Action:Archive.Filter:Clear> for the list and the sort choice (see 5a); the field is unchanged.
 * 3a. A TAG token matches no TAG name carried by the ARCHIVED ITEMs: the filter does not create the TAG; no ITEM matches.
 * 4a. No ITEM matches: the SYSTEM shows a short "no matching items" message in place of the list; the filter remains active and the USER can edit the text or trigger <Action:Archive.Filter:Clear>. This message is distinct from the empty-ARCHIVE message of *Show ARCHIVE PAGE*.
-* 4b. The USER triggers <Action:Archive.SortBy> and selects another sort choice: the SYSTEM reorders the displayed ITEMs accordingly, without re-evaluating the criteria. The choice Relevance is disabled when no free text is entered; in that case the sort choice is Archive date.
+* 4b. The USER triggers <Action:Archive.SortBy> and selects another sort choice: the SYSTEM reorders the displayed ITEMs accordingly, without re-evaluating the criteria. The choice Relevance is disabled when no free text is entered; in that case the sort choice is Archive date. Free text means text with at least one letter or digit.
 * 5a. The USER triggers <Action:Archive.Filter:Clear>: the SYSTEM empties the filter field, sets the sort choice to Archive date, and shows the full ARCHIVE sorted by ArchivedDate, most recent first.
 * 5b. While filtered results are shown, the USER edits the text and triggers <Action:Archive.Filter> again: the SYSTEM re-evaluates from step 3 on the entered criteria, replacing the previous results. If the new criteria contain no free text while Relevance is selected, the sort choice reverts to Archive date.
 
@@ -1290,11 +1292,11 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * 2a. The range contains no ITEM: the SYSTEM shows "no items in this range" and disables the confirmation; the USER can change the dates or cancel.
 * 2b. The option "Delete the exported ITEMs" is on and the format is DOCX: the dialog shows a warning that a DOCX file is a document for reading and does not hold the data of the ITEMs in structured form, unlike JSON, so that data would be lost once the ITEMs are deleted.
 * 3a. The USER cancels the export dialog: the SYSTEM closes it without changing anything.
-* 3b. The option "Delete the exported ITEMs" is on: after the USER confirms, the SYSTEM asks for an additional confirmation stating the number of ITEMs and that the deletion is permanent. If the exported ITEMs have managed files (see *Delete or Archive ITEM*), the confirmation also lists them (file name and LINK Caption) and offers three choices: *Delete ITEMs and files*, *Delete ITEMs only*, *Cancel*; otherwise it offers Confirm and Cancel. On Cancel, or if the USER declines or dismisses it, the SYSTEM returns to the export dialog without changing anything.
+* 3b. The option "Delete the exported ITEMs" is on: after the USER confirms, the SYSTEM asks for an additional confirmation stating the number of ITEMs and that the deletion is permanent. If the exported ITEMs have managed files (see *Delete or Archive ITEM*), the confirmation also lists them (file name and LINK Caption) and offers three choices: *Delete ITEMs and files*, *Delete ITEMs only*, *Cancel*; otherwise it offers Confirm and Cancel. On Cancel, or if the USER declines or dismisses it, the SYSTEM returns to the export dialog without changing anything. The dates, the format and the option stay as the USER left them. The confirmation comes before the Save As dialog. The managed files are listed in the order of the exported ITEMs (as in the file) and of their LINKs, each file once; a file that a LINK or an embedded link of an ITEM outside the export still references is neither listed nor deleted (the store-wide rule of *Delete or Archive ITEM*).
 * 5a. The USER cancels the Save As dialog: the action is aborted; nothing is written and nothing is deleted.
 * 5b. The file already exists: the overwrite confirmation of the Save As dialog applies; if the USER declines, the USER chooses another file name or cancels (5a).
 * 6a. Writing the file fails (no permission, disk full, file locked): the SYSTEM shows an error; nothing is deleted and all ITEMs are unchanged.
-* 6b. The option "Delete the exported ITEMs" is on and the file was written successfully: before step 7 the SYSTEM permanently deletes the exported ITEMs and all their data, as in alternate flow 3a of *Delete or Archive ITEM*, persists the change and removes them from the ARCHIVE PAGE list. If the USER chose *Delete ITEMs and files* in 3b, the SYSTEM also deletes the managed files of those ITEMs from disk; a file that cannot be deleted is reported as in 3a.3a of *Delete or Archive ITEM*.
+* 6b. The option "Delete the exported ITEMs" is on and the file was written successfully: before step 7 the SYSTEM permanently deletes the exported ITEMs and all their data, as in alternate flow 3a of *Delete or Archive ITEM*, persists the change and removes them from the ARCHIVE PAGE list. If the USER chose *Delete ITEMs and files* in 3b, the SYSTEM also deletes the managed files of those ITEMs from disk; a file that cannot be deleted is reported as in 3a.3a of *Delete or Archive ITEM*. The ITEMs deleted are exactly the ITEMs written to the file. They are deleted together in one step, or none is (for example when one was reopened meanwhile; the SYSTEM then reports the failure and the file stays). The deletion empties the session history, as *Delete or Archive ITEM* (Delete) does.
 
 **Postconditions:**
 * *Export completed*: the file exists at the chosen path and contains exactly the ITEMs in the range. The ITEMs are unchanged and still ARCHIVED, unless the delete option was on, in which case they are permanently removed.
@@ -1304,11 +1306,13 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * The range applies to the whole ARCHIVE and ignores any filter active on the ARCHIVE PAGE (see *Filter ARCHIVE*).
 * The deletion is performed only after the file has been written successfully.
 * **JSON**: one file with all the data fields of each ITEM (Title, Description, Contents, Tags, Priority, Deadline, Reminder, Links, CreatedDate, ArchivedDate, LastModifiedDate). Contents is exported both as plain text (`text`) and as a rich-text representation (`html`, an HTML fragment) that preserves its formatting and embedded links.
-* **DOCX**: one document with a section per ITEM, with the Title as heading, then the metadata (Tags, Priority, Deadline, Reminder, Links, CreatedDate, ArchivedDate), then Description and Contents. Contents preserves bold, italic, underline, text color, text background color and embedded links. DOCX is a document for reading, not a structured data format.
+* **DOCX**: one document starting with the title "Todo2026 archive" and the exported date range; then a section per ITEM (ArchivedDate, most recent first): the Title as heading; one line per set field in a muted style: Tags, Priority, Deadline, Reminder (with its recurrence wording), Created, Archived; then "Links" with one line per LINK (caption, then target); then Description and Contents. Unset fields are omitted (Priority always has a value). Dates use the USER's short date format. Contents preserves bold, italic, underline, text color, text background color and embedded links; lists become indented paragraphs with a "•" or "n." prefix. Only http, https and mailto targets are clickable; local, network and managed paths are plain text (a managed path as its full path under the Data Path), never file: links. No page breaks. DOCX is a document for reading, not a structured data format.
 * The application has no import: an exported file, JSON included, cannot be loaded back into the application. JSON is the format that keeps the data in structured form for use outside the application (backup, processing). An import may be considered in a future version.
-* The last folder used for an export is remembered for the session only, not persisted.
-* The library used to generate DOCX files is selected during implementation (see `architectural-decisions.md` §1.2).
+* The Save As dialog opens in the folder of the last successful export of the session (a failed export does not change it), otherwise in the USER's Documents folder. The folder is remembered for the session only, not persisted; it is forgotten when the application restarts or the Data Path changes.
+* The library used to generate DOCX files is named in `architectural-decisions.md` §1.2.
 * The exported file contains the LINKs (Caption and Target) but not the managed files they reference: deleting the managed files together with the ITEMs removes them from the system for good.
+* The file is written to a temporary file in the target folder that replaces the target only when complete, so a failure leaves no partial file and an existing file unchanged.
+* A Contents that the allowlist refuses is exported as its plain text (no formatting, no links, no list structure) in both `text` and `html`; a stored Contents that is not well-formed XML is exported as the stored string. JSON may escape supplementary-plane characters (e.g. emoji); other non-ASCII text is written literally.
 
 # 5. Use Cases, SETTINGS PAGE
 
@@ -1356,14 +1360,15 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 7. The SYSTEM uses the new Data Path from then on.
 
 **Alternate Flows:**
-* 2a. The new path is not a valid folder path, cannot be created, or is not writable: the SYSTEM displays an error notification; the Data Path and the data are unchanged.
-* 2b. The new path is the current Data Path, or is inside it: the SYSTEM displays an error notification; nothing is changed.
-* 2c. The new folder already contains data of the application and the current Data Path is available: the SYSTEM displays an error notification and does not change anything. The USER must empty the folder or choose another one. (When the current Data Path is unavailable, see 3b.)
-* 3a. The current Data Path contains no data: the SYSTEM skips the confirmation and the move, and goes to step 6.
+* 2a. The new path is not a valid folder path, cannot be created, or is not writable: the SYSTEM displays an error notification; the Data Path and the data are unchanged. Device and namespace paths (`\\.\`, `\\?\`, `\??\` and their forward-slash forms) are not valid folder paths. A missing target folder is created by the validation and must be writable (a probe file is written and deleted); a folder created this way is removed again, while still empty, when the change does not happen.
+* 2b. The new path is the current Data Path, or is inside it: the SYSTEM displays an error notification; nothing is changed. Paths are compared in full, ignoring letter case and trailing separators; 2b applies also when the current Data Path is unavailable (3b).
+* 2c. The new folder already contains data of the application (a `Todo2026.db`, its `Todo2026-log.db` or a `Files` folder; other files do not count and are never touched) and the current Data Path is available: the SYSTEM displays an error notification and does not change anything. The USER must empty the folder or choose another one. (When the current Data Path is unavailable, see 3b.)
+* 3a. The current Data Path contains no data (no ITEM of any Status, no TAG, and no file under the folder of the files the application manages; empty folders do not count): the SYSTEM skips the confirmation and the move, and goes to step 6, which stores the new Data Path, starts an empty data store in the new folder and removes the empty data store from the old location (silently, as far as possible).
 * 3b. The current Data Path is unavailable — missing, disconnected, not readable, or its data cannot be read, as in alternate flow 3b of *Start Application*: there is nothing to move. The SYSTEM skips the confirmation and the move, and goes to step 6, which only stores the new Data Path (no data is removed from the old location). The new folder may already contain data of the application, e.g. a restored copy or a backup: it is accepted and its data is not modified (2c does not apply). A new folder without data becomes an empty data store.
 * 7a. Following 3b, the SYSTEM loads the ITEMs and the TAGs from the new Data Path, as in step 3 of *Start Application*, and the BACKLOG PAGE and the ARCHIVE PAGE become usable again; the SETTINGS PAGE remains the active view. If the data cannot be loaded, the error of alternate flow 3b of *Start Application* is shown, the new Data Path is kept and the BACKLOG PAGE and the ARCHIVE PAGE stay unusable.
-* 4a. The USER selects Cancel or dismisses the dialog: the SYSTEM closes the dialog, moves nothing, and keeps the current Data Path; the field shows the current path again.
-* 5a. The move fails (e.g. disk full, file locked): the SYSTEM displays an error notification, removes any partial data from the new location, and keeps the current Data Path and the data in the old location unchanged.
+* 4a. The USER selects Cancel or dismisses the dialog: the SYSTEM closes the dialog, moves nothing, and keeps the current Data Path; the field shows the current path again. A folder that step 2 created for the new path is removed again while it is empty.
+* 5a. The move fails (e.g. disk full, file locked): the SYSTEM displays an error notification, removes any partial data from the new location, and keeps the current Data Path and the data in the old location unchanged. The failure may occur while copying, while verifying the copy, or while storing the new Data Path; the new Data Path is written to `settings.yaml` only after the copy is verified. A copied file that cannot be removed from the new location (e.g. in use by another program) is named in the notification.
+* 6a. Some of the old data cannot be removed (e.g. a file is in use): the move is not undone; the SYSTEM uses the new Data Path and displays a notification listing the full path of each file left in the old folder.
 
 **Postconditions:**
 * *Move*: all the data is in the new location, none remains in the old one, and `settings.yaml` holds the new Data Path.
@@ -1373,7 +1378,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Additional Information:**
 * The Data Path is stored in `settings.yaml` in `%APPDATA%\Todo2026\`, outside the data folder, to avoid circularity. The default Data Path is a folder relative to the executable folder; a path inside the executable folder is stored relative to it, any other path is stored absolute.
 * Alternate flows 3a and 3b both skip the move, for different reasons: in 3a the current Data Path is readable but empty, in 3b it cannot be read. Only in 3b is a target folder holding application data accepted.
-* Deleting the old data, or preparing an empty folder, is done by the USER directly on the file system; the application offers no such option.
+* Apart from the removal of its own data in step 6 and 3a, deleting data or preparing an empty folder is done by the USER directly on the file system; the application offers no such option.
 
 <!-- TAG Handling Settings -->
 
@@ -1394,7 +1399,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 3a. The USER cancels or dismisses the dialog: the SYSTEM closes the dialog and changes nothing.
-* 3b. The TAG name is empty or blank, contains spaces or control characters, or is longer than 100 characters: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name contains spaces, the dialog says that spaces are not allowed.
+* 3b. The TAG name is empty or blank, contains spaces, control characters or invisible (format) characters, or is longer than 100 characters: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name contains spaces, the dialog says that spaces are not allowed.
 * 4a. A TAG with the entered name already exists (names are matched as described in *Add TAG to ITEM*): the SYSTEM does not create a new TAG; it sets the color of the existing TAG to the selected one and continues at step 5 (the badge is updated in place).
 
 **Postconditions:**
@@ -1429,7 +1434,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 3a. The USER cancels or dismisses the dialog: the SYSTEM closes the dialog and changes nothing.
-* 3b. The name is empty or blank, contains spaces or control characters, is longer than 100 characters, is the same as another TAG's name (names are matched as described in *Add TAG to ITEM*), or neither the name nor the color differs from the current ones: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name collides, the dialog says that a TAG with this name already exists; when it contains spaces, the dialog says that spaces are not allowed.
+* 3b. The name is empty or blank, contains spaces, control characters or invisible (format) characters, is longer than 100 characters, is the same as another TAG's name (names are matched as described in *Add TAG to ITEM*), or neither the name nor the color differs from the current ones: the dialog confirmation action is not available; the dialog stays open and nothing is changed. When the name collides, the dialog says that a TAG with this name already exists; when it contains spaces, the dialog says that spaces are not allowed.
 * 6a. The changes cannot be persisted: the SYSTEM displays an error notification; the TAG and all the ITEMs are unchanged.
 
 **Postconditions:**
