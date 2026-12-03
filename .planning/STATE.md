@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 11 of 14 done (23/26 plans); PAUSED by the USER during wave 12, 06-24 not started (stopped before any commit)
+stopped_at: Phase 6 executing, wave 12 of 14 done (24/26 plans); wave 13 (06-25) dispatched
 last_updated: "2026-12-03T09:26:49.229Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 24 of 26 (06-01..06-23 complete; wave 12 of 14 = 06-24 next)
+Plan: 25 of 26 (06-01..06-24 complete; wave 13 of 14 = 06-25 running)
 Status: Executing Phase 06
 Last activity: 2026-12-03 — Phase 06 execution resumed (wave continue)
 
@@ -105,6 +105,7 @@ Recent decisions affecting current work:
 - [Phase 6, SESSION PAUSED 2026-12-02 during W12]: the USER asked to stop as soon as possible (continue tomorrow). The 06-24 executor (agent-ae00694de9c21659c, manifest Wc6EKr) was stopped while still reading: NO commits, no real diff, no app or test process left running; its empty worktree and branch were removed. Safe-resume gate on resume: clean (no 06-24 commits). main is clean, no worktrees alive. RESUME: /gsd-execute-phase 6 -> re-dispatch wave 12 = 06-24 from the current HEAD (autonomous; appends the smoke scenarios Archive + Export and RUNS them on the Debug build with injected input: tell the USER to keep the desktop idle first), then wave 13 = 06-25 (DataPath + KeyboardAudit smoke, same warning), then wave 14 = 06-26 (autonomous: false; USER spec batch + human checks). Verify flakes: rerun once; a clean idle run is the gate.
 - [Phase 6, W12 RE-DISPATCHED 2026-12-03]: USER: proceed, decide autonomously, ask only when strictly necessary (an interrupted tool call was a mistake). 06-24 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-PgRFGK.json. It runs the smoke with injected input: desktop must stay idle. Same merge routine as wave 11.
 - [Phase 6, WAVE 12 DONE 2026-12-03]: 06-24 merged (465b44b). It found DI-01 (mouse click did not open the Contents color palettes, from 06-21), fixed by the orchestrator (c038542); verify 2322/0/2, smoke All 21/21 on Debug. DI-02 (Archive.Empty / Archive.NoMatch not visible to UI Automation) stays open. For the 06-26 batch: ordering of ARCHIVE items with equal dates (06-24-SUMMARY, assistant recommends B: last created first). UI safety gate: standing acknowledgement. NEXT: wave 13 = 06-25.
+- [Phase 6, W13 DISPATCHED 2026-12-03]: 06-25 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-4EyfAW.json. Runs smoke with injected input. Same merge routine.
 
 ### Pending Todos
 
