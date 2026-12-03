@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.24
+version: 1.25
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -155,12 +155,13 @@ Rules:
   - New document: the cause "The ITEM PAGE was closed before the document was linked."
 - **Informational notices** report a completed action: a `Color.Pastel.Blue` banner without an icon, dismissed like every notice. Export: "Export complete", "<n> ITEM(s) exported to <full path>.", followed by " They were deleted from Todo2026." after a deleting export.
 - **Other failure notices:**
-  - Export failure: "The archive could not be exported", the cause as a plain sentence, "Your data is unchanged." A target file open in another program reads "The file is open in another program. Close it and export again."; a missing folder, a missing permission or a full disk use the plain causes of the data-file errors.
+  - Export failure: "The archive could not be exported", the cause as a plain sentence, "Your data is unchanged." A target file open in another program reads "The file is open in another program. Close it and export again."; a target that is data of the application reads "Todo2026 keeps its own data there. Choose another place for the export."; a missing folder, a missing permission or a full disk use the plain causes of the data-file errors.
   - A failed deletion after a written file: "The exported ITEMs could not be deleted", the cause, "The export file was written. Your data is unchanged."
   - Files left on disk after a deleting export: "A file was left on disk" ("Files were left on disk"), "<file name>: <cause>" for each, then "The ITEMs were deleted."
-  - Data Path: "The Data Path was not changed", the cause, "Your data is unchanged." Causes include "The new folder is the current Data Path.", "The new folder is inside the current Data Path.", "The new folder already contains data of Todo2026."; a failed `settings.yaml` write uses the settings-file cause.
+  - Data Path: "The Data Path was not changed", the cause, "Your data is unchanged." Causes include "The new folder is the current Data Path.", "The new folder is inside the current Data Path.", "The new folder already contains data of Todo2026.", "<full path> is a link to another folder or file. Todo2026 does not move or delete through links." (also a cause of "The data could not be moved"); a failed `settings.yaml` write uses the settings-file cause.
   - "The data could not be moved", the cause, optionally "Some copied files were left in the new folder: <full paths>", then "Your data is unchanged."
   - "Some files were left in the old folder": "<full paths, separated by spaces> Your data is in the new folder."
+  - "The old data was kept": when the new folder could not be opened, "The new folder <new path> could not be opened. Nothing was removed from <old path>."; when a link is found at removal time, "<full path> is a link to another folder or file. Todo2026 does not move or delete through links. Your data is in the new folder, and nothing was removed from <old path>."
   - "The page could not be opened", the cause and "Your data is unchanged." (menu selection), or "The ITEM PAGE stays open; close it again to try once more." (Close ITEM PAGE). "The ITEM could not be opened" for a card that cannot be opened.
 - **Exported DOCX look.** Calibri 11 pt, A4 with 1 inch margins, metadata in the text-secondary color, hyperlinks in the accent color and underlined.
 
