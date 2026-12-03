@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using Todo2026.Core.Links;
 using Todo2026.Core.Storage;
 
@@ -67,8 +68,8 @@ public static class DataPathMover
         return new MoveCopy(files, folders);
     }
 
-    // D-27 step 3: the copy holds the same relative file set as the source, every file with the same size, and the copied
-    // store opens read-only as a store of this schema.
+    // D-27 step 3: the copy holds the same relative file set as the source, every file with the same content, and the copied
+    // store opens read-only as a store of this schema whose documents can be read.
     public static void Verify(string oldDataPath, string newDataPath, MoveCopy copy)
     {
         bool complete;
@@ -77,8 +78,7 @@ public static class DataPathMover
             var expected = DataFilesOf(oldDataPath).Select(relative => Path.Combine(newDataPath, relative)).ToList();
             complete = expected.Count == copy.CreatedFiles.Count
                 && expected.All(path => copy.CreatedFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
-                && expected.All(path => File.Exists(path)
-                    && new FileInfo(path).Length == new FileInfo(Path.Combine(oldDataPath, Path.GetRelativePath(newDataPath, path))).Length)
+                && expected.All(path => HasSameContent(Path.Combine(oldDataPath, Path.GetRelativePath(newDataPath, path)), path))
                 && StoreFile.IsReadableCopy(Path.Combine(newDataPath, StoreFile.FileName));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -90,6 +90,19 @@ public static class DataPathMover
         {
             throw new DataPathMoveException(VerifyFailedCause, copy, null);
         }
+    }
+
+    // The sizes first, which opens nothing; then the SHA-256 of both files.
+    private static bool HasSameContent(string source, string copied)
+    {
+        if (!File.Exists(copied) || new FileInfo(copied).Length != new FileInfo(source).Length)
+        {
+            return false;
+        }
+
+        using var original = File.OpenRead(source);
+        using var duplicate = File.OpenRead(copied);
+        return SHA256.HashData(original).AsSpan().SequenceEqual(SHA256.HashData(duplicate));
     }
 
     // The refusal of a link already is a plain cause; every other failure uses the Data Path texts.

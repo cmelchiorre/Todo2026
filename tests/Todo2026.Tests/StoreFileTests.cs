@@ -123,6 +123,28 @@ public sealed class StoreFileTests
         Assert.IsFalse(StoreFile.IsReadableCopy(Path.Combine(folder.Path, "missing", StoreFile.FileName)));
     }
 
+    // WR-02: counting reads only the primary key index. A document that cannot be read makes the copy unusable.
+    [TestMethod, TestCategory("Unit")]
+    public void IsReadableCopy_IsFalseWhenADocumentCannotBeRead()
+    {
+        const string Marker = "marker-of-the-damaged-document";
+        using var folder = new TempFolder();
+        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: true))
+        {
+            store.Database!.GetCollection(StoreCollections.Items).Insert(new BsonDocument { ["_id"] = Guid.NewGuid(), ["Title"] = Marker });
+        }
+
+        // The four bytes before a BSON string are its length.
+        var path = Path.Combine(folder.Path, StoreFile.FileName);
+        var bytes = File.ReadAllBytes(path);
+        var at = bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(Marker));
+        Assert.IsTrue(at > 4, "the document is in the data file");
+        BitConverter.TryWriteBytes(bytes.AsSpan(at - 4, 4), int.MaxValue);
+        File.WriteAllBytes(path, bytes);
+
+        Assert.IsFalse(StoreFile.IsReadableCopy(path));
+    }
+
     // A store of a newer schema is not a readable copy for this version.
     [TestMethod, TestCategory("Unit")]
     public void IsReadableCopy_IsFalseForAStoreOfAnotherSchemaVersion()

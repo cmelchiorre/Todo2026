@@ -33,7 +33,8 @@ public static class StoreFile
 
     public const int SchemaVersion = 1;
 
-    // D-27 step 3: opens a copied data file read-only and reports whether it is a store of this schema whose ITEMs can be read.
+    // D-27 step 3: opens a copied data file read-only and reports whether it is a store of this schema whose documents (ITEMs,
+    // TAGs, BACKLOG order) can be read.
     // The read-only open writes nothing (the file timestamp stays). Any failure means "not a usable copy".
     public static bool IsReadableCopy(string absoluteDbPath)
     {
@@ -58,10 +59,13 @@ public static class StoreFile
                 return false;
             }
 
-            // An empty store has no items collection yet; when it exists it must be countable.
-            if (database.CollectionExists(StoreCollections.Items))
+            // Every document is read, not counted: a count answers from the index alone. An empty store may lack a collection.
+            foreach (var name in new[] { StoreCollections.Items, StoreCollections.Tags, StoreCollections.BacklogOrder })
             {
-                _ = database.GetCollection(StoreCollections.Items).Count();
+                if (database.CollectionExists(name))
+                {
+                    _ = database.GetCollection(name).FindAll().ToList();
+                }
             }
 
             return true;

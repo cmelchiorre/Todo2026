@@ -59,6 +59,25 @@ public sealed class DataPathMoverTests
         Assert.AreEqual(2, Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length, "verification leaves no file behind");
     }
 
+    // WR-02: a copy of the right size with other content is not verified.
+    [TestMethod, TestCategory("Unit")]
+    public void Verify_FailsForACopyOfTheSameSizeWithOtherContent()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
+        var damaged = Path.Combine(target, ManagedFile);
+        var bytes = File.ReadAllBytes(damaged);
+        bytes[^1] ^= 0xFF;
+        File.WriteAllBytes(damaged, bytes);
+
+        var failure = Assert.ThrowsExactly<DataPathMoveException>(() => DataPathMover.Verify(old, target, copy));
+
+        Assert.AreEqual(DataPathMover.VerifyFailedCause, failure.Cause);
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void DeleteOld_RemovesTheStore_TheLog_AndTheFilesTree_AndLeavesOtherFiles()
     {

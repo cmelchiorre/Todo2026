@@ -409,7 +409,7 @@ public sealed class DataPathMoveFlowTests
             var seen = RecordDialogs(firstDashboard);
 
             // Locked after the copy: the copy and its verification succeed, only the deletion of the old data meets the lock.
-            DataPathMover.AfterCopyForTests = _ => handle = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None);
+            DataPathMover.AfterCopyForTests = _ => handle = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read);
             try
             {
                 WpfTestHost.Click(OpenSettingsAndType(window, firstDashboard, target));
@@ -664,6 +664,82 @@ public sealed class DataPathMoveFlowTests
             Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the store stays");
             Assert.IsTrue(Directory.Exists(link.Path), "the junction stays");
             outsideBefore.AssertEqual(DirectorySnapshot.Capture(outside));
+        });
+    }
+
+    // WR-02: the new store cannot be opened by the reload (damaged after the verification). The old data is the only good copy.
+    [TestMethod, TestCategory("Wpf")]
+    public void Move_WhenTheNewStoreCannotBeOpened_KeepsTheOldData_AndSaysSo()
+    {
+        AssertOldDataKept(
+            (target, _) => Damage(Path.Combine(target, StoreFile.FileName)),
+            StoreStatus.Unavailable);
+    }
+
+    // WR-02: settings.yaml cannot be read at the reload, so startup falls back to the default Data Path. That store opens, but it
+    // is not the new folder.
+    [TestMethod, TestCategory("Wpf")]
+    public void Move_WhenTheReloadRunsOnAnotherDataPath_KeepsTheOldData_AndSaysSo()
+    {
+        AssertOldDataKept((_, locator) => File.WriteAllText(locator.SettingsFilePath, "{ not: [valid"), StoreStatus.Ready);
+    }
+
+    // WR-02, 3a: the empty old store stays when the new folder cannot be opened. 3a is silent beyond the unavailable notice.
+    [TestMethod, TestCategory("Wpf")]
+    public void NoData_Change_WhenTheNewStoreCannotBeOpened_KeepsTheOldStore()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new");
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, _) =>
+        {
+            var window = reloader.Window!;
+            var dashboard = (DashboardViewModel)window.DataContext;
+            reloader.BeforeReloadForTests = () => Damage(Path.Combine(target, StoreFile.FileName));
+
+            WpfTestHost.Click(OpenSettingsAndType(window, dashboard, target));
+
+            Assert.AreEqual(StoreStatus.Unavailable, reloader.Startup!.Status);
+            Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the old store is not removed");
+        });
+    }
+
+    // Page-sized foreign bytes: a data file that cannot be opened.
+    private static void Damage(string dataFile)
+    {
+        var garbage = new byte[8192];
+        new Random(20261203).NextBytes(garbage);
+        File.WriteAllBytes(dataFile, garbage);
+    }
+
+    private static void AssertOldDataKept(Action<string, SettingsLocator> breakTheNewLocation, StoreStatus afterReload)
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new");
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            SeedItemsTagAndFile(reloader, old);
+            var seen = RecordDialogs(firstDashboard);
+            reloader.BeforeReloadForTests = () => breakTheNewLocation(target, locator);
+
+            WpfTestHost.Click(OpenSettingsAndType(window, firstDashboard, target));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"));
+            var busy = seen.OfType<BusyDialogViewModel>().Single();
+            Assert.IsTrue(PumpUntil(() => busy.IsCompleted), "the move ends");
+
+            Assert.AreEqual(afterReload, reloader.Startup!.Status);
+            Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the old store is kept");
+            Assert.IsTrue(File.Exists(Path.Combine(old, ManagedFile)), "the old managed file is kept");
+            var notice = ((DashboardViewModel)window.DataContext).Notifications.Last();
+            Assert.AreEqual("The old data was kept", notice.Title);
+            Assert.AreEqual($"The new folder {target} could not be opened. Nothing was removed from {old}.", notice.Detail);
         });
     }
 

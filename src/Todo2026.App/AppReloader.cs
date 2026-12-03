@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
@@ -28,6 +29,10 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
     public bool IsWindowShown { get; private set; }
 
     public string BaseDirectory => baseDirectory;
+
+    // Test-only seam (like DataPathMover.AfterCopyForTests): called after settings.yaml names the new folder and before the
+    // reload, so a test can make the new location unusable. Never set by the application.
+    public Action? BeforeReloadForTests { get; set; }
 
     // Start APPLICATION: startup, the first root, the window, then the startup notices (shown after the window exists).
     public void Start()
@@ -118,8 +123,15 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
             return written;
         }
 
+        BeforeReloadForTests?.Invoke();
         Reload(ActionRegistry.DashboardShowSetting.Id, []);
-        DataPathMover.RemoveEmptyStore(oldDataPath);
+
+        // Silent either way (3a); the reload has already said why a new folder cannot be used.
+        if (RunsOn(target.FullPath))
+        {
+            DataPathMover.RemoveEmptyStore(oldDataPath);
+        }
+
         return written;
     }
 
@@ -167,7 +179,17 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
                 return;
             }
 
+            BeforeReloadForTests?.Invoke();
             Reload(ActionRegistry.DashboardShowSetting.Id, []);
+
+            // The old data is the only other copy: it goes only once the reload has opened the new folder.
+            if (!RunsOn(newDataPath))
+            {
+                Services!.GetRequiredService<NotificationCenter>().ShowError(
+                    "The old data was kept",
+                    $"The new folder {newDataPath} could not be opened. Nothing was removed from {oldDataPath}.");
+                return;
+            }
 
             // D-27 step 5: the move stands whatever happens here. Old data that cannot be deleted is reported on the new root
             // with the full path of each file left (store files first, then the Files tree); nothing is undone.
@@ -211,6 +233,15 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
             : " Some copied files were left in the new folder: " + string.Join(" ", leftInNewFolder);
         return (sentence.EndsWith('.') ? sentence : sentence + ".") + left + " Your data is unchanged.";
     }
+
+    // Whether the application now has an open store in dataPath. A reload does not throw when the new store cannot be used (it
+    // degrades to the unavailable state), and startup can fall back to another path when settings.yaml cannot be read.
+    private bool RunsOn(string dataPath) =>
+        Startup is { Status: StoreStatus.Ready } startup
+        && string.Equals(
+            Path.TrimEndingDirectorySeparator(startup.DataPath),
+            Path.TrimEndingDirectorySeparator(dataPath),
+            StringComparison.OrdinalIgnoreCase);
 
     private StartupResult RunStartup() => new StartupCoordinator(locator, baseDirectory).Run();
 
