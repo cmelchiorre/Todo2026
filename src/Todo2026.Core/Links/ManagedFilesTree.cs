@@ -66,4 +66,38 @@ public static class ManagedFilesTree
 
     // The first link at or under <dataPath>\Files, or null.
     public static string? FindLink(string dataPath) => Read(dataPath).Links is [var first, ..] ? first : null;
+
+    // The link a path under <dataPath>\Files goes through (Files itself, a folder on the way or the file), or null. It needs no
+    // listing of any folder, so it also answers for a tree that cannot be enumerated.
+    public static string? LinkOnTheWayTo(string dataPath, string fullPath)
+    {
+        var current = Path.GetFullPath(Path.Combine(dataPath, ManagedPath.FilesFolder));
+        var target = Path.GetFullPath(fullPath);
+        if (!target.StartsWith(current + '\\', StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var rest = new Queue<string>(target[(current.Length + 1)..].Split('\\', StringSplitOptions.RemoveEmptyEntries));
+        while (true)
+        {
+            FileSystemInfo entry = new DirectoryInfo(current);
+            if (!entry.Exists)
+            {
+                entry = new FileInfo(current);
+            }
+
+            if (entry.Exists && IsLink(entry))
+            {
+                return current;
+            }
+
+            if (!rest.TryDequeue(out var next))
+            {
+                return null;
+            }
+
+            current = Path.Combine(current, next);
+        }
+    }
 }

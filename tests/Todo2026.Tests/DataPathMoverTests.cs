@@ -67,7 +67,7 @@ public sealed class DataPathMoverTests
         var readme = Path.Combine(old, "readme.txt");
         File.WriteAllText(readme, "kept");
 
-        var leftOnDisk = DataPathMover.DeleteOld(old);
+        var leftOnDisk = CopyThenDeleteOld(root, old);
 
         Assert.AreEqual(0, leftOnDisk.Count);
         Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)));
@@ -163,7 +163,7 @@ public sealed class DataPathMoverTests
         File.WriteAllText(Path.Combine(parent, "other.txt"), "another file of the USER");
 
         var copy = DataPathMover.Copy(old, parent);
-        var leftOnDisk = DataPathMover.DeleteOld(old);
+        var leftOnDisk = DataPathMover.DeleteOld(old, parent, copy);
 
         Assert.AreEqual(0, leftOnDisk.Count);
         Assert.AreEqual(3, copy.CreatedFiles.Count);
@@ -186,16 +186,78 @@ public sealed class DataPathMoverTests
         using var root = new TempFolder();
         var old = SeedDataFolder(root.Combine("old"), withLog: false);
         var locked = Path.Combine(old, ManagedFile);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
 
         IReadOnlyList<string> leftOnDisk;
         using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            leftOnDisk = DataPathMover.DeleteOld(old);
+            leftOnDisk = DataPathMover.DeleteOld(old, target, copy);
         }
 
         CollectionAssert.AreEqual(new[] { locked }, leftOnDisk.ToList());
         Assert.IsTrue(File.Exists(locked));
         Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)), "the store is deleted");
+    }
+
+    // WR-01: only what was copied and verified is deleted. A file that appeared in the old folder afterwards stays and is
+    // listed, whether it is under Files or a log sidecar of the store.
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteOld_KeepsAndListsWhatAppearedAfterTheCopy()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
+        DataPathMover.Verify(old, target, copy);
+        var besideACopied = Path.Combine(old, @"Files\2026\11\synced.txt");
+        var inANewFolder = Path.Combine(old, @"Files\2026\12\saved.txt");
+        var log = Path.Combine(old, StoreFile.LogFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(inANewFolder)!);
+        File.WriteAllText(besideACopied, "from a sync client");
+        File.WriteAllText(inANewFolder, "from another program");
+        File.WriteAllText(log, "written later");
+
+        var leftOnDisk = DataPathMover.DeleteOld(old, target, copy);
+
+        CollectionAssert.AreEqual(new[] { log, besideACopied, inANewFolder }, leftOnDisk.ToList());
+        Assert.AreEqual("from a sync client", File.ReadAllText(besideACopied));
+        Assert.AreEqual("from another program", File.ReadAllText(inANewFolder));
+        Assert.IsTrue(File.Exists(log));
+        Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)), "the copied store is deleted");
+        Assert.IsFalse(File.Exists(Path.Combine(old, ManagedFile)), "the copied managed file is deleted");
+    }
+
+    // WR-01, 6a: when the Files tree cannot be listed, the copied files still go and the Files folder is reported.
+    [TestMethod, TestCategory("Unit")]
+    public void DeleteOld_WhenTheTreeCannotBeListed_ReportsTheFilesFolder()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
+        var sealedFolder = Path.Combine(old, @"Files\sealed");
+        Directory.CreateDirectory(sealedFolder);
+
+        IReadOnlyList<string> leftOnDisk;
+        using (HoldExclusively.Folder(sealedFolder))
+        {
+            leftOnDisk = DataPathMover.DeleteOld(old, target, copy);
+        }
+
+        CollectionAssert.AreEqual(new[] { Path.Combine(old, "Files") }, leftOnDisk.ToList());
+        Assert.IsFalse(File.Exists(Path.Combine(old, ManagedFile)));
+        Assert.IsFalse(File.Exists(Path.Combine(old, StoreFile.FileName)));
+    }
+
+    private static IReadOnlyList<string> CopyThenDeleteOld(TempFolder root, string old)
+    {
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        return DataPathMover.DeleteOld(old, target, DataPathMover.Copy(old, target));
     }
 
     // D-26: RemoveEmptyStore takes the store, its log and the empty Files folders, but never a file under Files.
@@ -249,9 +311,12 @@ public sealed class DataPathMoverTests
         var old = SeedDataFolder(root.Combine("old"), withLog: false);
         var documents = SeedUserDocuments(root);
         var documentsBefore = DirectorySnapshot.Capture(documents);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var copy = DataPathMover.Copy(old, target);
         using var link = LinkUnder(old, linkRelative, documents);
 
-        var refusal = Assert.ThrowsExactly<LinkInFilesException>(() => DataPathMover.DeleteOld(old));
+        var refusal = Assert.ThrowsExactly<LinkInFilesException>(() => DataPathMover.DeleteOld(old, target, copy));
 
         Assert.AreEqual(link.Path, refusal.LinkPath);
         Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the old store stays");

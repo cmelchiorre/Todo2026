@@ -127,21 +127,20 @@ public static class DataPathMover
         return left;
     }
 
-    // D-27 step 5, after the reload: deletes Todo2026.db, Todo2026-log.db and every file of the Files tree of the old Data Path,
-    // then the folders of that tree once empty. Only these explicit paths: the old folder may hold other files, or be a child of
-    // the new Data Path (Pitfall 22). Returns the full paths of the files that are still on disk.
-    // A link under Files throws a LinkInFilesException before anything is deleted; the catch below must not take it.
-    public static IReadOnlyList<string> DeleteOld(string oldDataPath)
+    // D-27 step 5, after the reload: deletes from the old Data Path exactly what the copy took from it and verified (the store,
+    // its log and the files of the Files tree), then the folders of that tree once empty. Only these explicit paths: the old
+    // folder may hold other files, or be a child of the new Data Path (Pitfall 22). A file that appeared there after the
+    // verification was never copied, so it is not deleted. Returns the full paths of every file still on disk in the old store
+    // and Files tree (6a), store files first; when the tree cannot be listed, the Files folder itself is among them.
+    // A link under Files throws a LinkInFilesException before anything is deleted; no catch here takes it.
+    public static IReadOnlyList<string> DeleteOld(string oldDataPath, string newDataPath, MoveCopy copy)
     {
-        var left = new List<string>();
-        List<string> files;
-        try
+        var files = copy.CreatedFiles
+            .Select(created => Path.Combine(oldDataPath, Path.GetRelativePath(newDataPath, created)))
+            .ToList();
+        if (LinkInOldData(oldDataPath, files) is { } link)
         {
-            files = DataFilesOf(oldDataPath).Select(relative => Path.Combine(oldDataPath, relative)).ToList();
-        }
-        catch (Exception ex) when (ex is (IOException and not LinkInFilesException) or UnauthorizedAccessException)
-        {
-            files = [Path.Combine(oldDataPath, StoreFile.FileName), Path.Combine(oldDataPath, StoreFile.LogFileName)];
+            throw new LinkInFilesException(link);
         }
 
         foreach (var file in files)
@@ -154,14 +153,46 @@ public static class DataPathMover
             {
                 // Reported below.
             }
-
-            if (File.Exists(file))
-            {
-                left.Add(file);
-            }
         }
 
         RemoveEmptyFilesFolders(oldDataPath);
+        return LeftOnDisk(oldDataPath, files);
+    }
+
+    private static string? LinkInOldData(string oldDataPath, List<string> files)
+    {
+        try
+        {
+            if (ManagedFilesTree.FindLink(oldDataPath) is { } found)
+            {
+                return found;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The tree cannot be listed: each file to delete is still checked on its own.
+        }
+
+        return files.Select(file => ManagedFilesTree.LinkOnTheWayTo(oldDataPath, file)).FirstOrDefault(link => link is not null);
+    }
+
+    private static List<string> LeftOnDisk(string oldDataPath, List<string> copied)
+    {
+        var left = new[] { StoreFile.FileName, StoreFile.LogFileName }
+            .Select(name => Path.Combine(oldDataPath, name))
+            .Where(File.Exists)
+            .ToList();
+        try
+        {
+            var content = ManagedFilesTree.Read(oldDataPath);
+            left.AddRange(content.Files.Concat(content.Links).Order(StringComparer.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            left.AddRange(copied.Where(file => !left.Contains(file, StringComparer.OrdinalIgnoreCase) && File.Exists(file)).ToList());
+            left.Add(Path.Combine(oldDataPath, ManagedPath.FilesFolder));
+        }
+
         return left;
     }
 

@@ -174,7 +174,7 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
             IReadOnlyList<string> left;
             try
             {
-                left = DataPathMover.DeleteOld(oldDataPath);
+                left = DataPathMover.DeleteOld(oldDataPath, newDataPath, copy);
             }
             catch (LinkInFilesException ex)
             {
