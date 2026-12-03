@@ -55,9 +55,24 @@ public static class DataPathChange
         return null;
     }
 
+    // The move and 3a are refused, before anything happens, while Files or anything under it is a junction or a symbolic link:
+    // both delete in the old folder, and a link would lead them outside the data of the application. Returns the cause or null.
+    // A tree that cannot be listed gives null: the move and 3a walk it again and fail with their own cause.
+    public static string? CheckSource(string currentFullPath)
+    {
+        try
+        {
+            return ManagedFilesTree.FindLink(currentFullPath) is { } link ? ManagedFilesTree.LinkCause(link) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     // Change Data Path 3a (D-26): a Data Path holds data when its store has an ITEM of any Status or a TAG (also one that no
     // ITEM carries), or when there is a file anywhere under <dataPath>\Files. Empty folders under Files do not count, and a
-    // missing Files folder holds no file.
+    // missing Files folder holds no file. A link is not followed; it counts as data, so 3a never removes anything beside it.
     public static bool HoldsData(int itemCount, int tagCount, string dataPath)
     {
         if (itemCount > 0 || tagCount > 0)
@@ -65,9 +80,8 @@ public static class DataPathChange
             return true;
         }
 
-        var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
-        return Directory.Exists(filesRoot)
-            && Directory.EnumerateFiles(filesRoot, "*", SearchOption.AllDirectories).Any();
+        var content = ManagedFilesTree.Read(dataPath);
+        return content.Files.Count > 0 || content.Links.Count > 0;
     }
 
     private static string Normalize(string path) => Path.GetFullPath(path).Replace('/', '\\').TrimEnd('\\', '/');

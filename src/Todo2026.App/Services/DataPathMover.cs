@@ -22,7 +22,8 @@ public sealed class DataPathMoveException(string cause, MoveCopy partial, Except
 
 // Change Data Path, the all-or-nothing move of D-27, in the order the AppReloader runs it: Copy, Verify, (settings.yaml, reload),
 // DeleteOld; Rollback after a failed Copy or Verify. The data of the application is Todo2026.db, its Todo2026-log.db sidecar and
-// the Files tree; nothing else in either folder is read, changed or deleted.
+// the Files tree; nothing else in either folder is read, changed or deleted. A junction or symbolic link at or under Files is
+// never entered: copying and deleting refuse it with a LinkInFilesException (ManagedFilesTree).
 //
 // Bytes travel only through a source read stream and a FileMode.CreateNew target stream: never a framework file copy or a
 // folder rename (a rename of a tree is not all-or-nothing, and a copy of the read-only attribute could not be undone without
@@ -60,7 +61,7 @@ public static class DataPathMover
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw new DataPathMoveException(StoreFailure.Describe(ex), new MoveCopy([.. files], [.. folders]), ex);
+            throw new DataPathMoveException(CauseOf(ex), new MoveCopy([.. files], [.. folders]), ex);
         }
 
         return new MoveCopy(files, folders);
@@ -82,7 +83,7 @@ public static class DataPathMover
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw new DataPathMoveException(StoreFailure.Describe(ex), copy, ex);
+            throw new DataPathMoveException(CauseOf(ex), copy, ex);
         }
 
         if (!complete)
@@ -90,6 +91,10 @@ public static class DataPathMover
             throw new DataPathMoveException(VerifyFailedCause, copy, null);
         }
     }
+
+    // The refusal of a link already is a plain cause; every other failure uses the Data Path texts.
+    private static string CauseOf(Exception exception) =>
+        exception is LinkInFilesException ? exception.Message : StoreFailure.Describe(exception);
 
     // 5a: deletes the files the copy created, then the folders it created, deepest first and only while empty. Best effort; a
     // file or folder the move did not create is never touched.
@@ -125,6 +130,7 @@ public static class DataPathMover
     // D-27 step 5, after the reload: deletes Todo2026.db, Todo2026-log.db and every file of the Files tree of the old Data Path,
     // then the folders of that tree once empty. Only these explicit paths: the old folder may hold other files, or be a child of
     // the new Data Path (Pitfall 22). Returns the full paths of the files that are still on disk.
+    // A link under Files throws a LinkInFilesException before anything is deleted; the catch below must not take it.
     public static IReadOnlyList<string> DeleteOld(string oldDataPath)
     {
         var left = new List<string>();
@@ -133,7 +139,7 @@ public static class DataPathMover
         {
             files = DataFilesOf(oldDataPath).Select(relative => Path.Combine(oldDataPath, relative)).ToList();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is (IOException and not LinkInFilesException) or UnauthorizedAccessException)
         {
             files = [Path.Combine(oldDataPath, StoreFile.FileName), Path.Combine(oldDataPath, StoreFile.LogFileName)];
         }
@@ -180,33 +186,35 @@ public static class DataPathMover
         RemoveEmptyFilesFolders(dataPath);
     }
 
-    // The folders of <dataPath>\Files, Files itself included, deepest first and only while empty. Best effort.
+    // The folders of <dataPath>\Files, Files itself included, deepest first and only while empty. Best effort. Links are neither
+    // entered nor removed, so nothing behind one is touched and a folder holding one stays.
     private static void RemoveEmptyFilesFolders(string dataPath)
     {
         var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
-        if (!Directory.Exists(filesRoot))
+        ManagedFilesContent content;
+        try
+        {
+            content = ManagedFilesTree.Read(dataPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return;
         }
 
-        List<string> folders;
-        try
+        if (content.Links.Contains(Path.GetFullPath(filesRoot), StringComparer.OrdinalIgnoreCase))
         {
-            folders = Directory.EnumerateDirectories(filesRoot, "*", SearchOption.AllDirectories).ToList();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            folders = [];
+            return;
         }
 
-        foreach (var folder in folders.Append(filesRoot).OrderByDescending(folder => folder.Length))
+        foreach (var folder in content.Folders.Append(filesRoot).OrderByDescending(folder => folder.Length))
         {
             TryDeleteEmptyFolder(folder);
         }
     }
 
     // The data of the application in a Data Path, relative to it: the store, its log sidecar when present, and every file
-    // under Files (recursive).
+    // under Files (recursive). Throws a LinkInFilesException when Files or anything under it is a link, so a copy refuses
+    // before its first byte.
     private static List<string> DataFilesOf(string dataPath)
     {
         var relative = new List<string>();
@@ -220,14 +228,15 @@ public static class DataPathMover
             relative.Add(StoreFile.LogFileName);
         }
 
-        var filesRoot = Path.Combine(dataPath, ManagedPath.FilesFolder);
-        if (Directory.Exists(filesRoot))
+        var content = ManagedFilesTree.Read(dataPath);
+        if (content.Links.Count > 0)
         {
-            relative.AddRange(Directory.EnumerateFiles(filesRoot, "*", SearchOption.AllDirectories)
-                .Select(file => Path.GetRelativePath(dataPath, file))
-                .Order(StringComparer.OrdinalIgnoreCase));
+            throw new LinkInFilesException(content.Links[0]);
         }
 
+        relative.AddRange(content.Files
+            .Select(file => Path.GetRelativePath(dataPath, file))
+            .Order(StringComparer.OrdinalIgnoreCase));
         return relative;
     }
 

@@ -10,6 +10,7 @@ using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.History;
+using Todo2026.Core.Links;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
@@ -564,6 +565,105 @@ public sealed class DataPathMoveFlowTests
             StringAssert.StartsWith(notice.Detail, "The settings file " + locator.SettingsFilePath + " could not be saved");
             StringAssert.EndsWith(notice.Detail, ". Your data is unchanged.");
             Assert.AreEqual(0, reloader.Services!.GetRequiredService<BacklogRepository>().GetOrderedBacklog().Count, "the store is still open");
+        });
+    }
+
+    // CR-01: a junction under Files refuses the move before the question: nothing changes, and its target is untouched.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_WithAJunctionUnderFiles_AndData_IsRefused_AndChangesNothing()
+    {
+        AssertRefusedForAJunction(@"Files\link", withData: true);
+    }
+
+    // CR-01, 3a: a junction that holds only empty folders does not make 3a delete them.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_WithAJunctionUnderFiles_AndNoData_IsRefused_AndChangesNothing()
+    {
+        AssertRefusedForAJunction(@"Files\link", withData: false);
+    }
+
+    // CR-01: Files itself is a junction.
+    [TestMethod, TestCategory("Wpf")]
+    public void Change_WhenFilesIsAJunction_IsRefused_AndChangesNothing()
+    {
+        AssertRefusedForAJunction("Files", withData: false);
+    }
+
+    // CR-01: a junction that appears while the move runs fails it (5a): rolled back, with the link as the cause.
+    [TestMethod, TestCategory("Wpf")]
+    public void Move_WhenAJunctionAppearsAfterTheCopy_RollsBack_AndNamesTheLink()
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new");
+        var outside = root.Combine("outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "thesis.docx"), "years of work");
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            var window = reloader.Window!;
+            var firstDashboard = (DashboardViewModel)window.DataContext;
+            SeedItemsTagAndFile(reloader, old);
+            var settingsBefore = File.ReadAllBytes(locator.SettingsFilePath);
+            var seen = RecordDialogs(firstDashboard);
+            DataPathMoverTests.TemporaryJunction? link = null;
+            DataPathMover.AfterCopyForTests = _ => link = DataPathMoverTests.LinkUnder(old, @"Files\link", outside);
+            try
+            {
+                WpfTestHost.Click(OpenSettingsAndType(window, firstDashboard, target));
+                WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ConfirmDialog.Confirm"));
+                var busy = seen.OfType<BusyDialogViewModel>().Single();
+                Assert.IsTrue(PumpUntil(() => busy.IsCompleted), "the move ends");
+
+                CollectionAssert.AreEqual(settingsBefore, File.ReadAllBytes(locator.SettingsFilePath));
+                Assert.AreEqual(old, reloader.Startup!.DataPath);
+                Assert.IsFalse(File.Exists(Path.Combine(target, StoreFile.FileName)), "the copy is removed");
+                Assert.IsTrue(File.Exists(Path.Combine(old, ManagedFile)));
+                Assert.AreEqual("years of work", File.ReadAllText(Path.Combine(outside, "thesis.docx")));
+                var notice = ((DashboardViewModel)window.DataContext).Notifications.Last();
+                Assert.AreEqual("The data could not be moved", notice.Title);
+                Assert.AreEqual(ManagedFilesTree.LinkCause(link!.Path) + ". Your data is unchanged.", notice.Detail);
+            }
+            finally
+            {
+                DataPathMover.AfterCopyForTests = null;
+                link?.Dispose();
+            }
+        });
+    }
+
+    private static void AssertRefusedForAJunction(string linkRelative, bool withData)
+    {
+        using var root = new TempFolder();
+        var old = root.Combine("old");
+        Directory.CreateDirectory(old);
+        var target = root.Combine("new", "Data");
+        var outside = root.Combine("outside");
+        Directory.CreateDirectory(Path.Combine(outside, "empty"));
+        if (withData)
+        {
+            File.WriteAllText(Path.Combine(outside, "thesis.docx"), "years of work");
+        }
+
+        var outsideBefore = DirectorySnapshot.Capture(outside);
+
+        DataPathReloadTests.RunReloader(root, old, (reloader, locator) =>
+        {
+            if (withData)
+            {
+                SeedItemsTagAndFile(reloader, old);
+            }
+
+            using var link = DataPathMoverTests.LinkUnder(old, linkRelative, outside);
+
+            AssertRefused(reloader, locator, target, ManagedFilesTree.LinkCause(link.Path) + ". Your data is unchanged.");
+
+            Assert.IsFalse(Directory.Exists(root.Combine("new")), "the folders the check created are gone");
+            Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the store stays");
+            Assert.IsTrue(Directory.Exists(link.Path), "the junction stays");
+            outsideBefore.AssertEqual(DirectorySnapshot.Capture(outside));
         });
     }
 

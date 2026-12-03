@@ -5,6 +5,7 @@ using Todo2026.App.ViewModels;
 using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.App.Views;
 using Todo2026.Core.Actions;
+using Todo2026.Core.Links;
 using Todo2026.Core.Settings;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
@@ -170,7 +171,20 @@ public sealed class AppReloader(SettingsLocator locator, string baseDirectory) :
 
             // D-27 step 5: the move stands whatever happens here. Old data that cannot be deleted is reported on the new root
             // with the full path of each file left (store files first, then the Files tree); nothing is undone.
-            var left = DataPathMover.DeleteOld(oldDataPath);
+            IReadOnlyList<string> left;
+            try
+            {
+                left = DataPathMover.DeleteOld(oldDataPath);
+            }
+            catch (LinkInFilesException ex)
+            {
+                // A link appeared under the old Files folder after the copy: nothing there is deleted, and the notice says why.
+                Services!.GetRequiredService<NotificationCenter>().ShowError(
+                    "The old data was kept",
+                    $"{ex.Message}. Your data is in the new folder, and nothing was removed from {oldDataPath}.");
+                return;
+            }
+
             if (left.Count > 0)
             {
                 Services!.GetRequiredService<NotificationCenter>().ShowError(

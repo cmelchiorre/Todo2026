@@ -1,6 +1,8 @@
 using System.IO;
 using LiteDB;
 using Todo2026.App.Services;
+using Todo2026.Core.Links;
+using Todo2026.Core.Settings;
 using Todo2026.Core.Storage;
 using Todo2026.Tests.Support;
 
@@ -212,6 +214,118 @@ public sealed class DataPathMoverTests
         Assert.IsTrue(File.Exists(Path.Combine(dataPath, ManagedFile)), "a file under Files is never deleted");
         Assert.IsFalse(Directory.Exists(Path.Combine(dataPath, "Files", "2025")), "an empty folder of the tree is removed");
         Assert.AreEqual("kept", File.ReadAllText(Path.Combine(dataPath, "notes.txt")));
+    }
+
+    // CR-01: a junction under Files leads to the USER's own files. The copy refuses before its first byte.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"Files\link", DisplayName = "junction directly under Files")]
+    [DataRow(@"Files\2026\11\link", DisplayName = "junction deeper in the tree")]
+    [DataRow("Files", DisplayName = "Files itself is a junction")]
+    public void Copy_WithAJunctionAtOrUnderFiles_Refuses_AndCreatesNothing(string linkRelative)
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var documents = SeedUserDocuments(root);
+        var target = root.Combine("new");
+        Directory.CreateDirectory(target);
+        var documentsBefore = DirectorySnapshot.Capture(documents);
+        using var link = LinkUnder(old, linkRelative, documents);
+
+        var failure = Assert.ThrowsExactly<DataPathMoveException>(() => DataPathMover.Copy(old, target));
+
+        Assert.AreEqual(ManagedFilesTree.LinkCause(link.Path), failure.Cause);
+        Assert.AreEqual(0, failure.Partial.CreatedFiles.Count);
+        Assert.AreEqual(0, Directory.GetFileSystemEntries(target).Length, "nothing was created in the target");
+        documentsBefore.AssertEqual(DirectorySnapshot.Capture(documents));
+    }
+
+    // CR-01: a junction that appears after the copy stops the deletion. The refusal is not swallowed, and nothing is deleted.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"Files\link", DisplayName = "junction under Files")]
+    [DataRow("Files", DisplayName = "Files itself is a junction")]
+    public void DeleteOld_WithAJunctionAtOrUnderFiles_Throws_AndDeletesNothing(string linkRelative)
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        var documents = SeedUserDocuments(root);
+        var documentsBefore = DirectorySnapshot.Capture(documents);
+        using var link = LinkUnder(old, linkRelative, documents);
+
+        var refusal = Assert.ThrowsExactly<LinkInFilesException>(() => DataPathMover.DeleteOld(old));
+
+        Assert.AreEqual(link.Path, refusal.LinkPath);
+        Assert.IsTrue(File.Exists(Path.Combine(old, StoreFile.FileName)), "the old store stays");
+        documentsBefore.AssertEqual(DirectorySnapshot.Capture(documents));
+    }
+
+    // CR-01, 3a: the removal of an empty store never enters a junction, so the empty folders of its target stay.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(@"Files\link", DisplayName = "junction under Files")]
+    [DataRow("Files", DisplayName = "Files itself is a junction")]
+    public void RemoveEmptyStore_NeverGoesThroughAJunction(string linkRelative)
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        File.Delete(Path.Combine(old, ManagedFile));
+        var outside = root.Combine("outside");
+        Directory.CreateDirectory(Path.Combine(outside, "empty", "deeper"));
+        var outsideBefore = DirectorySnapshot.Capture(outside);
+        using var link = LinkUnder(old, linkRelative, outside);
+
+        DataPathMover.RemoveEmptyStore(old);
+
+        Assert.IsTrue(Directory.Exists(link.Path), "the junction itself stays");
+        outsideBefore.AssertEqual(DirectorySnapshot.Capture(outside));
+    }
+
+    // CR-01: a junction is never followed to decide whether there is data; it counts as data, and it refuses the change.
+    [TestMethod, TestCategory("Unit")]
+    public void AJunctionUnderFiles_CountsAsData_AndIsTheRefusalCause()
+    {
+        using var root = new TempFolder();
+        var old = SeedDataFolder(root.Combine("old"), withLog: false);
+        File.Delete(Path.Combine(old, ManagedFile));
+        Assert.IsFalse(DataPathChange.HoldsData(0, 0, old), "only empty folders");
+        Assert.IsNull(DataPathChange.CheckSource(old), "ordinary folders are not links");
+        var outside = root.Combine("outside");
+        Directory.CreateDirectory(outside);
+
+        using var link = LinkUnder(old, @"Files\link", outside);
+
+        Assert.IsTrue(DataPathChange.HoldsData(0, 0, old));
+        Assert.AreEqual(ManagedFilesTree.LinkCause(link.Path), DataPathChange.CheckSource(old));
+    }
+
+    private static string SeedUserDocuments(TempFolder root)
+    {
+        var documents = root.Combine("UserDocuments");
+        Directory.CreateDirectory(Path.Combine(documents, "sub"));
+        File.WriteAllText(Path.Combine(documents, "thesis.docx"), "years of work");
+        File.WriteAllText(Path.Combine(documents, "sub", "photo.jpg"), "a photo");
+        return documents;
+    }
+
+    // A junction at <dataPath>\<relative>, inside the temp sandbox, to a target inside the same sandbox. An existing folder at
+    // that place is removed first. Disposing removes the junction itself, never its target.
+    internal static TemporaryJunction LinkUnder(string dataPath, string relative, string target)
+    {
+        var link = Path.Combine(dataPath, relative);
+        if (Directory.Exists(link))
+        {
+            Directory.Delete(link, recursive: true);
+        }
+
+        if (!Junction.TryCreate(link, target))
+        {
+            Assert.Inconclusive("The file system refused to create a junction.");
+        }
+
+        return new TemporaryJunction(link);
+    }
+
+    internal sealed record TemporaryJunction(string Path) : IDisposable
+    {
+        public void Dispose() => Junction.Remove(Path);
     }
 
     // A data folder as the application leaves it: the store with one ITEM, optionally a log sidecar, and one managed file.

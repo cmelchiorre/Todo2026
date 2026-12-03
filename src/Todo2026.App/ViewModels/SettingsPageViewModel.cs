@@ -241,6 +241,14 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        // The move and 3a never go through a link under Files: refused here, with nothing changed. 3b removes nothing.
+        if (IsDataPathAvailable && DataPathChange.CheckSource(DataPath) is { } linked)
+        {
+            DataPathChange.RemoveCreatedFolder(target);
+            ShowDataPathNotChanged(linked);
+            return;
+        }
+
         if (IsDataPathAvailable && !_reloader.CurrentHoldsData())
         {
             // 3a (D-26): nothing to move, so no confirmation and no copy; the reloader stores the new Data Path, reloads and
