@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 12 of 14 done (24/26 plans); wave 13 (06-25) dispatched
+stopped_at: Phase 6 executing, wave 13 of 14 done (25/26 plans); wave 14 (06-26) next
 last_updated: "2026-12-03T09:26:49.229Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -12,7 +12,7 @@ progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 89
-  completed_plans: 86
+  completed_plans: 87
   percent: 83
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 25 of 26 (06-01..06-24 complete; wave 13 of 14 = 06-25 running)
+Plan: 26 of 26 (06-01..06-25 complete; wave 14 of 14 = 06-26 next)
 Status: Executing Phase 06
 Last activity: 2026-12-03 — Phase 06 execution resumed (wave continue)
 
@@ -106,6 +106,7 @@ Recent decisions affecting current work:
 - [Phase 6, W12 RE-DISPATCHED 2026-12-03]: USER: proceed, decide autonomously, ask only when strictly necessary (an interrupted tool call was a mistake). 06-24 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-PgRFGK.json. It runs the smoke with injected input: desktop must stay idle. Same merge routine as wave 11.
 - [Phase 6, WAVE 12 DONE 2026-12-03]: 06-24 merged (465b44b). It found DI-01 (mouse click did not open the Contents color palettes, from 06-21), fixed by the orchestrator (c038542); verify 2322/0/2, smoke All 21/21 on Debug. DI-02 (Archive.Empty / Archive.NoMatch not visible to UI Automation) stays open. For the 06-26 batch: ordering of ARCHIVE items with equal dates (06-24-SUMMARY, assistant recommends B: last created first). UI safety gate: standing acknowledgement. NEXT: wave 13 = 06-25.
 - [Phase 6, W13 DISPATCHED 2026-12-03]: 06-25 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-4EyfAW.json. Runs smoke with injected input. Same merge routine.
+- [Phase 6, WAVE 13 DONE 2026-12-03]: 06-25 merged (79b1ac2); smoke All 23/23 on Debug (executor). DI-03 fixed (abf5e54); post-merge verify 2323/0/2. UI safety gate acknowledged (no UI-SPEC.md; ui-ux-specs.md is the contract).
 
 ### Pending Todos
 
