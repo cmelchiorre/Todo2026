@@ -179,3 +179,11 @@ After the "Some files were left in the old folder" item:
 _Fixed: 2026-12-03T15:39:29+01:00_
 _Fixer: Claude (gsd-code-fixer)_
 _Iteration: 1_
+
+## Follow-up (orchestrator, 2026-12-03): data file that is not a store
+
+Found while fixing, reproduced by test: a `Todo2026.db` under 8 KB that is not a LiteDB file opened as a new empty store, and
+a longer one was cut to whole pages while being reported unreadable (Start APPLICATION 3b forbids both). `StoreFile.OpenOrCreate`
+now checks the header before LiteDB opens an existing file; a 0-byte file is still initialized. No spec change.
+`scripts/verify.ps1` afterwards: 2358 passed, 0 failed, 2 skipped. The proposed spec diffs above were confirmed by the USER and
+applied (system-use-cases 1.60, ui-ux-specs 1.25).
