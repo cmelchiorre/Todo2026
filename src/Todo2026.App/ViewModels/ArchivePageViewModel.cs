@@ -154,6 +154,32 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
 
         TotalCount = Math.Max(0, TotalCount - 1);
         ReopenFocusRequested?.Invoke(this, Math.Max(0, index));
+
+        if (missing.Count > 0)
+        {
+            RefreshTagColors();
+        }
+    }
+
+    // A Reopen that created TAGs again changes the badge color of the other ARCHIVED ITEMs that carry them (Edit TAG: the color of
+    // the TAG with that name). The cards are updated where they are: no card moves, appears or leaves (Reopen ITEM 6).
+    private void RefreshTagColors()
+    {
+        try
+        {
+            var tags = _tags.GetAllSorted();
+            ReadTagData(tags, _archive.GetArchive());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowRefreshFailed(ex);
+            return;
+        }
+
+        foreach (var match in _matches)
+        {
+            Items.FirstOrDefault(card => card.Id == match.Item.Id)?.Update(match.Item, _colors);
+        }
     }
 
     // D-13: "'Pay rent' will go back to the top of the BACKLOG as open." plus, when TAGs are created again,

@@ -205,10 +205,16 @@ public sealed partial class ArchivePageViewModel
     // The matches and colors of a refresh, and the list in the current sort choice. Called by Refresh once every read succeeded.
     private void ShowMatches(IReadOnlyList<Item> archive, IReadOnlyList<Tag> tags)
     {
-        _colors = tags.ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
-        _suggestionNames = ArchiveFilter.SuggestionNames(tags, archive);
+        ReadTagData(tags, archive);
         _matches = ArchiveFilter.Evaluate(archive, _appliedFilter);
         Reconcile(ArchiveOrdering.Sort(_matches, _sortChoice, IsRelevanceAvailable), _colors);
+    }
+
+    // What depends on the global TAG set: the badge colors and the "#" suggestion names.
+    private void ReadTagData(IReadOnlyList<Tag> tags, IReadOnlyList<Item> archive)
+    {
+        _colors = tags.ToDictionary(tag => Tag.KeyOf(tag.Name), tag => tag.Color);
+        _suggestionNames = ArchiveFilter.SuggestionNames(tags, archive);
     }
 
     // A reopened ITEM leaves the results for good (Filter ARCHIVE, Additional Information).

@@ -255,6 +255,53 @@ public sealed class ArchivePageViewModelTests
         Assert.AreEqual(0, fixture.Notifications.Items.Count);
     }
 
+    // WR-03 (Edit TAG: an archived badge has the color of the TAG with that name): a Reopen that creates a TAG again colors the
+    // badges of the remaining cards at once, without moving a card.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_ThatCreatesATagAgain_ColorsTheOtherCardsThatCarryIt()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("reopened", new(2026, 11, 25), new(2026, 11, 2), "gone"));
+        fixture.Items.Insert(Archived("other", new(2026, 11, 20), new(2026, 11, 1), "Gone"));
+        fixture.Items.Insert(Archived("plain", new(2026, 11, 19), new(2026, 11, 1)));
+        using var page = fixture.NewArchivePage();
+        var other = page.Items[1];
+        var plain = page.Items[2];
+        Assert.IsNull(other.Badges.Single().Color);
+
+        page.Items[0].ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+
+        var color = fixture.Tags.GetAll().Single().Color;
+        Assert.AreEqual(color, other.Badges.Single().Color);
+        Assert.AreEqual("Gone", other.Badges.Single().Name, "the ITEM keeps its own spelling");
+        CollectionAssert.AreEqual(new[] { other, plain }, page.Items.ToArray(), "the same cards, in the same order");
+        Assert.AreEqual(0, fixture.Notifications.Items.Count);
+    }
+
+    // WR-03: a card built later, after a change of the sort choice, uses the colors read after the Reopen, and the "#"
+    // suggestions spell the name as the TAG that was created again.
+    [TestMethod, TestCategory("Unit")]
+    public void Reopen_ThatCreatesATagAgain_AlsoRefreshesTheColorsOfASortAndTheSuggestions()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        fixture.Items.Insert(Archived("report one", new(2026, 11, 25), new(2026, 11, 2), "gone"));
+        fixture.Items.Insert(Archived("report two", new(2026, 11, 20), new(2026, 11, 1), "Gone"));
+        using var page = fixture.NewArchivePage();
+        page.FilterText = "report";
+        page.ApplyFilterCommand.Execute(null);
+
+        page.Items.Single(card => card.Title == "report one").ReopenCommand.Execute(null);
+        fixture.AnswerConfirmation(true);
+        page.SortChoice = Todo2026.Core.Archive.ArchiveSort.Relevance;
+        page.SortChoice = Todo2026.Core.Archive.ArchiveSort.ArchiveDate;
+
+        Assert.AreEqual(fixture.Tags.GetAll().Single().Color, page.Items.Single().Badges.Single().Color);
+        page.FilterText = "#g";
+        page.UpdateSuggestions(2);
+        Assert.AreEqual("gone", page.Suggestions.Items.Single().Name);
+    }
+
     // Empty edge: reopening the only ARCHIVED ITEM leaves the empty-ARCHIVE state.
     [TestMethod, TestCategory("Unit")]
     public void Reopen_OfTheOnlyArchivedItem_LeavesTheEmptyState()
