@@ -1,9 +1,9 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2 to 5 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links) send real keyboard and mouse input to the
-# Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse alone
-# while they run.
+# The Phase 2 to 6 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links, Archive) send real keyboard and mouse
+# input to the Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse
+# alone while they run.
 param(
     [string]$ExeDir = 'artifacts/publish/win-x64',
     [string]$Scenario = 'All'
@@ -2527,6 +2527,207 @@ $Scenarios['Links'] = {
         [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
         Wait-Gone -Process $process -AutomationId 'Page.Item'
         Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+# --- Phase 6 helpers: the ARCHIVE PAGE ------------------------------------------------
+
+function Get-ArchiveCardElements {
+    # The on-screen elements with the id under Archive.Cards, top to bottom. The list is virtualized and recycles its
+    # containers, so an off-screen (recycled) element does not count; no list (the empty ARCHIVE) gives none.
+    param($Process, [string]$AutomationId)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Process.MainWindowHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Archive.Cards')
+    $cards = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    if ($null -eq $cards) { return , @() }
+    $found = New-Object System.Collections.Generic.List[object]
+    Add-MatchingDescendants -Element $cards -AutomationId $AutomationId -Into $found
+    return , @($found.ToArray() | Where-Object { -not $_.Current.IsOffscreen } |
+        Sort-Object { $_.Current.BoundingRectangle.Top })
+}
+
+function Get-ArchiveCardTitles {
+    # Names of the Archive.Card.Title elements under Archive.Cards, in list order.
+    param($Process)
+    $titles = New-Object System.Collections.Generic.List[string]
+    foreach ($title in (Get-ArchiveCardElements -Process $Process -AutomationId 'Archive.Card.Title')) {
+        $titles.Add([string]$title.Current.Name)
+    }
+    return , @($titles)
+}
+
+function Wait-ArchiveCardTitles {
+    # Polls until the ARCHIVE cards read exactly as expected, top to bottom; the failure names expected and seen.
+    param($Process, [string[]]$Expected, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $seen = '<none>'
+    while ($true) {
+        try {
+            $titles = Get-ArchiveCardTitles -Process $Process
+            $seen = '[' + ($titles -join ', ') + ']'
+            if (($titles -join "`n") -ceq ($Expected -join "`n")) { return }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "the ARCHIVE cards read $seen, expected [$($Expected -join ', ')]"
+}
+
+function Get-ArchiveCard {
+    # The Archive.Card element whose Name is the Title.
+    param($Process, [string]$Title, [int]$TimeoutSeconds = 5)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ($true) {
+        try {
+            foreach ($card in (Get-ArchiveCardElements -Process $Process -AutomationId 'Archive.Card')) {
+                if ($card.Current.Name -ceq $Title) { return $card }
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "no ARCHIVE card named '$Title' within $TimeoutSeconds seconds"
+}
+
+function Assert-ArchiveCardBadges {
+    # The TAG badges of an ARCHIVE card read exactly these names, each with this ItemStatus (the color, or 'neutral').
+    param($Process, [string]$Title, [string[]]$Expected, [string]$Status)
+    $found = New-Object System.Collections.Generic.List[object]
+    Add-MatchingDescendants -Element (Get-ArchiveCard -Process $Process -Title $Title) -AutomationId 'Archive.Card.TagBadge' -Into $found
+    $names = @($found.ToArray() | ForEach-Object { [string]$_.Current.Name })
+    if (($names -join "`n") -cne ($Expected -join "`n")) {
+        throw "the card '$Title' carries the badges [$($names -join ', ')], expected [$($Expected -join ', ')]"
+    }
+    foreach ($badge in $found) {
+        $seen = Get-ItemStatus $badge
+        if ($seen -cne $Status) { throw "the badge '$($badge.Current.Name)' of '$Title' has the status '$seen', expected '$Status'" }
+    }
+}
+
+function Move-CardToArchive {
+    # Archives a BACKLOG card through its Archive/Delete control and the dialog's Archive button.
+    param($Process, [string]$Title)
+    $card = Get-CardElement -Process $Process -Title $Title
+    Invoke-Element (Find-InElement -Element $card -AutomationId 'Card.ArchiveDelete')
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'ArchiveDialog.Archive')
+    Wait-Gone -Process $Process -AutomationId 'Dialog.Overlay'
+}
+
+# --- Scenarios of Phase 6 -----------------------------------------------------------
+
+$Scenarios['Archive'] = {
+    # Show ARCHIVE PAGE, Filter ARCHIVE, Open ITEM for Viewing, Reopen ITEM and its Undo, Delete TAG (ARCH-01..04, ARCH-08).
+    # Both ITEMs are created and archived on the same day. ArchivedDate and CreatedDate are dates without a time, so the two
+    # tie on both and the app orders them by id, which follows the creation time: "Pay rent" (created first) is listed first.
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # The data, built through the UI: "Pay rent" with the TAG work, and "Call bank". Then both are archived.
+        New-ItemViaKeys -Process $process -Title 'Pay rent'
+        Add-TagsViaTagBar -Process $process -Names @('work')
+        Save-AndCloseItemPage -Process $process
+        New-ItemViaKeys -Process $process -Title 'Call bank'
+        Save-AndCloseItemPage -Process $process
+        Wait-CardTitles -Process $process -Expected @('Call bank', 'Pay rent')
+        Move-CardToArchive -Process $process -Title 'Pay rent'
+        Wait-CardTitles -Process $process -Expected @('Call bank')
+        Move-CardToArchive -Process $process -Title 'Call bank'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # Delete TAG "work": only an ARCHIVED ITEM carries it, so nothing is asked (Delete TAG step 2).
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        Invoke-Element (Find-ByIdAndName -Process $process -AutomationId 'Settings.DeleteTag' -Name "Delete TAG 'work'")
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @()
+        Wait-Shown -Process $process -AutomationId 'Settings.TagsEmpty'
+
+        # Ctrl+2: both cards with their archive date; "Pay rent" keeps the badge "work", now on the neutral color (ARCH-08).
+        $both = @('Pay rent', 'Call bank')
+        Open-PageByKeys -Process $process -Keys '^2' -PageId 'Page.Archive'
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+        foreach ($title in $both) {
+            $date = (Find-InElement -Element (Get-ArchiveCard -Process $process -Title $title) -AutomationId 'Archive.Card.ArchivedDate').Current.Name
+            if (-not $date.StartsWith('Archived ')) { throw "the card '$title' shows the date '$date', expected it to start with 'Archived '" }
+        }
+        Assert-ArchiveCardBadges -Process $process -Title 'Pay rent' -Expected @('work') -Status 'neutral'
+        Assert-ArchiveCardBadges -Process $process -Title 'Call bank' -Expected @() -Status 'neutral'
+
+        # Filter (ARCH-04): "#work" + Enter, Esc; free text enables the Relevance sort, Esc disables it again.
+        Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $false
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'Archive.FilterField')
+        Send-Text -Process $process -Text '#work'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ArchiveCardTitles -Process $process -Expected @('Pay rent')
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-ElementValue -Process $process -AutomationId 'Archive.FilterField' -Expected ''
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+        Send-Text -Process $process -Text 'rent'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ArchiveCardTitles -Process $process -Expected @('Pay rent')
+        Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $true
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-ElementValue -Process $process -AutomationId 'Archive.FilterField' -Expected ''
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+        Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $false
+
+        # Open ITEM for Viewing (ARCH-02) from a filtered list: a focused card + Enter opens the ITEM read only, and Esc
+        # returns to an ARCHIVE with an empty filter.
+        Send-Text -Process $process -Text '#work'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-ArchiveCardTitles -Process $process -Expected @('Pay rent')
+        Set-ElementFocus (Get-ArchiveCard -Process $process -Title 'Pay rent')
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name
+        if ($focused -cne 'Pay rent') { throw "the focused card is '$focused', expected 'Pay rent'" }
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        Wait-Shown -Process $process -AutomationId 'ItemPage.ReadOnly'
+        Wait-ElementValue -Process $process -AutomationId 'ItemPage.Title' -Expected 'Pay rent'
+        Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+        Start-Sleep -Milliseconds 500
+        Send-Keys -Process $process -Keys '{ESC}'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Archive')
+        Wait-Gone -Process $process -AutomationId 'Page.Item'
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-ElementValue -Process $process -AutomationId 'Archive.FilterField' -Expected ''
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+
+        # Reopen ITEM (ARCH-03): the confirmation names the TAG that comes back; Enter confirms; the next card takes the focus.
+        $card = Get-ArchiveCard -Process $process -Title 'Pay rent'
+        Invoke-Element (Find-InElement -Element $card -AutomationId 'Archive.Card.Reopen')
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Reopen ITEM?')
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text "The TAG(s) 'work' will be created again." -Contains)
+        Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-ArchiveCardTitles -Process $process -Expected @('Call bank')
+        Wait-Focus -AutomationId 'Archive.Card.Reopen'
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-CardTitles -Process $process -Expected @('Pay rent')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('work')
+
+        # Undo of the Reopen asks first, because it removes the TAG again; Enter puts the card back.
+        Open-PageByKeys -Process $process -Keys '^2' -PageId 'Page.Archive'
+        Wait-ArchiveCardTitles -Process $process -Expected @('Call bank')
+        Send-Keys -Process $process -Keys '^z'
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text "The TAG(s) 'work' will be removed." -Contains)
+        Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+        Assert-ArchiveCardBadges -Process $process -Title 'Pay rent' -Expected @('work') -Status 'neutral'
         $passed = $true
     }
     finally {
