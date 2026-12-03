@@ -107,6 +107,7 @@ Recent decisions affecting current work:
 - [Phase 6, WAVE 12 DONE 2026-12-03]: 06-24 merged (465b44b). It found DI-01 (mouse click did not open the Contents color palettes, from 06-21), fixed by the orchestrator (c038542); verify 2322/0/2, smoke All 21/21 on Debug. DI-02 (Archive.Empty / Archive.NoMatch not visible to UI Automation) stays open. For the 06-26 batch: ordering of ARCHIVE items with equal dates (06-24-SUMMARY, assistant recommends B: last created first). UI safety gate: standing acknowledgement. NEXT: wave 13 = 06-25.
 - [Phase 6, W13 DISPATCHED 2026-12-03]: 06-25 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-4EyfAW.json. Runs smoke with injected input. Same merge routine.
 - [Phase 6, WAVE 13 DONE 2026-12-03]: 06-25 merged (79b1ac2); smoke All 23/23 on Debug (executor). DI-03 fixed (abf5e54); post-merge verify 2323/0/2. UI safety gate acknowledged (no UI-SPEC.md; ui-ux-specs.md is the contract).
+- [Phase 6, W14 DISPATCHED 2026-12-03]: 06-26 -> worktree executor from this commit; runs publish and smoke All with injected input, writes the SUMMARY lists, and returns at the blocking-human Task 3.
 
 ### Pending Todos
 
