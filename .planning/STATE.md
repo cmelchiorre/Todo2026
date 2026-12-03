@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
-stopped_at: Phase 6 executing, wave 13 of 14 done (25/26 plans); wave 14 (06-26) next
+stopped_at: Phase 6 all 26 plans merged (14 of 14 waves); phase gates next
 last_updated: "2026-12-03T09:26:49.229Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 06 execution resumed (wave continue)
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 26 of 26 (06-01..06-25 complete; wave 14 of 14 = 06-26 next)
+Plan: 26 of 26 (all 14 waves complete; phase gates next)
 Status: Executing Phase 06
 Last activity: 2026-12-03 — Phase 06 execution resumed (wave continue)
 
@@ -108,6 +108,7 @@ Recent decisions affecting current work:
 - [Phase 6, W13 DISPATCHED 2026-12-03]: 06-25 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-4EyfAW.json. Runs smoke with injected input. Same merge routine.
 - [Phase 6, WAVE 13 DONE 2026-12-03]: 06-25 merged (79b1ac2); smoke All 23/23 on Debug (executor). DI-03 fixed (abf5e54); post-merge verify 2323/0/2. UI safety gate acknowledged (no UI-SPEC.md; ui-ux-specs.md is the contract).
 - [Phase 6, W14 DISPATCHED 2026-12-03]: 06-26 -> worktree executor from this commit; runs publish and smoke All with injected input, writes the SUMMARY lists, and returns at the blocking-human Task 3.
+- [Phase 6, WAVE 14 DONE 2026-12-03]: 06-26 merged (a71aa9b) via cleanup-wave by a later session (the dispatching session's shell had moved into the worktree). Only scope warnings on .specs, expected: the write-back was applied after the USER said "you can change the specs to align with code" (architectural-decisions 1.17, entity-model 1.8, system-use-cases 1.59, ui-ux-specs 1.24). Post-merge verify.ps1 PASSED 2323/0/2. All 26 plans done. NEXT: phase gates (code review, regression, verifier).
 
 ### Pending Todos
 

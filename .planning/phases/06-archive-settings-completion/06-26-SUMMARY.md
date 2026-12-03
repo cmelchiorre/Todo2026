@@ -18,7 +18,7 @@ key-files:
   modified: []
 
 key-decisions:
-  - "No spec file was edited; every spec change waits for the USER's confirmation"
+  - "The plan itself edited no spec file; the write-back list was applied after the USER's approval on 2026-12-03 (see Spec write-back outcome)"
   - "DI-01 and DI-03 are fixed and are not open decisions; the DI-03 wording is in the write-back list (U8)"
 
 requirements-completed: [ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05, ARCH-06, ARCH-07, ARCH-08, SETT-02, SETT-03, SETT-04, UI-06, UI-07]
@@ -131,7 +131,7 @@ The USER, 2026-12-03: "you can change the specs to align with code". Read by the
 
 ## Phase spec write-back list
 
-For the USER's confirmation. Nothing under `.specs/` was edited. All five documents are `consolidated`, none is `frozen`. After confirmation the orchestrator applies the items per file in one pass and bumps the version of each touched document once. "§" is a section number, not a version.
+**Applied on 2026-12-03** (see "Spec write-back outcome"). The list below is as it was compiled for the USER's confirmation, before any spec was edited. All five documents are `consolidated`, none is `frozen`; the items were applied per file in one pass with one version bump per touched document. "§" is a section number, not a version.
 
 | Document | Version | Items |
 |----------|---------|-------|
@@ -775,13 +775,14 @@ None new from this plan: the phase list is "Phase spec write-back list" above.
 
 ## Deviations from Plan
 
-No code, script or spec was changed. Differences from the plan text:
+The plan changed no code, script or spec (the spec write-back came after it, on the USER's approval). Differences from the plan text:
 
 1. **Task 1 has no commit of its own.** It only runs the three commands, and no script defect appeared.
 2. **Spec write-back items added by this compilation:** S24 (invisible characters in *Create new TAG* and *Edit TAG*, for consistency with E1), the first sentence of A2, and the "unpaired surrogates" half of E1. Each is marked in place.
 3. **Spec write-back items updated for later fixes:** DI-01 (`c038542`) and DI-03 (`abf5e54`) are not decision requests; U8 records that `Enter` on a swatch first chooses the focused color.
 4. **Smoke output shape:** `-Scenario All` also prints `Scenarios run:` and `SMOKE PASSED` after each scenario. Only the last `Scenarios run:` line, with the 23 names, is the result of the whole run.
-5. **Status `halted`:** the SUMMARY exists before the checkpoint of Task 3, so it does not claim completion; `requirements-completed` stays empty until the USER's run is recorded.
+5. **Two-step status:** the SUMMARY was first written with status `halted`, before the checkpoint of Task 3, and set to `complete` after the USER's run was reported.
+6. **Task 3 evidence:** the USER reported the three final lines only. The plan asked for the pasted `Scenarios run:` line too; it was not pasted.
 
 ## Known Stubs
 
@@ -797,11 +798,11 @@ None.
 
 ## Next Phase Readiness
 
-Waiting for the USER's hands-off run (Task 3), then the USER's answers to DR1-DR7 and the write-back list. `STATE.md`, `ROADMAP.md`, `REQUIREMENTS.md` and `.specs/` were not touched.
+Task 3 is done, DR1-DR7 are recorded and the specs are updated (see "Spec write-back outcome"). Still open: the end-of-phase human checks below; DI-02 (deferred-items.md); the keyboard move of DR1 B as a possible follow-up. Next: the phase gates (code review, regression, verification).
 
 ## Self-Check: PASSED
 
 - This file holds the five required headings, the four spec files with their bumps and the ledger count line; the ledger has 41 explicit, 3 backstop and 2 flagged rows.
 - `scripts/smoke-phase1.ps1` defines 23 scenarios; `git diff --name-only HEAD -- .specs` printed nothing.
 - Base `97e128c` is HEAD at the time of writing; no task commit was expected before this SUMMARY's own commit.
-- The self-check does not cover Task 3, which is open.
+- These points were checked before Task 3 and before the spec write-back; the self-check does not cover either of them.
