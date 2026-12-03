@@ -4,7 +4,7 @@ Found while executing a plan, outside that plan's files. Not fixed.
 
 ## 06-24 (smoke, 2026-12-03)
 
-### DI-01 (open, USER-visible regression from 06-21): a mouse click no longer opens the Contents color palettes
+### DI-01 (FIXED c038542, 2026-12-03; smoke All 21/21 and verify 2322/0/2; USER-visible regression from 06-21): a mouse click no longer opens the Contents color palettes
 
 - **Where:** `src/Todo2026.App/Views/ContentsEditorView.xaml.cs`, `OnColorButtonPreviewMouseLeftButtonDown` (added by `c629b54`).
 - **Effect:** after a real left click on "Text color" (and, by the same code, "Background color") the palette is not there; no swatch can be chosen with the mouse.
