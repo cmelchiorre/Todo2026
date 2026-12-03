@@ -33,6 +33,11 @@ public static class StoreFile
 
     public const int SchemaVersion = 1;
 
+    // LiteDB 5 file format: the page size, and the text its header page holds at a fixed offset.
+    private const int PageSize = 8192;
+    private const int HeaderTextOffset = 32;
+    private static ReadOnlySpan<byte> HeaderText => "** This is a LiteDB file **"u8;
+
     // D-27 step 3: opens a copied data file read-only and reports whether it is a store of this schema whose documents (ITEMs,
     // TAGs, BACKLOG order) can be read.
     // The read-only open writes nothing (the file timestamp stays). Any failure means "not a usable copy".
@@ -95,6 +100,25 @@ public static class StoreFile
         database.UserVersion = SchemaVersion;
     }
 
+    // True for an empty file (an interrupted creation) and for a file whose first page carries the LiteDB header text.
+    private static bool IsStoreOrEmpty(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (stream.Length == 0)
+        {
+            return true;
+        }
+
+        if (stream.Length < PageSize)
+        {
+            return false;
+        }
+
+        var header = new byte[HeaderTextOffset + HeaderText.Length];
+        stream.ReadExactly(header);
+        return header.AsSpan(HeaderTextOffset).SequenceEqual(HeaderText);
+    }
+
     // Nothing is created before the decision to create is made (research Pitfall 2).
     public static StoreOpenResult OpenOrCreate(string dataPath, bool mayCreateFolder)
     {
@@ -125,6 +149,13 @@ public static class StoreFile
         LiteDatabase? database = null;
         try
         {
+            // Checked before LiteDB opens the file: it takes a file shorter than one page for an empty one and cuts any other
+            // file to whole pages, so data that cannot be read would be changed (Start APPLICATION 3b).
+            if (existed && !IsStoreOrEmpty(databasePath))
+            {
+                return StoreOpenResult.Unavailable(StoreFailure.Damaged);
+            }
+
             database = Open(databasePath);
             var version = database.UserVersion;
 

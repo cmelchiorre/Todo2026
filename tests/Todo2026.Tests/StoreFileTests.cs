@@ -67,6 +67,28 @@ public sealed class StoreFileTests
         CollectionAssert.AreEqual(bytesBefore, File.ReadAllBytes(path));
     }
 
+    // Start APPLICATION 3b: data that cannot be read is reported, and nothing is modified. LiteDB would treat a file
+    // shorter than one page as empty and write a new store over it.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow(1)]
+    [DataRow(20)]
+    [DataRow(8191)]
+    [DataRow(8192)]
+    [DataRow(20000)]
+    public void AFileThatIsNotAStore_IsUnavailable_AndStaysByteForByte(int length)
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, StoreFile.FileName);
+        var content = Enumerable.Range(0, length).Select(i => (byte)('a' + (i % 26))).ToArray();
+        File.WriteAllBytes(path, content);
+
+        using var result = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false);
+
+        Assert.IsFalse(result.IsReady);
+        result.Dispose();
+        CollectionAssert.AreEqual(content, File.ReadAllBytes(path));
+    }
+
     [TestMethod, TestCategory("Unit")]
     public void EmptyStoreAtVersionZero_IsInitializedToVersion1()
     {
