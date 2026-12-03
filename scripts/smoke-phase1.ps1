@@ -1,9 +1,10 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2 to 6 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links, Archive, Export) send real keyboard and mouse
+# The Phase 2 to 6 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links, Archive, Export, DataPath, KeyboardAudit) send real keyboard and mouse
 # input to the Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse
 # alone while they run. Export drives the Windows Save As dialog through UI Automation only and writes under its sandbox.
+# DataPath moves and renames the data folder; every folder it touches, and the settings.yaml it changes, are in its sandbox.
 param(
     [string]$ExeDir = 'artifacts/publish/win-x64',
     [string]$Scenario = 'All'
@@ -2992,6 +2993,576 @@ $Scenarios['Export'] = {
         if (($titles -join "`n") -cne ($both -join "`n")) { throw "the JSON titles read [$($titles -join ', ')], expected [$($both -join ', ')]" }
         $html = [string]@($export.items | Where-Object { $_.title -ceq 'Pay rent' })[0].contents.html
         if (-not $html.Contains('<b>')) { throw "the JSON html of 'Pay rent' reads '$html', expected it to hold '<b>'" }
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+# --- Phase 6 helpers: the Data Path ----------------------------------------------------
+
+function Submit-DataPath {
+    # Types a folder in the Data Path field and presses Enter in it (Change Data Path). The folder must lie inside the
+    # sandbox: a Data Path outside it is refused here, before any key is sent (T-06-56).
+    param($Process, [string]$Folder, [string]$Root)
+    if (-not $Folder.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Change Data Path refused: '$Folder' is not inside the sandbox '$Root'"
+    }
+    $field = Find-ByAutomationId -Process $Process -AutomationId 'Settings.DataPath'
+    Set-ElementText -Element $field -Text $Folder
+    Set-ElementFocus $field
+    Send-Keys -Process $Process -Keys '{ENTER}'
+}
+
+function Assert-DataPathRefused {
+    # The three-part notice of a refused Change Data Path, whose detail holds the cause; then the notice is dismissed.
+    param($Process, [string]$Cause)
+    Wait-Shown -Process $Process -AutomationId 'Banner.Title' -TimeoutSeconds 10
+    [void](Wait-NameText -Process $Process -AutomationId 'Banner.Title' -Text 'The Data Path was not changed')
+    $detail = Wait-NameText -Process $Process -AutomationId 'Banner.Detail' -Text $Cause -Contains
+    if (-not $detail.EndsWith('Your data is unchanged.')) {
+        throw "the notice reads '$detail', expected it to end with 'Your data is unchanged.'"
+    }
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'Banner.Dismiss')
+    Wait-Gone -Process $Process -AutomationId 'Banner.Title'
+}
+
+function Assert-SettingsNames {
+    # The sandbox settings.yaml holds the folder as the Data Path.
+    param($Sandbox, [string]$Folder)
+    $text = Get-Content -LiteralPath $Sandbox.SettingsFile -Raw -Encoding UTF8
+    if (-not $text.Contains($Folder)) { throw "settings.yaml reads '$($text.Trim())', expected it to name '$Folder'" }
+}
+
+$Scenarios['DataPath'] = {
+    # Change Data Path 2b, 3, 4, 5, 6 and 7, and 3b with Start APPLICATION 3b (SETT-02..04, D-29): two refusals, a real move
+    # in the same window, a restart, and the switch away from an unavailable Data Path. settings.yaml is the one of the
+    # sandbox APPDATA, and every folder typed, renamed or read lies under the sandbox root.
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $moved = Join-Path $Sandbox.Root 'moved'
+    $movedAway = Join-Path $Sandbox.Root 'moved-away'
+    $oldDb = Join-Path $Sandbox.DataPath 'Todo2026.db'
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        New-ItemViaKeys -Process $process -Title 'Keep me'
+        Add-TagsViaTagBar -Process $process -Names @('home')
+        Save-AndCloseItemPage -Process $process
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        $process.Refresh()
+        $window = $process.MainWindowHandle
+        Wait-ElementValue -Process $process -AutomationId 'Settings.DataPath' -Expected $Sandbox.DataPath
+
+        # 2b: the current Data Path (with a trailing "\") and a folder inside it are refused; settings.yaml stays as it is.
+        $settingsBefore = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+        Submit-DataPath -Process $process -Folder ($Sandbox.DataPath + '\') -Root $Sandbox.Root
+        Assert-DataPathRefused -Process $process -Cause 'is the current Data Path'
+        $inside = Join-Path $Sandbox.DataPath 'Sub'
+        Submit-DataPath -Process $process -Folder $inside -Root $Sandbox.Root
+        Assert-DataPathRefused -Process $process -Cause 'inside the current Data Path'
+        if (Test-Path -LiteralPath $inside) { throw "the refused folder '$inside' was left behind" }
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+        if ($settingsBefore -ne $settingsAfter) { throw 'settings.yaml changed after two refused Data Paths' }
+
+        # 3 to 7: an empty folder asks "Move data?" naming both folders; Enter on the focused Move moves everything.
+        Submit-DataPath -Process $process -Folder $moved -Root $Sandbox.Root
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Move data?')
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text "Todo2026 will move all its data from $($Sandbox.DataPath) to $moved.")
+        Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        $newDb = Join-Path $moved 'Todo2026.db'
+        $deadline = (Get-Date).AddSeconds(30)
+        while ((Test-Path -LiteralPath $oldDb) -or -not (Test-Path -LiteralPath $newDb)) {
+            if ((Get-Date) -ge $deadline) {
+                throw "30 seconds after Move: old store present $(Test-Path -LiteralPath $oldDb), new store present $(Test-Path -LiteralPath $newDb)"
+            }
+            Start-Sleep -Milliseconds 200
+        }
+        Wait-Gone -Process $process -AutomationId 'BusyDialog.Heading' -TimeoutSeconds 15
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-Shown -Process $process -AutomationId 'Page.Settings'
+        $process.Refresh()
+        if ($process.MainWindowHandle -ne $window) { throw "the move opened another window (handle $($process.MainWindowHandle), was $window)" }
+        if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Nav.Settings'))) { throw 'Nav.Settings is not the active entry after the move' }
+        Wait-ElementValue -Process $process -AutomationId 'Settings.DataPath' -Expected $moved
+        Assert-SettingsNames -Sandbox $Sandbox -Folder $moved
+
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home')
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Set-Foreground -Process $process
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home')
+        if (Test-Path -LiteralPath $oldDb) { throw 'the old Data Path holds a store again after the restart' }
+
+        # SETT-04: the moved folder is renamed while the app is closed; the next start is the unavailable flow.
+        Stop-Todo2026 -Process $process
+        Rename-Item -LiteralPath $moved -NewName 'moved-away'
+        $process = Start-Todo2026 -Sandbox $Sandbox
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Settings')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Settings.DataPathStatus')
+        Wait-Enabled -Process $process -AutomationId 'Nav.Backlog' -Enabled $false
+        Wait-Enabled -Process $process -AutomationId 'Nav.Archive' -Enabled $false
+
+        # 3b: the renamed folder holds the data and is taken as it is, without any question and without a move.
+        Submit-DataPath -Process $process -Folder $movedAway -Root $Sandbox.Root
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-Enabled -Process $process -AutomationId 'Nav.Backlog' -Enabled $true
+        Wait-Enabled -Process $process -AutomationId 'Nav.Archive' -Enabled $true
+        Assert-SettingsNames -Sandbox $Sandbox -Folder $movedAway
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home')
+        if (Test-Path -LiteralPath $moved) { throw "the unavailable folder '$moved' was created again" }
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+# --- Phase 6 helpers: the keyboard audit -------------------------------------------------
+
+function Get-FocusedElement {
+    # The keyboard-focused element, waited for while UI Automation cannot read it.
+    $deadline = (Get-Date).AddSeconds(5)
+    while ($true) {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            [void]$focused.Current.AutomationId
+            return $focused
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] {
+            if ((Get-Date) -ge $deadline) { throw }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
+
+function Send-TabUntil {
+    # Presses Tab until the focused element has the id (and the Name, when one is given). At least one Tab is pressed, so the
+    # element is proven to be a Tab stop. The failure lists the stops it passed.
+    param($Process, [string]$AutomationId, [string]$Name = '', [int]$Max = 60)
+    $stops = New-Object System.Collections.Generic.List[string]
+    for ($press = 1; $press -le $Max; $press++) {
+        Send-Keys -Process $Process -Keys '{TAB}'
+        $current = (Get-FocusedElement).Current
+        if ($current.AutomationId -ceq $AutomationId -and ($Name -eq '' -or $current.Name -ceq $Name)) { return }
+        $stops.Add("$($current.AutomationId)[$($current.Name)]")
+    }
+    $wanted = if ($Name -eq '') { "'$AutomationId'" } else { "'$AutomationId' named '$Name'" }
+    throw "Tab did not reach $wanted in $Max presses; it passed: $($stops -join ', ')"
+}
+
+function Assert-NeverFocused {
+    # Walks one full Tab cycle (until the first stop comes round again) and fails when one of the ids takes the focus.
+    # Returns the ids of the stops of the cycle.
+    param($Process, [string[]]$AutomationIds, [int]$Tabs = 60)
+    $stops = New-Object System.Collections.Generic.List[string]
+    $first = $null
+    for ($press = 1; $press -le $Tabs; $press++) {
+        Send-Keys -Process $Process -Keys '{TAB}'
+        $focused = Get-FocusedElement
+        $id = [string]$focused.Current.AutomationId
+        $key = $focused.GetRuntimeId() -join '.'
+        if ($AutomationIds -ccontains $id) { throw "Tab reached '$id', which must not be a stop here (after: $($stops -join ', '))" }
+        if ($null -eq $first) { $first = $key }
+        elseif ($key -ceq $first) { return , @($stops.ToArray()) }
+        $stops.Add($id)
+    }
+    throw "the Tab cycle did not come round in $Tabs presses; it passed: $($stops -join ', ')"
+}
+
+function Fail-Audit {
+    # A finding of the keyboard audit (D-29). The runner prints it as "FAIL KeyboardAudit: <page>: <action id>: <expected>".
+    param([string]$Page, [string]$ActionId, [string]$Expected)
+    throw "${Page}: ${ActionId}: ${Expected}"
+}
+
+function Invoke-AuditStep {
+    # Runs one step of the checklist; whatever fails in it is reported with the page, the action id and what was expected.
+    param([string]$Page, [string]$ActionId, [string]$Expected, [scriptblock]$Step)
+    try { & $Step }
+    catch {
+        Fail-Audit -Page $Page -ActionId $ActionId -Expected "$Expected (script line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message))"
+    }
+}
+
+$Scenarios['KeyboardAudit'] = {
+    # The keyboard audit of D-29 (UI-06, UI-07): the per-page checklist of KeyboardAuditChecklist with real keys only, no click
+    # anywhere. The only LINK that is opened points to a missing file, refused before anything is launched (T-06-57), and no
+    # common dialog is opened.
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $missing = 'C:\Todo2026-smoke-missing\nothing.txt'
+    $scheduled = 'Scheduled. Click to set it back to open.'
+    $open = 'Open. Click to schedule it.'
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # --- BACKLOG ---
+        $at = 'BACKLOG'
+        Invoke-AuditStep $at 'Backlog.CreateItem' 'Ctrl+N opens the capture dialog with the caret in Title' {
+            Send-Keys -Process $process -Keys '^n'
+            Wait-Focus -AutomationId 'Capture.Title'
+        }
+        Invoke-AuditStep $at 'Backlog.CreateItem:Confirm' 'Enter in the Title creates the ITEM and opens its page' {
+            Send-Text -Process $process -Text 'Audit item'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            Start-Sleep -Milliseconds 500
+        }
+        Invoke-AuditStep $at 'EditItem.Close' 'Esc returns to the BACKLOG, which lists the ITEM' {
+            Send-Keys -Process $process -Keys '{ESC}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+            Wait-Gone -Process $process -AutomationId 'Page.Item'
+            Wait-CardTitles -Process $process -Expected @('Audit item')
+        }
+        Invoke-AuditStep $at 'Backlog.OpenEditItem' 'Tab reaches the card, Enter opens the ITEM, Esc comes back' {
+            Send-TabUntil -Process $process -AutomationId 'Backlog.Card' -Name 'Audit item'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+            Wait-ElementValue -Process $process -AutomationId 'ItemPage.Title' -Expected 'Audit item'
+            Start-Sleep -Milliseconds 500
+            Send-Keys -Process $process -Keys '{ESC}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+            Wait-Gone -Process $process -AutomationId 'Page.Item'
+        }
+        # The Status button reports no ItemStatus: its Name (the tooltip) says which Status the ITEM has.
+        Invoke-AuditStep $at 'Backlog.ToggleStatus' 'Tab reaches the Status button and Space schedules the ITEM' {
+            Send-TabUntil -Process $process -AutomationId 'Card.Toggle'
+            [void](Wait-NameText -Process $process -AutomationId 'Card.Toggle' -Text $open)
+            # SendKeys has no {SPACE} keyword: a space is sent as itself.
+            Send-Keys -Process $process -Keys ' '
+            [void](Wait-NameText -Process $process -AutomationId 'Card.Toggle' -Text $scheduled)
+        }
+        Invoke-AuditStep $at 'Undo' 'Ctrl+Z restores the Status without a question' {
+            Send-Keys -Process $process -Keys '^z'
+            Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+            [void](Wait-NameText -Process $process -AutomationId 'Card.Toggle' -Text $open)
+        }
+        Invoke-AuditStep $at 'Redo' 'Ctrl+Y schedules it again without a question' {
+            Send-Keys -Process $process -Keys '^y'
+            Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+            [void](Wait-NameText -Process $process -AutomationId 'Card.Toggle' -Text $scheduled)
+        }
+        Invoke-AuditStep $at 'Undo' 'Ctrl+Z restores the Status again' {
+            Send-Keys -Process $process -Keys '^z'
+            [void](Wait-NameText -Process $process -AutomationId 'Card.Toggle' -Text $open)
+        }
+        Invoke-AuditStep $at 'Backlog.ArchiveOrDelete' 'Tab reaches Archive/Delete and Enter shows the dialog with Archive focused' {
+            Send-TabUntil -Process $process -AutomationId 'Card.ArchiveDelete'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Shown -Process $process -AutomationId 'ArchiveDialog.Archive'
+            Wait-Focus -AutomationId 'ArchiveDialog.Archive'
+        }
+        Invoke-AuditStep $at 'Backlog.ArchiveOrDelete:Cancel' 'Esc closes the dialog and the ITEM stays' {
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            Wait-CardTitles -Process $process -Expected @('Audit item')
+        }
+
+        # --- ITEM PAGE, editable ---
+        $at = 'ITEM PAGE (editable)'
+        Invoke-AuditStep $at 'Backlog.OpenEditItem' 'Enter on the focused card opens the ITEM PAGE' {
+            Send-TabUntil -Process $process -AutomationId 'Backlog.Card' -Name 'Audit item'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+            Wait-Gone -Process $process -AutomationId 'Nav.Backlog'
+            Start-Sleep -Milliseconds 500
+        }
+        Invoke-AuditStep $at 'EditItem.EditPriority' 'Enter opens the Priority popup, Down and Enter choose High' {
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.Priority'
+            [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Priority' -Pattern 'Medium')
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Find-InProcess -Process $process -AutomationId 'ItemPage.Priority.Highest')
+            Wait-Focus -AutomationId 'ItemPage.Priority.Highest'
+            Send-Keys -Process $process -Keys '{DOWN}'
+            Wait-Focus -AutomationId 'ItemPage.Priority.High'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-AbsentInProcess -Process $process -AutomationId 'ItemPage.Priority.Highest'
+            [void](Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Priority' -Pattern 'High')
+            Wait-Focus -AutomationId 'ItemPage.Priority'
+        }
+        Invoke-AuditStep $at 'EditItem.SetDeadline' 'Enter opens the calendar on today and Enter sets it' {
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.Deadline'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Wait-FocusOnDay -Process $process)
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-AbsentInProcess -Process $process -AutomationId 'DateSelector.Calendar'
+            $shownDate = Wait-ItemStatus -Process $process -AutomationId 'ItemPage.Deadline' -Pattern '?*'
+            $date = [datetime]::MinValue
+            if (-not [datetime]::TryParse($shownDate, [System.Globalization.CultureInfo]::CurrentCulture, [System.Globalization.DateTimeStyles]::None, [ref]$date) -or $date.Date -ne [datetime]::Today) {
+                throw "the Deadline reads '$shownDate', expected today"
+            }
+        }
+        Invoke-AuditStep $at 'EditItem.EditTitle' 'Ctrl+T focuses the Title' {
+            Send-Keys -Process $process -Keys '^t'
+            Wait-Focus -AutomationId 'ItemPage.Title'
+        }
+        Invoke-AuditStep $at 'EditItem.AddTag' 'Tab reaches the tag entry and "#kb " adds the TAG' {
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.TagEntry'
+            Send-Text -Process $process -Text '#kb '
+            Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('kb')
+        }
+        Invoke-AuditStep $at 'EditItem.EditContent' 'Tab reaches the Contents; Shift+Tab, Space, Right and Enter color the selected text' {
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.Contents'
+            Send-Text -Process $process -Text 'abc'
+            $colorAttribute = [System.Windows.Automation.TextPattern]::ForegroundColorAttribute
+            $before = Get-RangeAttribute -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents') -Text 'abc' -Attribute $colorAttribute
+            Send-Keys -Process $process -Keys '+{LEFT 3}'
+            Send-Keys -Process $process -Keys '+{TAB}'
+            Wait-Focus -AutomationId 'ItemPage.Contents.Background'
+            Send-Keys -Process $process -Keys '+{TAB}'
+            Wait-Focus -AutomationId 'ItemPage.Contents.TextColor'
+            Send-Keys -Process $process -Keys ' '
+            [void](Find-InProcess -Process $process -AutomationId 'ItemPage.Contents.Color.Indigo')
+            Send-Keys -Process $process -Keys '{RIGHT}'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-AbsentInProcess -Process $process -AutomationId 'ItemPage.Contents.Color.Indigo'
+            Wait-Focus -AutomationId 'ItemPage.Contents'
+            $after = Get-RangeAttribute -Element (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents') -Text 'abc' -Attribute $colorAttribute
+            if ($after -isnot [int] -or $after -eq $before) { throw "the color of 'abc' reads '$after' (was '$before'), expected the chosen color" }
+        }
+        Invoke-AuditStep $at 'EditItem.AddLink:Manual' 'Tab reaches Add link; a caption, Tab, a target and Enter add the LINK' {
+            if (Test-Path -LiteralPath $missing) { throw "'$missing' exists; the audit only opens a missing target" }
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.AddLink'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Wait-NameText -Process $process -AutomationId 'LinkDialog.Heading' -Text 'Link')
+            Wait-Focus -AutomationId 'LinkDialog.Caption'
+            Send-Text -Process $process -Text 'Missing'
+            Send-Keys -Process $process -Keys '{TAB}'
+            Wait-Focus -AutomationId 'LinkDialog.Target'
+            Send-Text -Process $process -Text $missing
+            Wait-ElementValue -Process $process -AutomationId 'LinkDialog.Target' -Expected $missing
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            Wait-LinkCaptions -Process $process -Expected @('Missing')
+        }
+        Invoke-AuditStep $at 'EditItem.OpenLink' 'Enter on the focused LINK caption shows the refusal notice, dismissed by keyboard' {
+            if (Test-Path -LiteralPath $missing) { throw "'$missing' exists; the audit only opens a missing target" }
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.Link.Open' -Name "Open LINK 'Missing'"
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Shown -Process $process -AutomationId 'Banner.Title' -TimeoutSeconds 10
+            [void](Wait-NameText -Process $process -AutomationId 'Banner.Title' -Text 'The link could not be opened')
+            [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'nothing.txt' -Contains)
+            Send-TabUntil -Process $process -AutomationId 'Banner.Dismiss'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Gone -Process $process -AutomationId 'Banner.Title'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+        }
+        Invoke-AuditStep $at 'EditItem.Save' 'Ctrl+S saves' {
+            Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $true
+            Send-Keys -Process $process -Keys '^s'
+            Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+        }
+        Invoke-AuditStep $at 'EditItem.Close' 'Esc returns to the BACKLOG without a question' {
+            Send-Keys -Process $process -Keys '{ESC}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Backlog')
+            Wait-Gone -Process $process -AutomationId 'Page.Item'
+            Assert-StaysAbsent -Process $process -AutomationId 'UnsavedDialog.Heading' -Seconds 1
+        }
+
+        # --- ITEM PAGE, viewing (the ITEM is archived by keyboard first) ---
+        $at = 'ITEM PAGE (viewing)'
+        Invoke-AuditStep $at 'Backlog.ArchiveOrDelete:Archive' 'Enter on Archive/Delete, then Enter on the focused Archive, archives the ITEM' {
+            Send-TabUntil -Process $process -AutomationId 'Card.ArchiveDelete'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Focus -AutomationId 'ArchiveDialog.Archive'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+        }
+        Invoke-AuditStep $at 'Dashboard.ShowArchive' 'Ctrl+2 shows the ARCHIVE PAGE' {
+            Open-PageByKeys -Process $process -Keys '^2' -PageId 'Page.Archive'
+            Wait-ArchiveCardTitles -Process $process -Expected @('Audit item')
+        }
+        Invoke-AuditStep $at 'Archive.OpenItem' 'Enter on the focused archive card opens the ITEM read only' {
+            Send-TabUntil -Process $process -AutomationId 'Archive.Card' -Name 'Audit item'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Item')
+            Wait-Shown -Process $process -AutomationId 'ItemPage.ReadOnly'
+            Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+            Start-Sleep -Milliseconds 500
+        }
+        Invoke-AuditStep $at 'EditItem.OpenLink' 'a full Tab cycle visits the LINK caption and no control that changes the ITEM' {
+            $never = @('ItemPage.Save', 'ItemPage.Priority', 'ItemPage.TagEntry', 'ItemPage.AddLink', 'ItemPage.NewDocument',
+                'ItemPage.Deadline', 'ItemPage.Deadline.Clear', 'ItemPage.Reminder', 'ItemPage.RemoveTag', 'ItemPage.Link.Edit',
+                'ItemPage.Link.Remove', 'ItemPage.Contents.TextColor', 'ItemPage.Contents.Background')
+            $cycle = Assert-NeverFocused -Process $process -AutomationIds $never
+            if ($cycle -cnotcontains 'ItemPage.Link.Open') { throw "the Tab cycle did not visit the LINK caption; it visited: $($cycle -join ', ')" }
+        }
+        Invoke-AuditStep $at 'EditItem.Save' 'Ctrl+S changes nothing on a viewed ITEM' {
+            Send-Keys -Process $process -Keys '^s'
+            Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+            Assert-StaysAbsent -Process $process -AutomationId 'Banner.Title' -Seconds 1
+            Wait-Shown -Process $process -AutomationId 'ItemPage.ReadOnly'
+            Wait-ElementValue -Process $process -AutomationId 'ItemPage.Title' -Expected 'Audit item'
+            Wait-Enabled -Process $process -AutomationId 'ItemPage.Save' -Enabled $false
+        }
+        Invoke-AuditStep $at 'EditItem.Close' 'Esc returns to the ARCHIVE without a question' {
+            Send-Keys -Process $process -Keys '{ESC}'
+            [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Archive')
+            Wait-Gone -Process $process -AutomationId 'Page.Item'
+            Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+            Wait-ArchiveCardTitles -Process $process -Expected @('Audit item')
+        }
+
+        # --- ARCHIVE ---
+        $at = 'ARCHIVE'
+        Invoke-AuditStep $at 'Archive.Filter' 'Tab reaches the filter field and Enter applies the text' {
+            Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $false
+            Send-TabUntil -Process $process -AutomationId 'Archive.FilterField'
+            Send-Text -Process $process -Text 'audit'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $true
+            Wait-ArchiveCardTitles -Process $process -Expected @('Audit item')
+        }
+        Invoke-AuditStep $at 'Archive.Filter:Clear' 'Esc empties the filter' {
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-ElementValue -Process $process -AutomationId 'Archive.FilterField' -Expected ''
+            Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $false
+        }
+        Invoke-AuditStep $at 'Archive.SortBy' 'without free text Right keeps the Archive date sort' {
+            Send-TabUntil -Process $process -AutomationId 'Archive.SortBy.ArchiveDate'
+            Send-Keys -Process $process -Keys '{RIGHT}'
+            Wait-Focus -AutomationId 'Archive.SortBy.ArchiveDate'
+            if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Archive.SortBy.ArchiveDate'))) { throw 'Archive date is no longer selected' }
+            if (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Archive.SortBy.Relevance')) { throw 'Relevance is selected without free text' }
+        }
+        Invoke-AuditStep $at 'Archive.SortBy' 'with free text Right chooses Relevance and Left chooses Archive date' {
+            Send-TabUntil -Process $process -AutomationId 'Archive.FilterField'
+            Send-Text -Process $process -Text 'audit'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Enabled -Process $process -AutomationId 'Archive.SortBy.Relevance' -Enabled $true
+            Send-TabUntil -Process $process -AutomationId 'Archive.SortBy.ArchiveDate'
+            Send-Keys -Process $process -Keys '{RIGHT}'
+            Wait-Focus -AutomationId 'Archive.SortBy.Relevance'
+            if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Archive.SortBy.Relevance'))) { throw 'Right did not choose Relevance' }
+            Send-Keys -Process $process -Keys '{LEFT}'
+            Wait-Focus -AutomationId 'Archive.SortBy.ArchiveDate'
+            if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Archive.SortBy.ArchiveDate'))) { throw 'Left did not choose Archive date' }
+            Send-TabUntil -Process $process -AutomationId 'Archive.FilterField'
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-ElementValue -Process $process -AutomationId 'Archive.FilterField' -Expected ''
+            Wait-ArchiveCardTitles -Process $process -Expected @('Audit item')
+        }
+        Invoke-AuditStep $at 'Archive.ReopenItem' 'Tab reaches Reopen and Enter asks "Reopen ITEM?"' {
+            Send-TabUntil -Process $process -AutomationId 'Archive.Card.Reopen'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Reopen ITEM?')
+            Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        }
+        Invoke-AuditStep $at 'Archive.ReopenItem:Cancel' 'Esc closes the dialog and the ITEM stays archived' {
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            Wait-ArchiveCardTitles -Process $process -Expected @('Audit item')
+        }
+        Invoke-AuditStep $at 'Archive.Export' 'Enter on Export opens the dialog, Tab cycles inside it, Esc closes it' {
+            Send-TabUntil -Process $process -AutomationId 'Archive.Export'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Focus -AutomationId 'ExportDialog.Export'
+            foreach ($stop in @('ExportDialog.From', 'ExportDialog.To', 'ExportDialog.Json', 'ExportDialog.Delete', 'ExportDialog.Cancel', 'ExportDialog.Export')) {
+                Send-Keys -Process $process -Keys '{TAB}'
+                Wait-Focus -AutomationId $stop
+            }
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            if ($null -ne (Find-SaveAsDialog -Process $process -TimeoutSeconds 1 -Optional)) { throw 'Esc on the export dialog opened Save As' }
+        }
+
+        # --- SETTINGS ---
+        $at = 'SETTINGS'
+        Invoke-AuditStep $at 'Dashboard.ShowSetting' 'Ctrl+3 shows the SETTINGS PAGE' {
+            Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+            Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('kb')
+        }
+        Invoke-AuditStep $at 'Settings.CreateNewTag' 'Ctrl+N, a name, Tab to the swatches, Right and Enter on a swatch create the TAG' {
+            Send-Keys -Process $process -Keys '^n'
+            [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Heading' -Text 'New TAG')
+            Wait-Focus -AutomationId 'TagDialog.Name'
+            Send-Text -Process $process -Text 'kbtag'
+            Send-Keys -Process $process -Keys '{TAB}'
+            Wait-Focus -AutomationId 'TagDialog.Swatch'
+            $firstSwatch = (Get-FocusedElement).Current.Name
+            Send-Keys -Process $process -Keys '{RIGHT}'
+            Wait-Focus -AutomationId 'TagDialog.Swatch'
+            $nextSwatch = (Get-FocusedElement).Current.Name
+            if ($nextSwatch -ceq $firstSwatch) { throw "Right left the focus on the swatch $firstSwatch" }
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('kb', 'kbtag')
+            $color = Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'kbtag' -Pattern '#*'
+            if ($color -ne $nextSwatch) {
+                Write-Host "NOTE KeyboardAudit: Settings.CreateNewTag: Enter on the focused swatch $nextSwatch created the TAG with $color (the color of the Hex field, not of the focused swatch)"
+            }
+        }
+        Invoke-AuditStep $at 'Settings.EditTag' 'Tab reaches Edit TAG, Enter opens it, Space chooses a swatch, Esc discards' {
+            $color = Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'kbtag' -Pattern '#*'
+            Send-TabUntil -Process $process -AutomationId 'Settings.EditTag' -Name "Edit TAG 'kbtag'"
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Wait-NameText -Process $process -AutomationId 'TagDialog.Heading' -Text 'Edit TAG')
+            Wait-Focus -AutomationId 'TagDialog.Name'
+            Send-Keys -Process $process -Keys '{TAB}'
+            Wait-Focus -AutomationId 'TagDialog.Swatch'
+            Send-Keys -Process $process -Keys '{RIGHT}'
+            Wait-Focus -AutomationId 'TagDialog.Swatch'
+            $swatch = (Get-FocusedElement).Current.Name
+            Send-Keys -Process $process -Keys ' '
+            Wait-ElementValue -Process $process -AutomationId 'TagDialog.Hex' -Expected $swatch
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            [void](Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'kbtag' -Pattern $color)
+        }
+        # Delete TAG asks only when a BACKLOG ITEM carries the TAG, so one is given the TAG first, by keyboard.
+        Invoke-AuditStep $at 'EditItem.AddTag' 'a new BACKLOG ITEM takes the TAG kbtag by keyboard' {
+            Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+            New-ItemViaKeys -Process $process -Title 'Tag carrier'
+            Send-TabUntil -Process $process -AutomationId 'ItemPage.TagEntry'
+            Send-Text -Process $process -Text '#kbtag '
+            Wait-TagNames -Process $process -AutomationId 'ItemPage.TagBadge' -Expected @('kbtag')
+            Save-AndCloseItemPage -Process $process
+            Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        }
+        Invoke-AuditStep $at 'Settings.DeleteTag' 'Tab reaches Delete TAG, Enter asks, Esc keeps the TAG' {
+            Send-TabUntil -Process $process -AutomationId 'Settings.DeleteTag' -Name "Delete TAG 'kbtag'"
+            Send-Keys -Process $process -Keys '{ENTER}'
+            [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Delete TAG?')
+            Send-Keys -Process $process -Keys '{ESC}'
+            Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+            Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('kb', 'kbtag')
+        }
+        Invoke-AuditStep $at 'Settings.ChangeDataPath' 'Enter in the unchanged Data Path field shows the refusal, dismissed by keyboard' {
+            $settingsBefore = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+            Send-TabUntil -Process $process -AutomationId 'Settings.DataPath'
+            Wait-ElementValue -Process $process -AutomationId 'Settings.DataPath' -Expected $Sandbox.DataPath
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Shown -Process $process -AutomationId 'Banner.Title' -TimeoutSeconds 10
+            [void](Wait-NameText -Process $process -AutomationId 'Banner.Title' -Text 'The Data Path was not changed')
+            [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'is the current Data Path' -Contains)
+            Send-TabUntil -Process $process -AutomationId 'Banner.Dismiss'
+            Send-Keys -Process $process -Keys '{ENTER}'
+            Wait-Gone -Process $process -AutomationId 'Banner.Title'
+            $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+            if ($settingsBefore -ne $settingsAfter) { throw 'settings.yaml changed after the refused Data Path' }
+        }
         $passed = $true
     }
     finally {
