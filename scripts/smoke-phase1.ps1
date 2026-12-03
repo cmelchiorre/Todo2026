@@ -3511,7 +3511,7 @@ $Scenarios['KeyboardAudit'] = {
             Wait-TagNames -Process $process -AutomationId 'Settings.TagName' -Expected @('kb', 'kbtag')
             $color = Wait-TagStatus -Process $process -AutomationId 'Settings.TagName' -Name 'kbtag' -Pattern '#*'
             if ($color -ne $nextSwatch) {
-                Write-Host "NOTE KeyboardAudit: Settings.CreateNewTag: Enter on the focused swatch $nextSwatch created the TAG with $color (the color of the Hex field, not of the focused swatch)"
+                throw "Enter on the focused swatch $nextSwatch created the TAG with $color"
             }
         }
         Invoke-AuditStep $at 'Settings.EditTag' 'Tab reaches Edit TAG, Enter opens it, Space chooses a swatch, Esc discards' {

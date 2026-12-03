@@ -157,6 +157,29 @@ public sealed class SettingsTagViewTests
         });
     }
 
+    // WR-05 (ui-ux-specs, TAG dialog): with a name typed, Enter on a swatch that is not chosen creates the TAG in that color. The
+    // keyboard audit of the smoke script checks the same with real keys; this test guards it in every verification.
+    [TestMethod, TestCategory("Wpf")]
+    public void EnterOnAnUnchosenSwatch_CreatesTheTagInThatColor()
+    {
+        MainWindowHost.Run(window =>
+        {
+            OpenSettings(window);
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Settings.NewTag"));
+            WpfTestHost.DoIdle();
+            WpfTestHost.Find<TextBox>(window, "TagDialog.Name").Text = "errands";
+            var other = Swatches(window).First(swatch => swatch.IsChecked != true);
+            var color = AutomationProperties.GetName(other);
+
+            WpfTestHost.PressKey(other, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            var badge = SettingsTagListTests.AllWithId(window, "Settings.TagName").Single();
+            Assert.AreEqual(color, AutomationProperties.GetItemStatus(badge));
+        });
+    }
+
     [TestMethod, TestCategory("Wpf")]
     public void EnterOnASwatch_WhileTheNameIsBlank_KeepsTheDialogOpen()
     {
