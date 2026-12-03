@@ -4,10 +4,10 @@ current_phase: 06
 current_phase_name: Archive & Settings Completion
 status: executing
 stopped_at: Phase 6 executing, wave 11 of 14 done (23/26 plans); PAUSED by the USER during wave 12, 06-24 not started (stopped before any commit)
-last_updated: "2026-12-02T12:07:04.222Z"
-last_activity: 2026-12-02
+last_updated: "2026-12-03T09:26:49.229Z"
+last_activity: 2026-12-03
 last_activity_desc: Phase 06 execution resumed (wave continue)
-state_head: 1f8df4893603d822f6c0cfa5c40c14e534928ceb
+state_head: 9a8f339b8075c4821b604d3e1ff885377c032a8e
 progress:
   total_phases: 6
   completed_phases: 5
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 Phase: 06 (Archive & Settings Completion) — EXECUTING
 Plan: 24 of 26 (06-01..06-23 complete; wave 12 of 14 = 06-24 next)
 Status: Executing Phase 06
-Last activity: 2026-12-02 — Phase 06 execution resumed (wave continue)
+Last activity: 2026-12-03 — Phase 06 execution resumed (wave continue)
 
 Progress: [████████░░] 83% (5 of 6 phases; 86 of 89 plans complete)
 
@@ -103,6 +103,7 @@ Recent decisions affecting current work:
 - [Phase 6, WAVE 11 DONE 2026-12-02]: 06-23 merged (c59720d) via cleanup-wave, no scope warnings; post-merge verify.ps1 PASSED 2322/0/2. ActionRegistryConformanceTests now checks use cases, spec section 2 and ActionRegistry against each other (57 ids, 59 rows, 59 definitions; no registry correction needed); KeyboardAuditChecklist has one entry per action (59), KeyboardAuditTests covers 6 page states, one audit covers the 20 dialogs (initial focus, Tab cycle, Esc, Enter). Mutation-checked, not vacuous. No keyboard gap found, no view change. DECISION (assistant, USER mandate "decide yourself"): the 3 drag-only actions (Backlog.MoveItem, EditItem.ReorderTags, EditItem.MoveLink) stay drag-only for Phase 6 (UI-07 says "where practical"; a keyboard move needs 3 new registry shortcuts + spec rows, which need the USER). Goes to the 06-26 spec batch as a RECOMMENDED FOLLOW-UP: Alt+Up/Alt+Down on the focused card, badge or row, same undo step names. Spec write-back for the 06-26 batch (NOT applied): ui-ux-specs 2.1 and 2.2 Label cells to the plain labels "Undo", "Redo", "Backlog", "Archive", "Settings" with the Undo/Redo tooltip wording moved to the Trigger column (wording only). One unexplained single "expected Set / actual open" line in a mutation-check run (Link or Reminder Enter row), not reproduced in 11 runs: watch for a rare focus flake. NEXT: wave 12 = 06-24 (smoke Archive + Export; drives the real app with injected input, desktop must stay idle).
 - [Phase 6, W12 DISPATCHED 2026-12-02]: base ddae71a; 06-24 -> agent-ae00694de9c21659c (branch worktree-agent-ae00694de9c21659c), recorded in manifest %TEMP%/gsd-worktree-wave-Wc6EKr.json. 06-24 appends the smoke scenarios Archive + Export to scripts/smoke-phase1.ps1 and RUNS them on the Debug build with injected input (Assert-Foreground guarded, sandbox only); the USER was told to keep the desktop idle meanwhile. Same merge routine as wave 11. NEXT: wave 13 = 06-25 (smoke DataPath + KeyboardAudit), wave 14 = 06-26 (autonomous: false).
 - [Phase 6, SESSION PAUSED 2026-12-02 during W12]: the USER asked to stop as soon as possible (continue tomorrow). The 06-24 executor (agent-ae00694de9c21659c, manifest Wc6EKr) was stopped while still reading: NO commits, no real diff, no app or test process left running; its empty worktree and branch were removed. Safe-resume gate on resume: clean (no 06-24 commits). main is clean, no worktrees alive. RESUME: /gsd-execute-phase 6 -> re-dispatch wave 12 = 06-24 from the current HEAD (autonomous; appends the smoke scenarios Archive + Export and RUNS them on the Debug build with injected input: tell the USER to keep the desktop idle first), then wave 13 = 06-25 (DataPath + KeyboardAudit smoke, same warning), then wave 14 = 06-26 (autonomous: false; USER spec batch + human checks). Verify flakes: rerun once; a clean idle run is the gate.
+- [Phase 6, W12 RE-DISPATCHED 2026-12-03]: USER: proceed, decide autonomously, ask only when strictly necessary (an interrupted tool call was a mistake). 06-24 -> worktree executor from this commit, manifest %TEMP%/gsd-worktree-wave-PgRFGK.json. It runs the smoke with injected input: desktop must stay idle. Same merge routine as wave 11.
 
 ### Pending Todos
 
