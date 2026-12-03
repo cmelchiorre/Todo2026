@@ -1,9 +1,9 @@
 # Scenario-based launch smoke test for the published Todo2026.exe.
 # Needs an interactive desktop. Windows PowerShell 5.1 compatible.
 # Usage: smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario Launch|...|All
-# The Phase 2 to 6 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links, Archive) send real keyboard and mouse
+# The Phase 2 to 6 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links, Archive, Export) send real keyboard and mouse
 # input to the Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse
-# alone while they run.
+# alone while they run. Export drives the Windows Save As dialog through UI Automation only and writes under its sandbox.
 param(
     [string]$ExeDir = 'artifacts/publish/win-x64',
     [string]$Scenario = 'All'
@@ -2611,6 +2611,25 @@ function Assert-ArchiveCardBadges {
     }
 }
 
+function Wait-ArchiveEmptyState {
+    # The empty ARCHIVE: no card, and both lines of the empty state on screen. They are found by their text, because the id
+    # Archive.Empty is set on a StackPanel, which has no UI Automation peer (a finding, see the 06-24 SUMMARY).
+    param($Process, [int]$TimeoutSeconds = 5)
+    Wait-ArchiveCardTitles -Process $Process -Expected @() -TimeoutSeconds $TimeoutSeconds
+    foreach ($text in @('No archived items.', 'ITEMs you archive on the BACKLOG appear here.')) {
+        $condition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $text)
+        $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+        while ($true) {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($Process.MainWindowHandle)
+            $found = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($null -ne $found -and -not $found.Current.IsOffscreen) { break }
+            if ((Get-Date) -ge $deadline) { throw "the empty ARCHIVE text '$text' was not shown within $TimeoutSeconds seconds" }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
+
 function Move-CardToArchive {
     # Archives a BACKLOG card through its Archive/Delete control and the dialog's Archive button.
     param($Process, [string]$Title)
@@ -2618,6 +2637,120 @@ function Move-CardToArchive {
     Invoke-Element (Find-InElement -Element $card -AutomationId 'Card.ArchiveDelete')
     Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'ArchiveDialog.Archive')
     Wait-Gone -Process $Process -AutomationId 'Dialog.Overlay'
+}
+
+# --- Phase 6 helpers: the export and its files ------------------------------------------
+
+function Find-SaveAsDialog {
+    # The common Save As dialog (window class #32770) of the Todo2026 process under test, waited for. An owned window is
+    # listed under its owner, so both the main window and the desktop are searched; the process id is part of the search.
+    # With -Optional it returns $null instead of failing when there is none.
+    param($Process, [int]$TimeoutSeconds = 15, [switch]$Optional)
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id)))
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $main = [System.Windows.Automation.AutomationElement]::FromHandle($Process.MainWindowHandle)
+        $found = $main.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
+        if ($null -eq $found) {
+            $found = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+                [System.Windows.Automation.TreeScope]::Children, $condition)
+        }
+        if ($null -ne $found) { return $found }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 200
+    } while ($true)
+    if ($Optional) { return $null }
+    throw "no Save As dialog of the Todo2026 process within $TimeoutSeconds seconds"
+}
+
+function Complete-SaveAs {
+    # Types the full path in the Save As dialog and presses Save through UI Automation patterns only: no key and no click is
+    # ever sent to the common dialog (D-29, T-06-54). A dialog of another process is refused, and so is a path outside the
+    # sandbox root (T-06-55).
+    param($Process, [string]$Path, [string]$Root)
+    if (-not $Path.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Save As refused: '$Path' is not inside the sandbox '$Root'"
+    }
+    $dialog = Find-SaveAsDialog -Process $Process
+    if ($dialog.Current.ProcessId -ne $Process.Id) { throw 'Save As refused: the dialog belongs to another process' }
+    # The dialog's field and button are plain Win32 controls, which this managed client lists as panes with no pattern.
+    # The client-side providers of the framework give them their control type, ValuePattern and InvokePattern.
+    Add-Type -AssemblyName UIAutomationClientsideProviders
+    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly(
+        [UIAutomationClientsideProviders.UIAutomationClientSideProviders].Assembly.GetName())
+    $dialog = Find-SaveAsDialog -Process $Process
+    # The ids 1001 and 1 are also used by other parts of the common dialog, so the control type is part of the search.
+    $fieldCondition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1001')),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
+    $saveCondition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1')),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
+    $deadline = (Get-Date).AddSeconds(10)
+    while ($true) {
+        $field = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $fieldCondition)
+        $save = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $saveCondition)
+        if ($null -ne $field -and $null -ne $save) { break }
+        if ((Get-Date) -ge $deadline) { throw 'the Save As dialog shows no file-name field or no Save button' }
+        Start-Sleep -Milliseconds 200
+    }
+    Start-Sleep -Milliseconds 500
+    Set-ElementText -Element $field -Text $Path
+    $save.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deadline = (Get-Date).AddSeconds(10)
+    while ($null -ne (Find-SaveAsDialog -Process $Process -TimeoutSeconds 0 -Optional)) {
+        if ((Get-Date) -ge $deadline) { throw 'the Save As dialog was still open 10 seconds after Save' }
+        Start-Sleep -Milliseconds 200
+    }
+}
+
+function Read-DocxText {
+    # The text of word/document.xml of a .docx (the XML itself, UTF-8).
+    param([string]$Path)
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $entry = $zip.GetEntry('word/document.xml')
+        if ($null -eq $entry) { throw "'$Path' has no word/document.xml" }
+        $reader = New-Object System.IO.StreamReader($entry.Open(), [System.Text.Encoding]::UTF8)
+        try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+    }
+    finally {
+        $zip.Dispose()
+    }
+}
+
+function Read-ExportJson {
+    # The JSON export as an object.
+    param([string]$Path)
+    return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
+
+function Assert-FolderFiles {
+    # The folder holds exactly these files (so no temporary file and no unwanted export is left).
+    param([string]$Folder, [string[]]$Expected)
+    $seen = @(Get-ChildItem -LiteralPath $Folder -Force | ForEach-Object { $_.Name } | Sort-Object)
+    $want = @($Expected | Sort-Object)
+    if (($seen -join "`n") -ne ($want -join "`n")) {
+        throw "the folder '$Folder' holds [$($seen -join ', ')], expected [$($want -join ', ')]"
+    }
+}
+
+function Assert-ExportOption {
+    # The delete option of the export dialog is ticked (On) or not (Off).
+    param($Process, [string]$State)
+    $box = Find-ByAutomationId -Process $Process -AutomationId 'ExportDialog.Delete'
+    $seen = [string]$box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+    if ($seen -cne $State) { throw "the delete option is '$seen', expected '$State'" }
 }
 
 # --- Scenarios of Phase 6 -----------------------------------------------------------
@@ -2728,6 +2861,137 @@ $Scenarios['Archive'] = {
         Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
         Wait-ArchiveCardTitles -Process $process -Expected $both
         Assert-ArchiveCardBadges -Process $process -Title 'Pay rent' -Expected @('work') -Status 'neutral'
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+$Scenarios['Export'] = {
+    # Export ARCHIVE (ARCH-05..07): cancel, a DOCX through Save As, then a JSON with "Delete the exported ITEMs". Every file
+    # is written under the sandbox "out" folder, and the Save As dialog is driven through UI Automation only.
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $out = Join-Path $Sandbox.Root 'out'
+    New-Item -ItemType Directory -Path $out | Out-Null
+    # The long form of the folder, as the Save As dialog reports it back (TEMP can be given in its short form).
+    $out = (Get-Item -LiteralPath $out).FullName
+    $root = Split-Path -Parent $out
+    $docx = Join-Path $out 'archive.docx'
+    $json = Join-Path $out 'archive.json'
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        # "Pay rent" with the Contents "due now", "now" bold, and "Call bank"; both archived.
+        New-ItemViaKeys -Process $process -Title 'Pay rent'
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents')
+        Send-Text -Process $process -Text 'due now'
+        Send-Keys -Process $process -Keys '+^{LEFT}'
+        Send-Keys -Process $process -Keys '^b'
+        $editor = Find-ByAutomationId -Process $process -AutomationId 'ItemPage.Contents'
+        $weight = [System.Windows.Automation.TextPattern]::FontWeightAttribute
+        $deadline = (Get-Date).AddSeconds(5)
+        while ((Get-RangeAttribute -Element $editor -Text 'now' -Attribute $weight) -ne 700) {
+            if ((Get-Date) -ge $deadline) { throw 'Ctrl+B did not make "now" bold' }
+            Start-Sleep -Milliseconds 100
+        }
+        if ((Get-RangeAttribute -Element $editor -Text 'due' -Attribute $weight) -eq 700) { throw '"due" is bold, expected only "now"' }
+        Save-AndCloseItemPage -Process $process
+        New-ItemViaKeys -Process $process -Title 'Call bank'
+        Save-AndCloseItemPage -Process $process
+        Move-CardToArchive -Process $process -Title 'Pay rent'
+        Wait-CardTitles -Process $process -Expected @('Call bank')
+        Move-CardToArchive -Process $process -Title 'Call bank'
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+        Open-PageByKeys -Process $process -Keys '^2' -PageId 'Page.Archive'
+        $both = @('Pay rent', 'Call bank')
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+
+        # 3a: the dialog states the number of ITEMs in the pre-filled range; Esc leaves no Save As and no file.
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Archive.Export')
+        [void](Wait-NameText -Process $process -AutomationId 'ExportDialog.Count' -Text '2 ITEM(s) in this range')
+        Wait-Focus -AutomationId 'ExportDialog.Export'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        if ($null -ne (Find-SaveAsDialog -Process $process -TimeoutSeconds 1 -Optional)) { throw 'Esc on the export dialog opened Save As' }
+        Assert-FolderFiles -Folder $out -Expected @()
+
+        # DOCX: the arrow switches the format, Enter confirms, Save As writes the document.
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Archive.Export')
+        Wait-Focus -AutomationId 'ExportDialog.Export'
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ExportDialog.Json')
+        Send-Keys -Process $process -Keys '{RIGHT}'
+        Wait-Focus -AutomationId 'ExportDialog.Docx'
+        if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'ExportDialog.Docx'))) { throw 'Right did not choose DOCX' }
+        Send-Keys -Process $process -Keys '{ENTER}'
+        Complete-SaveAs -Process $process -Path $docx -Root $root
+        Wait-Shown -Process $process -AutomationId 'Banner.Title' -TimeoutSeconds 10
+        [void](Wait-NameText -Process $process -AutomationId 'Banner.Title' -Text 'Export complete')
+        [void](Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text $docx -Contains)
+        Assert-FolderFiles -Folder $out -Expected @('archive.docx')
+
+        [xml]$document = Read-DocxText -Path $docx
+        $ns = New-Object System.Xml.XmlNamespaceManager($document.NameTable)
+        $ns.AddNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main')
+        $headings = @($document.SelectNodes("//w:p[w:pPr/w:pStyle/@w:val='Heading1']", $ns) | ForEach-Object { $_.InnerText })
+        if (($headings -join "`n") -cne ($both -join "`n")) { throw "the DOCX headings read [$($headings -join ', ')], expected [$($both -join ', ')]" }
+        $bold = @($document.SelectNodes('//w:r[w:rPr/w:b]/w:t', $ns) | ForEach-Object { $_.InnerText })
+        if (($bold -join "`n") -cne 'now') { throw "the bold runs of the DOCX read [$($bold -join ', ')], expected [now]" }
+
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Banner.Dismiss')
+        Wait-Gone -Process $process -AutomationId 'Banner.Title'
+        # An export without the delete option changes no data: the cards and the session history stay.
+        Wait-ArchiveCardTitles -Process $process -Expected $both
+        Wait-Enabled -Process $process -AutomationId 'History.Undo' -Enabled $true
+
+        # JSON with "Delete the exported ITEMs": the extra confirmation has Cancel focused; Esc goes back with the inputs kept.
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'Archive.Export')
+        Wait-Focus -AutomationId 'ExportDialog.Export'
+        if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'ExportDialog.Json'))) { throw 'a new export dialog does not start on JSON' }
+        Assert-ExportOption -Process $process -State 'Off'
+        Set-ElementFocus (Find-ByAutomationId -Process $process -AutomationId 'ExportDialog.Delete')
+        # SendKeys has no {SPACE} keyword: a space is sent as itself.
+        Send-Keys -Process $process -Keys ' '
+        Assert-ExportOption -Process $process -State 'On'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Delete 2 ITEM(s)?')
+        Wait-Focus -AutomationId 'ConfirmDialog.Cancel'
+        Send-Keys -Process $process -Keys '{ESC}'
+        Wait-Gone -Process $process -AutomationId 'ConfirmDialog.Heading'
+        Wait-Shown -Process $process -AutomationId 'ExportDialog.Delete'
+        Wait-Focus -AutomationId 'ExportDialog.Export'
+        Assert-ExportOption -Process $process -State 'On'
+        if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'ExportDialog.Json'))) { throw 'the export dialog did not keep JSON after the cancelled confirmation' }
+        [void](Wait-NameText -Process $process -AutomationId 'ExportDialog.Count' -Text '2 ITEM(s) in this range')
+        if ($null -ne (Find-SaveAsDialog -Process $process -TimeoutSeconds 1 -Optional)) { throw 'the cancelled confirmation opened Save As' }
+        Assert-FolderFiles -Folder $out -Expected @('archive.docx')
+
+        # Enter again, Delete, Save As: the file is written first, then the ITEMs are gone and Undo has nothing.
+        Send-Keys -Process $process -Keys '{ENTER}'
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Delete 2 ITEM(s)?')
+        Invoke-Element (Find-ByAutomationId -Process $process -AutomationId 'ConfirmDialog.Confirm')
+        Complete-SaveAs -Process $process -Path $json -Root $root
+        Wait-Shown -Process $process -AutomationId 'Banner.Title' -TimeoutSeconds 10
+        [void](Wait-NameText -Process $process -AutomationId 'Banner.Title' -Text 'Export complete')
+        $detail = Wait-NameText -Process $process -AutomationId 'Banner.Detail' -Text 'They were deleted from Todo2026.' -Contains
+        if (-not $detail.EndsWith('They were deleted from Todo2026.') -or -not $detail.Contains($json)) {
+            throw "the notice reads '$detail', expected it to name '$json' and to end with 'They were deleted from Todo2026.'"
+        }
+        Wait-ArchiveEmptyState -Process $process
+        Wait-Enabled -Process $process -AutomationId 'History.Undo' -Enabled $false
+        Assert-FolderFiles -Folder $out -Expected @('archive.docx', 'archive.json')
+
+        $export = Read-ExportJson -Path $json
+        if ($export.itemCount -ne 2) { throw "the JSON itemCount is $($export.itemCount), expected 2" }
+        $titles = @($export.items | ForEach-Object { $_.title })
+        if (($titles -join "`n") -cne ($both -join "`n")) { throw "the JSON titles read [$($titles -join ', ')], expected [$($both -join ', ')]" }
+        $html = [string]@($export.items | Where-Object { $_.title -ceq 'Pay rent' })[0].contents.html
+        if (-not $html.Contains('<b>')) { throw "the JSON html of 'Pay rent' reads '$html', expected it to hold '<b>'" }
         $passed = $true
     }
     finally {
