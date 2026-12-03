@@ -40,7 +40,12 @@ function Fail([string]$reason) {
 
 try {
     $outDir = Join-Path $repoRoot 'artifacts\publish\win-x64'
-    if (Test-Path $outDir) {
+    # A published copy used in place keeps its data in Data beside the executable (the default Data Path): never delete it.
+    $dataDir = Join-Path $outDir 'Data'
+    if (Test-Path -LiteralPath $dataDir) {
+        Fail "$dataDir exists and may hold your Todo2026 data. Nothing was deleted. Move that folder elsewhere, then publish again."
+    }
+    if (Test-Path -LiteralPath $outDir) {
         Remove-Item -LiteralPath $outDir -Recurse -Force
     }
 
