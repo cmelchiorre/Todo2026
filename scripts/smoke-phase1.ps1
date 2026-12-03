@@ -4,6 +4,7 @@
 # The Phase 2 to 6 scenarios (CreateItem, Reorder, UndoRedo, ItemEdit, SettingsTags, Filter, Tags, Contents, Links, Archive, Export) send real keyboard and mouse
 # input to the Todo2026 window under test, and only while that window is the foreground window; leave the keyboard and mouse
 # alone while they run. Export drives the Windows Save As dialog through UI Automation only and writes under its sandbox.
+# DataPath moves and renames the data folder; every folder it touches, and the settings.yaml it changes, are in its sandbox.
 param(
     [string]$ExeDir = 'artifacts/publish/win-x64',
     [string]$Scenario = 'All'
@@ -2992,6 +2993,139 @@ $Scenarios['Export'] = {
         if (($titles -join "`n") -cne ($both -join "`n")) { throw "the JSON titles read [$($titles -join ', ')], expected [$($both -join ', ')]" }
         $html = [string]@($export.items | Where-Object { $_.title -ceq 'Pay rent' })[0].contents.html
         if (-not $html.Contains('<b>')) { throw "the JSON html of 'Pay rent' reads '$html', expected it to hold '<b>'" }
+        $passed = $true
+    }
+    finally {
+        Stop-ScenarioProcess -Process $process -Passed $passed
+    }
+}
+
+# --- Phase 6 helpers: the Data Path ----------------------------------------------------
+
+function Submit-DataPath {
+    # Types a folder in the Data Path field and presses Enter in it (Change Data Path). The folder must lie inside the
+    # sandbox: a Data Path outside it is refused here, before any key is sent (T-06-56).
+    param($Process, [string]$Folder, [string]$Root)
+    if (-not $Folder.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Change Data Path refused: '$Folder' is not inside the sandbox '$Root'"
+    }
+    $field = Find-ByAutomationId -Process $Process -AutomationId 'Settings.DataPath'
+    Set-ElementText -Element $field -Text $Folder
+    Set-ElementFocus $field
+    Send-Keys -Process $Process -Keys '{ENTER}'
+}
+
+function Assert-DataPathRefused {
+    # The three-part notice of a refused Change Data Path, whose detail holds the cause; then the notice is dismissed.
+    param($Process, [string]$Cause)
+    Wait-Shown -Process $Process -AutomationId 'Banner.Title' -TimeoutSeconds 10
+    [void](Wait-NameText -Process $Process -AutomationId 'Banner.Title' -Text 'The Data Path was not changed')
+    $detail = Wait-NameText -Process $Process -AutomationId 'Banner.Detail' -Text $Cause -Contains
+    if (-not $detail.EndsWith('Your data is unchanged.')) {
+        throw "the notice reads '$detail', expected it to end with 'Your data is unchanged.'"
+    }
+    Invoke-Element (Find-ByAutomationId -Process $Process -AutomationId 'Banner.Dismiss')
+    Wait-Gone -Process $Process -AutomationId 'Banner.Title'
+}
+
+function Assert-SettingsNames {
+    # The sandbox settings.yaml holds the folder as the Data Path.
+    param($Sandbox, [string]$Folder)
+    $text = Get-Content -LiteralPath $Sandbox.SettingsFile -Raw -Encoding UTF8
+    if (-not $text.Contains($Folder)) { throw "settings.yaml reads '$($text.Trim())', expected it to name '$Folder'" }
+}
+
+$Scenarios['DataPath'] = {
+    # Change Data Path 2b, 3, 4, 5, 6 and 7, and 3b with Start APPLICATION 3b (SETT-02..04, D-29): two refusals, a real move
+    # in the same window, a restart, and the switch away from an unavailable Data Path. settings.yaml is the one of the
+    # sandbox APPDATA, and every folder typed, renamed or read lies under the sandbox root.
+    param($Sandbox)
+    Enable-DpiAwareness
+    $passed = $false
+    $moved = Join-Path $Sandbox.Root 'moved'
+    $movedAway = Join-Path $Sandbox.Root 'moved-away'
+    $oldDb = Join-Path $Sandbox.DataPath 'Todo2026.db'
+    $process = Start-Todo2026 -Sandbox $Sandbox
+    try {
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Backlog.EmptyState')
+
+        New-ItemViaKeys -Process $process -Title 'Keep me'
+        Add-TagsViaTagBar -Process $process -Names @('home')
+        Save-AndCloseItemPage -Process $process
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+
+        Open-PageByKeys -Process $process -Keys '^3' -PageId 'Page.Settings'
+        $process.Refresh()
+        $window = $process.MainWindowHandle
+        Wait-ElementValue -Process $process -AutomationId 'Settings.DataPath' -Expected $Sandbox.DataPath
+
+        # 2b: the current Data Path (with a trailing "\") and a folder inside it are refused; settings.yaml stays as it is.
+        $settingsBefore = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+        Submit-DataPath -Process $process -Folder ($Sandbox.DataPath + '\') -Root $Sandbox.Root
+        Assert-DataPathRefused -Process $process -Cause 'is the current Data Path'
+        $inside = Join-Path $Sandbox.DataPath 'Sub'
+        Submit-DataPath -Process $process -Folder $inside -Root $Sandbox.Root
+        Assert-DataPathRefused -Process $process -Cause 'inside the current Data Path'
+        if (Test-Path -LiteralPath $inside) { throw "the refused folder '$inside' was left behind" }
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        $settingsAfter = (Get-FileHash -LiteralPath $Sandbox.SettingsFile -Algorithm SHA256).Hash
+        if ($settingsBefore -ne $settingsAfter) { throw 'settings.yaml changed after two refused Data Paths' }
+
+        # 3 to 7: an empty folder asks "Move data?" naming both folders; Enter on the focused Move moves everything.
+        Submit-DataPath -Process $process -Folder $moved -Root $Sandbox.Root
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Heading' -Text 'Move data?')
+        [void](Wait-NameText -Process $process -AutomationId 'ConfirmDialog.Message' -Text "Todo2026 will move all its data from $($Sandbox.DataPath) to $moved.")
+        Wait-Focus -AutomationId 'ConfirmDialog.Confirm'
+        Send-Keys -Process $process -Keys '{ENTER}'
+        $newDb = Join-Path $moved 'Todo2026.db'
+        $deadline = (Get-Date).AddSeconds(30)
+        while ((Test-Path -LiteralPath $oldDb) -or -not (Test-Path -LiteralPath $newDb)) {
+            if ((Get-Date) -ge $deadline) {
+                throw "30 seconds after Move: old store present $(Test-Path -LiteralPath $oldDb), new store present $(Test-Path -LiteralPath $newDb)"
+            }
+            Start-Sleep -Milliseconds 200
+        }
+        Wait-Gone -Process $process -AutomationId 'BusyDialog.Heading' -TimeoutSeconds 15
+        Wait-Gone -Process $process -AutomationId 'Dialog.Overlay'
+        Wait-Shown -Process $process -AutomationId 'Page.Settings'
+        $process.Refresh()
+        if ($process.MainWindowHandle -ne $window) { throw "the move opened another window (handle $($process.MainWindowHandle), was $window)" }
+        if (-not (Get-IsSelected (Find-ByAutomationId -Process $process -AutomationId 'Nav.Settings'))) { throw 'Nav.Settings is not the active entry after the move' }
+        Wait-ElementValue -Process $process -AutomationId 'Settings.DataPath' -Expected $moved
+        Assert-SettingsNames -Sandbox $Sandbox -Folder $moved
+
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home')
+        $process = Restart-Todo2026 -Process $process -Sandbox $Sandbox
+        Set-Foreground -Process $process
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home')
+        if (Test-Path -LiteralPath $oldDb) { throw 'the old Data Path holds a store again after the restart' }
+
+        # SETT-04: the moved folder is renamed while the app is closed; the next start is the unavailable flow.
+        Stop-Todo2026 -Process $process
+        Rename-Item -LiteralPath $moved -NewName 'moved-away'
+        $process = Start-Todo2026 -Sandbox $Sandbox
+        Wait-MainWindow -Process $process
+        Set-Foreground -Process $process
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Page.Settings')
+        [void](Find-ByAutomationId -Process $process -AutomationId 'Settings.DataPathStatus')
+        Wait-Enabled -Process $process -AutomationId 'Nav.Backlog' -Enabled $false
+        Wait-Enabled -Process $process -AutomationId 'Nav.Archive' -Enabled $false
+
+        # 3b: the renamed folder holds the data and is taken as it is, without any question and without a move.
+        Submit-DataPath -Process $process -Folder $movedAway -Root $Sandbox.Root
+        Assert-StaysAbsent -Process $process -AutomationId 'Dialog.Overlay' -Seconds 1
+        Wait-Enabled -Process $process -AutomationId 'Nav.Backlog' -Enabled $true
+        Wait-Enabled -Process $process -AutomationId 'Nav.Archive' -Enabled $true
+        Assert-SettingsNames -Sandbox $Sandbox -Folder $movedAway
+        Open-PageByKeys -Process $process -Keys '^1' -PageId 'Page.Backlog'
+        Wait-CardTitles -Process $process -Expected @('Keep me')
+        Wait-TagNames -Process $process -AutomationId 'Card.TagBadge' -Expected @('home')
+        if (Test-Path -LiteralPath $moved) { throw "the unavailable folder '$moved' was created again" }
         $passed = $true
     }
     finally {
