@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.IO;
+using Todo2026.App.Services.Links;
 using Todo2026.Core.Domain;
 using Todo2026.Core.Export;
+using Todo2026.Core.Links;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
 
@@ -24,6 +26,10 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
     // StoreFailure.InUse speaks of the data file and of another Todo2026, which is not what happened here.
     public const string InUseCause = "The file is open in another program. Close it and export again.";
 
+    // The cause of the 6a notice for a target that is data of the application: the export would replace it, and a deleting export
+    // could then delete the export itself together with the managed files.
+    public const string AppDataCause = "Todo2026 keeps its own data there. Choose another place for the export.";
+
     private const int ErrorSharingViolation = 32;
     private const int ErrorLockViolation = 33;
 
@@ -44,6 +50,11 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
     public static string DescribeFailure(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
+        if (exception is ExportTargetIsAppDataException)
+        {
+            return AppDataCause;
+        }
+
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (current is ExportTargetInUseException || IsSharingViolation(current))
@@ -72,6 +83,7 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
     // .ItemsInRange): no store access happens here (T-06-28). The temporary file "<file name>.<guid>.tmp" sits in the target
     // folder, so the final File.Move is a rename on the same volume; overwrite is allowed because Save As has already asked (5b).
     // On any failure the temporary file is deleted best effort and the exception reaches the caller, which shows the notice (6a).
+    // A target that is data of the application is refused before anything is written (ExportTargetIsAppDataException).
     public Task WriteAsync(string targetPath, ArchiveExportFormat format, DateOnly from, DateOnly to, IReadOnlyList<Item> items)
     {
         ArgumentException.ThrowIfNullOrEmpty(targetPath);
@@ -84,6 +96,11 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
         {
             var target = Path.GetFullPath(targetPath);
             var folder = Path.GetDirectoryName(target) ?? throw new IOException("The export file has no folder.");
+            if (IsApplicationData(target, dataPath))
+            {
+                throw new ExportTargetIsAppDataException();
+            }
+
             var temp = Path.Combine(folder, $"{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
             try
             {
@@ -118,6 +135,39 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
             }
         });
     }
+
+    // The data of the application in the Data Path: the store, its log and everything under Files. Other files there are the
+    // USER's. Both sides are compared as written and as resolved, so a junction or a link that leads there is covered.
+    private static bool IsApplicationData(string target, string dataPath)
+    {
+        string[] own = [StoreFile.FileName, StoreFile.LogFileName, ManagedPath.FilesFolder];
+        string[] targets = [target, Resolved(target)];
+        return own
+            .Select(name => Path.GetFullPath(name, dataPath))
+            .SelectMany(item => new[] { item, Resolved(item) })
+            .Any(item => targets.Any(path => IsAtOrUnder(path, item)));
+    }
+
+    // The real location of a path that may not exist yet: that of its nearest existing part, followed by the rest as written.
+    private static string Resolved(string path)
+    {
+        var rest = new Stack<string>();
+        for (var current = path; current is not null; current = Path.GetDirectoryName(current))
+        {
+            if (FinalPath.TryGet(current, out var real))
+            {
+                return rest.Aggregate(real, Path.Combine);
+            }
+
+            rest.Push(Path.GetFileName(current));
+        }
+
+        return path;
+    }
+
+    private static bool IsAtOrUnder(string path, string item) =>
+        string.Equals(path, item, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(item.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
     // The move over an existing target fails with "access denied" when another program holds that file (Windows reports no
     // sharing violation for a replace). An exclusive open of the target then tells "in use" from a real lack of permission.
@@ -174,6 +224,9 @@ public sealed class ArchiveExporter(StartupResult startup, TimeProvider time)
         }
     }
 }
+
+// The export target is data of the application: nothing was written.
+public sealed class ExportTargetIsAppDataException() : IOException(ArchiveExporter.AppDataCause);
 
 // 6a "file locked": the export target is open in another program, so it could not be replaced (and was not changed).
 public sealed class ExportTargetInUseException(Exception inner) : IOException(ArchiveExporter.InUseCause, inner);

@@ -142,6 +142,76 @@ public sealed class ArchiveExporterTests
             secondJson.RootElement.GetProperty("exportedAt").GetString());
     }
 
+    // WR-04: the export never writes over the data of the application: the store, its log or anything under Files.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("Todo2026.db")]
+    [DataRow("Todo2026-log.db")]
+    [DataRow(@"Files\2026\11\note-a.docx")]
+    [DataRow(@"FILES\new.json")]
+    public async Task WriteAsync_OntoTheDataOfTheApplication_IsRefused_AndChangesNothing(string relative)
+    {
+        using var fixture = SeededFixture();
+        var managed = Path.Combine(fixture.DataPath, @"Files\2026\11\note-a.docx");
+        Directory.CreateDirectory(Path.GetDirectoryName(managed)!);
+        await File.WriteAllBytesAsync(managed, OldBytes);
+        var items = Items(fixture);
+        var before = DirectorySnapshot.Capture(fixture.DataPath);
+        var exporter = ArchiveExportFlowTests.NewExporter(fixture);
+
+        var refusal = await Assert.ThrowsExactlyAsync<ExportTargetIsAppDataException>(
+            () => exporter.WriteAsync(Path.Combine(fixture.DataPath, relative), ArchiveExportFormat.Json, From, To, items));
+
+        Assert.AreEqual(ArchiveExporter.AppDataCause, ArchiveExporter.DescribeFailure(refusal));
+        before.AssertEqual(DirectorySnapshot.Capture(fixture.DataPath));
+        Assert.IsNull(exporter.LastFolder);
+    }
+
+    // WR-04: paths are compared as resolved too, so a junction that leads into Files is refused.
+    [TestMethod, TestCategory("Unit")]
+    public async Task WriteAsync_ThroughAJunctionIntoFiles_IsRefused()
+    {
+        using var fixture = SeededFixture();
+        using var outside = new TempFolder();
+        var folder = Path.Combine(fixture.DataPath, @"Files\2026\11");
+        Directory.CreateDirectory(folder);
+        var managed = Path.Combine(folder, "note-a.docx");
+        await File.WriteAllBytesAsync(managed, OldBytes);
+        var junction = outside.Combine("shortcut");
+        if (!Junction.TryCreate(junction, folder))
+        {
+            Assert.Inconclusive("The file system refused to create a junction.");
+        }
+
+        try
+        {
+            var exporter = ArchiveExportFlowTests.NewExporter(fixture);
+
+            await Assert.ThrowsExactlyAsync<ExportTargetIsAppDataException>(
+                () => exporter.WriteAsync(Path.Combine(junction, "note-a.docx"), ArchiveExportFormat.Docx, From, To, Items(fixture)));
+
+            CollectionAssert.AreEqual(OldBytes, await File.ReadAllBytesAsync(managed));
+        }
+        finally
+        {
+            Junction.Remove(junction);
+        }
+    }
+
+    // WR-04: the rest of the Data Path is not the application's (it can be a folder such as Documents), so it stays usable.
+    [TestMethod, TestCategory("Unit")]
+    [DataRow("export.json")]
+    [DataRow(@"Files-backup\export.json")]
+    public async Task WriteAsync_ElsewhereInTheDataPath_IsAllowed(string relative)
+    {
+        using var fixture = SeededFixture();
+        var path = Path.Combine(fixture.DataPath, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        await ArchiveExportFlowTests.NewExporter(fixture).WriteAsync(path, ArchiveExportFormat.Json, From, To, Items(fixture));
+
+        Assert.IsTrue(File.Exists(path));
+    }
+
     // The plain cause of the 6a notice: a file open in another program says so (StoreFailure's in-use text names the data file
     // and another Todo2026); every other cause is the StoreFailure text.
     [TestMethod, TestCategory("Unit")]

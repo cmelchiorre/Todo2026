@@ -457,6 +457,30 @@ public sealed class ArchiveExportDeleteTests
         Assert.AreEqual("Delete ITEM only", dialog.ItemOnlyLabel);
     }
 
+    // WR-04: choosing a managed file of an exported ITEM as the export target would write over it and then delete the export
+    // with the ITEMs. The export is refused: the file, the ITEMs and the other files stay.
+    [TestMethod, TestCategory("Unit")]
+    public async Task ExportOntoAManagedFileOfAnExportedItem_IsRefused_AndDeletesNothing()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var (on1115, on1120) = SeedArchiveWithFiles(fixture);
+        var note = WriteManagedFile(fixture, NoteFile);
+        var mail = WriteManagedFile(fixture, MailFile);
+        using var page = NewPage(fixture, new FakeFileDialogs { SaveAsAnswer = note });
+
+        var running = ConfirmWithDelete(fixture, page);
+        FilesDialog(fixture).ItemAndFilesCommand.Execute(null);
+        await running;
+
+        Assert.AreEqual("managed", File.ReadAllText(note), "the managed file is not written over");
+        Assert.IsTrue(File.Exists(mail));
+        Assert.IsNotNull(fixture.Items.FindById(on1115.Id));
+        Assert.IsNotNull(fixture.Items.FindById(on1120.Id));
+        var notice = fixture.Notifications.Items.Single();
+        Assert.AreEqual("The archive could not be exported", notice.Title);
+        Assert.AreEqual(ArchiveExporter.AppDataCause + " Your data is unchanged.", notice.Detail);
+    }
+
     // D-21: with managed files the confirmation is the managed-files dialog with the export texts; "Delete ITEMs and files"
     // deletes the records, then the listed files, and keeps the files other ITEMs still reference.
     [TestMethod, TestCategory("Unit")]
