@@ -383,8 +383,8 @@ public sealed class ContentsColorKeyboardTests
             var lost = 0;
             host.Editor.LostKeyboardFocus += (_, _) => lost++;
 
-            RaiseMousePress(host.Button("TextColor"));
-            Assert.IsTrue(IsOpen(host, "Plum"), "the press opened the palette");
+            RaiseMouseClick(host.Button("TextColor"));
+            Assert.IsTrue(IsOpen(host, "Plum"), "the click opened the palette");
             Assert.AreSame(host.Editor, Keyboard.FocusedElement, "the editor keeps the keyboard focus");
             AssertHighlighted(host, "Default");
 
@@ -402,9 +402,10 @@ public sealed class ContentsColorKeyboardTests
         });
     }
 
-    // A mouse press on a color button no longer takes the focus (the button is a Tab stop now); a second press closes the palette.
+    // A mouse click on a color button does not take the focus (the button is a Tab stop); a second click closes the palette. The
+    // palette must not open before the release: a real StaysOpen=false popup opened on the press closes again at once.
     [TestMethod, TestCategory("Wpf")]
-    public void AMousePressOnAColorButton_OpensAndClosesThePalette_AndLeavesTheFocusInTheEditor()
+    public void AMouseClickOnAColorButton_OpensAndClosesThePalette_AndLeavesTheFocusInTheEditor()
     {
         using var fixture = BacklogFixture.Create(Today);
         var id = SeedWithText(fixture, "Pay rent today");
@@ -416,25 +417,33 @@ public sealed class ContentsColorKeyboardTests
             host.FocusEditor();
             host.Select("rent");
 
-            RaiseMousePress(host.Button("Background"));
+            RaiseMouse(host.Button("Background"), UIElement.PreviewMouseLeftButtonDownEvent);
+            Assert.IsFalse(IsOpen(host, "Mint"), "nothing opens while the mouse button is held");
+            RaiseMouse(host.Button("Background"), UIElement.PreviewMouseLeftButtonUpEvent);
             Assert.IsTrue(IsOpen(host, "Mint"));
-            Assert.AreSame(host.Editor, Keyboard.FocusedElement, "the press did not move the keyboard focus to the button");
+            Assert.AreSame(host.Editor, Keyboard.FocusedElement, "the click did not move the keyboard focus to the button");
 
-            RaiseMousePress(host.Button("Background"));
-            Assert.IsFalse(IsOpen(host, "Mint"), "a press on the open control closes it");
+            RaiseMouseClick(host.Button("Background"));
+            Assert.IsFalse(IsOpen(host, "Mint"), "a click on the open control closes it");
             Assert.AreSame(host.Editor, Keyboard.FocusedElement);
             Assert.AreEqual("rent", host.Editor.Selection.Text, "the selection is kept");
         });
     }
 
-    private static void RaiseMousePress(Button button)
+    private static void RaiseMouseClick(Button button)
     {
-        var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        RaiseMouse(button, UIElement.PreviewMouseLeftButtonDownEvent);
+        RaiseMouse(button, UIElement.PreviewMouseLeftButtonUpEvent);
+    }
+
+    private static void RaiseMouse(Button button, RoutedEvent routedEvent)
+    {
+        var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
         {
-            RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent,
+            RoutedEvent = routedEvent,
             Source = button,
         };
-        button.RaiseEvent(press);
+        button.RaiseEvent(args);
         WpfTestHost.DoEvents();
     }
 }

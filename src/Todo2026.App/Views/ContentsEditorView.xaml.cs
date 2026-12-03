@@ -85,10 +85,13 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // The window whose Ctrl keys and deactivation the link pointer follows (see HookWindow).
     private Window? _window;
 
-    // The two color buttons open their palette from the mouse press (see OnColorButtonPreviewMouseLeftButtonDown); the toggle owns
-    // the rule "a click on the open control closes it".
+    // The two color buttons open their palette from their own mouse press and release (see OnColorButtonPreviewMouseLeftButtonDown);
+    // the toggle owns the rule "a click on the open control closes it".
     private readonly PopupAnchorToggle _textColorToggle;
     private readonly PopupAnchorToggle _backgroundToggle;
+
+    // The color button the mouse was pressed on and not yet released or left.
+    private object? _pressedColorButton;
 
     // The position of the highlight in the palette that is open (index 0 is the "Default" / "None" choice).
     private int _highlight;
@@ -116,9 +119,13 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _backgroundToggle = new PopupAnchorToggle(BackgroundPopup, BackgroundButton);
 
         // D-29: the color buttons are Tab stops, but a mouse press on them must leave the keyboard focus (and the selection) in the
-        // editor, so the press opens the palette itself and never reaches the button's own focus handling.
-        TextColorButton.PreviewMouseLeftButtonDown += OnColorButtonPreviewMouseLeftButtonDown;
-        BackgroundButton.PreviewMouseLeftButtonDown += OnColorButtonPreviewMouseLeftButtonDown;
+        // editor, so the press never reaches the button's own focus handling and the view completes the click itself.
+        foreach (var button in new[] { TextColorButton, BackgroundButton })
+        {
+            button.PreviewMouseLeftButtonDown += OnColorButtonPreviewMouseLeftButtonDown;
+            button.PreviewMouseLeftButtonUp += OnColorButtonPreviewMouseLeftButtonUp;
+            button.MouseLeave += (_, _) => _pressedColorButton = null;
+        }
         TextColorPopup.Opened += (_, _) => OnPaletteOpened(TextColorPopup);
         BackgroundPopup.Opened += (_, _) => OnPaletteOpened(BackgroundPopup);
         TextColorPopup.Closed += (_, _) => ClearHighlight(TextColorPopup);
@@ -502,11 +509,24 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     private DependencyProperty PropertyOf(Popup popup) =>
         ReferenceEquals(popup, TextColorPopup) ? TextElement.ForegroundProperty : TextElement.BackgroundProperty;
 
-    // A mouse press on a color button opens (or closes) its palette without the button taking the keyboard focus.
+    // A mouse click on a color button opens (or closes) its palette without the button taking the keyboard focus. The press is
+    // only remembered: a StaysOpen=false popup opened while the mouse button is still held does not survive the release.
     private void OnColorButtonPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        (ReferenceEquals(sender, TextColorButton) ? _textColorToggle : _backgroundToggle).OnAnchorClick();
+        _pressedColorButton = sender;
         e.Handled = true;
+    }
+
+    // Not deferred: the toggle must run before PopupAnchorToggle's queued reset of "ignore the click that closed the popup".
+    private void OnColorButtonPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!ReferenceEquals(sender, _pressedColorButton))
+        {
+            return;
+        }
+
+        _pressedColorButton = null;
+        (ReferenceEquals(sender, TextColorButton) ? _textColorToggle : _backgroundToggle).OnAnchorClick();
     }
 
     // Routed from the window, before any control: while a palette is open its keys belong to it and never reach the document or
