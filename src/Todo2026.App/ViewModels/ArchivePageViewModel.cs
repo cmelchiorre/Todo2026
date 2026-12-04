@@ -15,7 +15,7 @@ namespace Todo2026.App.ViewModels;
 // The ARCHIVE PAGE (Show ARCHIVE PAGE, ARCH-01): every ARCHIVED ITEM as a card, in the ARCHIVE order the Core service gives.
 // Disposable because it subscribes to the singleton session history: the DASHBOARD disposes a replaced page, which unsubscribes
 // it so a page nobody sees no longer reacts to Undo or Redo (Pitfall 7).
-public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
+public sealed partial class ArchivePageViewModel : ObservableObject, ICardPage, IDisposable
 {
     private readonly ArchiveService _archive;
     private readonly TagService _tags;
@@ -79,6 +79,12 @@ public sealed partial class ArchivePageViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasNoMatches))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial int TotalCount { get; private set; }
+
+    public bool IsDialogOpen => _dialogs.IsOpen;
+
+    public Guid? PendingSelection { get; set; }
+
+    public int IndexOfItem(Guid itemId) => IndexOfCard(itemId, 0);
 
     // No ARCHIVED ITEM: the page shows the empty state in place of the list (Show ARCHIVE PAGE 3a, D-05).
     public bool IsEmpty => TotalCount == 0;

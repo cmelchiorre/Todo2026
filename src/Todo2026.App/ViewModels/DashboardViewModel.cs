@@ -240,7 +240,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     }
 
     // Closes the ITEM PAGE and shows a FRESH page of the entry the USER came from (D-25): it re-reads the store, so a
-    // new ITEM is first and the list starts at the top. Does nothing when no ITEM PAGE is open.
+    // new ITEM is first; the card of the ITEM that was shown is selected. Does nothing when no ITEM PAGE is open.
     public void CloseItemPage()
     {
         if (!IsItemPageOpen)
@@ -266,6 +266,10 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
 
         var closed = ActivePage;
+        if (closed is ItemPageViewModel shown && page is ICardPage cards)
+        {
+            cards.PendingSelection = shown.Id;
+        }
 
         IsMenuVisible = true;
         ActivePage = page;

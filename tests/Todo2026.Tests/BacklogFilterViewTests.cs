@@ -607,8 +607,7 @@ public sealed class BacklogFilterViewTests
                 var box = FocusedFilterBox(view, window);
                 TypeInto(box, "report");
 
-                Assert.IsFalse(PreviewKeyHandled(box, Key.Down), "list closed: Down keeps its native meaning");
-                Assert.IsFalse(PreviewKeyHandled(box, Key.Up));
+                Assert.IsFalse(PreviewKeyHandled(box, Key.Up), "list closed: Up keeps its native meaning");
 
                 TypeInto(box, "report #w");
                 Assert.IsTrue(PreviewKeyHandled(box, Key.Down), "list open: Down moves the highlight");

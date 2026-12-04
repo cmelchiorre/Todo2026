@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.27
+version: 1.29
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -242,6 +242,8 @@ Rules:
 - The suggestion list is a popup under the input that never takes the keyboard focus: typing continues in the input, and the list shows only while the input has the keyboard focus. It opens when the caret is inside a `#` token and lists the TAGs whose names start with the letters typed after the `#` (ignoring case; a lone `#` lists every TAG). A list closed with `Esc` stays closed until the typed letters change. The list has no highlight when it opens; Up and Down move it and stop at the first and last entry.
 - A click on a card, outside its own buttons, selects it: the card takes the keyboard focus and shows the focus ring, even though the focus came from the mouse.
 - With a card focused, Up and Down move the focus to the previous or next card in the displayed order (relevance order while filtered) and scroll it into view. On the first card Up, and on the last card Down, do nothing. Modified arrows are not affected.
+- With no card selected (the focus is on no card and on none of a card's controls), Down selects the first card of the displayed order and scrolls it into view, wherever the focus is on the page or in the navigation menu. It does nothing new while a dialog or the TAG suggestion list is open, or with no card shown. Modified arrows are not affected.
+- When *Close ITEM PAGE* returns to the page, the card of the ITEM that was shown is selected and scrolled into view, however the ITEM PAGE was opened (a newly created ITEM included). If that ITEM has no card, no card is selected.
 
 ## 2.4 EditItem
 
@@ -310,6 +312,8 @@ Rules:
 - The no-match message reads "No matching items." with "Change the filter or clear it to see the whole ARCHIVE."
 - A click on a card, outside its own buttons, selects it: the card takes the keyboard focus and shows the focus ring, even though the focus came from the mouse.
 - With a card focused, Up and Down move the focus to the previous or next card in the displayed order (that of the chosen sort) and scroll it into view. On the first card Up, and on the last card Down, do nothing. Modified arrows are not affected.
+- With no card selected, Down selects the first card, as on the BACKLOG PAGE (§2.3).
+- When *Close ITEM PAGE* returns to the page, the card of the ITEM that was shown is selected, as on the BACKLOG PAGE (§2.3).
 
 ## 2.6 Settings
 

@@ -24,6 +24,15 @@ public partial class BacklogPageView : UserControl
         FilterBox.TextChanged += (_, _) => UpdateSuggestions();
         FilterBox.SelectionChanged += (_, _) => UpdateSuggestions();
         FilterBox.PreviewKeyDown += OnFilterPreviewKeyDown;
+
+        // Back from the ITEM PAGE, the card of the ITEM it showed is selected again.
+        CardSelection.SelectPendingOnLoad(this, CardList);
+
+        // Down with no card selected selects the top card.
+        CardSelection.SelectFirstOnDown(
+            this,
+            CardList,
+            () => DataContext is not BacklogPageViewModel { IsDialogOpen: false, Suggestions.IsOpen: false });
     }
 
     // The drag controller of this page (BKLG-10); it exists while the view is loaded.

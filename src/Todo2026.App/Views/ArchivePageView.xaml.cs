@@ -26,6 +26,15 @@ public partial class ArchivePageView : UserControl
         FilterBox.TextChanged += (_, _) => UpdateSuggestions();
         FilterBox.SelectionChanged += (_, _) => UpdateSuggestions();
         FilterBox.PreviewKeyDown += OnFilterPreviewKeyDown;
+
+        // Back from the ITEM PAGE, the card of the ITEM it showed is selected again.
+        CardSelection.SelectPendingOnLoad(this, CardList);
+
+        // Down with no card selected selects the top card.
+        CardSelection.SelectFirstOnDown(
+            this,
+            CardList,
+            () => DataContext is not ArchivePageViewModel { IsDialogOpen: false, Suggestions.IsOpen: false });
         SortBy.PreviewKeyDown += OnSortByPreviewKeyDown;
     }
 

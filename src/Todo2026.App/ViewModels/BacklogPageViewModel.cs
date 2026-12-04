@@ -19,7 +19,7 @@ public sealed record MoveRequest(Guid ItemId, int TargetIndex);
 
 // Disposable because it subscribes to the singleton session history: the DASHBOARD disposes a replaced page, which
 // unsubscribes it so a page nobody sees no longer reacts to Undo or Redo.
-public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
+public sealed partial class BacklogPageViewModel : ObservableObject, ICardPage, IDisposable
 {
     private readonly BacklogService _service;
     private readonly BacklogRepository _backlog;
@@ -77,6 +77,12 @@ public sealed partial class BacklogPageViewModel : ObservableObject, IDisposable
 
     // The day the list was last built or refreshed; expiry is judged against it, with no timer (D-24).
     public DateOnly Today { get; private set; }
+
+    public bool IsDialogOpen => _dialogs.IsOpen;
+
+    public Guid? PendingSelection { get; set; }
+
+    public int IndexOfItem(Guid itemId) => IndexOfCard(itemId, 0);
 
     // True when the BACKLOG itself holds no ITEM, whatever the filter shows (BKLG-02). A filter with no result is HasNoMatches.
     public bool IsEmpty => TotalCount == 0;
