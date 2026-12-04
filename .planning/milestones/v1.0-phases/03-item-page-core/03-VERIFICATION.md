@@ -87,6 +87,10 @@ human_verification:
   - test: "Review the judgment-tier prohibitions listed in the frontmatter (autonomous mode, verdicts are non-authoritative)"
     expected: "Confirmed or objected"
     why_human: "Judgment-tier items are never passed silently"
+audit_acknowledged:
+  milestone: v1.0
+  at: 2026-12-04
+  status: human_needed
 ---
 
 # Phase 3: ITEM Page Core Verification Report

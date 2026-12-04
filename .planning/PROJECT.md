@@ -24,7 +24,7 @@ An ITEM is only useful if it connects to the rest of the USER's work: files, fol
 
 ### Active
 
-None. All six phases of the roadmap are complete.
+None. v1.0 shipped; the next milestone defines new requirements.
 
 ### Out of Scope
 
@@ -34,13 +34,21 @@ None. All six phases of the roadmap are complete.
 - Tracking or cleaning up files no longer referenced — a possible future "clean up orphaned files" action, not built unless requested
 - Any external database server or cloud service — offline by constraint (`architectural-decisions.md` §1.2)
 
+## Current State
+
+v1.0 MVP shipped on 2026-12-04 (tag `v1.0`). All 83 v1 requirements are met.
+
+## Next Milestone Goals
+
+Not defined yet. Candidates: close the unchecked Phase 3 items, the open debt in `milestones/v1.0-MILESTONE-AUDIT.md`, and the spec/code divergence on Reminder Refresh availability.
+
 ## Context
 
 - Spec-driven project: `.specs/` is the source of truth (`requirements.md`, `entity-model.md`, `system-use-cases.md`, `ui-ux-specs.md`, `architectural-decisions.md`). All five are `consolidated` with no open points. Code that contradicts them is a defect.
 - The use cases are the acceptance criteria; every implementation task cites the use case(s) it realizes (`architectural-decisions.md` §1.7).
 - Implementation decisions the specs leave open are written back into the specs after the USER's confirmation (diff shown first), with a `version` bump. They are not kept only in code or planning files (see root `CLAUDE.md`).
 - Domain vocabulary (ITEM, BACKLOG, ARCHIVE, TAG, LINK, Data Path, …) is defined in `entity-model.md` and used for names in code.
-- Phase 1 (Walking Skeleton) is complete and verified (7/7 plans, UAT 8/8, security audit with no blocking threats). The application launches, shows the DASHBOARD, and opens an empty BACKLOG; ITEM features start in Phase 2.
+- v1.0 shipped 2026-12-04 (6 phases, 89 plans): 25.5k lines of C#/XAML, 46.9k lines of tests. Closed with verification overrides and known debt (see MILESTONES.md).
 
 ## Constraints
 
@@ -49,7 +57,7 @@ None. All six phases of the roadmap are complete.
 - **Storage**: LiteDB single file under the Data Path; `settings.yaml` (YamlDotNet) in `%APPDATA%\Todo2026\` holds only the Data Path
 - **Data integrity**: a failed operation never leaves partial state; multi-record changes are transactional; permanent deletion is always deliberate
 - **UI**: design tokens in `ResourceDictionary`, no hardcoded colors/spacing; Inter font embedded; calm soft-modern style (`ui-ux-specs.md` §1); keyboard-accessible where practical
-- **Libraries**: rich text via built-in `RichTextBox`; fuzzy filter in-house; DOCX generation and Outlook email conversion libraries to be chosen during implementation within the use-case constraints
+- **Libraries**: rich text via built-in `RichTextBox`; fuzzy filter in-house; DOCX generation and Outlook email conversion libraries as recorded in `architectural-decisions.md`
 - **Process**: no guessing — a conflict between normative documents, or an undecided item that blocks a task, becomes a decision request (one point at a time)
 
 ## Key Decisions
@@ -93,4 +101,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-04 after Phase 6*
+*Last updated: 2026-12-04 after v1.0 milestone*

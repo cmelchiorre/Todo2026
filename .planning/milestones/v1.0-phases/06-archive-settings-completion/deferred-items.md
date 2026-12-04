@@ -12,6 +12,7 @@ Found while executing a plan, outside that plan's files. Not fixed.
 - **Likely cause:** the `StaysOpen=False` popup is opened inside the mouse press, while the button is still held, and does not survive the release. The closing itself was not observed; the experiment below supports this reading.
 - **Tested fix idea (scratch copy only, not committed):** keep `e.Handled = true` on the press and run `toggle.OnAnchorClick()` after the release (a one-shot `PreviewMouseLeftButtonUp` handler, then `Dispatcher.BeginInvoke(DispatcherPriority.Input, ...)`). `Contents` then passes. Not tested: the unit tests, and the rest of the smoke suite after `ItemEdit` (that run stopped on the foreground guard). The real fix should also cover: release outside the button, a second click closing an open palette, and the Background color button.
 - **Why the unit tests missed it:** `ContentsToolbarTests` and `ContentsColorKeyboardTests` do not drive a real press and release through the OS.
+  status: acknowledged
 
 ### DI-02 (open, minor): `Archive.Empty` and `Archive.NoMatch` are not exposed to UI Automation
 
@@ -19,6 +20,7 @@ Found while executing a plan, outside that plan's files. Not fixed.
 - **Effect:** the ids cannot be found by an automation client. The visible texts are exposed. Other pages put the id on a `TextBlock` (`Backlog.EmptyState`, `Settings.TagsEmpty`).
 - **Evidence:** smoke `Export` could not find `Archive.Empty` while the empty state was due; it passes when it looks for the two texts. `Archive.NoMatch` was not exercised by the smoke; the same construction applies.
 - **Fix idea:** move each id to the first `TextBlock` of its panel (the view tests that read `TextsOf(block)` need adjusting).
+  status: acknowledged
 
 ## 06-25 (keyboard audit smoke, 2026-12-03)
 
@@ -30,3 +32,4 @@ Found while executing a plan, outside that plan's files. Not fixed.
 - **Root cause:** arrow navigation in the `ItemsControl` only moves focus, and the `Enter` handler runs `ConfirmCommand` without checking the focused `RadioButton`.
 - **Spec:** ui-ux-specs 1.11 says "`Enter` confirms from either field and from a color swatch"; it does not say which color is meant.
 - **Fix:** `Enter` sets the focused swatch's `IsChecked = true` before `ConfirmCommand`; test `EnterOnAnUnchosenSwatch_ChoosesIt`. The ui-ux-specs 1.11 wording goes into the phase spec write-back batch.
+  status: acknowledged
