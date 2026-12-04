@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.60
+version: 1.61
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-12-03
+last-updated: 2026-12-04
 ---
 
 # 0. Document Scope
@@ -1131,6 +1131,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * On return, the BACKLOG PAGE or the ARCHIVE PAGE shows its full list with an empty filter field (see the BACKLOG PAGE shared behavior (§2) and *Filter ARCHIVE*).
 * While the ITEM PAGE is open, the DASHBOARD navigation menu is hidden: this UC is the only way out of the ITEM PAGE (see *Open ITEM for Editing*, *Open ITEM for Viewing*).
 * Closing the application window while the ITEM PAGE has unsaved changes runs the same check and dialog (alternate flow 2b): Save or Discard then closes the application, Cancel (or a failed save) keeps it open with the draft. A dialog already open is cancelled first; while the unsaved-changes dialog is open, a further close request changes nothing. With no unsaved changes the application closes at once.
+* A Windows logoff, shutdown or restart while there are unsaved changes is refused, and the application asks as for a close of its window.
 * The "has unsaved changes" test is the same used to enable <Action:EditItem.Save> (see *Save ITEM*).
 
 
