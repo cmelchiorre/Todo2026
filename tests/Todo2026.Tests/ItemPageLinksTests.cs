@@ -322,7 +322,7 @@ public sealed class ItemPageLinksTests
             {
                 var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
                 var pencil = WpfTestHost.Find<Button>(links, "ItemPage.Link.Edit");
-                Assert.AreEqual(28, pencil.ActualWidth, 0.5, "Size.IconButtonSmall");
+                Assert.AreEqual(24, pencil.ActualWidth, 0.5, "Size.IconButtonSmall");
                 Assert.AreEqual("Edit LINK 'One'", System.Windows.Automation.AutomationProperties.GetName(pencil));
                 Assert.AreEqual("Edit link", pencil.ToolTip);
 
@@ -495,7 +495,7 @@ public sealed class ItemPageLinksTests
                 var add = WpfTestHost.Find<Button>(links, "ItemPage.AddLink");
                 double Top(FrameworkElement element) => element.TranslatePoint(new Point(0, 0), view).Y;
                 Assert.IsTrue(Top(contents) < Top(links), "the Links are under the Contents");
-                Assert.AreEqual("Add link", add.Content);
+                Assert.AreEqual("Add link", System.Windows.Automation.AutomationProperties.GetName(add));
 
                 add.Command.Execute(null);
                 var dialog = LinkDialog(fixture);

@@ -66,7 +66,7 @@ public sealed class DesignTokenTests
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void TypeScale_Is_20_16_14_12_AndNoOtherFontSize()
+    public void TypeScale_Is_18_15_14_12_AndNoOtherFontSize()
     {
         var sizes = Tokens().Root!.Elements()
             .Where(element => Key(element).StartsWith("FontSize.", StringComparison.Ordinal))
@@ -75,8 +75,8 @@ public sealed class DesignTokenTests
         CollectionAssert.AreEquivalent(
             new Dictionary<string, double>
             {
-                ["FontSize.Title"] = 20,
-                ["FontSize.Subtitle"] = 16,
+                ["FontSize.Title"] = 18,
+                ["FontSize.Subtitle"] = 15,
                 ["FontSize.Body"] = 14,
                 ["FontSize.Secondary"] = 12,
             },
@@ -89,12 +89,12 @@ public sealed class DesignTokenTests
         var container = ParseDouble(Token("Radius.Container").Value);
         var card = ParseDouble(Token("Radius.Card").Value);
 
-        Assert.IsTrue(container is >= 28 and <= 32, $"Radius.Container {container}");
-        Assert.IsTrue(card is >= 12 and <= 20, $"Radius.Card {card}");
+        Assert.IsTrue(container is >= 6 and <= 8, $"Radius.Container {container}");
+        Assert.IsTrue(card is >= 4 and <= 6, $"Radius.Card {card}");
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void Spacing_IsFourOrMultipleOfEight()
+    public void Spacing_IsOnTheFourDipGrid()
     {
         foreach (var element in Tokens().Root!.Elements().Where(e => Key(e).StartsWith("Space.", StringComparison.Ordinal)))
         {
@@ -113,9 +113,9 @@ public sealed class DesignTokenTests
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void ButtonHeight_IsAtLeast40()
+    public void ButtonHeight_IsAtLeast32()
     {
-        Assert.IsTrue(ParseDouble(Token("Size.ButtonHeight").Value) >= 40);
+        Assert.IsTrue(ParseDouble(Token("Size.ButtonHeight").Value) >= 32);
     }
 
     [TestMethod, TestCategory("Unit")]
@@ -134,8 +134,8 @@ public sealed class DesignTokenTests
         Assert.AreEqual(XName.Get("DropShadowEffect", Presentation.NamespaceName), effect.Name);
         Assert.AreEqual("{StaticResource Color.Shadow}", (string?)effect.Attribute("Color"));
         Assert.AreEqual(0.07, ParseDouble((string)effect.Attribute("Opacity")!), 0.0001);
-        Assert.AreEqual(40, ParseDouble((string)effect.Attribute("BlurRadius")!));
-        Assert.AreEqual(12, ParseDouble((string)effect.Attribute("ShadowDepth")!));
+        Assert.AreEqual(16, ParseDouble((string)effect.Attribute("BlurRadius")!));
+        Assert.AreEqual(4, ParseDouble((string)effect.Attribute("ShadowDepth")!));
         Assert.AreEqual(270, ParseDouble((string)effect.Attribute("Direction")!));
         Assert.AreEqual("True", (string?)effect.Attribute(PresentationOptions + "Freeze"));
     }
@@ -279,7 +279,7 @@ public sealed class DesignTokenTests
     }
 
     private static bool IsSpacingValue(double value) =>
-        value == 0 || value == 4 || (value > 0 && value % 8 == 0);
+        Math.Abs(value) == 2 || value % 4 == 0;
 
     private static double ParseDouble(string text) =>
         double.Parse(text.Trim(), CultureInfo.InvariantCulture);

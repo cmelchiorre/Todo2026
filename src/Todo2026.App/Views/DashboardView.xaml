@@ -30,14 +30,14 @@
                   Focusable="False"
                   ItemsSource="{Binding Entries}"
                   Width="{StaticResource Size.NavWidth}"
-                  Margin="{StaticResource Inset.Page}"
+                  Margin="{StaticResource Margin.NavMenu}"
                   VerticalAlignment="Top"
                   Visibility="{Binding IsMenuVisible, Converter={StaticResource Converter.BoolToVisibility}}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <RadioButton GroupName="Nav"
                        Style="{StaticResource Style.NavItem}"
-                       Margin="{StaticResource Margin.StackItemSmall}"
+                       Margin="{StaticResource Margin.NavItem}"
                        IsChecked="{Binding IsActive, Mode=TwoWay}"
                        IsEnabled="{Binding IsEnabled}"
                        AutomationProperties.AutomationId="{Binding AutomationId}"
@@ -65,8 +65,18 @@
       <ItemsControl Grid.Row="0"
                     Focusable="False"
                     ItemsSource="{Binding Notifications}"
-                    Margin="{StaticResource Inset.Page}"
+                    Margin="{StaticResource Margin.Notifications}"
                     VerticalAlignment="Top">
+        <!-- With no notice the list takes no room, so the page panel lines up with the top of the menu. -->
+        <ItemsControl.Style>
+          <Style TargetType="ItemsControl">
+            <Style.Triggers>
+              <Trigger Property="HasItems" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </ItemsControl.Style>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border>

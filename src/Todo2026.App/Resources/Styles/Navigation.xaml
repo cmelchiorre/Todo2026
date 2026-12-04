@@ -20,7 +20,7 @@
     </Setter>
   </Style>
 
-  <!-- DASHBOARD menu entry (§2.2): the accent highlight fills the whole entry, icon and label sit inside it with
+  <!-- DASHBOARD menu entry (§2.2): a pastel blue highlight (accent text) fills the whole entry, icon and label sit inside it with
        Inset.Control padding; muted when disabled, 150 ms hover, keyboard-only focus ring. -->
   <Style x:Key="Style.NavItem" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
@@ -44,7 +44,7 @@
             <Grid>
               <Border x:Name="Pill"
                       CornerRadius="{StaticResource Radius.Card}"
-                      Background="{StaticResource Brush.Accent}"
+                      Background="{StaticResource Brush.Pastel.Blue}"
                       Visibility="Hidden" />
               <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
             </Grid>
@@ -58,7 +58,7 @@
                 <Storyboard>
                   <ColorAnimation Storyboard.TargetName="Root"
                                   Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                  To="{StaticResource Color.Pastel.Blue}"
+                                  To="{StaticResource Color.Separator}"
                                   Duration="{StaticResource Duration.Fast}">
                     <ColorAnimation.EasingFunction>
                       <QuadraticEase EasingMode="EaseOut" />
@@ -87,7 +87,8 @@
     </Setter>
     <Style.Triggers>
       <Trigger Property="IsChecked" Value="True">
-        <Setter Property="Foreground" Value="{StaticResource Brush.SurfaceRaised}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
+        <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
         <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />

@@ -11,7 +11,11 @@
     </Grid.RowDefinitions>
 
     <!-- Top bar (§1.11): the circular Close is its first control, Save is at the end. -->
-    <Grid Grid.Row="0" Margin="{StaticResource Margin.StackItem}">
+    <Border Grid.Row="0"
+            Style="{StaticResource Style.Rule}"
+            Margin="{StaticResource Margin.TopBar}"
+            Padding="{StaticResource Inset.TopBar}">
+    <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
@@ -25,6 +29,8 @@
           <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
         </Button>
 
+        <Border Style="{StaticResource Style.Divider}" />
+
         <!-- Priority (ITEM-07, D-07): the flag icon plus the value, always (there is no unset Priority). It opens the four
              choices as a popup anchored under it; the choice of the draft is marked (D-02). On a page opened for viewing the
              Priority, Deadline and Reminder controls and their small buttons are disabled (D-10): muted, not Tab stops, the
@@ -37,7 +43,7 @@
                 AutomationProperties.ItemStatus="{Binding PriorityText}"
                 ToolTip="Priority"
                 IsEnabled="{Binding CanModifyProperties, Mode=OneTime}"
-                Style="{StaticResource Style.Button.Toolbar}">
+                Style="{StaticResource Style.Button.Ghost}">
           <StackPanel Orientation="Horizontal">
             <Path Style="{StaticResource Style.Icon.Small}"
                   Data="{StaticResource Icon.Flag}"
@@ -85,7 +91,7 @@
                 AutomationProperties.ItemStatus="{Binding DeadlineText}"
                 ToolTip="Deadline"
                 IsEnabled="{Binding CanModifyProperties, Mode=OneTime}"
-                Style="{StaticResource Style.Button.Toolbar}">
+                Style="{StaticResource Style.Button.Ghost}">
           <StackPanel Orientation="Horizontal">
             <Path Style="{StaticResource Style.Icon.Small}"
                   Data="{StaticResource Icon.Calendar}"
@@ -130,7 +136,7 @@
                 AutomationProperties.Name="Reminder"
                 AutomationProperties.ItemStatus="{Binding ReminderText}"
                 ToolTip="Reminder"
-                Style="{StaticResource Style.Button.Toolbar}"
+                Style="{StaticResource Style.Button.Ghost}"
                 Command="{Binding EditReminderCommand}">
           <StackPanel Orientation="Horizontal">
             <Path Style="{StaticResource Style.Icon.Small}"
@@ -173,7 +179,7 @@
         <Border Margin="{StaticResource Margin.IconGap}"
                 VerticalAlignment="Center"
                 Background="{StaticResource Brush.Pastel.Lavender}"
-                CornerRadius="{StaticResource Radius.Card}"
+                CornerRadius="{StaticResource Radius.Badge}"
                 Padding="{StaticResource Inset.Pill}"
                 Visibility="{Binding IsReadOnlyIndicatorVisible, Mode=OneTime, Converter={StaticResource Converter.BoolToVisibility}}">
           <StackPanel Orientation="Horizontal" TextElement.Foreground="{StaticResource Brush.TextSecondary}">
@@ -189,6 +195,7 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal">
         <!-- The page history (D-10 order: Undo, Redo, Save). Always the page's own history, never the session one. -->
         <views:HistoryButtonsView DataContext="{Binding History}" VerticalAlignment="Center" />
+        <Border Style="{StaticResource Style.Divider}" />
         <Button Margin="{StaticResource Margin.IconGap}"
                 AutomationProperties.AutomationId="ItemPage.Save"
                 AutomationProperties.Name="Save"
@@ -199,6 +206,7 @@
                 Command="{Binding SaveCommand}" />
       </StackPanel>
     </Grid>
+    </Border>
 
     <!-- Full-width single column, no labels, no max-width container (§1.11). The fields bind on every keystroke so
          Ctrl+S saves what is being typed. In Viewing mode Title and Description are read-only, not disabled (D-10): normal
@@ -219,7 +227,7 @@
 
       <!-- D-01: a blank Title is accepted in the draft; a calm peach pill says why Save is disabled. -->
       <Border Background="{StaticResource Brush.Pastel.Peach}"
-              CornerRadius="{StaticResource Radius.Card}"
+              CornerRadius="{StaticResource Radius.Badge}"
               Padding="{StaticResource Inset.Pill}"
               HorizontalAlignment="Left"
               Margin="{StaticResource Margin.StackItem}"

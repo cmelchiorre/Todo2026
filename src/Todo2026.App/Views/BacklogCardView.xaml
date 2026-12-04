@@ -84,7 +84,7 @@
           </Thumb.Style>
         </Thumb>
 
-        <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}">
+        <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}" VerticalAlignment="Center">
           <TextBlock AutomationProperties.AutomationId="Card.Title"
                      Text="{Binding Title}"
                      ToolTip="{Binding Title}"
@@ -104,7 +104,7 @@
                         Focusable="False"
                         views:AutomationRefresh.IsEnabled="True"
                         ItemsSource="{Binding Badges}"
-                        Margin="{StaticResource Margin.Section}"
+                        Margin="{StaticResource Margin.CardTags}"
                         Visibility="{Binding HasTags, Converter={StaticResource Converter.BoolToVisibility}}"
                         MouseLeftButtonDown="OnTagsMouseLeftButtonDown">
             <!-- D-29: each badge is announced by its TAG name. -->
@@ -164,7 +164,7 @@
         </StackPanel>
 
         <!-- The card's own controls (BKLG-16): the Status button, and from plan 02-05 the Archive/Delete button. -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="{StaticResource Margin.IconGap}">
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource Margin.IconGap}">
           <Button AutomationProperties.AutomationId="Card.Toggle"
                   AutomationProperties.Name="{Binding StatusToolTip}"
                   Style="{StaticResource Style.IconButton.Circular}"

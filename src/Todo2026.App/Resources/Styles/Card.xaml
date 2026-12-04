@@ -6,12 +6,13 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Styles/Icon.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
-  <!-- ITEM card: white, rounded, soft shadow (D-01). -->
+  <!-- ITEM card: white, lightly rounded, hairline border, flat at rest (D-01). -->
   <Style x:Key="Style.Card" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
-    <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
-    <Setter Property="Effect" Value="{StaticResource Effect.Elevation}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Hairline}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Card}" />
   </Style>
 
   <!-- Keyboard focus ring of a card that is a Tab stop (UI-07, C-2: the card is the keyboard path to its open action): a rounded
@@ -32,7 +33,7 @@
 
   <!-- Title on one line, semibold, ellipsis on overflow (D-04). -->
   <Style x:Key="Style.Card.Title" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSize.Subtitle}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
@@ -54,7 +55,7 @@
   <!-- Expired Deadline or Reminder: a calm peach pill with an icon and the date, never an alarm (D-06). -->
   <Style x:Key="Style.Card.Pill" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource Brush.Pastel.Peach}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Badge}" />
     <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
     <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
     <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.TextPrimary}" />
@@ -118,6 +119,7 @@
     <Style.Triggers>
       <DataTrigger Binding="{Binding IsScheduled}" Value="True">
         <Setter Property="Background" Value="{StaticResource Brush.Pastel.Yellow}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Pastel.Peach}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>

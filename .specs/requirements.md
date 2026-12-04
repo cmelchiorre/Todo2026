@@ -2,12 +2,12 @@
 id: requirements
 title: Todo26 Requirements Documents
 status: consolidated       # draft | in-review | consolidated | frozen
-version: 1.2
+version: 1.3
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for what the system does
-last-updated: 2026-11-09
+last-updated: 2026-12-04
 ---
 
 # 0. Document Scope
@@ -62,7 +62,7 @@ Todo26 runs entirely on the USER's machine: no server, no cloud, no account. All
 lives in a folder chosen by the USER, the Data Path, which can be moved as a whole. The
 application never silently loses or corrupts data: a failed operation leaves the data as it
 was before, and permanent deletion is always a deliberate choice. The interface is calm,
-spacious and consistent, and every operation
+compact and consistent, and every operation
 is available without having to leave the keyboard where this is practical.
 
 ## 1.5 Integration with Windows

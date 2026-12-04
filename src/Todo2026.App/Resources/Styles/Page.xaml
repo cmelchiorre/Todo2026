@@ -8,9 +8,24 @@
   <Style x:Key="Style.ContentPanel" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Container}" />
-    <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
-    <Setter Property="Margin" Value="{StaticResource Inset.Page}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Hairline}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.ContentPanel}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.ContentPanel}" />
     <Setter Property="Effect" Value="{StaticResource Effect.Elevation}" />
+  </Style>
+
+  <!-- A thin vertical divider between groups of controls, and a horizontal rule between sections. -->
+  <Style x:Key="Style.Divider" TargetType="Border">
+    <Setter Property="Width" Value="{StaticResource Size.DividerWidth}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.Divider}" />
+  </Style>
+
+  <Style x:Key="Style.Rule" TargetType="Border">
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Bottom}" />
+    <Setter Property="Margin" Value="{StaticResource Margin.StackItem}" />
   </Style>
 
   <!-- Read-only single-line input on a white surface, no hard border (§1.7). -->

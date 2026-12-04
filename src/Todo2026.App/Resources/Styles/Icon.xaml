@@ -6,20 +6,19 @@
 
   <!-- Outline icon (§1.6): no Fill, stroke follows the inherited text color. -->
   <Style x:Key="Style.Icon" TargetType="Path">
-    <Setter Property="Width" Value="{StaticResource Size.Icon}" />
-    <Setter Property="Height" Value="{StaticResource Size.Icon}" />
+    <Setter Property="Width" Value="{StaticResource Size.IconCanvas}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconCanvas}" />
+    <Setter Property="LayoutTransform" Value="{StaticResource Transform.Icon}" />
     <Setter Property="Stretch" Value="None" />
-    <Setter Property="StrokeThickness" Value="{StaticResource Stroke.Icon}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource Stroke.IconGeometry}" />
     <Setter Property="StrokeStartLineCap" Value="Round" />
     <Setter Property="StrokeEndLineCap" Value="Round" />
     <Setter Property="StrokeLineJoin" Value="Round" />
     <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
   </Style>
 
-  <!-- The 16 DIP icon used inside pills; the 24 unit geometry is scaled down to fit. -->
+  <!-- The 14 DIP icon of badges, pills and compact buttons. -->
   <Style x:Key="Style.Icon.Small" TargetType="Path" BasedOn="{StaticResource Style.Icon}">
-    <Setter Property="Width" Value="{StaticResource Size.IconSmall}" />
-    <Setter Property="Height" Value="{StaticResource Size.IconSmall}" />
-    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="LayoutTransform" Value="{StaticResource Transform.IconSmall}" />
   </Style>
 </ResourceDictionary>

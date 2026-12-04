@@ -37,18 +37,22 @@
 
   <!-- Typography (§1.5): Inter embedded, Segoe UI Variable and Segoe UI as fallbacks -->
   <FontFamily x:Key="FontFamily.Base">/Todo2026;component/Resources/Fonts/#Inter, Segoe UI Variable, Segoe UI</FontFamily>
-  <sys:Double x:Key="FontSize.Title">20</sys:Double>
-  <sys:Double x:Key="FontSize.Subtitle">16</sys:Double>
+  <sys:Double x:Key="FontSize.Title">18</sys:Double>
+  <sys:Double x:Key="FontSize.Subtitle">15</sys:Double>
   <sys:Double x:Key="FontSize.Body">14</sys:Double>
   <sys:Double x:Key="FontSize.Secondary">12</sys:Double>
   <FontWeight x:Key="FontWeight.Title">SemiBold</FontWeight>
   <FontWeight x:Key="FontWeight.Body">Normal</FontWeight>
 
   <!-- Radii (§1.3) -->
-  <CornerRadius x:Key="Radius.Container">32</CornerRadius>
-  <CornerRadius x:Key="Radius.Card">16</CornerRadius>
+  <CornerRadius x:Key="Radius.Container">8</CornerRadius>
+  <CornerRadius x:Key="Radius.Card">6</CornerRadius>
+  <CornerRadius x:Key="Radius.Badge">4</CornerRadius>
+  <!-- The inner corners of the two halves of the Contents editor box (Radius.Card inside its 1 DIP border). -->
+  <CornerRadius x:Key="Radius.EditorTop">5,5,0,0</CornerRadius>
+  <CornerRadius x:Key="Radius.EditorBottom">0,0,5,5</CornerRadius>
 
-  <!-- Spacing (§1.3): 4 or multiples of 8 -->
+  <!-- Spacing (§1.3): a 4 DIP grid, 2 inside compact elements -->
   <sys:Double x:Key="Space.Half">4</sys:Double>
   <sys:Double x:Key="Space.1">8</sys:Double>
   <sys:Double x:Key="Space.2">16</sys:Double>
@@ -56,32 +60,62 @@
   <sys:Double x:Key="Space.4">32</sys:Double>
   <sys:Double x:Key="Space.5">40</sys:Double>
   <sys:Double x:Key="Space.6">48</sys:Double>
-  <Thickness x:Key="Inset.Page">32</Thickness>
+  <Thickness x:Key="Inset.Page">16</Thickness>
   <Thickness x:Key="Inset.Panel">24</Thickness>
-  <Thickness x:Key="Inset.Control">16,8</Thickness>
+  <!-- The content panel of the DASHBOARD, and the menu beside it. -->
+  <Thickness x:Key="Inset.ContentPanel">24,16,24,16</Thickness>
+  <Thickness x:Key="Margin.ContentPanel">12,16,16,16</Thickness>
+  <Thickness x:Key="Margin.NavMenu">12,16,0,16</Thickness>
+  <Thickness x:Key="Margin.NavItem">0,0,0,4</Thickness>
+  <Thickness x:Key="Margin.Notifications">12,16,16,-12</Thickness>
+  <Thickness x:Key="Inset.Popup">12</Thickness>
+  <Thickness x:Key="Inset.Card">8,12,12,12</Thickness>
+  <Thickness x:Key="Inset.CardPlain">12</Thickness>
+  <!-- A field that carries a leading icon, and a trailing "x". -->
+  <Thickness x:Key="Inset.ControlWithIcon">36,4,12,4</Thickness>
+  <Thickness x:Key="Margin.FieldLeading">4,0,0,0</Thickness>
+  <Thickness x:Key="Margin.FieldTrailing">0,0,4,0</Thickness>
+  <!-- A thin vertical divider between groups of controls in a bar. -->
+  <Thickness x:Key="Margin.Divider">8,4,0,4</Thickness>
+  <!-- The ITEM PAGE top bar: its line runs to the panel edges. -->
+  <Thickness x:Key="Margin.TopBar">-24,-4,-24,12</Thickness>
+  <Thickness x:Key="Inset.TopBar">24,0,24,12</Thickness>
+  <Thickness x:Key="Inset.Toolbar">8,4</Thickness>
+  <Thickness x:Key="Inset.Control">12,4</Thickness>
   <!-- Larger than the card shadow extent on the sides and bottom so the scrolling list does not crop shadows. -->
-  <Thickness x:Key="Inset.CardList">24,8,24,56</Thickness>
-  <Thickness x:Key="Inset.Pill">8,4</Thickness>
+  <Thickness x:Key="Inset.CardList">0,0,0,8</Thickness>
+  <Thickness x:Key="Inset.Pill">8,2</Thickness>
   <!-- A TAG badge that carries the 28 DIP "x" (ITEM PAGE tag bar): the button supplies the height and the right side. -->
-  <Thickness x:Key="Inset.PillRemovable">8,0,0,0</Thickness>
+  <Thickness x:Key="Inset.PillRemovable">8,2,2,2</Thickness>
   <!-- Card content rhythm: a section starts 8 below the previous one; badges and pills sit 8 apart, 4 between wrapped rows. -->
-  <Thickness x:Key="Margin.Section">0,8,0,0</Thickness>
-  <Thickness x:Key="Margin.Badge">0,0,8,4</Thickness>
-  <Thickness x:Key="Margin.StackItem">0,0,0,16</Thickness>
+  <Thickness x:Key="Margin.Section">0,4,0,0</Thickness>
+  <Thickness x:Key="Margin.CardTags">0,8,0,0</Thickness>
+  <Thickness x:Key="Margin.Badge">0,0,4,4</Thickness>
+  <Thickness x:Key="Margin.StackItem">0,0,0,12</Thickness>
   <Thickness x:Key="Margin.StackItemSmall">0,0,0,8</Thickness>
   <Thickness x:Key="Margin.IconGap">8,0,0,0</Thickness>
   <!-- Transparent room around a popup panel, so its elevation shadow (blur 40, depth 12) is not clipped by the popup window. -->
-  <Thickness x:Key="Margin.PopupShadow">16,8,16,32</Thickness>
+  <Thickness x:Key="Margin.PopupShadow">16,4,16,24</Thickness>
 
   <!-- Sizes, strokes, opacity -->
-  <sys:Double x:Key="Size.Icon">24</sys:Double>
-  <sys:Double x:Key="Size.NavWidth">240</sys:Double>
-  <sys:Double x:Key="Size.ButtonHeight">40</sys:Double>
-  <sys:Double x:Key="Size.IconButton">40</sys:Double>
+  <sys:Double x:Key="Size.Icon">16</sys:Double>
+  <sys:Double x:Key="Size.NavWidth">184</sys:Double>
+  <sys:Double x:Key="Size.ButtonHeight">32</sys:Double>
+  <sys:Double x:Key="Size.IconButton">32</sys:Double>
   <!-- The small circular "x" next to a property control of the ITEM PAGE top bar (D-10). -->
-  <sys:Double x:Key="Size.IconButtonSmall">28</sys:Double>
+  <sys:Double x:Key="Size.IconButtonSmall">24</sys:Double>
+  <!-- The "x" and pencil of a TAG badge: the tag-bar badge is 24 DIPs high, the SETTINGS one 28. -->
+  <sys:Double x:Key="Size.BadgeButton">20</sys:Double>
+  <sys:Double x:Key="Size.SegmentHeight">30</sys:Double>
+  <sys:Double x:Key="Size.DividerWidth">1</sys:Double>
+  <!-- Icons are drawn on their 24 unit canvas and scaled as a whole, so every glyph keeps its proportions. -->
+  <sys:Double x:Key="Size.IconCanvas">24</sys:Double>
+  <ScaleTransform x:Key="Transform.Icon" ScaleX="0.6667" ScaleY="0.6667" po:Freeze="True" />
+  <ScaleTransform x:Key="Transform.IconSmall" ScaleX="0.5833" ScaleY="0.5833" po:Freeze="True" />
+  <sys:Double x:Key="Stroke.IconGeometry">2</sys:Double>
+  <sys:Double x:Key="Opacity.HoverTint">0.06</sys:Double>
   <sys:Double x:Key="Size.DialogWidth">480</sys:Double>
-  <sys:Double x:Key="Size.IconSmall">16</sys:Double>
+  <sys:Double x:Key="Size.IconSmall">14</sys:Double>
   <!-- A card Description shows two lines of FontSize.Body at this line height (D-04). -->
   <sys:Double x:Key="Size.DescriptionLineHeight">20</sys:Double>
   <sys:Double x:Key="Size.DescriptionMaxHeight">40</sys:Double>
@@ -104,13 +138,15 @@
   <sys:Double x:Key="Size.AutoScrollMaxStep">20</sys:Double>
   <Thickness x:Key="Border.None">0</Thickness>
   <Thickness x:Key="Border.Focus">2</Thickness>
+  <Thickness x:Key="Border.Hairline">1</Thickness>
+  <Thickness x:Key="Border.Bottom">0,0,0,1</Thickness>
 
   <!-- Soft elevation (§1.4): container and card borders only, never large scrolling surfaces -->
   <DropShadowEffect x:Key="Effect.Elevation"
                     Color="{StaticResource Color.Shadow}"
                     Opacity="0.07"
-                    BlurRadius="40"
-                    ShadowDepth="12"
+                    BlurRadius="16"
+                    ShadowDepth="4"
                     Direction="270"
                     po:Freeze="True" />
 
@@ -118,8 +154,8 @@
   <DropShadowEffect x:Key="Effect.ElevationHover"
                     Color="{StaticResource Color.Shadow}"
                     Opacity="0.10"
-                    BlurRadius="48"
-                    ShadowDepth="16"
+                    BlurRadius="16"
+                    ShadowDepth="4"
                     Direction="270"
                     po:Freeze="True" />
 

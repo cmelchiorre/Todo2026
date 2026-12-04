@@ -15,6 +15,17 @@
                   Focusable="False"
                   views:AutomationRefresh.IsEnabled="True"
                   ItemsSource="{Binding TagBadges}">
+      <!-- The badges keep a step from the entry below; with no TAG the list takes no room. -->
+      <ItemsControl.Style>
+        <Style TargetType="ItemsControl">
+          <Setter Property="Margin" Value="{StaticResource Margin.StackItemSmall}" />
+          <Style.Triggers>
+            <Trigger Property="HasItems" Value="False">
+              <Setter Property="Margin" Value="0" />
+            </Trigger>
+          </Style.Triggers>
+        </Style>
+      </ItemsControl.Style>
       <!-- D-29: the container is what the item's automation peer reads, so each badge is announced by its TAG name (not the view
            model's type name); the inner text keeps its own id and name. AutomationRefresh keeps the children current. -->
       <ItemsControl.ItemContainerStyle>

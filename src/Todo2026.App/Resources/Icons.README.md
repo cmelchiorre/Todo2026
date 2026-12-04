@@ -18,6 +18,8 @@ Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml
 | Icon.Redo | arrow-uturn-right |
 | Icon.StatusOpen | play-circle |
 | Icon.StatusScheduled | clock |
+| Icon.Plus | plus |
+| Icon.NewDocument | document-plus |
 | Icon.Calendar | calendar |
 | Icon.Bell | bell |
 | Icon.Sort | bars-arrow-down |

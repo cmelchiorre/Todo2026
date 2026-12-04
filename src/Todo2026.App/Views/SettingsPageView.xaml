@@ -84,6 +84,8 @@
           </StackPanel>
         </Border>
 
+        <Border Style="{StaticResource Style.Rule}" />
+
         <!-- The global TAG set (Show SETTINGS PAGE 4, 4a). Not shown while the store is unavailable. -->
         <StackPanel Visibility="{Binding HasTagList, Converter={StaticResource Converter.BoolToVisibility}}">
           <!-- Header row: the "TAGs" subtitle left, the primary "New TAG" button right (Settings.CreateNewTag, Ctrl+N). -->
@@ -99,10 +101,14 @@
             <Button Grid.Column="1"
                     AutomationProperties.AutomationId="Settings.NewTag"
                     AutomationProperties.Name="New TAG"
-                    Content="New TAG"
                     ToolTip="New TAG (Ctrl+N)"
                     Style="{StaticResource Style.Button.Primary}"
-                    Command="{Binding NewTagCommand}" />
+                    Command="{Binding NewTagCommand}">
+              <StackPanel Orientation="Horizontal">
+            <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Plus}" VerticalAlignment="Center" />
+            <TextBlock Text="New TAG" Margin="{StaticResource Margin.IconGap}" VerticalAlignment="Center" />
+          </StackPanel>
+            </Button>
           </Grid>
 
           <StackPanel Visibility="{Binding IsTagListEmpty, Converter={StaticResource Converter.BoolToVisibility}}">
@@ -131,21 +137,23 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Style="{StaticResource Style.TagBadge}">
+                <Border Style="{StaticResource Style.TagBadge}" Padding="{StaticResource Inset.PillRemovable}">
                   <StackPanel Orientation="Horizontal">
                     <!-- No text style here: the badge sets the foreground (UI-05) and the name inherits it. -->
                     <TextBlock AutomationProperties.AutomationId="Settings.TagName"
                                AutomationProperties.Name="{Binding Name}"
                                AutomationProperties.ItemStatus="{Binding Color}"
                                Text="{Binding Name}"
-                               FontSize="{StaticResource FontSize.Body}"
+                               FontSize="{StaticResource FontSize.Secondary}"
                                VerticalAlignment="Center" />
                     <!-- Circular icon buttons on the badge (SC-13, the exception already accepted on the ITEM PAGE top bar). -->
                     <Button AutomationProperties.AutomationId="Settings.EditTag"
                             AutomationProperties.Name="{Binding Name, StringFormat='Edit TAG \'{0}\''}"
                             ToolTip="Edit TAG"
-                            Margin="{StaticResource Margin.IconGap}"
+                            Margin="{StaticResource Margin.FieldLeading}"
                             VerticalAlignment="Center"
+                            Width="{StaticResource Size.IconButtonSmall}"
+                            Height="{StaticResource Size.IconButtonSmall}"
                             Style="{StaticResource Style.TagBadge.RemoveButton}"
                             Command="{Binding DataContext.EditTagCommand, ElementName=Root}"
                             CommandParameter="{Binding}">
@@ -154,8 +162,10 @@
                     <Button AutomationProperties.AutomationId="Settings.DeleteTag"
                             AutomationProperties.Name="{Binding Name, StringFormat='Delete TAG \'{0}\''}"
                             ToolTip="Delete TAG"
-                            Margin="{StaticResource Margin.IconGap}"
+                            Margin="{StaticResource Margin.FieldLeading}"
                             VerticalAlignment="Center"
+                            Width="{StaticResource Size.IconButtonSmall}"
+                            Height="{StaticResource Size.IconButtonSmall}"
                             Style="{StaticResource Style.TagBadge.RemoveButton}"
                             Command="{Binding DataContext.DeleteTagCommand, ElementName=Root}"
                             CommandParameter="{Binding}">

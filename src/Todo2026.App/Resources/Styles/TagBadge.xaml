@@ -20,17 +20,17 @@
   <Style x:Key="Style.TagBadge" TargetType="Border">
     <Setter Property="Background" Value="{Binding Color, Converter={StaticResource Converter.TagBackground}}" />
     <Setter Property="TextElement.Foreground" Value="{Binding Color, Converter={StaticResource Converter.TagForeground}}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Badge}" />
     <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
     <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
   </Style>
 
-  <!-- The "x" of a badge on the ITEM PAGE (EditItem.RemoveTag): the circular small button at Size.IconButtonSmall, but without the
-       light disc of Style.IconButton.CircularSmall. The icon takes the badge's own text color (the Foreground is taken from the badge), so it
+  <!-- The "x" of a badge on the ITEM PAGE (EditItem.RemoveTag): the small button at Size.BadgeButton, with
+       no resting fill. The icon takes the badge's own text color (the Foreground is taken from the badge), so it
        reads on every TAG color; hover is a faint disc of that same color, focus is the accent ring. -->
   <Style x:Key="Style.TagBadge.RemoveButton" TargetType="Button">
-    <Setter Property="Width" Value="{StaticResource Size.IconButtonSmall}" />
-    <Setter Property="Height" Value="{StaticResource Size.IconButtonSmall}" />
+    <Setter Property="Width" Value="{StaticResource Size.BadgeButton}" />
+    <Setter Property="Height" Value="{StaticResource Size.BadgeButton}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -40,13 +40,15 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid x:Name="Root">
-            <Ellipse x:Name="Hover"
-                     Fill="{TemplateBinding Foreground}"
-                     Opacity="0" />
-            <Ellipse x:Name="Ring"
-                     Stroke="{StaticResource Brush.Accent}"
-                     StrokeThickness="{StaticResource Stroke.Focus}"
-                     Visibility="Hidden" />
+            <Border x:Name="Hover"
+                    Background="{TemplateBinding Foreground}"
+                    CornerRadius="{StaticResource Radius.Badge}"
+                    Opacity="0" />
+            <Border x:Name="Ring"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Focus}"
+                    CornerRadius="{StaticResource Radius.Badge}"
+                    Visibility="Hidden" />
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Grid>
           <ControlTemplate.Triggers>

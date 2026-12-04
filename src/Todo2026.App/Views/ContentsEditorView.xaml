@@ -8,7 +8,7 @@
        link are not focusable (they have Ctrl+B, Ctrl+I, Ctrl+U and Ctrl+K), so the editor keeps the keyboard focus and its
        selection while they are clicked (P4-07). The two color buttons are the only toolbar Tab stops (D-29): a click on them
        still leaves the focus in the editor (the view opens the palette from the mouse press). -->
-  <Grid>
+  <Grid Margin="{StaticResource Margin.StackItem}">
     <Grid.Resources>
       <!-- An embedded link reads as an underlined caption in the accent color. The style is a resource, never part of the stored
            document (XamlWriter writes local values only). -->
@@ -24,9 +24,20 @@
 
     <!-- On a page opened for viewing (D-10) the whole toolbar is disabled and the editor is read-only: a plain click on an embedded
          link opens it (Phase 5 D-03), the formatting shortcuts do nothing and Ctrl+K cannot run (EditLinkCommand). -->
-    <StackPanel Grid.Row="0"
-                Orientation="Horizontal"
-                Margin="{StaticResource Margin.StackItemSmall}"
+    <!-- One box: the toolbar strip on top of the editor, inside a shared hairline border. -->
+    <Border Grid.RowSpan="2"
+            Background="{StaticResource Brush.SurfaceRaised}"
+            BorderBrush="{StaticResource Brush.Separator}"
+            BorderThickness="{StaticResource Border.Hairline}"
+            CornerRadius="{StaticResource Radius.Card}" />
+    <Border Grid.Row="0"
+            Margin="{StaticResource Border.Hairline}"
+            Padding="{StaticResource Inset.Toolbar}"
+            Background="{StaticResource Brush.Surface}"
+            BorderBrush="{StaticResource Brush.Separator}"
+            BorderThickness="{StaticResource Border.Bottom}"
+            CornerRadius="{StaticResource Radius.EditorTop}">
+    <StackPanel Orientation="Horizontal"
                 IsEnabled="{Binding CanModifyContents, Mode=OneTime}"
                 Focusable="False">
       <!-- Bold, italic, underline (the editor's own Ctrl+B, Ctrl+I, Ctrl+U do the same): toggles whose checked state follows the
@@ -66,6 +77,7 @@
            UI-07): Space or Enter on the focused color button opens the palette; while it is open the keyboard focus stays where
            it was and the swatches stay non-focusable (the tag-suggestion pattern); the view moves a highlight with the arrow
            keys, Enter or Space chooses, Esc closes without a change and Tab closes and moves on. -->
+      <Border Style="{StaticResource Style.Divider}" />
       <Button x:Name="TextColorButton"
               Margin="{StaticResource Margin.IconGap}"
               AutomationProperties.AutomationId="ItemPage.Contents.TextColor"
@@ -166,6 +178,7 @@
 
       <!-- EditItem.EditContent:EditLink (Ctrl+K): the circular link icon opens the link dialog for the selection or the embedded
            link at it. -->
+      <Border Style="{StaticResource Style.Divider}" />
       <Button Margin="{StaticResource Margin.IconGap}"
               AutomationProperties.AutomationId="ItemPage.Contents.Link"
               AutomationProperties.Name="Link"
@@ -177,7 +190,9 @@
       </Button>
     </StackPanel>
 
-    <Grid Grid.Row="1">
+    </Border>
+
+    <Grid Grid.Row="1" Margin="{StaticResource Border.Hairline}">
       <RichTextBox x:Name="Editor"
                    AutomationProperties.AutomationId="ItemPage.Contents"
                    AutomationProperties.Name="Contents"

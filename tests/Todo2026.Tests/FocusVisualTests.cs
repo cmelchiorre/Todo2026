@@ -28,8 +28,8 @@ public sealed class FocusVisualTests
 
                 var presenter = FindContentPresenter(radio);
                 var offset = presenter.TransformToAncestor(radio).Transform(new Point(0, 0));
-                Assert.AreEqual(16, offset.X, 0.5, "icon and label start 16 DIPs from the left edge of the entry");
-                Assert.IsTrue(offset.Y >= 8 - 0.5, $"icon and label keep at least 8 DIPs from the top edge (was {offset.Y})");
+                Assert.AreEqual(12, offset.X, 0.5, "icon and label start 12 DIPs from the left edge of the entry");
+                Assert.IsTrue(offset.Y >= 4 - 0.5, $"icon and label keep at least 4 DIPs from the top edge (was {offset.Y})");
             }
             finally
             {

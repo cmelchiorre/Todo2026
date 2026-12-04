@@ -610,8 +610,8 @@ public sealed class ItemPageRemoveLinkTests
                 var pencil = WpfTestHost.Find<Button>(container, "ItemPage.Link.Edit");
                 var remove = WpfTestHost.Find<Button>(container, "ItemPage.Link.Remove");
 
-                Assert.AreEqual(28, remove.ActualWidth, 0.5, "Size.IconButtonSmall");
-                Assert.AreEqual(28, remove.ActualHeight, 0.5, "Size.IconButtonSmall");
+                Assert.AreEqual(24, remove.ActualWidth, 0.5, "Size.IconButtonSmall");
+                Assert.AreEqual(24, remove.ActualHeight, 0.5, "Size.IconButtonSmall");
                 Assert.AreSame(Application.Current.FindResource("Style.IconButton.CircularSmall"), remove.Style, "the circular small look");
                 Assert.AreSame(Application.Current.FindResource("Icon.Close"), ((System.Windows.Shapes.Path)remove.Content).Data);
                 Assert.AreEqual("Remove LINK 'Site'", AutomationProperties.GetName(remove));

@@ -81,7 +81,7 @@ public sealed class IconTests
 
         Assert.IsFalse(setters.Any(s => (string?)s.Attribute("Property") == "Fill"), "an outline icon must not set Fill");
         var stroke = setters.Single(s => (string?)s.Attribute("Property") == "StrokeThickness");
-        Assert.AreEqual("{StaticResource Stroke.Icon}", (string?)stroke.Attribute("Value"));
+        Assert.AreEqual("{StaticResource Stroke.IconGeometry}", (string?)stroke.Attribute("Value"));
     }
 
     [Ignore("A16: pack URIs are unavailable in the test host, so Style.Icon cannot load; A5 is unverified until the App runs")]

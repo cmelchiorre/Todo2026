@@ -5,7 +5,7 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Tokens.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
-  <!-- Circular icon button (§1.7): hover tint over Duration.Fast, accent focus ring. -->
+  <!-- Icon button (§1.7), a rounded square: hover tint over Duration.Fast, accent focus ring. -->
   <Style x:Key="Style.IconButton.Circular" TargetType="Button">
     <Setter Property="Width" Value="{StaticResource Size.IconButton}" />
     <Setter Property="Height" Value="{StaticResource Size.IconButton}" />
@@ -17,16 +17,16 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid x:Name="Root">
-            <!-- The fill is a template-local brush, so the hover animation never touches a shared frozen brush. -->
-            <Ellipse x:Name="Disc">
-              <Ellipse.Fill>
-                <SolidColorBrush Color="{StaticResource Color.SurfaceRaised}" />
-              </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse x:Name="Ring"
-                     Stroke="{StaticResource Brush.Accent}"
-                     StrokeThickness="{StaticResource Stroke.Focus}"
-                     Visibility="Hidden" />
+            <Border x:Name="Disc"
+                    Background="{StaticResource Brush.Pastel.Blue}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Opacity="0" />
+            <Border x:Name="Ring"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Focus}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    IsHitTestVisible="False"
+                    Visibility="Hidden" />
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Grid>
           <ControlTemplate.Triggers>
@@ -40,9 +40,9 @@
             <EventTrigger RoutedEvent="Mouse.MouseEnter">
               <BeginStoryboard>
                 <Storyboard>
-                  <ColorAnimation Storyboard.TargetName="Disc"
-                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
-                                  To="{StaticResource Color.Pastel.Blue}"
+                  <DoubleAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="Opacity"
+                                  To="1"
                                   Duration="{StaticResource Duration.Fast}" />
                 </Storyboard>
               </BeginStoryboard>
@@ -50,9 +50,9 @@
             <EventTrigger RoutedEvent="Mouse.MouseLeave">
               <BeginStoryboard>
                 <Storyboard>
-                  <ColorAnimation Storyboard.TargetName="Disc"
-                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
-                                  To="{StaticResource Color.SurfaceRaised}"
+                  <DoubleAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="Opacity"
+                                  To="0"
                                   Duration="{StaticResource Duration.Fast}" />
                 </Storyboard>
               </BeginStoryboard>
@@ -84,20 +84,22 @@
       <Setter.Value>
         <ControlTemplate TargetType="ToggleButton">
           <Grid x:Name="Root">
-            <Ellipse x:Name="Disc">
-              <Ellipse.Fill>
-                <SolidColorBrush Color="{StaticResource Color.SurfaceRaised}" />
-              </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse x:Name="CheckedDisc"
-                     Fill="{StaticResource Brush.Pastel.Blue}"
-                     Stroke="{StaticResource Brush.Accent}"
-                     StrokeThickness="{StaticResource Stroke.Icon}"
-                     Visibility="Hidden" />
-            <Ellipse x:Name="Ring"
-                     Stroke="{StaticResource Brush.Accent}"
-                     StrokeThickness="{StaticResource Stroke.Focus}"
-                     Visibility="Hidden" />
+            <Border x:Name="Disc"
+                    Background="{StaticResource Brush.Pastel.Blue}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Opacity="0" />
+            <Border x:Name="CheckedDisc"
+                    Background="{StaticResource Brush.Pastel.Blue}"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Hairline}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Visibility="Hidden" />
+            <Border x:Name="Ring"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Focus}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    IsHitTestVisible="False"
+                    Visibility="Hidden" />
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Grid>
           <ControlTemplate.Triggers>
@@ -113,9 +115,9 @@
             <EventTrigger RoutedEvent="Mouse.MouseEnter">
               <BeginStoryboard>
                 <Storyboard>
-                  <ColorAnimation Storyboard.TargetName="Disc"
-                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
-                                  To="{StaticResource Color.Pastel.Blue}"
+                  <DoubleAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="Opacity"
+                                  To="1"
                                   Duration="{StaticResource Duration.Fast}" />
                 </Storyboard>
               </BeginStoryboard>
@@ -123,9 +125,9 @@
             <EventTrigger RoutedEvent="Mouse.MouseLeave">
               <BeginStoryboard>
                 <Storyboard>
-                  <ColorAnimation Storyboard.TargetName="Disc"
-                                  Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)"
-                                  To="{StaticResource Color.SurfaceRaised}"
+                  <DoubleAnimation Storyboard.TargetName="Disc"
+                                  Storyboard.TargetProperty="Opacity"
+                                  To="0"
                                   Duration="{StaticResource Duration.Fast}" />
                 </Storyboard>
               </BeginStoryboard>
@@ -140,13 +142,15 @@
   <ControlTemplate x:Key="Template.Button.Rounded" TargetType="Button">
     <Grid x:Name="Root">
       <Border Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
               CornerRadius="{StaticResource Radius.Card}"
               Padding="{TemplateBinding Padding}">
         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
       </Border>
       <!-- The overlay animates Opacity only, so the shared frozen brush is never touched. -->
       <Border x:Name="Hover"
-              Background="{StaticResource Brush.SurfaceRaised}"
+              Background="{StaticResource Brush.TextPrimary}"
               CornerRadius="{StaticResource Radius.Card}"
               IsHitTestVisible="False"
               Opacity="0" />
@@ -169,7 +173,7 @@
           <Storyboard>
             <DoubleAnimation Storyboard.TargetName="Hover"
                              Storyboard.TargetProperty="Opacity"
-                             To="{StaticResource Opacity.HoverOverlay}"
+                             To="{StaticResource Opacity.HoverTint}"
                              Duration="{StaticResource Duration.Fast}" />
           </Storyboard>
         </BeginStoryboard>
@@ -190,6 +194,7 @@
   <!-- Primary action: accent fill (§1.7). -->
   <Style x:Key="Style.Button.Primary" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.Accent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.None}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.SurfaceRaised}" />
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
@@ -200,9 +205,11 @@
     <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
   </Style>
 
-  <!-- Secondary action: page background fill. -->
+  <!-- Secondary action: raised fill with a hairline border. -->
   <Style x:Key="Style.Button.Secondary" TargetType="Button">
-    <Setter Property="Background" Value="{StaticResource Brush.PageBackground}" />
+    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Hairline}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
@@ -253,6 +260,8 @@
   <!-- Toolbar action: a secondary action on the light page surface (§1.7), raised fill so it reads as a button. -->
   <Style x:Key="Style.Button.Toolbar" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Hairline}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
@@ -261,6 +270,13 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Setter Property="Template" Value="{StaticResource Template.Button.Rounded}" />
+  </Style>
+
+  <!-- A property control of the ITEM PAGE top bar: flat, so the bar reads as one strip. -->
+  <Style x:Key="Style.Button.Ghost" TargetType="Button" BasedOn="{StaticResource Style.Button.Toolbar}">
+    <Setter Property="Background" Value="{x:Static Brushes.Transparent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.None}" />
+    <Setter Property="FontWeight" Value="{StaticResource FontWeight.Body}" />
   </Style>
 
   <!-- A choice in a property popup of the ITEM PAGE (D-07): a toolbar button that fills the popup's width and is tinted pastel
@@ -370,7 +386,7 @@
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />
-    <Setter Property="MinHeight" Value="{StaticResource Size.ButtonHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.SegmentHeight}" />
     <Setter Property="Padding" Value="{StaticResource Inset.Control}" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -436,12 +452,15 @@
   <!-- The raised rounded container of a segmented toggle: the segments sit side by side on it, so they read as one control. -->
   <Style x:Key="Style.Segments" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Hairline}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
   </Style>
 
   <!-- Neutral action (§2.3): non-saturated, never the accent. Used for the irreversible Delete choice (D-10, P2-13). -->
   <Style x:Key="Style.Button.Neutral" TargetType="Button">
     <Setter Property="Background" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.None}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Title}" />

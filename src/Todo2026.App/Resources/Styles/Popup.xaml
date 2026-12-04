@@ -9,7 +9,9 @@
   <Style x:Key="Style.Popup.Panel" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
-    <Setter Property="Padding" Value="{StaticResource Inset.Panel}" />
+    <Setter Property="Padding" Value="{StaticResource Inset.Popup}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Separator}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Hairline}" />
     <Setter Property="Effect" Value="{StaticResource Effect.Elevation}" />
   </Style>
 </ResourceDictionary>

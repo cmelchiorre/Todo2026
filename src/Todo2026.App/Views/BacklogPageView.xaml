@@ -23,13 +23,18 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal">
         <!-- D-15: Undo and Redo sit to the left of "New item". -->
         <views:HistoryButtonsView DataContext="{Binding History}" VerticalAlignment="Center" />
+        <Border Style="{StaticResource Style.Divider}" />
         <Button AutomationProperties.AutomationId="Backlog.NewItem"
                 AutomationProperties.Name="New item"
-                Content="New item"
                 ToolTip="New item (Ctrl+N)"
                 Margin="{StaticResource Margin.IconGap}"
                 Style="{StaticResource Style.Button.Primary}"
-                Command="{Binding NewItemCommand}" />
+                Command="{Binding NewItemCommand}">
+          <StackPanel Orientation="Horizontal">
+            <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Plus}" VerticalAlignment="Center" />
+            <TextBlock Text="New item" Margin="{StaticResource Margin.IconGap}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </StackPanel>
     </Grid>
 
@@ -52,6 +57,7 @@
                  AutomationProperties.Name="Filter by text or #tag"
                  Tag="Filter by text or #tag"
                  Margin="0"
+                 Padding="{StaticResource Inset.ControlWithIcon}"
                  Style="{StaticResource Style.Input.Text}"
                  Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" />
         <!-- The "#" TAG suggestions: the shared popup under the field (it never takes the keyboard focus). -->
@@ -65,27 +71,29 @@
                 ToolTip="Clear filter"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
-                Margin="{StaticResource Margin.Badge}"
+                Margin="{StaticResource Margin.FieldTrailing}"
                 Style="{StaticResource Style.IconButton.CircularSmall}"
                 Command="{Binding ClearFilterCommand}"
                 Visibility="{Binding HasFilterText, Converter={StaticResource Converter.BoolToVisibility}}">
           <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
         </Button>
-        <Button Grid.Column="1"
+        <Button Grid.Column="0"
                 AutomationProperties.AutomationId="Backlog.FilterSearch"
                 AutomationProperties.Name="Filter"
                 ToolTip="Filter (Enter)"
-                Margin="{StaticResource Margin.IconGap}"
+                HorizontalAlignment="Left"
+                Margin="{StaticResource Margin.FieldLeading}"
                 VerticalAlignment="Center"
-                Style="{StaticResource Style.IconButton.Circular}"
+                Style="{StaticResource Style.IconButton.CircularSmall}"
                 Command="{Binding ApplyFilterCommand}">
-          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Search}" />
+          <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Search}" />
         </Button>
       </Grid>
       <Button Grid.Column="1"
               AutomationProperties.AutomationId="Backlog.DefaultOrder"
               AutomationProperties.Name="Default order"
               ToolTip="Default order"
+              Margin="{StaticResource Margin.IconGap}"
               Style="{StaticResource Style.Button.Toolbar}"
               Command="{Binding ApplyDefaultOrderCommand}">
         <StackPanel Orientation="Horizontal">
@@ -141,7 +149,7 @@
           </ItemsControl.ItemContainerStyle>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <views:BacklogCardView Margin="{StaticResource Margin.StackItem}" />
+              <views:BacklogCardView Margin="{StaticResource Margin.StackItemSmall}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

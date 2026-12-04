@@ -2,12 +2,12 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.25
+version: 1.26
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for the visual and interaction style of the user interface
-last-updated: 2026-12-03
+last-updated: 2026-12-04
 ---
 
 # 0. Document Scope
@@ -24,9 +24,9 @@ Applicability: this document is relevant only for projects that include a user i
 
 ## 1.1 Visual identity
 
-Todo26 looks like a **premium, soft-modern SaaS dashboard**: calm, clean, spacious, trustworthy. Soft healthcare/fintech visual language, with a subtle neumorphic influence (soft elevation, low surface contrast) but **not** full neumorphism.
+Todo26 looks like a **professional, compact desktop productivity tool**: calm, clean, crisp and trustworthy. Soft cool palette, low surface contrast, thin hairlines, restrained corners and little shadow.
 
-The UI MUST NOT resemble a generic Bootstrap dashboard, Material Design, or glassmorphism. It MUST avoid technical, flashy, high-contrast or dense aesthetics.
+The UI MUST NOT resemble a generic Bootstrap dashboard, Material Design, glassmorphism or neumorphism. It MUST avoid flashy or high-contrast aesthetics, pill-shaped controls and oversized padding.
 
 All style values below are defined once as named design tokens (WPF `ResourceDictionary` keys, e.g. `Color.Accent`, `Radius.Card`) and referenced by name. Views MUST NOT hardcode colors, radii, spacing or font sizes.
 
@@ -57,48 +57,51 @@ Rules:
 
 ## 1.3 Layout and spacing
 
-- All spacing (margins, paddings, gaps) MUST be a multiple of **8 DIPs** (a 4 DIP half-step is allowed for fine adjustments inside compact controls).
-- Layouts are spacious, with a strong visual hierarchy. Dense layouts MUST be avoided.
+- All spacing (margins, paddings, gaps) MUST sit on a **4 DIP grid**; 2 DIPs are allowed inside compact elements (badges, pills).
+- Reference spacing: window and panel margins 12–16, content panel padding 24 (16 top and bottom), card padding 12, 8 between cards, 12 between stacked fields. The main menu is 184 DIPs wide.
+- Layouts are compact, with a strong visual hierarchy. Whitespace separates groups; it is not used to enlarge controls.
 - Corner radii:
 
 | Token | Value (DIPs) | Use |
 | --- | --- | --- |
-| `Radius.Container` | 28–32 | Major surfaces (main window panels) |
-| `Radius.Card` | 12–20 | Cards, inputs, buttons, navigation controls |
+| `Radius.Container` | 6–8 | Major surfaces (content panel, dialogs) |
+| `Radius.Card` | 4–6 | Cards, inputs, buttons, navigation controls, popups |
+| `Radius.Badge` | 4 | TAG badges and pills |
 
 ## 1.4 Surfaces, elevation and cards
 
-- Surfaces are separated by **subtle contrast, not visible borders**. Heavy or dark borders MUST NOT be used.
-- Elevation uses very soft shadows: large, diffuse, low-opacity. Reference: `DropShadowEffect` with `Color=#3C4B82`, `Opacity=0.07`, `BlurRadius=40`, `ShadowDepth=12`, `Direction=270` (equivalent to CSS `0 12px 40px rgba(60,75,130,0.07)`). Dark or sharp shadows MUST NOT be used.
-- On hover a card's shadow becomes slightly stronger (opacity 0.10, blur 48, depth 16), cross-faded in 150 ms.
-- Cards: rounded corners, very subtle elevation, optional pastel background for contextual cards, optional thin colored accent indicator. Strong gradients MUST NOT be used.
+- Surfaces (panel, cards, inputs, secondary buttons, popups) are outlined by a **1 DIP hairline** in `Color.Separator` (a SCHEDULED card uses `Color.Pastel.Peach`). Heavy or dark borders MUST NOT be used.
+- Elevation is light and used for floating or major surfaces (content panel, dialogs, popups); cards are flat at rest. Reference: `DropShadowEffect` with `Color=#3C4B82`, `Opacity=0.07`, `BlurRadius=16`, `ShadowDepth=4`, `Direction=270`. Dark or sharp shadows MUST NOT be used.
+- On hover a card gains a soft shadow (opacity 0.10, blur 16, depth 4), cross-faded in 150 ms.
+- Cards: lightly rounded corners, hairline border, optional pastel background for contextual cards, optional thin colored accent indicator. Strong gradients MUST NOT be used.
 
 ## 1.5 Typography
 
 - Modern sans-serif, precise and understated. Family: **Inter**, embedded in the application as a resource (the build stays self-contained). Fallback: `Segoe UI Variable`, then `Segoe UI`.
 - Titles: semibold/bold. Body: regular. Secondary information: smaller and `Color.TextSecondary`.
 - Oversized typography MUST be avoided.
-- Type scale (DIPs): Title 20, Subtitle 16, Body 14, Secondary 12.
+- Type scale (DIPs): Title 18, Subtitle 15, Body 14, Secondary 12. A card Title is Body size, semibold; a TAG badge name is Secondary size.
 
 ## 1.6 Iconography
 
-- Minimal **outline** icons, stroke 1.5–2 DIPs; preferred sets: Lucide, Phosphor, Heroicons (all MIT-licensed, vector).
+- Minimal **outline** icons; preferred sets: Lucide, Phosphor, Heroicons (all MIT-licensed, vector).
+- Icons are drawn on a 24 unit canvas and scaled as a whole to **16 DIPs** (14 in badges, pills and compact buttons), so every glyph keeps its proportions; the stroke renders at about 1.2–1.5 DIPs.
 - Icons are embedded as vector geometry (`PathGeometry` resources), not as bitmaps, so they scale with DPI and take the text/accent color.
 - Filled, cartoonish, 3D or overly detailed icons MUST NOT be used.
-- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) is the one original glyph. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color) and `paint-brush` (background color).
+- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) is the one original glyph. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color) and `paint-brush` (background color). The text buttons "New item" and "New TAG" carry the `plus` icon, "Add link" the `link` icon and "New document" the `document-plus` icon.
 
 ## 1.7 Controls
 
-- Inputs, buttons and navigation controls are rounded (`Radius.Card`).
-- Inputs: white surface (`Color.SurfaceRaised`) with subtle contrast, no hard borders. Focus on an input is a 2 DIP `Color.Accent` border that is always reserved (transparent while unfocused), so focusing never moves the content.
-- Buttons: generous height (at least 40 DIPs). Primary actions use `Color.Accent`; secondary actions use white/light surfaces.
-- Compact navigation prefers **circular icon buttons**.
+- Inputs, buttons and navigation controls are lightly rounded (`Radius.Card`).
+- Inputs: white surface (`Color.SurfaceRaised`) with a hairline border. Focus on an input is a 2 DIP `Color.Accent` border that is always reserved (transparent while unfocused), so focusing never moves the content.
+- Buttons: compact height (32 DIPs). Primary actions use `Color.Accent`; secondary actions use a white surface with a hairline border. A thin vertical divider separates Undo/Redo from the primary action.
+- An **icon button** is a 32 DIP rounded square (24 when small) with no fill or border at rest; hover tints it `Color.Pastel.Blue`.
 - A neutral button (e.g. "Delete") uses `Color.Separator` as background and `Color.TextPrimary` text, with the metrics of the other buttons.
 
 ## 1.8 Data and content surfaces
 
 - Very light separators and thin, low-contrast grid lines (`Color.Separator`).
-- Rounded content blocks on pastel contextual surfaces. Dense black borders MUST NOT be used.
+- Lightly rounded content blocks on pastel contextual surfaces. Dense black borders MUST NOT be used.
 
 ## 1.9 Decorative elements
 
@@ -126,7 +129,7 @@ Rules:
 - **Required fields.** While the ITEM PAGE Title is blank or whitespace-only, the message "A title is required to save." is shown directly under the Title field, in secondary text on a `Color.Pastel.Peach` pill (no saturated color); Save is disabled and its tooltip carries the same sentence. The unsaved-changes dialog states the same sentence while its Save is disabled. The message disappears as soon as the Title has a visible character.
 - **Compact properties in the top bar.** Secondary properties of the edited entity are small controls in the page's top bar, next to the page actions, not form fields. Each shows an icon only while unset, and the icon plus its value once set. The Reminder control shows its date, followed by ", every N days" for a recurring Reminder (", every day" for an interval of 1). Dates use the short date format of the USER's regional settings.
 - **Full width, single column.** Content pages span the full width of the window. They MUST NOT use a centered or max-width container. Their content is a single column of full-width elements, in reading order.
-- **ITEM PAGE (editable).** The top bar holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. Close and the properties are left-aligned; Undo, Redo and Save are right-aligned, with the free space between them. The Priority icon is `flag`. The Deadline and Reminder controls are followed by their small circular "×" (and, for an expired recurring Reminder, the `arrow-path` refresh icon before the "×"), 28 DIPs wide: an explicit exception to the 40-DIP button height of §1.7, as §2.4 calls them small. An expired Deadline or Reminder has no other special style on the ITEM PAGE. The column below holds Title, Description, Tags, Contents and Links, besides the Title-required message and the tag-bar hint (a name that breaks the TAG name rules, shown under the bar until the entry changes).
+- **ITEM PAGE (editable).** The top bar is closed by a hairline across the panel, with thin dividers after close and before Save; its property controls are flat. It holds, in this order: close, Priority (icon), Deadline (icon, plus date when set), Reminder (icon, plus date when set), Undo, Redo, Save. Close and the properties are left-aligned; Undo, Redo and Save are right-aligned, with the free space between them. The Priority icon is `flag`. The Deadline and Reminder controls are followed by their small "×" button (and, for an expired recurring Reminder, the `arrow-path` refresh icon before the "×"), 24 DIPs wide: an explicit exception to the 32-DIP button height of §1.7, as §2.4 calls them small. An expired Deadline or Reminder has no other special style on the ITEM PAGE. The column below holds Title, Description, Tags, Contents and Links, besides the Title-required message and the tag-bar hint (a name that breaks the TAG name rules, shown under the bar until the entry changes).
 - **ITEM PAGE (read-only).** The top bar shows, after the properties, a pill with the `lock-closed` icon and "Read only · archived <short date>" in secondary text on `Color.Pastel.Lavender` ("Read only" when the record has no ArchivedDate). The modifying controls stay in place, disabled (muted, not Tab stops): Priority, Deadline and Reminder, with the Deadline "×", the Reminder refresh and its "×"; Undo, Redo and Save; the tag entry and every badge "×"; the whole Contents toolbar; the Links grip, pencil, "×", "Add link" and "New document". They keep showing their values. The badges cannot be dragged. Title and Description are read-only text that can be focused, selected and copied, in the normal text color. The Contents editor is read-only: a plain click on an embedded link opens it, and `Ctrl+K` and the formatting shortcuts do nothing. Up and Down move between Title, Description and Contents, skipping the disabled tag entry.
 - **Dialogs.** A dialog is a centered panel (480 DIPs wide) over a scrim; a click on the scrim does nothing. The capture dialog has the heading "New item" and the buttons Cancel (secondary, left) and Create (primary, right). The Archive/Delete dialog has the heading "Archive or delete?", the ITEM Title, and the buttons Cancel, Delete (neutral), Archive (primary, rightmost, initial focus). The unsaved-changes dialog has the heading "Unsaved changes", the text "Save your changes before closing?" and the buttons Cancel (secondary), Discard (neutral) and Save (primary, rightmost); Save has the initial focus, or Cancel while Save is disabled because the Title is blank, in which case the dialog also states "A title is required to save." The Reminder editor has the heading "Reminder", a date selection (required), a recurring-interval field with the placeholder "Repeat every … days (optional)" that accepts a whole number from 1 to 2147483647, and the buttons Cancel, "Clear reminder" (neutral, only when a Reminder is set) and "Set reminder" (primary); while no date is chosen or the interval is not valid, "Set reminder" is disabled and a hint under the field says "Choose a date." or "Enter a whole number of days, 1 or more."; `Esc` cancels and `Enter` in the interval field confirms. `Tab` cycles only over the dialog's controls. When a dialog closes, focus returns to the element that invoked it, otherwise to the first focusable element of the active page. The element that invoked a dialog is the control that had keyboard focus when it opened; a dialog opened by a keyboard shortcut with no focused control has none. The return of focus happens once the dialog's action has finished; an invoking control that is then disabled or gone is skipped and focus goes to the first focusable element of the active page.
 - **TAG dialog.** The TAG dialog has the heading "New TAG" or "Edit TAG", a name field with the prompt "TAG name", a row of round color swatches (the TAG palette) and a "#RRGGBB" field, and the buttons Cancel and Create (Save when editing); `Esc` cancels and `Enter` confirms from either field and from a color swatch; on a swatch `Enter` first chooses the focused color (on the Cancel button `Enter` activates Cancel). While the confirmation is not available a hint under the fields says why ("Spaces are not allowed.", "Invisible characters are not allowed.", "A TAG with this name already exists.", "Enter a color as #RRGGBB."); in "New TAG", a name that exists shows "A TAG named '<name>' exists: its color will change." Delete TAG asks with the confirmation dialog: heading "Delete TAG?", text "The TAG '<name>' will be removed from <n> ITEM(s) on the BACKLOG. Undo can bring it back until your next change.", buttons Cancel and Delete.
@@ -138,10 +141,10 @@ Rules:
 - **Move data confirmation.** Heading "Move data?"; text "Todo2026 will move all its data from <old> to <new>."; buttons Cancel and Move (primary, initial focus). While the data moves, the busy dialog "Move data" / "Moving data…" has no buttons, `Esc` does nothing and closing the window is refused.
 - **Export dialog** (*Export ARCHIVE*). Heading "Export archive". From and To are date fields showing only their value (the USER's short date), side by side as "<From> – <To>", each opening the calendar popup of the Deadline (no Clear: both dates are required); "From" and "To" are their tooltips. The format is two radio buttons, "JSON - all data, structured" (default) and "DOCX - a document to read", one Tab stop, the arrow keys switch. Under the format, the check box "Delete the exported ITEMs from the system after export", off by default (`Space` toggles it). While it is on and the format is DOCX, the warning "A DOCX file is a document for reading: it does not keep the ITEMs' data in structured form, so that data is lost once the ITEMs are deleted. Choose JSON to keep it." shows under it on the `Color.Pastel.Peach` pill. The count line "<n> ITEM(s) in this range" or "No items in this range." (secondary text) is re-counted as a date changes. While From is later than To, "The start date must not be later than the end date." shows under the dates on the peach pill. Buttons Cancel and Export (primary); Export is disabled while the range is empty or invalid and has the initial focus when enabled (otherwise From). Tab order: From, To, format, delete option, Cancel, Export. `Esc` cancels (a first `Esc` only closes an open calendar); `Enter` confirms while Export is enabled (also on the format and the check box), except on a focused button (its own action) and inside an open calendar (`Enter` picks the day). While the file is written, the dialog stays with the confirmed values: "Exporting…" replaces the count line, every input and both buttons are disabled, `Esc` and `Enter` do nothing, and closing the main window is refused. The dialog closes when the write ends, before the completion or failure notice appears.
 - **Export deletion confirmation** (*Export ARCHIVE* 3b). Without managed files, "Delete <n> ITEM(s)?" / "After the export, the <n> exported ITEM(s) will be deleted permanently. This cannot be undone." with Cancel (initial focus) and Delete (neutral). With managed files, the managed-files dialog of Delete ITEM with the heading "Delete <n> ITEM(s)?", the same sentence followed by "They have files the app manages:", one row "<file name> - <LINK Caption>" per file, and the buttons Cancel, "Delete ITEMs and files" (neutral) and "Delete ITEMs only" (primary, rightmost, initial focus); `Esc` is Cancel.
-- **Check box.** A rounded-square outline in the icon style, accent check mark and outline when ticked, the shared hover overlay, the accent focus ring and the muted disabled state.
-- **SETTINGS layout.** The TAG list follows the Data Path: a "TAGs" subtitle with the "New TAG" button on the right, then the badges wrapped in rows; with no TAG it shows "No TAGs yet." and "TAGs you create here or on an ITEM appear here." The pencil and "×" on a badge are 28 DIP circular icon buttons without a disc, the exception already accepted for the ITEM PAGE top bar; like the "×" of a tag-bar badge they take the badge text color, hover tints them and keyboard focus shows the standard ring. The Data Path row is an editable field (placeholder "Data Path", full current path), then a circular browse button (`folder-open` icon, tooltip "Browse") and the "Change" button (secondary style). While the Data Path is unavailable the same controls are the recovery path, and the banner hint reads "Reconnect the drive or restore the folder and restart Todo2026, or choose another folder above and click Change."
-- **Contents editor.** The Contents editor has a toolbar above it with bold, italic, underline, text color, background color and link (`EditItem.EditContent:EditLink`). The bold, italic, underline and link buttons do not take the keyboard focus. The text color and background color buttons are Tab stops before the editor; a click on them keeps the focus in the editor. `Space` or `Enter` on them opens the palette with the current color highlighted; while it is open the arrow keys move the highlight, `Enter` or `Space` applies the color to the selection and returns to the editor, `Esc` closes it without a change (that `Esc` does not close the ITEM PAGE), `Tab` closes it and moves on. Text and background colors are chosen from fixed palettes (readable deep tones for text, soft pastels for the background) shown as round swatches, with the labelled choice "Default" (text) or "None" (background) above them, which removes the color. Bold, italic and underline also have the editor's standard shortcuts `Ctrl+B`, `Ctrl+I`, `Ctrl+U`. An embedded link is shown as an underlined caption in the accent color.
-- **Links control.** The Links control closes the column. Each row shows, in this order, a grip handle (the card grip's look: rests at the grip opacity, brightens on hover; never a Tab stop; disabled on a page opened for viewing), an outline icon for the kind of target (`globe-alt` for a web address, `envelope` for a mail address or a saved email, `document-text` for a note, `folder` for a folder, `document` for any other file, the `link` icon when the target cannot be opened), the caption as an accent-coloured underlined clickable text whose tooltip is the target, and the circular small pencil and "×" (28 DIP). The caption, the pencil and the "×" are Tab stops. The kind is read from the target text only, never from the disk: a path that ends with a separator or whose last part has no extension counts as a folder; a saved email and a note are the managed files named `email-...` and `note-...`. Under the list the secondary buttons "Add link" and "New document" sit on one line, in that order. The list scrolls when it is taller than 240 DIP. The control reserves the 2 DIP drop-highlight border at all times (transparent when not highlighted).
+- **Check box.** A lightly rounded square outline in the icon style, accent check mark and outline when ticked, the shared hover overlay, the accent focus ring and the muted disabled state.
+- **SETTINGS layout.** The TAG list follows the Data Path: a "TAGs" subtitle with the "New TAG" button on the right, then the badges wrapped in rows; with no TAG it shows "No TAGs yet." and "TAGs you create here or on an ITEM appear here." A hairline separates the Data Path row from the TAG list. The pencil and "×" on a badge are 24 DIP small icon buttons (the badge is 28 DIPs high); like the "×" of a tag-bar badge they take the badge text color, hover tints them and keyboard focus shows the standard ring. The Data Path row is an editable field (placeholder "Data Path", full current path), then a browse icon button (`folder-open` icon, tooltip "Browse") and the "Change" button (secondary style). While the Data Path is unavailable the same controls are the recovery path, and the banner hint reads "Reconnect the drive or restore the folder and restart Todo2026, or choose another folder above and click Change."
+- **Contents editor.** The Contents editor and its toolbar form one hairline box, the toolbar a `Color.Surface` strip on top with thin dividers between groups. The toolbar has bold, italic, underline, text color, background color and link (`EditItem.EditContent:EditLink`). The bold, italic, underline and link buttons do not take the keyboard focus. The text color and background color buttons are Tab stops before the editor; a click on them keeps the focus in the editor. `Space` or `Enter` on them opens the palette with the current color highlighted; while it is open the arrow keys move the highlight, `Enter` or `Space` applies the color to the selection and returns to the editor, `Esc` closes it without a change (that `Esc` does not close the ITEM PAGE), `Tab` closes it and moves on. Text and background colors are chosen from fixed palettes (readable deep tones for text, soft pastels for the background) shown as round swatches, with the labelled choice "Default" (text) or "None" (background) above them, which removes the color. Bold, italic and underline also have the editor's standard shortcuts `Ctrl+B`, `Ctrl+I`, `Ctrl+U`. An embedded link is shown as an underlined caption in the accent color.
+- **Links control.** The Links control closes the column. Each row shows, in this order, a grip handle (the card grip's look: rests at the grip opacity, brightens on hover; never a Tab stop; disabled on a page opened for viewing), an outline icon for the kind of target (`globe-alt` for a web address, `envelope` for a mail address or a saved email, `document-text` for a note, `folder` for a folder, `document` for any other file, the `link` icon when the target cannot be opened), the caption as an accent-coloured underlined clickable text whose tooltip is the target, and the small pencil and "×" icon buttons (24 DIP). The caption, the pencil and the "×" are Tab stops. The kind is read from the target text only, never from the disk: a path that ends with a separator or whose last part has no extension counts as a folder; a saved email and a note are the managed files named `email-...` and `note-...`. Under the list the secondary buttons "Add link" and "New document" sit on one line, in that order. The list scrolls when it is taller than 240 DIP. The control reserves the 2 DIP drop-highlight border at all times (transparent when not highlighted).
 - **Failure notices** are calm and have three parts: what could not be done ("The ITEM could not be created."), the plain cause, and "Your data is unchanged." When a change was saved but the list cannot be re-read, the notice is "The list could not be refreshed", the plain cause and "Reopen the page to reload it." (the data did change, so "Your data is unchanged." would be false). When the ITEM PAGE cannot be opened after Create, the notice is "The ITEM could not be opened", the plain cause and "The new ITEM is first on the BACKLOG." After a failed change, a failing list refresh adds no second notice. The notices of LINKs and their files:
   - *Open LINK*: the title "The link could not be opened" and one of the details "Only http, https and mailto addresses can be opened.", "The path is not a complete file or folder path.", "The path points outside the managed files folder.", "The link has no target.", "The file or folder does not exist: <full path>.", "No application is associated with <ext> files.", "No application is associated with files without an extension.", "No application is set up for mailto addresses.", or the system's message for a launch failure; each followed by "Your data is unchanged."
   - A refused drop: "That item cannot be added as a LINK" / "Drop one file, folder, web address or email at a time." / "Your data is unchanged."
@@ -177,7 +180,7 @@ Rules:
 - Variants (`:Confirm`, `:Cancel`, `:Clear`, …) share the row of their parent action unless their trigger differs.
 - A shortcut written "in the field", "in the tag bar" or "in the editor" is bound on that element only, so it never clashes with a page-level key such as `EditItem.Close` (`Esc`). `Settings.CreateNewTag` and `Backlog.CreateItem` share `Ctrl+N` on different pages, which is allowed because the surfaces differ.
 - The Links actions (`EditItem.AddLink:Manual` to `EditItem.OpenLink`) form the surface of the Links control. `Esc` of `EditItem.MoveLink` cancels a drag on that control only and is consumed there, so it never clashes with `EditItem.Close` (`Esc`). None of these actions is bound at window level.
-- **Trigger:** the control and the gesture (e.g. "circular icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
+- **Trigger:** the control and the gesture (e.g. "icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
 - **Shortcut:** keyboard shortcut. Empty means none. A shortcut MUST be unique within its surface.
 - **Label:** visible text or tooltip, and the icon name for icon-only controls. Empty means the implementing agent chooses it, in line with §1 (tone, iconography). A value is mandatory.
 - Availability, preconditions and disabled states are defined only in the use cases and are not repeated here.
@@ -186,8 +189,8 @@ Rules:
 
 | Action | Trigger | Shortcut | Label |
 | --- | --- | --- | --- |
-| `<Action:Undo>` | Circular icon button, shown on every page where a history applies; it is disabled when the applicable history is empty. Placement on the page is not mandated, except on the ITEM PAGE, where §1.11 fixes it. Tooltip `Undo: <step>`; `Nothing to undo` when disabled. | `Ctrl+Z` | Undo |
-| `<Action:Redo>` | Circular icon button next to Undo, with the same rules. Tooltip `Redo: <step>`; `Nothing to redo` when disabled. | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo |
+| `<Action:Undo>` | Icon button, shown on every page where a history applies; it is disabled when the applicable history is empty. Placement on the page is not mandated, except on the ITEM PAGE, where §1.11 fixes it. Tooltip `Undo: <step>`; `Nothing to undo` when disabled. | `Ctrl+Z` | Undo |
+| `<Action:Redo>` | Icon button next to Undo, with the same rules. Tooltip `Redo: <step>`; `Nothing to redo` when disabled. | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo |
 
 Rules:
 - Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.
@@ -207,8 +210,8 @@ Rules:
 | `<Action:Dashboard.ShowSetting>` | Click on the Settings item in the DASHBOARD main menu | `Ctrl+3` | Settings |
 
 Rules:
-- The DASHBOARD main menu is a vertical navigation menu on the left side of the DASHBOARD, with one entry per page. Each entry has an outline icon and a text label, and the entry of the active page is highlighted with `Color.Accent`.
-- The highlight of the active entry fills the whole entry (inset 16/8 around icon and label). On the active entry the keyboard focus ring coincides with the highlight edge.
+- The DASHBOARD main menu is a vertical navigation menu on the left side of the DASHBOARD, with one entry per page. Each entry has an outline icon and a text label, and the entry of the active page is highlighted: `Color.Pastel.Blue` fill, icon and label in `Color.Accent`, semibold.
+- The highlight of the active entry fills the whole entry (inset 12/4 around icon and label). On the active entry the keyboard focus ring coincides with the highlight edge.
 - The menu and its shortcuts are hidden while the ITEM PAGE is open.
 - While the Data Path is unavailable, the Backlog and Archive entries are disabled and shown muted. The Settings entry stays enabled and is the active page.
 
@@ -220,18 +223,18 @@ Rules:
 | `<Action:Backlog.CreateItem:Confirm>` | Primary button "Create" in the capture dialog; also `Enter` in the Title field. | `Enter` (in the dialog) | Create |
 | `<Action:Backlog.CreateItem:Cancel>` | Secondary button "Cancel" in the capture dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
 | `<Action:Backlog.OpenEditItem>` | Double-click on the card body; also `Enter` on the focused card. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. A TAG badge on a card has no action: clicking it does nothing. | | Edit |
-| `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the circular search button next to it. | `Enter` (in the field) | Filter by text or #tag |
-| `<Action:Backlog.Filter:Clear>` | Circular "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
+| `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
+| `<Action:Backlog.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
 | `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | | Default order |
 | `<Action:Backlog.MoveItem>` | Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then. Feedback as in §1.10. | | Grip handle (drag) |
-| `<Action:Backlog.ToggleStatus>` | Circular icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. | | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
-| `<Action:Backlog.ArchiveOrDelete>` | Circular icon button on the card (archive-box icon). Opens the three-choice dialog. | | Archive or delete |
+| `<Action:Backlog.ToggleStatus>` | Icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. | | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
+| `<Action:Backlog.ArchiveOrDelete>` | Icon button on the card (archive-box icon). Opens the three-choice dialog. | | Archive or delete |
 | `<Action:Backlog.ArchiveOrDelete:Archive>` | Button "Archive" in the dialog (primary). | | Archive |
 | `<Action:Backlog.ArchiveOrDelete:Delete>` | Button "Delete" in the dialog, in a neutral (non-saturated) style, not the primary accent. | | Delete |
 | `<Action:Backlog.ArchiveOrDelete:Cancel>` | Button "Cancel" in the dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
 
 Rules:
-- The filter field occupies the left of the toolbar row, with its clear "×" inside the field and the circular search button (`magnifying-glass`) after it.
+- The filter field occupies the left of the toolbar row, with the small search button (`magnifying-glass`) inside its left edge and the clear "×" inside its right edge.
 - While filtered results are shown the grip handles are hidden; the cards keep their layout (the handles are invisible, not removed).
 - The no-match message reads "No matching items." with "Change the filter or clear it to see the whole BACKLOG."
 - While a TAG suggestion list is open, the first `Esc` closes only the list; otherwise `Esc` in the filter field clears the filter (`Backlog.Filter:Clear`), and `Esc` in the tag bar cancels the entry (`EditItem.AddTag:Cancel`).
@@ -247,26 +250,26 @@ Rules:
 | `<Action:EditItem.AddTag>` | Type `#` in the tag bar. | | #tag |
 | `<Action:EditItem.AddTag:SelectExisting>` | Click a suggested TAG, or type a terminator (space, tab, Enter) after the name. | `Enter` (on a highlighted suggestion) | Tag suggestion |
 | `<Action:EditItem.AddTag:Cancel>` | `Esc` while typing in the tag bar. | `Esc` (in the tag bar) | Cancel |
-| `<Action:EditItem.RemoveTag>` | Circular "×" on each TAG badge in the tag bar, in the badge's text color (readable on every TAG color); hover tints it and keyboard focus shows the standard ring. After a removal the keyboard focus moves to the tag entry. The tag-bar badge is therefore 28 DIP high (card and SETTINGS badges keep their padding). | | Remove tag |
+| `<Action:EditItem.RemoveTag>` | "×" icon button on each TAG badge in the tag bar, in the badge's text color (readable on every TAG color); hover tints it and keyboard focus shows the standard ring. After a removal the keyboard focus moves to the tag entry. This "×" is 20 DIP, so the tag-bar badge is 24 DIP high (a card badge, with no button, is about 20). | | Remove tag |
 | `<Action:EditItem.ReorderTags>` | Click on the body of a TAG badge in the tag bar and drag it to the target position. | | Tag (drag) |
 | `<Action:EditItem.EditContent>` | Click in the Contents editor; focus goes into the editor. | | Add content… |
-| `<Action:EditItem.EditContent:EditLink>` | Circular link icon in the Contents toolbar; opens the link dialog for the current selection or embedded link. | `Ctrl+K` | Link |
+| `<Action:EditItem.EditContent:EditLink>` | Link icon button in the Contents toolbar; opens the link dialog for the current selection or embedded link. | `Ctrl+K` | Link |
 | `<Action:EditItem.EditPriority>` | Priority control in the top bar (icon + value); opens a selector with Highest, High, Medium, Low. | | Priority |
 | `<Action:EditItem.SetDeadline>` | Deadline control in the top bar (calendar icon, plus the date when set); opens the date selection control. | | Deadline |
 | `<Action:EditItem.SetDeadline:ClearDeadline>` | Button "Clear" inside the open date selection control. | | Clear |
-| `<Action:EditItem.ClearDeadline>` | Small circular "×" on the Deadline control, shown only when a Deadline is set. | | Clear deadline |
+| `<Action:EditItem.ClearDeadline>` | Small "×" button on the Deadline control, shown only when a Deadline is set. | | Clear deadline |
 | `<Action:EditItem.SetReminder>` | Reminder control in the top bar (bell icon, plus the date when set); opens the Reminder editor dialog. | | Reminder |
 | `<Action:EditItem.SetReminder.ReminderEditor:ClearReminder>` | Button "Clear reminder" inside the open Reminder editor. | | Clear reminder |
-| `<Action:EditItem.ClearReminder>` | Small circular "×" on the Reminder control, shown only when a Reminder is set. | | Clear reminder |
+| `<Action:EditItem.ClearReminder>` | Small "×" button on the Reminder control, shown only when a Reminder is set. | | Clear reminder |
 | `<Action:EditItem.RefreshReminder>` | Refresh icon on the Reminder control, shown only when the Reminder is expired and recurring. | | Refresh reminder |
 | `<Action:EditItem.AddLink:Manual>` | Button "Add link" on the Links control; opens the link dialog. | | Add link |
 | `<Action:EditItem.AddLink:CreateAndLink>` | Button "New document" on the Links control; asks for a caption, creates a new Word note in the managed files folder, opens it and adds a LINK to it. | | New document |
-| `<Action:EditItem.EditLink>` | Circular pencil icon on each row of the Links list. Also, Ctrl-click on the row of the link list (not on its "×"). | | Edit link |
-| `<Action:EditItem.RemoveLink>` | Circular "×" on each row of the Links list; opens the confirmation dialog. | | Remove link |
+| `<Action:EditItem.EditLink>` | Pencil icon button on each row of the Links list. Also, Ctrl-click on the row of the link list (not on its "×"). | | Edit link |
+| `<Action:EditItem.RemoveLink>` | "×" icon button on each row of the Links list; opens the confirmation dialog. | | Remove link |
 | `<Action:EditItem.MoveLink>` | Grip handle on each row of the Links list; drag to the target position. | `Esc` (while dragging) | Grip handle |
 | `<Action:EditItem.OpenLink>` | Click on the caption of a LINK in the Links list. The caption of a LINK is an accent-coloured, underlined button. It is a Tab stop, Space and Enter open it, and its tooltip shows the target. A Ctrl+Click on the row (the caption included) edits the LINK instead. On an embedded link in the Contents: Ctrl+Click while the Contents are editable (a plain click places the caret; the pointer is a hand while Ctrl is held over the link, and resting on the link shows the tooltip "Ctrl+Click to open", which any key or mouse button dismisses); a plain click in read-only mode (the pointer is a hand over the link and no tooltip is shown). | | Open link |
 | `<Action:EditItem.Save>` | Primary button "Save" at the end of the top bar. | `Ctrl+S` | Save |
-| `<Action:EditItem.Close>` | Circular "×" as the first control of the top bar. | `Esc` (when no dialog is open) | Close |
+| `<Action:EditItem.Close>` | "×" icon button as the first control of the top bar. | `Esc` (when no dialog is open) | Close |
 | `<Action:EditItem.Close:Save>` | Primary button "Save" in the unsaved-changes dialog. | | Save |
 | `<Action:EditItem.Close:Discard>` | Button "Discard" in the unsaved-changes dialog. | | Discard |
 | `<Action:EditItem.Close:Cancel>` | Button "Cancel" in the unsaved-changes dialog; also `Esc`. | `Esc` (in the dialog) | Cancel |
@@ -292,11 +295,11 @@ Rules:
 | Action | Trigger | Shortcut | Label |
 | --- | --- | --- | --- |
 | `<Action:Archive.OpenItem>` | Double-click on the card body; also `Enter` on the focused card. Clicks on the card's own controls (Reopen) do not open the ITEM PAGE. | | View |
-| `<Action:Archive.ReopenItem>` | Circular icon button on the card (arrow-uturn-left icon). Opens the confirmation dialog. | | Reopen |
+| `<Action:Archive.ReopenItem>` | Icon button on the card (arrow-uturn-left icon). Opens the confirmation dialog. | | Reopen |
 | `<Action:Archive.ReopenItem:Confirm>` | Primary button "Reopen" in the confirmation dialog (`Color.Accent`). | `Enter` (in the dialog) | Reopen |
 | `<Action:Archive.ReopenItem:Cancel>` | Button "Cancel" in the dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
-| `<Action:Archive.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the circular search button next to it. | `Enter` (in the field) | Filter by text or #tag |
-| `<Action:Archive.Filter:Clear>` | Circular "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
+| `<Action:Archive.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
+| `<Action:Archive.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
 | `<Action:Archive.SortBy>` | Two-segment toggle (segmented control) in the filtering area: Archive date, Relevance. Tooltip and automation name "Sort by", no field label. One Tab stop (the chosen segment); Left/Right switch the segment; Relevance is disabled while the applied criteria carry no free text. | | Sort by |
 | `<Action:Archive.Export>` | Button "Export" in the ARCHIVE PAGE header, right of Undo/Redo, outside the filtering area: secondary style, `arrow-up-tray` icon plus the text "Export". Disabled while the ARCHIVE is empty or a dialog is open. Opens the export dialog. | | Export |
 
@@ -311,8 +314,8 @@ Rules:
 | `<Action:Settings.ChangeDataPath>` | Button "Change" next to the browse control of the Data Path field; also `Enter` in the field. | `Enter` (in the field) | Change |
 | `<Action:Settings.ChangeDataPath:Move>` | Primary button "Move" in the confirmation dialog (`Color.Accent`). | | Move |
 | `<Action:Settings.CreateNewTag>` | Primary button "New TAG" in the header of the TAG list (`Color.Accent`). | `Ctrl+N` | New TAG |
-| `<Action:Settings.EditTag>` | Circular pencil icon on each TAG badge in the TAG list. | | Edit TAG |
-| `<Action:Settings.DeleteTag>` | Circular "×" on each TAG badge in the TAG list. | | Delete TAG |
+| `<Action:Settings.EditTag>` | Pencil icon button on each TAG badge in the TAG list. | | Edit TAG |
+| `<Action:Settings.DeleteTag>` | "×" icon button on each TAG badge in the TAG list. | | Delete TAG |
 
 
 # 3. Open Points

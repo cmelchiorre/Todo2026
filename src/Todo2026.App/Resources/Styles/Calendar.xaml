@@ -15,7 +15,7 @@
   <!-- Previous / next month: a circular icon button, hover tint over Duration.Fast. -->
   <ControlTemplate x:Key="Template.Calendar.NavButton" TargetType="Button">
     <Grid x:Name="Root">
-      <Ellipse x:Name="Hover" Fill="{StaticResource Brush.Pastel.Blue}" Opacity="0" IsHitTestVisible="False" />
+      <Border x:Name="Hover" Background="{StaticResource Brush.Pastel.Blue}" CornerRadius="{StaticResource Radius.Card}" Opacity="0" IsHitTestVisible="False" />
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
     <ControlTemplate.Triggers>

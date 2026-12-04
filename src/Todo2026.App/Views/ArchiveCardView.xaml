@@ -62,7 +62,7 @@
       </Border.Style>
     </Border>
 
-    <Border x:Name="CardRoot" Style="{StaticResource Style.Card}">
+    <Border x:Name="CardRoot" Style="{StaticResource Style.Card}" Padding="{StaticResource Inset.CardPlain}">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -137,7 +137,7 @@
                 AutomationProperties.Name="Reopen"
                 Style="{StaticResource Style.IconButton.Circular}"
                 Margin="{StaticResource Margin.IconGap}"
-                VerticalAlignment="Top"
+                VerticalAlignment="Center"
                 ToolTip="Reopen"
                 Command="{Binding ReopenCommand}">
           <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Undo}" />

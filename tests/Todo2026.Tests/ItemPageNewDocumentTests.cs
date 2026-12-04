@@ -443,7 +443,7 @@ public sealed class ItemPageNewDocumentTests
                 var links = WpfTestHost.Find<LinksView>(view, "ItemPage.Links");
                 var add = WpfTestHost.Find<Button>(links, "ItemPage.AddLink");
                 var create = WpfTestHost.Find<Button>(links, "ItemPage.NewDocument");
-                Assert.AreEqual("New document", create.Content);
+                Assert.AreEqual("New document", System.Windows.Automation.AutomationProperties.GetName(create));
                 Assert.AreSame(page.NewDocumentCommand, create.Command);
                 var addAt = add.TranslatePoint(new Point(0, 0), view);
                 var createAt = create.TranslatePoint(new Point(0, 0), view);
