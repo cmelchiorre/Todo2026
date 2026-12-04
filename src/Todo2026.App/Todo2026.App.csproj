@@ -6,6 +6,8 @@
     <AssemblyName>Todo2026</AssemblyName>
     <RootNamespace>Todo2026.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Embedded in the exe: shortcuts, Explorer, the taskbar and the window title bar all take it from there. -->
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <!-- The UI is English only: no satellite resource folders of the packages (MsgReader brings 17) in the output. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
