@@ -255,7 +255,8 @@ public sealed partial class BacklogPageViewModel : ObservableObject, ICardPage, 
     public async Task ArchiveOrDeleteAsync(Guid id)
     {
         var card = Items.FirstOrDefault(candidate => candidate.Id == id);
-        if (card is null)
+        // A second Ctrl+Delete can arrive before the dialog takes the focus off the card.
+        if (card is null || _dialogs.IsOpen)
         {
             return;
         }

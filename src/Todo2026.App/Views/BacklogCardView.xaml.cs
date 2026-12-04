@@ -2,13 +2,18 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
 public partial class BacklogCardView : UserControl
 {
     private static readonly TimeSpan HoldTime = TimeSpan.FromMilliseconds(400);
+
+    private static readonly KeyGesture DeleteGesture =
+        ActionKeyBindings.ParseGesture(ActionRegistry.BacklogArchiveOrDelete.Shortcuts[0]);
 
     public BacklogCardView()
     {
@@ -22,6 +27,19 @@ public partial class BacklogCardView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+
+        // Ctrl+Delete acts on the selected card, also while one of its own buttons has the focus.
+        if (!e.Handled && DeleteGesture.Matches(this, e))
+        {
+            if (!e.IsRepeat && DataContext is BacklogCardViewModel { ArchiveOrDeleteCommand: { } delete } && delete.CanExecute(null))
+            {
+                delete.Execute(null);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Handled
             || Keyboard.Modifiers != ModifierKeys.None
             || !ReferenceEquals(e.OriginalSource, this))

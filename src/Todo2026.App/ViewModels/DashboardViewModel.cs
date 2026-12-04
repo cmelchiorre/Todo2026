@@ -122,6 +122,11 @@ public sealed partial class DashboardViewModel : ObservableObject
             () => ActivePage is ItemPageViewModel page && !Dialogs.IsOpen && page.SaveCommand.CanExecute(null));
         AddProxy(
             commands,
+            ActionRegistry.EditItemSaveAndClose,
+            () => (ActivePage as ItemPageViewModel)?.SaveAndCloseCommand.Execute(null),
+            () => ActivePage is ItemPageViewModel page && !Dialogs.IsOpen && page.SaveAndCloseCommand.CanExecute(null));
+        AddProxy(
+            commands,
             ActionRegistry.EditItemEditTitle,
             () => (ActivePage as ItemPageViewModel)?.FocusTitle(),
             () => IsItemPageOpen && !Dialogs.IsOpen);

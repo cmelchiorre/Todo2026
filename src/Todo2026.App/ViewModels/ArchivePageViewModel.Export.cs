@@ -145,7 +145,7 @@ public sealed partial class ArchivePageViewModel
         _notifications.ShowInfo("Export complete", exported + " They were deleted from Todo2026.");
         if (filesToDelete.Count > 0 && _files is not null)
         {
-            ReportFilesLeftOnDisk(_files.DeleteFiles(filesToDelete.Select(file => file.RelativeTarget)));
+            ReportFilesLeftOnDisk(_files.DeleteFiles(filesToDelete.Select(file => file.RelativeTarget)), "The ITEMs were deleted.");
         }
     }
 
@@ -225,9 +225,9 @@ public sealed partial class ArchivePageViewModel
         return true;
     }
 
-    // 3a.3a of Delete or Archive ITEM, for several ITEMs: one notice names each file left on disk with its cause, in the listed
-    // order, and says the ITEMs were deleted. A file that no longer exists is not a leftover.
-    private void ReportFilesLeftOnDisk(IReadOnlyList<FileLeftOnDisk> leftovers)
+    // 3a.3a of Delete or Archive ITEM, for the ARCHIVE deletions: one notice names each file left on disk with its cause, in the
+    // listed order, and says what was deleted. A file that no longer exists is not a leftover.
+    private void ReportFilesLeftOnDisk(IReadOnlyList<FileLeftOnDisk> leftovers, string deleted)
     {
         if (leftovers.Count == 0)
         {
@@ -235,7 +235,7 @@ public sealed partial class ArchivePageViewModel
         }
 
         var title = leftovers.Count == 1 ? "A file was left on disk" : "Files were left on disk";
-        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause)) + " The ITEMs were deleted.";
+        var detail = string.Join(" ", leftovers.Select(leftover => leftover.FileName + ": " + leftover.Cause)) + " " + deleted;
         _notifications.ShowError(title, detail);
     }
 

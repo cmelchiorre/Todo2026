@@ -108,6 +108,7 @@ internal static class KeyboardAuditChecklist
         // ITEM PAGE, editable (the viewing state is the subset of ViewingPageActionIds and the read-only fields)
         WindowKey(ActionRegistry.EditItemClose, ItemPage),
         WindowKey(ActionRegistry.EditItemSave, ItemPage),
+        WindowKey(ActionRegistry.EditItemSaveAndClose, ItemPage),
         WindowKey(ActionRegistry.EditItemEditTitle, ItemPage),
         Tab(ActionRegistry.EditItemEditDescription, ItemPage, "ItemPage.Description"),
         Tab(ActionRegistry.EditItemEditPriority, ItemPage, "ItemPage.Priority"),
@@ -134,6 +135,7 @@ internal static class KeyboardAuditChecklist
         // ARCHIVE
         Tab(ActionRegistry.ArchiveOpenItem, Archive, "Archive.Card"),
         Tab(ActionRegistry.ArchiveReopenItem, Archive, "Archive.Card.Reopen"),
+        FieldKey(ActionRegistry.ArchiveDeleteItem, Archive, "Archive.Card"),
         FieldKey(ActionRegistry.ArchiveFilter, Archive, "Archive.FilterField"),
         FieldKey(ActionRegistry.ArchiveFilterClear, Archive, "Archive.FilterField"),
         Tab(ActionRegistry.ArchiveSortBy, Archive, "Archive.SortBy.ArchiveDate"),

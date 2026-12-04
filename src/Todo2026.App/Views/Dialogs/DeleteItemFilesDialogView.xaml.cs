@@ -19,10 +19,13 @@ public partial class DeleteItemFilesDialogView : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
-    // "Delete ITEM only", the choice that keeps the files, has the initial focus, so a reflex Enter never deletes a file. The
+    // "Delete ITEM only", the choice that keeps the files, has the initial focus, so a reflex Enter never deletes a file; Cancel
+    // has it where the view model asks (FocusCancelFirst). The
     // template is applied after the content is assigned, so focus waits for input priority (as in the other dialogs).
     private void OnLoaded(object sender, RoutedEventArgs e) =>
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ItemOnlyButton.Focus());
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Input,
+            () => (DataContext is DeleteItemFilesDialogViewModel { FocusCancelFirst: true } ? CancelButton : ItemOnlyButton).Focus());
 
     // Esc is Cancel (3a.5). Like the Remove LINK dialog, the binding is dialog-local (ui-ux-specs 1.16: a key a dialog rule assigns
     // needs no Action Registry row) and removed again when the data context changes.

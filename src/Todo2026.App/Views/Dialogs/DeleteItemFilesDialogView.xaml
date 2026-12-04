@@ -43,7 +43,8 @@
 
     <!-- The order of the other three-choice dialogs (ui-ux-specs 1.11): Cancel, the neutral choice, the primary rightmost. -->
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button AutomationProperties.AutomationId="DeleteFilesDialog.Cancel"
+      <Button x:Name="CancelButton"
+              AutomationProperties.AutomationId="DeleteFilesDialog.Cancel"
               Content="Cancel"
               Style="{StaticResource Style.Button.Secondary}"
               Command="{Binding CancelCommand}" />

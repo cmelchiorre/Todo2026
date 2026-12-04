@@ -75,7 +75,7 @@ public static class ActionRegistry
         "Backlog.ArchiveOrDelete",
         "Backlog",
         "Archive or delete",
-        [],
+        ["Ctrl+Delete"],
         "Circular icon button on the card (archive-box icon). Opens the three-choice dialog.");
 
     public static readonly ActionDefinition BacklogApplyDefaultOrder = new(
@@ -194,6 +194,15 @@ public static class ActionRegistry
         "Save",
         ["Ctrl+S"],
         "Primary button \"Save\" at the end of the top bar");
+
+    // Shortcut only, no control. MainWindow also takes the key before the focused element does: a focused button would
+    // otherwise treat Ctrl+Enter as a click.
+    public static readonly ActionDefinition EditItemSaveAndClose = new(
+        "EditItem.SaveAndClose",
+        "EditItem",
+        "Save and close",
+        ["Ctrl+Enter"],
+        "Keyboard only");
 
     // The unsaved-changes dialog is its own surface (ui-ux-specs §2 Rules): its Esc must not collide with EditItem.Close.
     public static readonly ActionDefinition EditItemCloseSave = new(
@@ -388,6 +397,14 @@ public static class ActionRegistry
         ["Esc"],
         "Button \"Cancel\" in the dialog; also Esc, or dismissal");
 
+    // Bound on the card, never on the window: it acts on the selected card only (as Ctrl+Delete of Backlog.ArchiveOrDelete).
+    public static readonly ActionDefinition ArchiveDeleteItem = new(
+        "Archive.DeleteItem",
+        "Archive",
+        "Delete",
+        ["Ctrl+Delete"],
+        "Keyboard only, on the selected card");
+
     public static readonly ActionDefinition ArchiveFilter = new(
         "Archive.Filter",
         "Archive.FilterField",
@@ -463,6 +480,7 @@ public static class ActionRegistry
         BacklogCreateItem,
         EditItemClose,
         EditItemSave,
+        EditItemSaveAndClose,
         EditItemEditTitle,
         Undo,
         Redo,
@@ -496,6 +514,7 @@ public static class ActionRegistry
         EditItemClearReminder,
         EditItemRefreshReminder,
         EditItemSave,
+        EditItemSaveAndClose,
         EditItemCloseSave,
         EditItemCloseDiscard,
         EditItemCloseCancel,
@@ -521,6 +540,7 @@ public static class ActionRegistry
         ArchiveReopenItem,
         ArchiveReopenItemConfirm,
         ArchiveReopenItemCancel,
+        ArchiveDeleteItem,
         ArchiveFilter,
         ArchiveFilterClear,
         ArchiveSortBy,

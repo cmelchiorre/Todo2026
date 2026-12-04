@@ -51,6 +51,28 @@ public sealed partial class ItemPageViewModel
         }
     }
 
+    // Ctrl+Enter: Save ITEM, then Close ITEM PAGE, without a question. With nothing to save it only closes. A draft that
+    // cannot be saved (blank Title, or a failed write) keeps the page open. Never in Viewing mode.
+    [RelayCommand(CanExecute = nameof(CanSaveAndClose))]
+    private async Task SaveAndCloseAsync()
+    {
+        // As in Close: an operation in flight finishes first, so its LINK is part of what is saved.
+        if (HasPendingOperations)
+        {
+            await WaitForPendingOperationsAsync();
+        }
+
+        SyncContents();
+        if (HasChanges && (!Draft.IsTitleValid || !TrySave()))
+        {
+            return;
+        }
+
+        await CloseAsync();
+    }
+
+    private bool CanSaveAndClose() => !IsReadOnly && !_dialogs.IsOpen;
+
     // True when the USER may leave the page (or the application): nothing to lose, Discard, or a successful Save.
     // False for Cancel (also every dismissal) and for a Save that failed (its notice is TrySave's, the draft is kept).
     public async Task<bool> ConfirmLeaveAsync()

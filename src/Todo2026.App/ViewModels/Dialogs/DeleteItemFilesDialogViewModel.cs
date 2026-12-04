@@ -33,6 +33,9 @@ public sealed partial class DeleteItemFilesDialogViewModel(string itemTitle, IRe
 
     public string ItemOnlyLabel { get; init; } = "Delete ITEM only";
 
+    // True where this dialog is the only confirmation of the deletion (Delete ARCHIVED ITEM): Cancel has the initial focus.
+    public bool FocusCancelFirst { get; init; }
+
     [RelayCommand]
     private void ItemOnly() => Complete(DeleteItemFilesChoice.ItemOnly);
 

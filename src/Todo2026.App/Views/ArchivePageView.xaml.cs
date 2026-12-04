@@ -44,6 +44,7 @@ public partial class ArchivePageView : UserControl
         if (e.OldValue is ArchivePageViewModel old)
         {
             old.ReopenFocusRequested -= OnReopenFocusRequested;
+            old.DeleteFocusRequested -= OnDeleteFocusRequested;
             old.CaretRequested -= OnCaretRequested;
         }
 
@@ -57,6 +58,7 @@ public partial class ArchivePageView : UserControl
         if (e.NewValue is ArchivePageViewModel current)
         {
             current.ReopenFocusRequested += OnReopenFocusRequested;
+            current.DeleteFocusRequested += OnDeleteFocusRequested;
             current.CaretRequested += OnCaretRequested;
 
             // Enter and Esc in the filter field come from the Archive.Filter rows of the registry (DC-10), never from XAML.
@@ -111,6 +113,18 @@ public partial class ArchivePageView : UserControl
     // after it, this is the last word on where the focus goes (D-14).
     private void OnReopenFocusRequested(object? sender, int index) =>
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => FocusAfterReopen(index)));
+
+    // After a deletion the next card is selected, else the previous one, else the filter field takes the focus. Deferred like the
+    // Reopen focus, so it runs after the focus return of the dialog.
+    private void OnDeleteFocusRequested(object? sender, int index) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            if (DataContext is ArchivePageViewModel page && IsLoaded
+                && !CardSelection.Select(CardList, Math.Min(index, page.Items.Count - 1)))
+            {
+                FilterBox.Focus();
+            }
+        }));
 
     // D-14: the Reopen button of the card now at the index the reopened card had (the next card), else of the previous card, else
     // the filter field, which is always shown. The list is virtualized, so the card is realized first through the panel

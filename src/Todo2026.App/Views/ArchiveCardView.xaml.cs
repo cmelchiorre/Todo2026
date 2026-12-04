@@ -1,11 +1,16 @@
 using System.Windows.Controls;
 using System.Windows.Input;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
 public partial class ArchiveCardView : UserControl
 {
+    private static readonly KeyGesture DeleteGesture =
+        ActionKeyBindings.ParseGesture(ActionRegistry.ArchiveDeleteItem.Shortcuts[0]);
+
     public ArchiveCardView()
     {
         InitializeComponent();
@@ -18,6 +23,19 @@ public partial class ArchiveCardView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+
+        // Ctrl+Delete acts on the selected card, also while one of its own buttons has the focus.
+        if (!e.Handled && DeleteGesture.Matches(this, e))
+        {
+            if (!e.IsRepeat && DataContext is ArchiveCardViewModel { DeleteCommand: { } delete } && delete.CanExecute(null))
+            {
+                delete.Execute(null);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Handled
             || Keyboard.Modifiers != ModifierKeys.None
             || !ReferenceEquals(e.OriginalSource, this))

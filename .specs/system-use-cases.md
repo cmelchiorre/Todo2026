@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.61
+version: 1.63
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -85,8 +85,8 @@ This document describes one system:
 **Additional Information:**
 * A step of the *session history* is a completed *Toggle ITEM Status*, *Delete or Archive ITEM* (Archive), *Create New ITEM*, *Order BACKLOG, Default Ordering*, *Order BACKLOG, Manual Ordering* (each move is one step), *Reopen ITEM*, *Create new TAG*, *Edit TAG*, or *Delete TAG*.
 * A step of the *page history* is one edit of the unsaved draft made through the use cases of §3 (including the staging of a LINK removal), since the page was opened or since the last *Save ITEM*.
-* Not undoable, because they need a deliberate commit or act outside the application data: *Save ITEM*, *Delete or Archive ITEM* (Delete), *Change Data Path*, *Export ARCHIVE*, *Create FILE and add LINK*.
-* A not undoable change that modifies the data empties the history it would otherwise contradict, so that an Undo can never overwrite later work: *Save ITEM* empties both histories, *Delete or Archive ITEM* (Delete) and *Change Data Path* empty the session history, *Create FILE and add LINK* empties the page history. *Export ARCHIVE* changes no data and leaves the histories as they are.
+* Not undoable, because they need a deliberate commit or act outside the application data: *Save ITEM*, *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM*, *Change Data Path*, *Export ARCHIVE*, *Create FILE and add LINK*.
+* A not undoable change that modifies the data empties the history it would otherwise contradict, so that an Undo can never overwrite later work: *Save ITEM* empties both histories, *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM* and *Change Data Path* empty the session history, *Create FILE and add LINK* empties the page history. *Export ARCHIVE* changes no data and leaves the histories as they are.
 * Closing the ITEM PAGE ends the page history (see *Close ITEM PAGE*); opening it starts an empty one. The session history is not affected by opening or closing the ITEM PAGE, but is not available while the ITEM PAGE is the active view.
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
 * Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
@@ -1110,6 +1110,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 1a. If the SYSTEM is still creating a file for the ITEM (New document: the file is being written or opened; a dropped email: its `.eml` copy is being written), it finishes that first. The file is then linked in the draft and counts as created since the last save; if creating it failed, nothing was added. The flow then continues with the check for unsaved changes.
+* 1b. The USER triggers <Action:EditItem.SaveAndClose> on an ITEM PAGE in editable mode, with no dialog open: after 1a, if the draft has unsaved changes the SYSTEM performs steps 2–5 of *Save ITEM* without asking; then it closes the ITEM PAGE as in step 3. If the draft Title is blank or whitespace-only, or the save fails, the page stays open with the draft kept. With no unsaved changes the page just closes.
 * 2a. The page is in read-only mode: no change is possible, so the check is skipped and the flow continues at step 3. Nothing is written; the ARCHIVE PAGE is shown fresh (empty filter, sort choice Archive date). Closing the application from such a page closes it at once.
 * 2b. The draft has unsaved changes: the SYSTEM presents a dialog offering exactly three choices — Save, Discard, Cancel — which are the level-2 actions <Action:EditItem.Close:Save>, <Action:EditItem.Close:Discard> and <Action:EditItem.Close:Cancel>.
   * 2b.1 The draft Title is blank or whitespace-only: <Action:EditItem.Close:Save> is disabled and the dialog states that the Title is required; Discard and Cancel remain available.
@@ -1227,6 +1228,34 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * Reopening bypasses the criteria of *Order BACKLOG, Default Ordering*: the ITEM is always placed first, no re-sorting is triggered, and the existing ITEMs keep their relative order, shifted down by one position (same rule as *Create New ITEM*).
 * The action is available on the ARCHIVE PAGE only; it is not offered on the read-only ITEM PAGE (see *Open ITEM for Viewing*).
 * All other ITEM data (Title, Description, Contents, Tags, Priority, Deadline, Reminder, Links, CreatedDate) is preserved.
+
+## Delete ARCHIVED ITEM
+
+**Description:**
+* The USER deletes an ARCHIVED ITEM from the system for good.
+
+**Preconditions:**
+* The ARCHIVE PAGE is the active view and an ITEM is selected.
+
+**Main Flow:**
+1. The USER triggers <Action:Archive.DeleteItem> on the selected ITEM.
+2. The SYSTEM presents a confirmation dialog naming the ITEM and stating that the deletion is permanent. If the ITEM has managed files (see *Delete or Archive ITEM*), the dialog lists them (file name and LINK Caption) and offers three choices: *Delete ITEM and files*, *Delete ITEM only*, *Cancel*; otherwise it offers Delete and Cancel.
+3. The USER confirms the deletion.
+4. The SYSTEM permanently deletes the ITEM and all its data and persists the change; for *Delete ITEM and files* it then deletes the listed files from disk.
+5. The SYSTEM removes the ITEM from the ARCHIVE PAGE list, without re-ordering the remaining ITEMs, and selects the next ITEM, or the previous one when the deleted ITEM was the last.
+
+**Alternate Flows:**
+* 3a. The USER cancels or dismisses the dialog: nothing is changed and no file is touched.
+* 4a. The ITEM no longer exists or is no longer ARCHIVED, or the store fails: nothing is deleted, no file is touched, and the SYSTEM shows the notice "The ITEM could not be deleted" with the cause.
+* 4b. A listed file cannot be deleted from disk: as 3a.3a of *Delete or Archive ITEM*.
+
+**Postconditions:**
+* *Deleted*: the ITEM no longer exists in the system; its managed files are deleted from disk only for *Delete ITEM and files*.
+* *Cancelled or failed*: the ITEM is unchanged.
+
+**Additional Information:**
+* The deletion cannot be undone and empties the session history (see *Undo Last Change*).
+* Which files are listed follows the rules of *Delete or Archive ITEM*.
 
 ## Filter ARCHIVE
 

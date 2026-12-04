@@ -89,9 +89,12 @@ public sealed class ArchiveService(
         return [.. files.Where(file => !shared.Contains(file.RelativeTarget))];
     }
 
-    // Export ARCHIVE 6b (ARCH-07, D-22): the exported ITEMs are deleted permanently, the second sanctioned deletion path of
-    // STORE-05 (entity-model 3.1). The only caller is the export flow of the ARCHIVE page, after the export file was written
-    // completely and the USER confirmed the extra deletion (3b). Every ITEM leaves the store in ONE transaction, or none does: an id
+    // Delete ARCHIVED ITEM: one ITEM, with the guarantees of DeleteExported (still ARCHIVED, one transaction, history emptied).
+    // The only caller is Ctrl+Delete on the ARCHIVE page, after the USER confirmed.
+    public void DeletePermanently(Guid id) => DeleteExported([id]);
+
+    // Export ARCHIVE 6b (ARCH-07, D-22): the exported ITEMs are deleted permanently (entity-model 3.1). The export flow of the
+    // ARCHIVE page calls it after the export file was written completely and the USER confirmed the extra deletion (3b). Every ITEM leaves the store in ONE transaction, or none does: an id
     // that no longer exists or whose ITEM is no longer ARCHIVED (reopened meanwhile) throws and rolls back. An ARCHIVED ITEM is not
     // on the BACKLOG ordering, which stays as it is. Like Delete ITEM it records the record deletion only (the managed files follow
     // in the page, after the commit, best effort) and is not an undoable step: only after the commit the session history is

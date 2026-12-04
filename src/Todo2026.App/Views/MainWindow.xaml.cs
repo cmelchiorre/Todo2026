@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
@@ -16,6 +17,9 @@ public partial class MainWindow : Window
     // True until the first placement is over (FitToMonitor): only the window's first placement is ever changed by the app.
     private bool _firstPlacementOpen = true;
     private bool _firstDpiChangeSeen;
+
+    private static readonly KeyGesture SaveAndCloseGesture =
+        ActionKeyBindings.ParseGesture(ActionRegistry.EditItemSaveAndClose.Shortcuts[0]);
 
     public MainWindow(DashboardViewModel viewModel)
     {
@@ -36,6 +40,22 @@ public partial class MainWindow : Window
         foreach (var binding in ActionKeyBindings.Create(ActionRegistry.WindowLevel, viewModel.CommandsByActionId))
         {
             InputBindings.Add(binding);
+        }
+    }
+
+    // Ctrl+Enter (EditItem.SaveAndClose) is taken before the focused element sees it: a focused button would treat it as a
+    // click and the window binding would never run. Where the action is not available the key goes on as usual.
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (!e.Handled
+            && SaveAndCloseGesture.Matches(this, e)
+            && DataContext is DashboardViewModel dashboard
+            && dashboard.CommandsByActionId[ActionRegistry.EditItemSaveAndClose.Id] is { } command
+            && command.CanExecute(null))
+        {
+            command.Execute(null);
+            e.Handled = true;
         }
     }
 

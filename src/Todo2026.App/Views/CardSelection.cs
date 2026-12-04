@@ -80,7 +80,7 @@ internal static class CardSelection
     }
 
     // Focuses the card at this index and scrolls it into view; false when there is none.
-    private static bool Select(ItemsControl list, int index)
+    public static bool Select(ItemsControl list, int index)
     {
         if (index < 0 || index >= list.Items.Count)
         {

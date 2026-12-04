@@ -35,6 +35,7 @@ public sealed class ActionRegistryConformanceTests
         "Backlog.CreateItem",
         "EditItem.Close",
         "EditItem.Save",
+        "EditItem.SaveAndClose",
         "EditItem.EditTitle",
         "Undo",
         "Redo",
@@ -49,6 +50,8 @@ public sealed class ActionRegistryConformanceTests
     private static readonly string[] CtrlSOnly = ["Ctrl+S"];
 
     private static readonly string[] CtrlZOnly = ["Ctrl+Z"];
+
+    private static readonly string[] CtrlDeleteOnly = ["Ctrl+Delete"];
 
     private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
 
@@ -283,7 +286,7 @@ public sealed class ActionRegistryConformanceTests
         }
     }
 
-    // STORE-05: no shortcut and no window-level binding can reach the irreversible choice.
+    // STORE-05: no shortcut and no window-level binding can reach the irreversible choice. Ctrl+Delete only opens the dialog.
     [TestMethod, TestCategory("Unit")]
     public void DeleteChoice_HasNoShortcut_AndIsNotWindowLevel()
     {
@@ -291,7 +294,7 @@ public sealed class ActionRegistryConformanceTests
 
         Assert.AreEqual(0, delete.Shortcuts.Count);
         CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), delete.Id);
-        Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete").Shortcuts.Count);
+        CollectionAssert.AreEqual(CtrlDeleteOnly, ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete").Shortcuts.ToArray());
         Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete:Archive").Shortcuts.Count);
     }
 
