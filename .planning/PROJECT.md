@@ -20,14 +20,11 @@ An ITEM is only useful if it connects to the rest of the USER's work: files, fol
 - ✓ Rich-text Contents with embedded links (stored XAML behind an element allowlist, plain-text paste), colored TAGs on ITEMs and in SETTINGS with session undo/redo steps, and the BACKLOG fuzzy text + `#tag` filter with suggestions (ITEM-03..ITEM-06, ITEM-23, SETT-01, SETT-05..SETT-07, BKLG-11..BKLG-15, STORE-04, INTEG-04, UI-05) — Phase 4
 - ✓ LINKs on ITEMs: drag and drop of files, folders, web addresses and Outlook emails (.eml copies in managed storage), manual add/edit/remove/reorder, New document (Word note), one-click open behind a scheme allowlist, an association check and a confirmation for files that run code, managed files deleted only on an explicit choice and never while still referenced, plus Delete ITEM with its files (ITEM-11..ITEM-20, BKLG-08, INTEG-01, INTEG-02) — Phase 5
 
+- ✓ ARCHIVE PAGE (read-only history, filter, reopen, export with optional delete), movable Data Path, and the Action Registry and keyboard conformance pass — Phase 6. Part of its UAT was covered by automated tests or accepted without testing (06-UAT.md)
+
 ### Active
 
-Requirements are specified normatively in `.specs/`; the catalog of REQ-IDs lives in `REQUIREMENTS.md`. In summary:
-
-- [ ] Manage a personal list of ITEMs (task or note) with rich-text Contents, colored TAGs, Priority, optional Deadline and Reminder (one-time or recurring) — and LINKs to web pages, files, folders and emails — shipped through Phase 5
-- [ ] ARCHIVE PAGE: searchable read-only history, reopen, export (optionally deleting exported ITEMs)
-- [ ] SETTINGS PAGE: Data Path movable as a whole (Phase 6; the global TAG set management shipped in Phase 4)
-- [ ] Windows integration: Explorer and Outlook drag and drop, managed `.eml`/`.docx` files, open targets with the default application
+None. All six phases of the roadmap are complete.
 
 ### Out of Scope
 
@@ -96,4 +93,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-27 after Phase 5*
+*Last updated: 2026-12-04 after Phase 6*

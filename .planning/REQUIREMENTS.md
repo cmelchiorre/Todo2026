@@ -73,21 +73,21 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 
 ### Archive (ARCH)
 
-- [ ] **ARCH-01**: User sees every ARCHIVED ITEM as a card with ArchivedDate, sorted most recent first, with an empty-state message when none (UC *Show ARCHIVE PAGE*)
-- [ ] **ARCH-02**: User opens an archived ITEM read-only; modifying actions are disabled and Open LINK remains available (UC *Open ITEM for Viewing*)
-- [ ] **ARCH-03**: User reopens an ITEM after confirmation; it returns OPEN at the first BACKLOG position, with missing TAGs re-created (UC *Reopen ITEM*)
-- [ ] **ARCH-04**: User filters the ARCHIVE with the same fuzzy text and `#tag` rules and sorts by Archive date or Relevance; filter and sort reset on leaving the page (UC *Filter ARCHIVE*)
-- [ ] **ARCH-05**: User exports archived ITEMs in an inclusive date range to one JSON or DOCX file chosen in Save As, with a suggested name `Todo2026-archive-<From>_<To>.<ext>` (UC *Export ARCHIVE*)
-- [ ] **ARCH-06**: JSON export contains all data fields, with Contents as `text` and `html`; DOCX export has a section per ITEM preserving formatting and links (UC *Export ARCHIVE*; `architectural-decisions.md` §1.4)
-- [ ] **ARCH-07**: User can optionally delete the exported ITEMs after a successful write, with an extra confirmation, a DOCX data-loss warning and the managed-files choice (UC *Export ARCHIVE* 2b, 3b, 6b)
-- [ ] **ARCH-08**: Archived ITEMs keep their TAG names; a TAG that no longer exists is shown in a neutral color (UC *Edit TAG*; `entity-model.md` §2.2)
+- [x] **ARCH-01**: User sees every ARCHIVED ITEM as a card with ArchivedDate, sorted most recent first, with an empty-state message when none (UC *Show ARCHIVE PAGE*)
+- [x] **ARCH-02**: User opens an archived ITEM read-only; modifying actions are disabled and Open LINK remains available (UC *Open ITEM for Viewing*)
+- [x] **ARCH-03**: User reopens an ITEM after confirmation; it returns OPEN at the first BACKLOG position, with missing TAGs re-created (UC *Reopen ITEM*)
+- [x] **ARCH-04**: User filters the ARCHIVE with the same fuzzy text and `#tag` rules and sorts by Archive date or Relevance; filter and sort reset on leaving the page (UC *Filter ARCHIVE*)
+- [x] **ARCH-05**: User exports archived ITEMs in an inclusive date range to one JSON or DOCX file chosen in Save As, with a suggested name `Todo2026-archive-<From>_<To>.<ext>` (UC *Export ARCHIVE*)
+- [x] **ARCH-06**: JSON export contains all data fields, with Contents as `text` and `html`; DOCX export has a section per ITEM preserving formatting and links (UC *Export ARCHIVE*; `architectural-decisions.md` §1.4)
+- [x] **ARCH-07**: User can optionally delete the exported ITEMs after a successful write, with an extra confirmation, a DOCX data-loss warning and the managed-files choice (UC *Export ARCHIVE* 2b, 3b, 6b)
+- [x] **ARCH-08**: Archived ITEMs keep their TAG names; a TAG that no longer exists is shown in a neutral color (UC *Edit TAG*; `entity-model.md` §2.2)
 
 ### Settings (SETT)
 
 - [x] **SETT-01**: User sees the current Data Path and the alphabetically sorted global TAG set as colored badges, with an empty-state message when none (UC *Show SETTINGS PAGE*)
-- [ ] **SETT-02**: User changes the Data Path; all data and managed files are moved all-or-nothing after a Move/Cancel confirmation, and `settings.yaml` is updated (UC *Change Data Path*)
-- [ ] **SETT-03**: Invalid, nested, same or already-populated target folders are rejected with an error and nothing changes (UC *Change Data Path* 2a-2c)
-- [ ] **SETT-04**: When the current Data Path is unavailable the user can switch to a folder (even one with existing data) without moving anything, and the app reloads (UC *Change Data Path* 3b, 7a)
+- [x] **SETT-02**: User changes the Data Path; all data and managed files are moved all-or-nothing after a Move/Cancel confirmation, and `settings.yaml` is updated (UC *Change Data Path*)
+- [x] **SETT-03**: Invalid, nested, same or already-populated target folders are rejected with an error and nothing changes (UC *Change Data Path* 2a-2c)
+- [x] **SETT-04**: When the current Data Path is unavailable the user can switch to a folder (even one with existing data) without moving anything, and the app reloads (UC *Change Data Path* 3b, 7a)
 - [x] **SETT-05**: User creates a TAG with a name (no spaces, unique case-insensitively) and a color; an existing name just recolors it (UC *Create new TAG*)
 - [x] **SETT-06**: User renames or recolors a TAG; the rename updates all OPEN and SCHEDULED ITEMs without changing their LastModifiedDate or position (UC *Edit TAG*)
 - [x] **SETT-07**: User deletes a TAG, confirming first when active ITEMs carry it; it is removed from those ITEMs and archived ITEMs are untouched (UC *Delete TAG*)
@@ -107,8 +107,8 @@ Source of truth: `.specs/` (all `consolidated`). Each requirement cites the use 
 - [x] **UI-03**: Inter is embedded as a resource with Segoe UI Variable / Segoe UI fallback; the type scale is 20/16/14/12 (`ui-ux-specs.md` §1.5)
 - [x] **UI-04**: Icons are embedded outline vector geometry (Lucide, Phosphor or Heroicons) that takes the text or accent color (`ui-ux-specs.md` §1.6)
 - [x] **UI-05**: TAG badge text uses whichever of `TextPrimary` / `SurfaceRaised` has the higher contrast against the TAG color (`ui-ux-specs.md` §1.2)
-- [ ] **UI-06**: Every `<Action:…>` has the trigger, shortcut and label defined in the Action Registry (`ui-ux-specs.md` §2)
-- [ ] **UI-07**: Every operation is reachable from the keyboard where practical (`requirements.md` §1.4)
+- [x] **UI-06**: Every `<Action:…>` has the trigger, shortcut and label defined in the Action Registry (`ui-ux-specs.md` §2)
+- [x] **UI-07**: Every operation is reachable from the keyboard where practical (`requirements.md` §1.4)
 
 ### Windows integration and packaging (INTEG)
 
@@ -191,18 +191,18 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | ITEM-21 | Phase 3 | Complete |
 | ITEM-22 | Phase 3 | Complete |
 | ITEM-23 | Phase 4 | Complete |
-| ARCH-01 | Phase 6 | Pending |
-| ARCH-02 | Phase 6 | Pending |
-| ARCH-03 | Phase 6 | Pending |
-| ARCH-04 | Phase 6 | Pending |
-| ARCH-05 | Phase 6 | Pending |
-| ARCH-06 | Phase 6 | Pending |
-| ARCH-07 | Phase 6 | Pending |
-| ARCH-08 | Phase 6 | Pending |
+| ARCH-01 | Phase 6 | Complete |
+| ARCH-02 | Phase 6 | Complete |
+| ARCH-03 | Phase 6 | Complete |
+| ARCH-04 | Phase 6 | Complete |
+| ARCH-05 | Phase 6 | Complete |
+| ARCH-06 | Phase 6 | Complete |
+| ARCH-07 | Phase 6 | Complete |
+| ARCH-08 | Phase 6 | Complete |
 | SETT-01 | Phase 4 | Complete |
-| SETT-02 | Phase 6 | Pending |
-| SETT-03 | Phase 6 | Pending |
-| SETT-04 | Phase 6 | Pending |
+| SETT-02 | Phase 6 | Complete |
+| SETT-03 | Phase 6 | Complete |
+| SETT-04 | Phase 6 | Complete |
 | SETT-05 | Phase 4 | Complete |
 | SETT-06 | Phase 4 | Complete |
 | SETT-07 | Phase 4 | Complete |
@@ -216,8 +216,8 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 | UI-03 | Phase 1 | Complete |
 | UI-04 | Phase 1 | Complete |
 | UI-05 | Phase 4 | Complete |
-| UI-06 | Phase 6 | Pending |
-| UI-07 | Phase 6 | Pending |
+| UI-06 | Phase 6 | Complete |
+| UI-07 | Phase 6 | Complete |
 | INTEG-01 | Phase 5 | Complete |
 | INTEG-02 | Phase 5 | Complete |
 | INTEG-03 | Phase 1 | Complete |

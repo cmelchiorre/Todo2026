@@ -1,43 +1,42 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 06
-current_phase_name: Archive & Settings Completion
-status: executing
-stopped_at: Phase 6 gates done, verification human_needed; /gsd-verify-work 6 next
-last_updated: "2026-12-03T09:26:49.229Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 06 execution resumed (wave continue)
-state_head: 9a8f339b8075c4821b604d3e1ff885377c032a8e
+current_phase: 6
+status: completed
+stopped_at: Phase 6 complete — all phases complete
+last_updated: "2026-12-04T08:28:00.555Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 6 complete
+state_head: 0497ea2a3bb24c8f87f6790e847ee8f3f043899a
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 89
-  completed_plans: 87
-  percent: 83
+  completed_plans: 89
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27)
+See: .planning/PROJECT.md (updated 2026-12-04)
 
 **Core value:** An ITEM is only useful if it connects to the rest of the USER's work: files, folders, web pages and emails (Outlook) can be attached as links by drag and drop and opened with one click.
-**Current focus:** Phase 06 — Archive & Settings Completion
+**Current focus:** All phases complete
 
 ## Current Position
 
-Phase: 06 (Archive & Settings Completion) — EXECUTING
-Plan: 26 of 26 (gates done; human verification pending, 06-UAT.md)
-Status: Executing Phase 06
-Last activity: 2026-12-03 — Phase 06 execution resumed (wave continue)
+Phase: 6
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-12-04 — Phase 6 complete
 
-Progress: [████████░░] 83% (5 of 6 phases; 86 of 89 plans complete)
+Progress: [██████████] 100% (6 of 6 phases; 89 of 89 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 54
+- Total plans completed: 80
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -50,6 +49,7 @@ Progress: [████████░░] 83% (5 of 6 phases; 86 of 89 plans co
 | 03 | 8/9 | - | - |
 | 04 | 14 | - | - |
 | 5 | 18 | - | - |
+| 6 | 26 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -145,10 +145,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-30, /gsd-execute-phase 6, waves 1-2 of 14 done (06-01..06-04 merged, verify green), paused by the USER after wave 2.
+Last session: 2026-12-04, /gsd-verify-work 6, phase 6 closed.
 Previous session: 2026-11-27 (Phase 6 discuss done autonomously, D-01..D-30 approved by the USER)
-Stopped at: 2026-11-30 Phase 6 execution paused after wave 2 (4/26 plans). No worktrees pending; main clean apart from the known untracked files.
-Resume file: .planning/phases/06-archive-settings-completion/. Next: /gsd-execute-phase 6 resumes at wave 3 (06-05, 06-06, 06-07), 12 waves left; 06-26 is the only USER checkpoint (hands-off smoke + spec write-back batch).
+Stopped at: Phase 6 complete — all phases complete
+Resume file: None
 Previous session (2026-11-25 14:09): paused by the USER during revision iteration 1; the revision planner's edits (18 plans, 14-file cap, RESEARCH Open Questions RESOLVED) were then checked and committed in this session.
 Earlier pause, same day: paused by the USER during Phase 5 plan-phase revision loop. New planner run wrote 14 plans 05-01..05-14 (10 waves; checkpoints 05-07 package/licence, 05-14 smoke) + COVERAGE.md + ROADMAP Phase 5 plan list, ALL UNCOMMITTED (old partial drafts remain in git at 659cee8). Plan checker iteration 1 = ISSUES FOUND: BLOCKER 05-RESEARCH.md '## Open Questions' lacks (RESOLVED) markers (Q1 D-20+05-07, Q2 D-21, Q3 D-09/D-10/D-23, Q4/Q5 D-22, Q6 D-24, Q7 D-17, Q8 D-25); WARNING 05-07 Task 3 checkpoint says 05-09 installs packages, should be 05-10; WARNING files_modified 05-03=20, 05-04=17, 05-08=17, 05-12=15 (split 05-03 if over budget, else justify); INFO 05-07 checkpoint must say MPL-2.0/MPL-1.1/RtfPipe are outside the USER's listed licences and offer the D-20(4) alternative. The revision planner was stopped before editing. RESUME: /gsd-plan-phase 5, choose "add/keep existing plans" (do NOT replan from scratch), go to step 12 revision with the issues above, then checker -> requirements + decision coverage gates -> state.planned-phase -> commit plans, COVERAGE.md, ROADMAP, STATE. Previous pause, Phase 5 planning paused by the USER (2026-11-23): research, patterns, validation strategy done; planner interrupted after writing 05-01-PLAN.md and 05-02-PLAN.md (possibly incomplete, unverified by the plan checker)
 Execution log (updated at every wave boundary): see 'Phase 3 execution log' below.

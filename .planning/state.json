@@ -31,13 +31,13 @@
     {
       "number": "6",
       "name": "Archive & Settings Completion",
-      "status": "in_progress"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 6 of 6 · 83% · executing"
+    "command": "/gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-03T09:26:49.267Z"
+  "updated_at": "2026-12-04T08:28:00.634Z"
 }
