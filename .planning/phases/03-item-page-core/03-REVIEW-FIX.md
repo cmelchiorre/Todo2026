@@ -29,3 +29,7 @@ CR-02 extends *Close ITEM PAGE*. Proposed for `.specs/system-use-cases.md` (vers
 ```diff
 +* A Windows logoff, shutdown or restart while there are unsaved changes is refused, and the application asks as for a close of its window.
 ```
+
+## Found during UAT (not part of the review)
+
+A real mouse click on some calendar days did nothing: the release was resolved with `VisualTreeHelper.HitTest`, which also sees the hidden year view over the month grid. Fixed in 285e817 (`InputHitTest`). The same selector serves the Reminder editor and the Export dates.
