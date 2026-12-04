@@ -23,9 +23,22 @@ public partial class BacklogCardView : UserControl
     {
         base.OnKeyDown(e);
         if (e.Handled
-            || e.Key != Key.Enter
             || Keyboard.Modifiers != ModifierKeys.None
-            || !ReferenceEquals(e.OriginalSource, this)
+            || !ReferenceEquals(e.OriginalSource, this))
+        {
+            return;
+        }
+
+        // Up and Down select the previous or next card. The key is consumed at both ends too, so WPF's directional
+        // navigation never moves the focus to the card's own buttons.
+        if (e.Key is Key.Up or Key.Down)
+        {
+            CardSelection.SelectNeighbor(this, e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key != Key.Enter
             || DataContext is not BacklogCardViewModel { OpenCommand: { } open }
             || !open.CanExecute(null))
         {
@@ -34,6 +47,13 @@ public partial class BacklogCardView : UserControl
 
         open.Execute(null);
         e.Handled = true;
+    }
+
+    // A click anywhere on the card selects it. A click on one of its buttons then moves the focus on to that button.
+    protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseLeftButtonDown(e);
+        Focus();
     }
 
     // A card TAG badge has no action (P4-05): marking the left button handled keeps the card's double-click binding from

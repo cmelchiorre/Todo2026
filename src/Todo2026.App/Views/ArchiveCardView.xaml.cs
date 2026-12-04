@@ -19,9 +19,21 @@ public partial class ArchiveCardView : UserControl
     {
         base.OnKeyDown(e);
         if (e.Handled
-            || e.Key != Key.Enter
             || Keyboard.Modifiers != ModifierKeys.None
-            || !ReferenceEquals(e.OriginalSource, this)
+            || !ReferenceEquals(e.OriginalSource, this))
+        {
+            return;
+        }
+
+        // Up and Down select the previous or next card; consumed at both ends too, so the focus never moves to Reopen.
+        if (e.Key is Key.Up or Key.Down)
+        {
+            CardSelection.SelectNeighbor(this, e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key != Key.Enter
             || DataContext is not ArchiveCardViewModel { OpenCommand: { } open }
             || !open.CanExecute(null))
         {
@@ -30,6 +42,13 @@ public partial class ArchiveCardView : UserControl
 
         open.Execute(null);
         e.Handled = true;
+    }
+
+    // A click anywhere on the card selects it. A click on Reopen then moves the focus on to that button.
+    protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseLeftButtonDown(e);
+        Focus();
     }
 
     // A card TAG badge has no action: marking the left button handled keeps a click or double-click on a badge from reaching

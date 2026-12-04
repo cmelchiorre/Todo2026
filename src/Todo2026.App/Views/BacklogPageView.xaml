@@ -131,7 +131,9 @@
                    Style="{StaticResource Style.Text.Secondary}" />
       </StackPanel>
 
+      <!-- Not focusable: a focusable ScrollViewer takes the focus on every click inside it, away from the clicked card. -->
       <ScrollViewer x:Name="Scroller"
+                    Focusable="False"
                     AutomationProperties.AutomationId="Backlog.Scroll"
                     VerticalScrollBarVisibility="Auto"
                     Visibility="{Binding HasItems, Converter={StaticResource Converter.BoolToVisibility}}">

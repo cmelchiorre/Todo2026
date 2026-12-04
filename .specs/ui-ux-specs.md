@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.26
+version: 1.27
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -113,7 +113,7 @@ Rules:
 - Calm, subtle micro-interactions; transitions 150–200 ms with ease.
 - Hover changes the surface/background or elevation slightly.
 - Exaggerated animations MUST NOT be used.
-- Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus; showing or hiding it never changes layout or moves content. It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, lists and hosts never are. A card is a Tab stop when it is the keyboard path to its open action (the BACKLOG and ARCHIVE cards): it comes before its own buttons, shows the same ring on the card's own bounds, and `Enter` on the focused card opens its ITEM; `Enter` on a button inside the card is that button's action only. `Enter` with a modifier (Ctrl, Shift, Alt) on a focused card does nothing.
+- Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus (except a BACKLOG or ARCHIVE card, see the rules of §2.3 and §2.5); showing or hiding it never changes layout or moves content. It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, lists and hosts never are. A card is a Tab stop when it is the keyboard path to its open action (the BACKLOG and ARCHIVE cards): it comes before its own buttons, shows the same ring on the card's own bounds, and `Enter` on the focused card opens its ITEM; `Enter` on a button inside the card is that button's action only. `Enter` with a modifier (Ctrl, Shift, Alt) on a focused card does nothing.
 - Every item of a list (TAG badge, LINK row, card, TAG in the SETTINGS list) is exposed to assistive technology with its own name (TAG name, LINK caption, ITEM Title); a list announces new items at once.
 - After an Undo or Redo the affected card is scrolled into view and glows briefly (`Color.Pastel.Blue` at 60 % opacity: 150 ms in, 400 ms hold, 200 ms out).
 - Manual drag of a card: the grip rests at 40 % opacity and brightens on hover; while dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
@@ -240,6 +240,8 @@ Rules:
 - While a TAG suggestion list is open, the first `Esc` closes only the list; otherwise `Esc` in the filter field clears the filter (`Backlog.Filter:Clear`), and `Esc` in the tag bar cancels the entry (`EditItem.AddTag:Cancel`).
 - `Enter` on a highlighted suggestion completes the TAG token and does not trigger `Backlog.Filter`; Up and Down move the highlight while the list is open.
 - The suggestion list is a popup under the input that never takes the keyboard focus: typing continues in the input, and the list shows only while the input has the keyboard focus. It opens when the caret is inside a `#` token and lists the TAGs whose names start with the letters typed after the `#` (ignoring case; a lone `#` lists every TAG). A list closed with `Esc` stays closed until the typed letters change. The list has no highlight when it opens; Up and Down move it and stop at the first and last entry.
+- A click on a card, outside its own buttons, selects it: the card takes the keyboard focus and shows the focus ring, even though the focus came from the mouse.
+- With a card focused, Up and Down move the focus to the previous or next card in the displayed order (relevance order while filtered) and scroll it into view. On the first card Up, and on the last card Down, do nothing. Modified arrows are not affected.
 
 ## 2.4 EditItem
 
@@ -306,6 +308,8 @@ Rules:
 Rules:
 - With no ARCHIVED ITEM the page shows "No archived items." and "ITEMs you archive on the BACKLOG appear here." in place of the list.
 - The no-match message reads "No matching items." with "Change the filter or clear it to see the whole ARCHIVE."
+- A click on a card, outside its own buttons, selects it: the card takes the keyboard focus and shows the focus ring, even though the focus came from the mouse.
+- With a card focused, Up and Down move the focus to the previous or next card in the displayed order (that of the chosen sort) and scroll it into view. On the first card Up, and on the last card Down, do nothing. Modified arrows are not affected.
 
 ## 2.6 Settings
 

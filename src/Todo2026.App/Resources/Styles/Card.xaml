@@ -31,6 +31,22 @@
     </Setter>
   </Style>
 
+  <!-- The ring of a selected card. The focus-visual style only shows for keyboard-driven focus, so a card selected by a
+       click needs its own ring; both lie on the card's bounds. -->
+  <Style x:Key="Style.Card.SelectionRing" TargetType="Border">
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Focus}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+    <Setter Property="SnapsToDevicePixels" Value="True" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Visibility" Value="Hidden" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+        <Setter Property="Visibility" Value="Visible" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- Title on one line, semibold, ellipsis on overflow (D-04). -->
   <Style x:Key="Style.Card.Title" TargetType="TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />

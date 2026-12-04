@@ -197,6 +197,8 @@
       </Grid>
     </Border>
 
+    <Border Style="{StaticResource Style.Card.SelectionRing}" />
+
     <!-- The soft highlight after an Undo or Redo (D-17): a pastel overlay whose Opacity PlayHighlight animates. -->
     <Border x:Name="HighlightOverlay"
             Background="{StaticResource Brush.Pastel.Blue}"
