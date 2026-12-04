@@ -74,6 +74,27 @@ public sealed class DateSelectorViewTests
         });
     }
 
+    // A real mouse release is resolved by position. Every day of the grid must be found under its own center: the hidden year
+    // view lies over the month grid and once swallowed the clicks on the days under its cells.
+    [TestMethod, TestCategory("Wpf")]
+    public void EveryDayOfTheGrid_IsFoundUnderItsOwnCenter()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var rig = ShowAnchoredSelector();
+            Open(rig);
+            var calendar = WpfTestHost.Find<Calendar>(rig.Window, "DateSelector.Calendar");
+
+            for (var offset = -3; offset <= 20; offset += 1)
+            {
+                var date = DisplayMonth.AddDays(offset - 5);
+                var day = (CalendarDayButton)DayButton(calendar, date);
+                var center = day.TranslatePoint(new Point(day.ActualWidth / 2, day.ActualHeight / 2), calendar);
+                Assert.AreSame(day, rig.Selector.DayButtonUnder(center), date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            }
+        });
+    }
+
     // ITEM-08 adjacency / T-3-06: an arrow key only moves within the calendar and reports nothing; Enter or Space reports the day
     // the keyboard is on.
     [TestMethod, TestCategory("Wpf")]

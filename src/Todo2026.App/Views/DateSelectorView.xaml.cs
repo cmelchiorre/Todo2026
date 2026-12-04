@@ -128,9 +128,13 @@ public partial class DateSelectorView : UserControl
     {
         var pressed = _pressedDay;
         _pressedDay = null;
-        var released = DayButtonAt(VisualTreeHelper.HitTest(PickerCalendar, e.GetPosition(PickerCalendar))?.VisualHit);
+        var released = DayButtonUnder(e.GetPosition(PickerCalendar));
         ReportMouseClick(pressed, released);
     }
+
+    // The day button at a point of the calendar; null outside the day grid. Input hit testing, not VisualTreeHelper.HitTest: the
+    // hidden year view lies over the month grid, and visual hit testing finds its cells, so some days could not be clicked.
+    public CalendarDayButton? DayButtonUnder(Point point) => DayButtonAt(PickerCalendar.InputHitTest(point) as DependencyObject);
 
     // The decision of a click, separated from the pointer so that it is testable: the same day button pressed and released
     // is a pick of that day; anything else (press and release on different days, or a release outside the grid) picks nothing.
