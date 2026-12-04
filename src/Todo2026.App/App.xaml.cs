@@ -25,6 +25,16 @@ public partial class App : Application
         _reloader.Start();
     }
 
+    // Logoff, shutdown or restart must not drop an unsaved draft (requirements 1.4; code review 03 CR-02).
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (_reloader?.Window?.HoldSessionEnd() == true)
+        {
+            e.Cancel = true;
+        }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         // DI does not dispose instances it did not create; the reloader disposes the root, then the store (checkpoints the file).

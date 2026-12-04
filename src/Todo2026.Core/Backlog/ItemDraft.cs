@@ -76,6 +76,7 @@ public sealed partial record ItemDraft(
     // one space and the text is otherwise kept exactly as typed.
     public static string SingleLine(string text) => LineBreaks().Replace(text, " ");
 
-    [GeneratedRegex("[\r\n]+")]
+    // Every character WPF treats as a line break in pasted text, not only CR and LF.
+    [GeneratedRegex(@"[\r\n\v\f\u0085\u2028\u2029]+")]
     private static partial Regex LineBreaks();
 }

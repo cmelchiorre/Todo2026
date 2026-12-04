@@ -105,6 +105,11 @@ public sealed partial class ItemPageViewModel
         _discardLeftovers = _files.DeleteFiles(_createdFiles);
         _createdFiles.Clear();
         _keptCreatedFiles.Clear();
+
+        // Discard takes effect on the page itself (code review 03 WR-01): leaving can fail (the return page reads the store), and
+        // the page that then stays must not offer to save LINKs to the files just deleted, or bring them back with Undo.
+        _pageHistory.Clear();
+        Restore(_baseline);
         return true;
     }
 

@@ -110,23 +110,51 @@ public partial class MainWindow : Window
         // Pitfall 18: a busy dialog means a Data Path move is running (the store is closed and files are being copied). Closing
         // now would leave a partial copy, so the close is refused until the work completes the dialog. The same holds while the
         // export dialog is busy (D-22): the export file is being written, and the close waits for the write to end.
-        if (DataContext is DashboardViewModel
-            { Dialogs.Current: BusyDialogViewModel or ExportDialogViewModel { IsBusy: true } })
+        if (IsWriting)
         {
             e.Cancel = true;
             return;
         }
 
-        if (_closeConfirmed
-            || DataContext is not DashboardViewModel { ActivePage: ItemPageViewModel page }
-            || !(page.HasChanges || page.HasPendingOperations || page.HasUnlinkedCreatedFiles))
+        if (_closeConfirmed || PageWithUnsavedWork is not { } page)
         {
             return;
         }
 
         e.Cancel = true;
+
+        // A close from the taskbar of a minimized window must show the question (code review 03 WR-03).
+        if (WindowState == WindowState.Minimized)
+        {
+            SystemCommands.RestoreWindow(this);
+        }
+
+        Activate();
         _ = ConfirmThenCloseAsync(page);
     }
+
+    // Windows is logging off or shutting down (code review 03 CR-02). WPF ignores Closing's Cancel during that shutdown, so
+    // the session end itself has to be refused while closing now would lose something. True when it must be refused; the
+    // window then closes the normal way, which asks Save / Discard / Cancel (or waits for the running write).
+    public bool HoldSessionEnd()
+    {
+        if (!IsWriting && (_closeConfirmed || PageWithUnsavedWork is null))
+        {
+            return false;
+        }
+
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(Close));
+        return true;
+    }
+
+    private bool IsWriting => DataContext is DashboardViewModel
+    { Dialogs.Current: BusyDialogViewModel or ExportDialogViewModel { IsBusy: true } };
+
+    private ItemPageViewModel? PageWithUnsavedWork =>
+        DataContext is DashboardViewModel { ActivePage: ItemPageViewModel page }
+        && (page.HasChanges || page.HasPendingOperations || page.HasUnlinkedCreatedFiles)
+            ? page
+            : null;
 
     // The window is never closed from inside its own Closing event: after the USER's answer it closes again from the
     // dispatcher. Cancel, or a failed Save, leaves the window open with the draft.

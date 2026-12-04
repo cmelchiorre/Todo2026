@@ -168,7 +168,11 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Save ITEM 2a: nothing was written, so no staged file is deleted; the draft keeps its staging.
-            _notifications.ShowError("The ITEM could not be saved", StoreFailure.Describe(ex) + " Your data is unchanged.");
+            // A draft the Core refused says why itself (code review 03 WR-02); StoreFailure reads an ArgumentException as a bad path.
+            var cause = ex is ArgumentException { ParamName: "draft" } refused
+                ? refused.Message.Replace(" (Parameter 'draft')", "", StringComparison.Ordinal)
+                : StoreFailure.Describe(ex);
+            _notifications.ShowError("The ITEM could not be saved", cause + " Your data is unchanged.");
             return false;
         }
 
