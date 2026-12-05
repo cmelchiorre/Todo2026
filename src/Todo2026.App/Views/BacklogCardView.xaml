@@ -132,11 +132,11 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <!-- Deadline and Reminder area (D-05, D-06): only an expired date shows, as a calm peach pill. -->
+          <!-- Deadline and Reminder area (D-05, D-06): only an expired date shows, as a white pill. -->
           <WrapPanel AutomationProperties.AutomationId="Card.Expiry"
                      Margin="{StaticResource Margin.Section}"
                      Visibility="{Binding HasExpiry, Converter={StaticResource Converter.BoolToVisibility}}">
-            <Border Style="{StaticResource Style.Card.Pill}"
+            <Border Style="{StaticResource Style.Card.Pill.Deadline}"
                     Visibility="{Binding HasExpiredDeadline, Converter={StaticResource Converter.BoolToVisibility}}">
               <StackPanel Orientation="Horizontal">
                 <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Calendar}" VerticalAlignment="Center" />
@@ -145,10 +145,10 @@
                            Margin="{StaticResource Margin.IconGap}"
                            VerticalAlignment="Center"
                            Style="{StaticResource Style.Text.Secondary}"
-                           Foreground="{StaticResource Brush.TextPrimary}" />
+                           Foreground="{StaticResource Brush.Expiry.Deadline}" />
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Style.Card.Pill}"
+            <Border Style="{StaticResource Style.Card.Pill.Reminder}"
                     Visibility="{Binding HasExpiredReminder, Converter={StaticResource Converter.BoolToVisibility}}">
               <StackPanel Orientation="Horizontal">
                 <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Bell}" VerticalAlignment="Center" />
@@ -157,7 +157,7 @@
                            Margin="{StaticResource Margin.IconGap}"
                            VerticalAlignment="Center"
                            Style="{StaticResource Style.Text.Secondary}"
-                           Foreground="{StaticResource Brush.TextPrimary}" />
+                           Foreground="{StaticResource Brush.Expiry.Reminder}" />
               </StackPanel>
             </Border>
           </WrapPanel>

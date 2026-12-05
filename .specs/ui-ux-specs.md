@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.38
+version: 1.39
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -46,12 +46,14 @@ All style values below are defined once as named design tokens (WPF `ResourceDic
 | `Color.Pastel.Yellow` | `#FFF4D6` | Contextual surfaces |
 | `Color.Pastel.Green` | `#E1F3E6` | Contextual surfaces |
 | `Color.Pastel.Peach` | `#FDE8DC` | Contextual surfaces |
+| `Color.Expiry.Deadline` | `#8B1E1E` | Icon and text of the expired Deadline pill (dark red) |
+| `Color.Expiry.Reminder` | `#1E5E34` | Icon and text of the expired Reminder pill (dark green) |
 
 Rules:
-- Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used.
+- Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used. The expiry pills of the BACKLOG card are the one exception to the pastel rule: dark text on white.
 - Pure black (`#000000`) MUST NOT be used for text, borders or shadows.
 - Derived brushes and opacities (scrim = `Color.Shadow` at 40 %, drag ghost, highlight) are style-level values, not additional palette colors.
-- The neutral badge (a TAG name with no TAG) uses `Color.Pastel.Lavender`; no TAG color equals it. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture.
+- The neutral badge (a TAG name with no TAG) uses `Color.Pastel.Lavender`; no TAG color equals it. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture. Its background is `Color.SurfaceRaised`; its icon and text are `Color.Expiry.Deadline` for a Deadline and `Color.Expiry.Reminder` for a Reminder.
 - The text of a TAG badge is `Color.TextPrimary` on light TAG colors and `Color.SurfaceRaised` on dark ones: whichever of the two has the higher contrast ratio (WCAG relative luminance) against the TAG color. This applies to every TAG badge, including the neutral badge of a TAG that no longer exists.
 - TAG colors are chosen from a fixed palette of soft pastels and deep muted tones whose relative luminance is at most 0.10 or at least 0.45, so the badge text rule always yields readable text; a TAG created implicitly gets a random palette color no TAG uses, or a generated light color when all are used.
 
@@ -80,7 +82,7 @@ Rules:
 - Modern sans-serif, precise and understated. Family: **Inter**, embedded in the application as a resource (the build stays self-contained). Fallback: `Segoe UI Variable`, then `Segoe UI`.
 - Titles: semibold/bold. Body: regular. Secondary information: smaller and `Color.TextSecondary`.
 - Oversized typography MUST be avoided.
-- Type scale (DIPs): Title 18, Subtitle 15, Body 14, Secondary 12. A card Title is Body size, semibold; a TAG badge name is Secondary size.
+- Type scale (DIPs): Title 18, Subtitle 15, Body 14, Secondary 12. A card Title is Body size, semibold; a TAG badge name is Secondary size. The Description on an ITEM card, in the BACKLOG and in the ARCHIVE, is italic.
 
 ## 1.6 Iconography
 

@@ -56,11 +56,12 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
-  <!-- Description: at most two lines, ellipsis on overflow (D-04). The full text is the tooltip. -->
+  <!-- Description: italic, at most two lines, ellipsis on overflow (D-04). The full text is the tooltip. -->
   <Style x:Key="Style.Card.Description" TargetType="TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource FontWeight.Body}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+    <Setter Property="FontStyle" Value="Italic" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="LineHeight" Value="{StaticResource Size.DescriptionLineHeight}" />
@@ -68,13 +69,19 @@
     <Setter Property="MaxHeight" Value="{StaticResource Size.DescriptionMaxHeight}" />
   </Style>
 
-  <!-- Expired Deadline or Reminder: a calm peach pill with an icon and the date, never an alarm (D-06). -->
+  <!-- Expired Deadline or Reminder: a white pill with an icon and the date; the two styles below color
+       them dark red and dark green (ui-ux-specs §1.2). -->
   <Style x:Key="Style.Card.Pill" TargetType="Border">
-    <Setter Property="Background" Value="{StaticResource Brush.Pastel.Peach}" />
+    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Badge}" />
     <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
     <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
-    <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.TextPrimary}" />
+  </Style>
+  <Style x:Key="Style.Card.Pill.Deadline" TargetType="Border" BasedOn="{StaticResource Style.Card.Pill}">
+    <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Expiry.Deadline}" />
+  </Style>
+  <Style x:Key="Style.Card.Pill.Reminder" TargetType="Border" BasedOn="{StaticResource Style.Card.Pill}">
+    <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Expiry.Reminder}" />
   </Style>
 
   <!-- Grip handle on the card's left edge (D-12): drag it to reorder. A Thumb takes the mouse capture itself. It is never
