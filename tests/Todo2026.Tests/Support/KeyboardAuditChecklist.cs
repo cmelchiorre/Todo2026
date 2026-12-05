@@ -66,6 +66,7 @@ internal static class KeyboardAuditChecklist
     public const string UndoConfirmation = "Undo confirmation";
     public const string RedoConfirmation = "Redo confirmation";
     public const string ReopenConfirmation = "Reopen confirmation";
+    public const string UnscheduleConfirmation = "Unschedule all confirmation";
     public const string MoveDataConfirmation = "Move data confirmation";
     public const string DeleteTagConfirmation = "Delete TAG confirmation";
     public const string OpenFileConfirmation = "Open this file? confirmation";
@@ -105,6 +106,7 @@ internal static class KeyboardAuditChecklist
         Tab(ActionRegistry.BacklogToggleStatus, Backlog, "Card.Toggle"),
         Tab(ActionRegistry.BacklogArchiveOrDelete, Backlog, "Card.ArchiveDelete"),
         WindowKey(ActionRegistry.BacklogApplyDefaultOrder, Backlog),
+        WindowKey(ActionRegistry.BacklogUnscheduleAll, Backlog),
         FieldKey(ActionRegistry.BacklogFilter, Backlog, "Backlog.Filter"),
         FieldKey(ActionRegistry.BacklogFilterClear, Backlog, "Backlog.Filter"),
         WindowKey(ActionRegistry.BacklogFilterFocus, Backlog),
@@ -158,6 +160,8 @@ internal static class KeyboardAuditChecklist
         // Dialogs
         DialogKey(ActionRegistry.BacklogCreateItemConfirm, CaptureDialog, "Capture.Title"),
         DialogKey(ActionRegistry.BacklogCreateItemCancel, CaptureDialog, null),
+        DialogKey(ActionRegistry.BacklogUnscheduleAllConfirm, UnscheduleConfirmation, "ConfirmDialog.Confirm"),
+        DialogKey(ActionRegistry.BacklogUnscheduleAllCancel, UnscheduleConfirmation, null),
         Tab(ActionRegistry.BacklogArchiveOrDeleteArchive, ArchiveDeleteDialog, "ArchiveDialog.Archive"),
         Tab(ActionRegistry.BacklogArchiveOrDeleteDelete, ArchiveDeleteDialog, "ArchiveDialog.Delete"),
         DialogKey(ActionRegistry.BacklogArchiveOrDeleteCancel, ArchiveDeleteDialog, null),
@@ -189,6 +193,7 @@ internal static class KeyboardAuditChecklist
 
         Confirmation(UndoConfirmation, "Undo?", "Undo it?", "Undo", focusCancelFirst: false, neutral: false),
         Confirmation(RedoConfirmation, "Redo?", "Redo it?", "Redo", focusCancelFirst: false, neutral: false),
+        Confirmation(UnscheduleConfirmation, "Unschedule all?", "They will be set back to open.", "Unschedule all", focusCancelFirst: false, neutral: false),
         Confirmation(ReopenConfirmation, "Reopen ITEM?", "Reopen it?", "Reopen", focusCancelFirst: false, neutral: false),
         Confirmation(MoveDataConfirmation, "Move data?", "Todo2026 will move all its data.", "Move", focusCancelFirst: false, neutral: false),
         Confirmation(DeleteTagConfirmation, "Delete TAG?", "The TAG will be removed.", "Delete", focusCancelFirst: false, neutral: false),

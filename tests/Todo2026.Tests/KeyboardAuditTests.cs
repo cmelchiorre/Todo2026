@@ -397,6 +397,7 @@ public sealed class KeyboardAuditTests
         KeyboardAuditChecklist.UndoConfirmation,
         KeyboardAuditChecklist.RedoConfirmation,
         KeyboardAuditChecklist.ReopenConfirmation,
+        KeyboardAuditChecklist.UnscheduleConfirmation,
         KeyboardAuditChecklist.MoveDataConfirmation,
         KeyboardAuditChecklist.DeleteTagConfirmation,
         KeyboardAuditChecklist.OpenFileConfirmation,

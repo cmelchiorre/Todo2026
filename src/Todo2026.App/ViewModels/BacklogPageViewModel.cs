@@ -199,6 +199,42 @@ public sealed partial class BacklogPageViewModel : ObservableObject, ICardPage, 
         TryRefresh(dataChanged);
     }
 
+    // Unschedule All ITEMs: reaches every SCHEDULED ITEM, also the ones a filter hides. Cards are updated in place.
+    // The dialog is awaited before the write, so no transaction spans the await; Cancel and every dismissal change nothing.
+    [RelayCommand]
+    private async Task UnscheduleAllAsync()
+    {
+        if (_dialogs.IsOpen)
+        {
+            return;
+        }
+
+        var dataChanged = false;
+        try
+        {
+            // Counted on the whole BACKLOG, not on the cards shown: a filter may hide SCHEDULED ITEMs.
+            var count = _backlog.GetOrderedBacklog().Count(item => item.Status == ItemStatus.Scheduled);
+            if (count == 0)
+            {
+                return;
+            }
+
+            var message = count == 1 ? "1 scheduled item will be set back to open." : $"{count} scheduled items will be set back to open.";
+            if (!await _dialogs.ShowAsync(new ConfirmationDialogViewModel("Unschedule all?", message, "Unschedule all")))
+            {
+                return;
+            }
+
+            dataChanged = _service.UnscheduleAll();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _notifications.ShowError("The statuses could not be changed", StoreFailure.Describe(ex) + " Your data is unchanged.");
+        }
+
+        TryRefresh(dataChanged);
+    }
+
     // Order BACKLOG, Default Ordering (BKLG-09). The reconcile in Refresh moves the existing card view models, so their
     // containers and the scroll position survive. Disabled while filtered results are shown (BKLG-13), and the body refuses
     // too: the persisted ordering is never written from a filtered view. A failure shows one calm notice and leaves the

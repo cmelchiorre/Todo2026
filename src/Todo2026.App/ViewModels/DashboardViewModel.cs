@@ -114,6 +114,11 @@ public sealed partial class DashboardViewModel : ObservableObject
             ActionRegistry.BacklogApplyDefaultOrder,
             () => (ActivePage as BacklogPageViewModel)?.ApplyDefaultOrderCommand.Execute(null),
             () => ActivePage is BacklogPageViewModel page && !Dialogs.IsOpen && page.ApplyDefaultOrderCommand.CanExecute(null));
+        AddProxy(
+            commands,
+            ActionRegistry.BacklogUnscheduleAll,
+            () => (ActivePage as BacklogPageViewModel)?.UnscheduleAllCommand.Execute(null),
+            () => ActivePage is BacklogPageViewModel && !Dialogs.IsOpen);
         // Ctrl+F is a router like Ctrl+N: Backlog.Filter:Focus and Archive.Filter:Focus share it on different pages.
         AddProxy(
             commands,

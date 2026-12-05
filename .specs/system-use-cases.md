@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.64
+version: 1.66
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -83,7 +83,7 @@ This document describes one system:
 * *Failure*: the data and the history are unchanged.
 
 **Additional Information:**
-* A step of the *session history* is a completed *Toggle ITEM Status*, *Delete or Archive ITEM* (Archive), *Create New ITEM*, *Order BACKLOG, Default Ordering*, *Order BACKLOG, Manual Ordering* (each move is one step), *Reopen ITEM*, *Create new TAG*, *Edit TAG*, or *Delete TAG*.
+* A step of the *session history* is a completed *Toggle ITEM Status*, *Unschedule All ITEMs* (the whole batch is one step), *Delete or Archive ITEM* (Archive), *Create New ITEM*, *Order BACKLOG, Default Ordering*, *Order BACKLOG, Manual Ordering* (each move is one step), *Reopen ITEM*, *Create new TAG*, *Edit TAG*, or *Delete TAG*.
 * A step of the *page history* is one edit of the unsaved draft made through the use cases of §3 (including the staging of a LINK removal), since the page was opened or since the last *Save ITEM*.
 * Not undoable, because they need a deliberate commit or act outside the application data: *Save ITEM*, *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM*, *Change Data Path*, *Export ARCHIVE*, *Create FILE and add LINK*.
 * A not undoable change that modifies the data empties the history it would otherwise contradict, so that an Undo can never overwrite later work: *Save ITEM* empties both histories, *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM* and *Change Data Path* empty the session history, *Create FILE and add LINK* empties the page history. *Export ARCHIVE* changes no data and leaves the histories as they are.
@@ -91,7 +91,7 @@ This document describes one system:
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
 * Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
 * The session history is shared by the BACKLOG, ARCHIVE and SETTINGS PAGES and is not reset when the USER changes page. Each step records the page on which it was made, which is what flow 1b(a) compares against.
-* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule, Unschedule and Reopen. A Reopen step records the ARCHIVE PAGE as its page. A step of a TAG change is named "Create TAG", "Edit TAG" or "Delete TAG", followed by the TAG name (the name after the edit for Edit TAG). The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
+* A step is named for the USER as "<verb> '<Title>'", with the Title shortened to 40 characters; the verbs are Create, Archive, Move, Default order, Schedule, Unschedule and Reopen. The step of *Unschedule All ITEMs* is named "Unschedule all", with no Title. A Reopen step records the ARCHIVE PAGE as its page. A step of a TAG change is named "Create TAG", "Edit TAG" or "Delete TAG", followed by the TAG name (the name after the edit for Edit TAG). The confirmation of flow 1b applies to the session history only, never to the page history of the ITEM PAGE.
 * Undoing or redoing a step scrolls the affected ITEM into view and highlights it briefly.
 * A confirmed Undo (Redo) runs only if the step named in the confirmation is still the next one; if the history changed or was emptied while the confirmation was open, confirming changes nothing and shows no message. Undo and Redo do nothing, and open no confirmation, while the ITEM PAGE is the active view or another dialog is open, however they are triggered.
 * An active filter on the BACKLOG PAGE or the ARCHIVE PAGE remains in effect and is re-evaluated on the restored data.
@@ -274,6 +274,35 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 **Postconditions:**
 * The ITEM's Status is the opposite of its previous value.
 * The ITEM's position in the current ordering is unchanged.
+
+
+## Unschedule All ITEMs
+
+**Description:**
+* Set every SCHEDULED ITEM of the BACKLOG back to OPEN.
+
+**Preconditions:**
+* The BACKLOG PAGE is the active view.
+
+**Main Flow:**
+1. The USER triggers <Action:Backlog.UnscheduleAll>.
+2. The SYSTEM asks for confirmation, stating how many ITEMs will be set to OPEN.
+3. The USER confirms with <Action:Backlog.UnscheduleAll:Confirm>.
+4. The SYSTEM changes the Status of every SCHEDULED ITEM of the BACKLOG to OPEN, including ITEMs hidden by an active filter.
+5. The SYSTEM persists the new Statuses.
+
+**Alternate Flows:**
+* 1a. No ITEM is SCHEDULED, or a dialog is open: no confirmation is asked, nothing happens and no step is recorded.
+* 3a. The USER triggers <Action:Backlog.UnscheduleAll:Cancel>: nothing changes and no step is recorded.
+* 5a. The change cannot be persisted: the SYSTEM displays an error notification; no ITEM's Status changes and no step is recorded.
+
+**Postconditions:**
+* No ITEM has Status SCHEDULED.
+* The current ordering is unchanged.
+
+**Additional Information:**
+* After confirming, one <Action:Undo> restores all the Statuses.
+* An active filter stays, and the displayed ITEMs keep their positions. The selected card stays selected.
 
 
 ## Delete or Archive ITEM

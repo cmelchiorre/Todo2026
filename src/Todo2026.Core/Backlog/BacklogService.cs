@@ -70,6 +70,46 @@ public sealed class BacklogService(
         return updated;
     }
 
+    // Unschedule All ITEMs: every SCHEDULED ITEM becomes OPEN in ONE transaction and one undoable step. The ordering and
+    // LastModifiedDate stay as they are. With nothing SCHEDULED nothing is written and no step is recorded.
+    public bool UnscheduleAll()
+    {
+        BacklogSnapshot? before = null;
+        BacklogSnapshot? after = null;
+        data.InTransaction(() =>
+        {
+            var current = backlog.GetOrderedBacklog();
+            Item[] scheduled = [.. current.Where(item => item.Status == ItemStatus.Scheduled)];
+            if (scheduled.Length == 0)
+            {
+                return;
+            }
+
+            Guid[] ordering = [.. current.Select(item => item.Id)];
+            var beforeState = new BacklogSnapshot([.. scheduled.Select(item => new ItemChange(item.Id, item.Clone()))], ordering);
+            var afterState = new BacklogSnapshot(
+                [.. scheduled.Select(item =>
+                {
+                    var opened = item.Clone();
+                    opened.Status = ItemStatus.Open;
+                    return new ItemChange(item.Id, opened);
+                })],
+                ordering);
+            Restore(afterState, beforeState);
+            before = beforeState;
+            after = afterState;
+        });
+
+        if (before is null || after is null)
+        {
+            return false;
+        }
+
+        // Pushed only after the commit succeeded. No single affected card, so nothing is revealed on Undo or Redo.
+        Record("Unschedule all", before, after, null);
+        return true;
+    }
+
     // Archive ITEM (BKLG-06): Status becomes ARCHIVED and ArchivedDate today, LastModifiedDate is left alone (entity-model §2.1).
     // The ITEM leaves the ordering; the others keep their relative order. One undoable step: Undo restores the whole
     // `before` snapshot, so the ITEM returns at its original index with its previous Status.

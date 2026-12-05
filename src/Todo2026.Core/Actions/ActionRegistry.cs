@@ -71,6 +71,27 @@ public static class ActionRegistry
         ["Ctrl+P"],
         "Circular icon button on the card, next to the Archive/Delete control; shows the current Status, click switches OPEN and SCHEDULED");
 
+    public static readonly ActionDefinition BacklogUnscheduleAll = new(
+        "Backlog.UnscheduleAll",
+        "Backlog",
+        "Unschedule all",
+        ["Ctrl+Shift+P"],
+        "Keyboard only.");
+
+    public static readonly ActionDefinition BacklogUnscheduleAllConfirm = new(
+        "Backlog.UnscheduleAll:Confirm",
+        "Backlog.UnscheduleDialog",
+        "Unschedule all",
+        ["Enter"],
+        "Primary button \"Unschedule all\" in the confirmation dialog (Color.Accent), with the initial focus");
+
+    public static readonly ActionDefinition BacklogUnscheduleAllCancel = new(
+        "Backlog.UnscheduleAll:Cancel",
+        "Backlog.UnscheduleDialog",
+        "Cancel",
+        ["Esc"],
+        "Button \"Cancel\" in the dialog; also Esc, or dismissal");
+
     public static readonly ActionDefinition BacklogArchiveOrDelete = new(
         "Backlog.ArchiveOrDelete",
         "Backlog",
@@ -495,6 +516,7 @@ public static class ActionRegistry
         DashboardShowSetting,
         BacklogCreateItem,
         BacklogApplyDefaultOrder,
+        BacklogUnscheduleAll,
         BacklogFilterFocus,
         EditItemClose,
         EditItemSave,
@@ -515,6 +537,9 @@ public static class ActionRegistry
         EditItemClose,
         BacklogOpenEditItem,
         BacklogToggleStatus,
+        BacklogUnscheduleAll,
+        BacklogUnscheduleAllConfirm,
+        BacklogUnscheduleAllCancel,
         BacklogArchiveOrDelete,
         BacklogArchiveOrDeleteArchive,
         BacklogArchiveOrDeleteDelete,
