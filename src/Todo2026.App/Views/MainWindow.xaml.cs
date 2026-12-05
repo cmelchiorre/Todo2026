@@ -44,7 +44,8 @@ public partial class MainWindow : Window
     }
 
     // Ctrl+Enter (EditItem.SaveAndClose) is taken before the focused element sees it: a focused button would treat it as a
-    // click and the window binding would never run. Where the action is not available the key goes on as usual.
+    // click and the window binding would never run. Where the action is not available the key goes on as usual. A held key
+    // acts once: the same keys open a BACKLOG card, so a repeat would close the ITEM PAGE it has just opened.
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
@@ -54,7 +55,11 @@ public partial class MainWindow : Window
             && dashboard.CommandsByActionId[ActionRegistry.EditItemSaveAndClose.Id] is { } command
             && command.CanExecute(null))
         {
-            command.Execute(null);
+            if (!e.IsRepeat)
+            {
+                command.Execute(null);
+            }
+
             e.Handled = true;
         }
     }

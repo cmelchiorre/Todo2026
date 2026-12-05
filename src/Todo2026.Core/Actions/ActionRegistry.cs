@@ -61,7 +61,7 @@ public static class ActionRegistry
         "Backlog.OpenEditItem",
         "Backlog",
         "Edit",
-        [],
+        ["Ctrl+Enter"],
         "Double-click on the card body; clicks on the card's own controls do not open the ITEM PAGE; also Enter on the focused card");
 
     public static readonly ActionDefinition BacklogToggleStatus = new(

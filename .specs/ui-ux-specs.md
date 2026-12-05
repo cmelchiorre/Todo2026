@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.37
+version: 1.38
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -113,7 +113,7 @@ Rules:
 - Calm, subtle micro-interactions; transitions 150–200 ms with ease.
 - Hover changes the surface/background or elevation slightly.
 - Exaggerated animations MUST NOT be used.
-- Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus (except a BACKLOG or ARCHIVE card, see the rules of §2.3 and §2.5); showing or hiding it never changes layout or moves content. It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, lists and hosts never are. A card is a Tab stop when it is the keyboard path to its open action (the BACKLOG and ARCHIVE cards): it comes before its own buttons, shows the same ring on the card's own bounds, and `Enter` on the focused card opens its ITEM; `Enter` on a button inside the card is that button's action only. `Enter` with a modifier (Ctrl, Shift, Alt) on a focused card does nothing.
+- Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus (except a BACKLOG or ARCHIVE card, see the rules of §2.3 and §2.5); showing or hiding it never changes layout or moves content. It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, lists and hosts never are. A card is a Tab stop when it is the keyboard path to its open action (the BACKLOG and ARCHIVE cards): it comes before its own buttons, shows the same ring on the card's own bounds, and `Enter` on the focused card opens its ITEM; unmodified `Enter` on a button inside the card is that button's action only. `Ctrl+Enter` on the selected BACKLOG card opens its ITEM (§2.3). `Enter` with any other modifier on a focused card, and `Ctrl+Enter` on an ARCHIVE card, does nothing.
 - Every item of a list (TAG badge, LINK row, card, TAG in the SETTINGS list) is exposed to assistive technology with its own name (TAG name, LINK caption, ITEM Title); a list announces new items at once.
 - After an Undo or Redo the affected card is scrolled into view and glows briefly (`Color.Pastel.Blue` at 60 % opacity: 150 ms in, 400 ms hold, 200 ms out).
 - Manual drag of a card: the grip rests at 40 % opacity and brightens on hover. A drag starts on the grip at once, or elsewhere on the card (not on the Status or Archive/Delete button) once the pointer, with the left button held, has moved beyond the system drag distance; a press released before that is a click. Over the card body the pointer keeps its normal shape until the drag starts. While dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
@@ -180,7 +180,7 @@ Rules:
 - Actions of a dialog form their own surface per dialog, so `Esc` in two dialogs is not a clash. Pointer-gesture rows (double-click, drag) are bound in the XAML views; keyboard shortcuts are bound only from the registry.
 - Rows are grouped by the action ID prefix, which names the surface where the action lives. `Undo` and `Redo` have no prefix and are grouped under *Application*.
 - Variants (`:Confirm`, `:Cancel`, `:Clear`, …) share the row of their parent action unless their trigger differs.
-- A shortcut written "in the field", "in the tag bar" or "in the editor" is bound on that element only, so it never clashes with a page-level key such as `EditItem.Close` (`Esc`). `Settings.CreateNewTag` and `Backlog.CreateItem` share `Ctrl+N` on different pages, which is allowed because the surfaces differ.
+- A shortcut written "in the field", "in the tag bar" or "in the editor" is bound on that element only, so it never clashes with a page-level key such as `EditItem.Close` (`Esc`). `Settings.CreateNewTag` and `Backlog.CreateItem` share `Ctrl+N` on different pages, which is allowed because the surfaces differ. `Backlog.OpenEditItem` and `EditItem.SaveAndClose` share `Ctrl+Enter` in the same way.
 - The Links actions (`EditItem.AddLink:Manual` to `EditItem.OpenLink`) form the surface of the Links control. `Esc` of `EditItem.MoveLink` cancels a drag on that control only and is consumed there, so it never clashes with `EditItem.Close` (`Esc`). None of these actions is bound at window level.
 - **Trigger:** the control and the gesture (e.g. "icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
 - **Shortcut:** keyboard shortcut. Empty means none. A shortcut MUST be unique within its surface.
@@ -224,7 +224,7 @@ Rules:
 | `<Action:Backlog.CreateItem>` | Primary button "New item" in the BACKLOG page header (`Color.Accent`). | `Ctrl+N` | New item |
 | `<Action:Backlog.CreateItem:Confirm>` | Primary button "Create" in the capture dialog; also `Enter` in the Title field. | `Enter` (in the dialog) | Create |
 | `<Action:Backlog.CreateItem:Cancel>` | Secondary button "Cancel" in the capture dialog; also `Esc`, or dismissal. | `Esc` (in the dialog) | Cancel |
-| `<Action:Backlog.OpenEditItem>` | Double-click on the card body; also `Enter` on the focused card. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. A TAG badge on a card has no action: clicking it does nothing. | | Edit |
+| `<Action:Backlog.OpenEditItem>` | Double-click on the card body; also `Enter` on the focused card. The shortcut acts on the selected card. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. A TAG badge on a card has no action: clicking it does nothing. | `Ctrl+Enter` | Edit |
 | `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Backlog.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
 | `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | `Ctrl+D` | Default order |
@@ -246,6 +246,7 @@ Rules:
 - With a card focused, Up and Down move the focus to the previous or next card in the displayed order (relevance order while filtered) and scroll it into view. On the first card Up, and on the last card Down, do nothing. Modified arrows are not affected.
 - `Ctrl+Delete` applies to the selected card: the focus is on the card or on one of its controls. With no card selected it does nothing.
 - `Ctrl+P` ("plan") applies to the selected card in the same way. The card stays selected after the toggle.
+- `Ctrl+Enter` applies to the selected card in the same way; on one of the card's buttons, the button is not clicked. It acts once per key press: a held key neither saves and closes the ITEM PAGE it has just opened nor reopens the ITEM after closing.
 - With no card selected (the focus is on no card and on none of a card's controls), Down selects the first card of the displayed order and scrolls it into view, wherever the focus is on the page or in the navigation menu. It does nothing new while a dialog or the TAG suggestion list is open, or with no card shown. Modified arrows are not affected.
 - When *Close ITEM PAGE* returns to the page, the card of the ITEM that was shown is selected and scrolled into view, however the ITEM PAGE was opened (a newly created ITEM included). If that ITEM has no card, no card is selected.
 

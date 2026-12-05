@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -106,21 +108,58 @@ internal static class WpfTestHost
     }
 
     // Raises PreviewKeyDown then KeyDown for an unmodified key on the target, like the keyboard does, then settles.
-    // Modified gestures (Ctrl+N) cannot be simulated this way: KeyGesture.Matches reads the physical modifier state.
+    // For a modified gesture use PressControlKey: KeyGesture.Matches reads the modifier state, not the event.
     public static void PressKey(IInputElement target, Key key)
+    {
+        Raise(target, key, isRepeat: false);
+        DoEvents();
+    }
+
+    // PressKey with Ctrl held. WPF reads the modifiers from the thread's key state, which SetKeyboardState changes for this
+    // thread only: nothing is sent to the desktop. isRepeat stands for the events of a key that is held down.
+    public static void PressControlKey(IInputElement target, Key key, bool isRepeat = false)
+    {
+        var before = new byte[256];
+        Assert.IsTrue(NativeMethods.GetKeyboardState(before), "the thread's key state could not be read");
+        var held = (byte[])before.Clone();
+        held[VirtualKeyControl] = held[VirtualKeyLeftControl] = KeyDownBit;
+        Assert.IsTrue(NativeMethods.SetKeyboardState(held), "the thread's key state could not be set");
+        try
+        {
+            Assert.AreEqual(ModifierKeys.Control, Keyboard.Modifiers, "WPF sees Ctrl as held");
+            Raise(target, key, isRepeat);
+        }
+        finally
+        {
+            NativeMethods.SetKeyboardState(before);
+        }
+
+        DoEvents();
+    }
+
+    private static void Raise(IInputElement target, Key key, bool isRepeat)
     {
         var source = PresentationSource.FromVisual((Visual)target)
             ?? throw new InvalidOperationException("The target is not connected to a presentation source.");
 
-        var preview = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        var preview = Args(Keyboard.PreviewKeyDownEvent);
         target.RaiseEvent(preview);
         if (!preview.Handled)
         {
-            var down = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent };
-            target.RaiseEvent(down);
+            target.RaiseEvent(Args(Keyboard.KeyDownEvent));
         }
 
-        DoEvents();
+        KeyEventArgs Args(RoutedEvent routedEvent)
+        {
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = routedEvent };
+            if (isRepeat)
+            {
+                // KeyEventArgs.IsRepeat has no public setter.
+                typeof(KeyEventArgs).GetMethod("SetRepeat", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(args, [true]);
+            }
+
+            return args;
+        }
     }
 
     private static DependencyObject? TryFind(DependencyObject root, string automationId, bool visibleOnly)
@@ -202,5 +241,24 @@ internal static class WpfTestHost
         ready.Wait();
         failure?.Throw();
         return dispatcher!;
+    }
+
+    private const int VirtualKeyControl = 0x11;
+
+    private const int VirtualKeyLeftControl = 0xA2;
+
+    private const byte KeyDownBit = 0x80;
+
+    private static class NativeMethods
+    {
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetKeyboardState([Out] byte[] keyState);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetKeyboardState([In] byte[] keyState);
     }
 }

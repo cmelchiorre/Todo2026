@@ -13,11 +13,13 @@ using Todo2026.Tests.Support;
 
 namespace Todo2026.Tests;
 
-// Ctrl+N, Enter and Esc through the real composition (BKLG-17). The modified gesture Ctrl+N cannot be raised in-process
-// (KeyGesture.Matches reads the physical modifier state), so the window binding is located and its command executed.
+// Ctrl+N, Enter and Esc through the real composition (BKLG-17). For a window-level shortcut such as Ctrl+N the window binding
+// is located and its command executed; a key a view handles itself is pressed with WpfTestHost.PressControlKey.
 [TestClass]
 public sealed class KeyboardFlowTests
 {
+    private static readonly string[] CtrlEnterOnly = ["Ctrl+Enter"];
+
     [TestMethod, TestCategory("Wpf")]
     public void CtrlN_Enter_Esc_CreateOpenAndCloseTheItem()
     {
@@ -315,17 +317,120 @@ public sealed class KeyboardFlowTests
         });
     }
 
-    // D-08: Enter is the card's activation key, like Enter on a button, not a registry shortcut: the two open actions keep an
-    // empty shortcut list and name the key in their trigger text (ui-ux-specs 2.3 and 2.5 write-back).
+    // D-08: Enter is the card's activation key, like Enter on a button, not a registry shortcut: the two open actions name the
+    // key in their trigger text (ui-ux-specs 2.3 and 2.5 write-back). Only the BACKLOG one has a shortcut as well, Ctrl+Enter.
     [TestMethod, TestCategory("Unit")]
-    public void OpenActions_NameEnterOnTheFocusedCard_AndKeepNoShortcut()
+    public void OpenActions_NameEnterOnTheFocusedCard_AndOnlyTheBacklogOneHasAShortcut()
     {
         foreach (var action in new[] { ActionRegistry.BacklogOpenEditItem, ActionRegistry.ArchiveOpenItem })
         {
-            Assert.AreEqual(0, action.Shortcuts.Count, $"{action.Id} has no shortcut");
             StringAssert.Contains(action.Trigger, "Double-click on the card body", $"{action.Id} keeps the double-click");
             StringAssert.Contains(action.Trigger, "also Enter on the focused card", $"{action.Id} names Enter on the focused card");
         }
+
+        CollectionAssert.AreEqual(CtrlEnterOnly, ActionRegistry.BacklogOpenEditItem.Shortcuts.ToArray());
+        Assert.AreEqual(0, ActionRegistry.ArchiveOpenItem.Shortcuts.Count, "Archive.OpenItem has no shortcut");
+    }
+
+    // Backlog.OpenEditItem, Ctrl+Enter: it opens the selected card's ITEM for editing.
+    [TestMethod, TestCategory("Wpf")]
+    public void Backlog_CtrlEnterOnTheSelectedCard_OpensThatItemForEditing()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            CreateCards(window, "Pay rent", "Call the bank");
+
+            var card = TabUntil<BacklogCardView>(window, WpfTestHost.Find<RadioButton>(window, "Nav.Backlog"));
+            var expected = ((BacklogCardViewModel)card.DataContext).Id;
+
+            WpfTestHost.PressControlKey(card, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            var page = dashboard.ActivePage as ItemPageViewModel;
+            Assert.IsNotNull(page, "Ctrl+Enter opened an ITEM PAGE");
+            Assert.AreEqual(expected, page.Id, "the ITEM of the selected card");
+            Assert.IsFalse(page.IsReadOnly, "a BACKLOG ITEM opens for editing");
+        });
+    }
+
+    // The card of a focused button is the selected card: Ctrl+Enter opens its ITEM and the button is not clicked.
+    [TestMethod, TestCategory("Wpf")]
+    [DataRow("Card.Toggle")]
+    [DataRow("Card.ArchiveDelete")]
+    public void Backlog_CtrlEnterOnACardButton_OpensTheItem_AndDoesNotClickTheButton(string buttonId)
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            CreateCards(window, "Pay rent");
+            var card = WpfTestHost.Find<BacklogCardView>(window, "Backlog.Card");
+            var viewModel = (BacklogCardViewModel)card.DataContext;
+            var button = WpfTestHost.Find<Button>(card, buttonId);
+            button.Focus();
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressControlKey(button, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsInstanceOfType<ItemPageViewModel>(dashboard.ActivePage, "the ITEM opened");
+            Assert.IsNull(dashboard.Dialogs.Current, "Archive/Delete was not clicked");
+            Assert.IsFalse(viewModel.IsScheduled, "the Status was not toggled");
+        });
+    }
+
+    // Ctrl+Enter opens on the BACKLOG and saves and closes on the ITEM PAGE: a held key must not flip between the two.
+    [TestMethod, TestCategory("Wpf")]
+    public void CtrlEnter_ActsOncePerKeyPress_OnTheCardAndOnTheItemPage()
+    {
+        MainWindowHost.Run(window =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            CreateCards(window, "Pay rent");
+            var card = WpfTestHost.Find<BacklogCardView>(window, "Backlog.Card");
+            card.Focus();
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressControlKey(card, Key.Enter, isRepeat: true);
+            WpfTestHost.DoIdle();
+            Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage, "a repeat on a card opens nothing");
+
+            WpfTestHost.PressControlKey(card, Key.Enter);
+            WpfTestHost.DoIdle();
+            Assert.IsInstanceOfType<ItemPageViewModel>(dashboard.ActivePage, "the press opened the ITEM");
+
+            WpfTestHost.PressControlKey(window, Key.Enter, isRepeat: true);
+            WpfTestHost.DoIdle();
+            Assert.IsInstanceOfType<ItemPageViewModel>(dashboard.ActivePage, "the held key does not close the page it opened");
+
+            WpfTestHost.PressControlKey(window, Key.Enter);
+            WpfTestHost.DoIdle();
+            Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage, "the next press saves and closes");
+
+            var restored = WpfTestHost.Find<BacklogCardView>(window, "Backlog.Card");
+            Assert.AreSame(restored, FocusManager.GetFocusedElement(window), "the card is selected again");
+            WpfTestHost.PressControlKey(restored, Key.Enter, isRepeat: true);
+            WpfTestHost.DoIdle();
+            Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage, "the held key does not reopen the ITEM");
+        });
+    }
+
+    // ui-ux-specs 1.10: Ctrl+Enter on an ARCHIVE card does nothing.
+    [TestMethod, TestCategory("Wpf")]
+    public void Archive_CtrlEnterOnAFocusedCard_DoesNothing()
+    {
+        MainWindowHost.Run((window, provider) =>
+        {
+            var dashboard = (DashboardViewModel)window.DataContext;
+            ShowArchiveWith(window, provider, "Filed taxes");
+            var card = TabUntil<ArchiveCardView>(window, WpfTestHost.Find<RadioButton>(window, "Nav.Archive"));
+
+            WpfTestHost.PressControlKey(card, Key.Enter);
+            WpfTestHost.DoIdle();
+
+            Assert.IsInstanceOfType<ArchivePageViewModel>(dashboard.ActivePage, "the ITEM did not open");
+            Assert.IsNull(dashboard.Dialogs.Current, "and nothing was asked");
+        });
     }
 
     // ITEMs through the real Create flow (Ctrl+N command, Title, Enter), each closed back to the BACKLOG with Esc.
@@ -340,7 +445,7 @@ public sealed class KeyboardFlowTests
     }
 
     // Archived ITEMs straight into the store (ArchivedDate newest first, in the given order), then the ARCHIVE PAGE through
-    // Dashboard.ShowArchive: the command of Ctrl+2 (a modified gesture cannot be raised in-process).
+    // Dashboard.ShowArchive: the command of Ctrl+2.
     private static ArchivePageViewModel ShowArchiveWith(MainWindow window, IServiceProvider provider, params string[] titles)
     {
         var today = DateOnly.FromDateTime(provider.GetRequiredService<TimeProvider>().GetLocalNow().DateTime);

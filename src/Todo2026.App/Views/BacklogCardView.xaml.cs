@@ -12,6 +12,9 @@ public partial class BacklogCardView : UserControl
 {
     private static readonly TimeSpan HoldTime = TimeSpan.FromMilliseconds(400);
 
+    private static readonly KeyGesture OpenGesture =
+        ActionKeyBindings.ParseGesture(ActionRegistry.BacklogOpenEditItem.Shortcuts[0]);
+
     private static readonly KeyGesture DeleteGesture =
         ActionKeyBindings.ParseGesture(ActionRegistry.BacklogArchiveOrDelete.Shortcuts[0]);
 
@@ -21,6 +24,23 @@ public partial class BacklogCardView : UserControl
     public BacklogCardView()
     {
         InitializeComponent();
+    }
+
+    // Ctrl+Enter (Backlog.OpenEditItem) acts on the selected card, also while one of its own buttons has the focus. It is
+    // taken on the way down: a focused button would otherwise treat it as a click. A held key acts once.
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+
+        if (!e.Handled && OpenGesture.Matches(this, e))
+        {
+            if (!e.IsRepeat && DataContext is BacklogCardViewModel { OpenCommand: { } open } && open.CanExecute(null))
+            {
+                open.Execute(null);
+            }
+
+            e.Handled = true;
+        }
     }
 
     // Backlog.OpenEditItem, "also Enter on the focused card" (UI-07, D-08): Enter is the card's activation key, the way a button
