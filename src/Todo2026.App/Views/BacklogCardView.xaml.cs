@@ -15,6 +15,9 @@ public partial class BacklogCardView : UserControl
     private static readonly KeyGesture DeleteGesture =
         ActionKeyBindings.ParseGesture(ActionRegistry.BacklogArchiveOrDelete.Shortcuts[0]);
 
+    private static readonly KeyGesture ToggleStatusGesture =
+        ActionKeyBindings.ParseGesture(ActionRegistry.BacklogToggleStatus.Shortcuts[0]);
+
     public BacklogCardView()
     {
         InitializeComponent();
@@ -34,6 +37,18 @@ public partial class BacklogCardView : UserControl
             if (!e.IsRepeat && DataContext is BacklogCardViewModel { ArchiveOrDeleteCommand: { } delete } && delete.CanExecute(null))
             {
                 delete.Execute(null);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        // Ctrl+P acts on the selected card in the same way; a held key toggles once.
+        if (!e.Handled && ToggleStatusGesture.Matches(this, e))
+        {
+            if (!e.IsRepeat && DataContext is BacklogCardViewModel { ToggleStatusCommand: { } toggle } && toggle.CanExecute(null))
+            {
+                toggle.Execute(null);
             }
 
             e.Handled = true;

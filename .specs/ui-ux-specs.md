@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.34
+version: 1.36
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -227,9 +227,9 @@ Rules:
 | `<Action:Backlog.OpenEditItem>` | Double-click on the card body; also `Enter` on the focused card. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. A TAG badge on a card has no action: clicking it does nothing. | | Edit |
 | `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Backlog.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
-| `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | | Default order |
+| `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | `Ctrl+D` | Default order |
 | `<Action:Backlog.MoveItem>` | Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then. Feedback as in §1.10. | | Grip handle (drag) |
-| `<Action:Backlog.ToggleStatus>` | Icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. | | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
+| `<Action:Backlog.ToggleStatus>` | Icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. The shortcut acts on the selected card. | `Ctrl+P` | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
 | `<Action:Backlog.ArchiveOrDelete>` | Icon button on the card (archive-box icon). Opens the three-choice dialog. The shortcut acts on the selected card. | `Ctrl+Delete` | Archive or delete |
 | `<Action:Backlog.ArchiveOrDelete:Archive>` | Button "Archive" in the dialog (primary). | | Archive |
 | `<Action:Backlog.ArchiveOrDelete:Delete>` | Button "Delete" in the dialog, in a neutral (non-saturated) style, not the primary accent. | | Delete |
@@ -245,6 +245,7 @@ Rules:
 - A click on a card, outside its own buttons, selects it: the card takes the keyboard focus and shows the focus ring, even though the focus came from the mouse.
 - With a card focused, Up and Down move the focus to the previous or next card in the displayed order (relevance order while filtered) and scroll it into view. On the first card Up, and on the last card Down, do nothing. Modified arrows are not affected.
 - `Ctrl+Delete` applies to the selected card: the focus is on the card or on one of its controls. With no card selected it does nothing.
+- `Ctrl+P` ("plan") applies to the selected card in the same way. The card stays selected after the toggle.
 - With no card selected (the focus is on no card and on none of a card's controls), Down selects the first card of the displayed order and scrolls it into view, wherever the focus is on the page or in the navigation menu. It does nothing new while a dialog or the TAG suggestion list is open, or with no card shown. Modified arrows are not affected.
 - When *Close ITEM PAGE* returns to the page, the card of the ITEM that was shown is selected and scrolled into view, however the ITEM PAGE was opened (a newly created ITEM included). If that ITEM has no card, no card is selected.
 

@@ -33,6 +33,7 @@ public sealed class ActionRegistryConformanceTests
         "Dashboard.ShowArchive",
         "Dashboard.ShowSetting",
         "Backlog.CreateItem",
+        "Backlog.ApplyDefaultOrder",
         "EditItem.Close",
         "EditItem.Save",
         "EditItem.SaveAndClose",
@@ -52,6 +53,8 @@ public sealed class ActionRegistryConformanceTests
     private static readonly string[] CtrlZOnly = ["Ctrl+Z"];
 
     private static readonly string[] CtrlDeleteOnly = ["Ctrl+Delete"];
+
+    private static readonly string[] CtrlPOnly = ["Ctrl+P"];
 
     private static readonly string[] CtrlYAndCtrlShiftZ = ["Ctrl+Y", "Ctrl+Shift+Z"];
 
@@ -251,17 +254,17 @@ public sealed class ActionRegistryConformanceTests
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void CardActions_AreRegisteredWithoutShortcuts_AndAreNotWindowLevel()
+    public void CardActions_AreRegisteredOnTheBacklog_AndAreNotWindowLevel()
     {
         foreach (var id in CardActionIds)
         {
             var action = ActionRegistry.All.Single(a => a.Id == id);
 
             Assert.AreEqual("Backlog", action.Surface, id);
-            Assert.AreEqual(0, action.Shortcuts.Count, id);
             CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), id);
         }
 
+        CollectionAssert.AreEqual(CtrlPOnly, ActionRegistry.BacklogToggleStatus.Shortcuts.ToArray());
         Assert.AreEqual("Edit", ActionRegistry.All.Single(a => a.Id == "Backlog.OpenEditItem").Label);
         Assert.AreEqual("Status icon (OPEN / SCHEDULED)", ActionRegistry.All.Single(a => a.Id == "Backlog.ToggleStatus").Label);
     }

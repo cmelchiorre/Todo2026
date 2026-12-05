@@ -108,6 +108,12 @@ public sealed partial class DashboardViewModel : ObservableObject
                 SettingsPageViewModel settings => settings.NewTagCommand.CanExecute(null),
                 _ => false,
             });
+        // Default order runs the BACKLOG page's own command, so it does nothing where the button is disabled.
+        AddProxy(
+            commands,
+            ActionRegistry.BacklogApplyDefaultOrder,
+            () => (ActivePage as BacklogPageViewModel)?.ApplyDefaultOrderCommand.Execute(null),
+            () => ActivePage is BacklogPageViewModel page && !Dialogs.IsOpen && page.ApplyDefaultOrderCommand.CanExecute(null));
         // Close runs the page's own command: the page decides whether and how to close (plan 03-05 adds the
         // unsaved-changes flow there). CloseItemPage stays the unconditional close the navigator triggers.
         AddProxy(

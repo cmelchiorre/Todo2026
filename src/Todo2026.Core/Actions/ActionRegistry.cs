@@ -68,7 +68,7 @@ public static class ActionRegistry
         "Backlog.ToggleStatus",
         "Backlog",
         "Status icon (OPEN / SCHEDULED)",
-        [],
+        ["Ctrl+P"],
         "Circular icon button on the card, next to the Archive/Delete control; shows the current Status, click switches OPEN and SCHEDULED");
 
     public static readonly ActionDefinition BacklogArchiveOrDelete = new(
@@ -82,7 +82,7 @@ public static class ActionRegistry
         "Backlog.ApplyDefaultOrder",
         "Backlog",
         "Default order",
-        [],
+        ["Ctrl+D"],
         "Button \"Default order\" in the filtering area, with a sort icon. Disabled while filtered results are shown.");
 
     // Manual ordering is a mouse drag on the grip handle only; there is no keyboard alternative in Phase 2 (D-14).
@@ -478,6 +478,7 @@ public static class ActionRegistry
         DashboardShowArchive,
         DashboardShowSetting,
         BacklogCreateItem,
+        BacklogApplyDefaultOrder,
         EditItemClose,
         EditItemSave,
         EditItemSaveAndClose,

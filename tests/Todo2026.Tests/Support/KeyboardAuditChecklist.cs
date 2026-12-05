@@ -100,7 +100,7 @@ internal static class KeyboardAuditChecklist
         Tab(ActionRegistry.BacklogOpenEditItem, Backlog, "Backlog.Card"),
         Tab(ActionRegistry.BacklogToggleStatus, Backlog, "Card.Toggle"),
         Tab(ActionRegistry.BacklogArchiveOrDelete, Backlog, "Card.ArchiveDelete"),
-        Tab(ActionRegistry.BacklogApplyDefaultOrder, Backlog, "Backlog.DefaultOrder"),
+        WindowKey(ActionRegistry.BacklogApplyDefaultOrder, Backlog),
         FieldKey(ActionRegistry.BacklogFilter, Backlog, "Backlog.Filter"),
         FieldKey(ActionRegistry.BacklogFilterClear, Backlog, "Backlog.Filter"),
         NotPractical(ActionRegistry.BacklogMoveItem, Backlog),
