@@ -25,9 +25,8 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
     public IReadOnlySet<string> ManagedFilesReferencedByOtherItems(Guid id, IEnumerable<string> keys) =>
         ManagedFileReferences.ReferencedByOtherItems(items.GetAll(), id, keys);
 
-    // Returns the stored ITEM. Rejects a blank Title, an interval below 1, Tags that repeat a TAG or hold an invalid name, and a
-    // LINK without a caption or a target before any write; a draft equal to the stored ITEM writes nothing and keeps the history.
-    public Item Save(Guid id, ItemDraft draft)
+    // The checks every write of a draft passes before it touches the store, also the first Save of a new ITEM.
+    internal static void Validate(ItemDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (!draft.IsTitleValid)
@@ -67,6 +66,13 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
                 throw new ArgumentException(linkError, nameof(draft));
             }
         }
+    }
+
+    // Returns the stored ITEM. Rejects a blank Title, an interval below 1, Tags that repeat a TAG or hold an invalid name, and a
+    // LINK without a caption or a target before any write; a draft equal to the stored ITEM writes nothing and keeps the history.
+    public Item Save(Guid id, ItemDraft draft)
+    {
+        Validate(draft);
 
         var normalized = draft.Normalized();
         var (saved, written) = data.InTransaction(() =>

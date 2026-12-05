@@ -12,7 +12,7 @@ public sealed class DialogHostTests
         var host = new DialogHost();
         var raised = new List<string?>();
         host.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
-        var dialog = new CaptureItemDialogViewModel();
+        var dialog = new ArchiveDeleteDialogViewModel("x");
 
         _ = host.ShowAsync(dialog);
 
@@ -25,39 +25,39 @@ public sealed class DialogHostTests
     public void Complete_ClosesAndReturnsTheResult()
     {
         var host = new DialogHost();
-        var dialog = new CaptureItemDialogViewModel { Title = "Pay rent", Description = "monthly" };
+        var dialog = new ArchiveDeleteDialogViewModel("Pay rent");
         var pending = host.ShowAsync(dialog);
 
-        dialog.CreateCommand.Execute(null);
+        dialog.ArchiveCommand.Execute(null);
 
         Assert.IsFalse(host.IsOpen);
         Assert.IsNull(host.Current);
         Assert.IsTrue(pending.IsCompletedSuccessfully);
-        Assert.AreEqual(new CaptureItemResult("Pay rent", "monthly"), pending.Result);
+        Assert.AreEqual(ArchiveDeleteChoice.Archive, pending.Result);
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void Cancel_ReturnsNull()
+    public void Cancel_ReturnsCancel()
     {
         var host = new DialogHost();
-        var dialog = new CaptureItemDialogViewModel { Title = "ignored" };
+        var dialog = new ArchiveDeleteDialogViewModel("ignored");
         var pending = host.ShowAsync(dialog);
 
         dialog.CancelCommand.Execute(null);
 
         Assert.IsFalse(host.IsOpen);
         Assert.IsTrue(pending.IsCompletedSuccessfully);
-        Assert.IsNull(pending.Result);
+        Assert.AreEqual(ArchiveDeleteChoice.Cancel, pending.Result);
     }
 
     [TestMethod, TestCategory("Unit")]
     public void SecondShowWhileOpen_Throws()
     {
         var host = new DialogHost();
-        var first = new CaptureItemDialogViewModel();
+        var first = new ArchiveDeleteDialogViewModel("x");
         _ = host.ShowAsync(first);
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => host.ShowAsync(new CaptureItemDialogViewModel()));
+        Assert.ThrowsExactly<InvalidOperationException>(() => host.ShowAsync(new ArchiveDeleteDialogViewModel("x")));
 
         Assert.AreSame(first, host.Current);
     }

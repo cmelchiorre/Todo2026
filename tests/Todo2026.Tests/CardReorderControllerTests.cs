@@ -531,7 +531,7 @@ public sealed class CardReorderControllerTests
                 rig.PointerBelowTheMidpointOf(2);
                 rig.Delta();
 
-                _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+                _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
                 rig.Complete();
 
                 Assert.AreEqual(before, fixture.StoreSnapshot(), "nothing was written behind the dialog");

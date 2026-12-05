@@ -14,14 +14,9 @@ namespace Todo2026.Tests;
 [TestClass]
 public sealed class ItemPageFlowTests
 {
-    // Creates "Pay rent" through the capture dialog; the new ITEM opens on the ITEM PAGE.
-    private static void CreateAndOpen(Window window, string title = "Pay rent")
-    {
-        WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-        WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = title;
-        WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
-        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
-    }
+    // A new ITEM through the real Create flow; the window stays on its ITEM PAGE.
+    private static void CreateAndOpen(Window window, string title = "Pay rent") =>
+        NewItems.CreateAndOpen(window, title);
 
     private static string FirstCardName(Window window) =>
         AutomationProperties.GetName(WpfTestHost.Find<UserControl>(window, "Backlog.Card"));

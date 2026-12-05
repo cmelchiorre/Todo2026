@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Todo2026.App.ViewModels;
+using Todo2026.App.ViewModels.Dialogs;
 using Todo2026.Core.Actions;
 using Todo2026.Tests.Support;
 
@@ -57,12 +58,12 @@ public sealed class ForegroundIndependenceTests
             WpfTestHost.DoEvents();
 
             var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
+            _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
             WpfTestHost.DoEvents();
-            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"), "the capture dialog is open");
+            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"), "the dialog is open");
 
             Foreground.Ensure(window);
-            WpfTestHost.PressKey(WpfTestHost.Find<TextBox>(window, "Capture.Title"), Key.Escape);
+            WpfTestHost.PressKey(WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive"), Key.Escape);
             WpfTestHost.DoIdle();
 
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "Esc closed the dialog");

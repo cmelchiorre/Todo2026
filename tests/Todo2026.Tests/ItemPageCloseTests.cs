@@ -632,12 +632,12 @@ public sealed class ItemPageCloseTests
         var item = fixture.Seed("Pay rent")[0];
         using var page = fixture.NewItemPage(item.Id);
         page.Title = "Pay the rent";
-        var capture = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        var capture = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
 
         var leaving = page.ConfirmLeaveAsync();
 
         Assert.IsTrue(capture.IsCompleted, "the open dialog was cancelled first");
-        Assert.IsNull(await capture, "its Cancel changes nothing");
+        Assert.AreEqual(ArchiveDeleteChoice.Cancel, await capture, "its Cancel changes nothing");
         Assert.IsNotNull(fixture.UnsavedChangesDialog, "then the unsaved-changes dialog asks");
         Assert.IsFalse(leaving.IsCompleted);
 

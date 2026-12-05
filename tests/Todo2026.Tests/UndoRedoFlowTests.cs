@@ -55,10 +55,8 @@ public sealed class UndoRedoFlowTests
                     Foreground.Ensure(window, required: false);
                     var repository = new BacklogRepository(startup.Database!);
 
-                    // Create "Pay rent" through the dialog, then close the ITEM PAGE.
-                    WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-                    WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
-                    WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+                    // Create "Pay rent" then close the ITEM PAGE.
+                    NewItems.CreateAndOpen(window, "Pay rent");
                     WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
                     Assert.IsTrue(WpfTestHost.Exists(window, "Backlog.Card"));
                     Assert.IsTrue(WpfTestHost.Find<Button>(window, "History.Undo").IsEnabled);
@@ -134,9 +132,7 @@ public sealed class UndoRedoFlowTests
     {
         RunReal((window, _, database) =>
         {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            NewItems.CreateAndOpen(window, "Pay rent");
             WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
             Assert.IsTrue(WpfTestHost.Exists(window, "Backlog.Card"));
             var itemsBefore = new ItemRepository(database).GetAll().Count;
@@ -171,9 +167,7 @@ public sealed class UndoRedoFlowTests
     {
         RunReal((window, _, database) =>
         {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            NewItems.CreateAndOpen(window, "Pay rent");
             WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ItemPage.Close"));
             WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Card.ArchiveDelete"));
             WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive"));

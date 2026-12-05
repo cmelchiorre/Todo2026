@@ -26,6 +26,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     private readonly ManagedFileStore _files;
     private readonly IEmailConverter _emailConverter;
     private ItemDraft _baseline;
+    private Func<Guid, ItemDraft, Item>? _create;
     private readonly bool _isReadOnly;
     private readonly DateOnly? _archivedDate;
 
@@ -68,6 +69,16 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
     }
 
     public Guid Id { get; }
+
+    // Create New ITEM: set for a page on a new ITEM. It writes the ITEM at the first Save; later Saves update it.
+    public Func<Guid, ItemDraft, Item>? Create
+    {
+        get => _create;
+        init => _create = value;
+    }
+
+    // True until the new ITEM has been saved for the first time.
+    public bool IsNew => _create is not null;
 
     // True when the page shows the ITEM for viewing only (Open ITEM for Viewing, D-09): the view-page factory sets it. The Links
     // commands consult it (D-05), Save and the change flags ignore everything (D-10, D-12), and the page history is unavailable,
@@ -163,7 +174,7 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         Item saved;
         try
         {
-            saved = _editService.Save(Id, Draft);
+            saved = _create is null ? _editService.Save(Id, Draft) : _create(Id, Draft);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -175,6 +186,8 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
             _notifications.ShowError("The ITEM could not be saved", cause + " Your data is unchanged.");
             return false;
         }
+
+        _create = null;
 
         // D-13: a Save leaves nothing to undo in either history (the service emptied the session history after its commit).
         // An open text visit is re-based on the saved draft, so leaving the field afterwards records no step.

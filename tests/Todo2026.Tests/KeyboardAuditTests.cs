@@ -392,7 +392,6 @@ public sealed class KeyboardAuditTests
 
     private static readonly string[] RequiredDialogs =
     [
-        KeyboardAuditChecklist.CaptureDialog,
         KeyboardAuditChecklist.ArchiveDeleteDialog,
         KeyboardAuditChecklist.UndoConfirmation,
         KeyboardAuditChecklist.RedoConfirmation,
@@ -614,18 +613,9 @@ public sealed class KeyboardAuditTests
         (node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null)
         ?? LogicalTreeHelper.GetParent(node);
 
-    // The ITEM PAGE of a new ITEM through the real Create flow (the Title and Enter of the capture dialog).
-    private static void CreateItem(MainWindow window, string title)
-    {
-        var dashboard = (DashboardViewModel)window.DataContext;
-        dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
-        WpfTestHost.DoEvents();
-
-        var box = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-        box.Text = title;
-        WpfTestHost.PressKey(box, Key.Enter);
-        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), $"the ITEM PAGE of '{title}' is open");
-    }
+    // A new ITEM through the real Create flow; the window stays on its ITEM PAGE.
+    private static void CreateItem(MainWindow window, string title) =>
+        NewItems.CreateAndOpen(window, title);
 
     // Two LINKs through the real "Add link" dialog of the page.
     private static void AddTwoLinks(DashboardViewModel dashboard, ItemPageViewModel page)

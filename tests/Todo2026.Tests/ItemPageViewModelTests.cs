@@ -191,7 +191,7 @@ public sealed class ItemPageViewModelTests
         var changes = 0;
         page.SaveCommand.CanExecuteChanged += (_, _) => changes++;
 
-        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
 
         Assert.IsFalse(page.SaveCommand.CanExecute(null), "a dialog is open");
         Assert.IsTrue(changes >= 1, "CanExecuteChanged is raised when the dialog opens");

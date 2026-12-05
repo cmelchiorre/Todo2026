@@ -230,20 +230,6 @@ public sealed class ActionRegistryConformanceTests
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void CaptureDialogActions_UseTheirOwnSurface()
-    {
-        var confirm = ActionRegistry.All.Single(a => a.Id == "Backlog.CreateItem:Confirm");
-        var cancel = ActionRegistry.All.Single(a => a.Id == "Backlog.CreateItem:Cancel");
-
-        Assert.AreEqual("Backlog.CaptureDialog", confirm.Surface);
-        Assert.AreEqual("Backlog.CaptureDialog", cancel.Surface);
-        CollectionAssert.AreEqual(EnterOnly, confirm.Shortcuts.ToArray());
-        CollectionAssert.AreEqual(EscOnly, cancel.Shortcuts.ToArray());
-        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), confirm.Id);
-        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), cancel.Id);
-    }
-
-    [TestMethod, TestCategory("Unit")]
     public void UndoAndRedo_AreApplicationActionsWithTheSpecShortcuts()
     {
         var undo = ActionRegistry.All.Single(a => a.Id == "Undo");
@@ -271,16 +257,15 @@ public sealed class ActionRegistryConformanceTests
         Assert.AreEqual("Status icon (OPEN / SCHEDULED)", ActionRegistry.All.Single(a => a.Id == "Backlog.ToggleStatus").Label);
     }
 
-    // D-26: Esc is bound by the capture dialog and by the Archive/Delete dialog; each is its own Surface, never "Backlog".
+    // D-26: Esc is bound by the Unschedule confirmation and by the Archive/Delete dialog; each is its own Surface, never "Backlog".
     [TestMethod, TestCategory("Unit")]
     public void DialogScopedEsc_UsesADistinctSurfacePerDialog()
     {
-        var capture = ActionRegistry.All.Single(a => a.Id == "Backlog.CreateItem:Cancel");
+        var capture = ActionRegistry.All.Single(a => a.Id == "Backlog.UnscheduleAll:Cancel");
         var archive = ActionRegistry.All.Single(a => a.Id == "Backlog.ArchiveOrDelete:Cancel");
 
         CollectionAssert.AreEqual(EscOnly, capture.Shortcuts.ToArray());
         CollectionAssert.AreEqual(EscOnly, archive.Shortcuts.ToArray());
-        Assert.AreEqual("Backlog.CaptureDialog", capture.Surface);
         Assert.AreEqual("Backlog.ArchiveDialog", archive.Surface);
         Assert.AreNotEqual(capture.Surface, archive.Surface);
         Assert.AreNotEqual("Backlog", capture.Surface);

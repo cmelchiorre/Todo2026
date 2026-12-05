@@ -2,12 +2,12 @@
 id: entity-model
 title: Todo26 Entity Model
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.9
+version: 1.10
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true          # this document is the source of truth for terminology and business entities
-last-updated: 2026-12-03
+last-updated: 2026-12-05
 ---
 
 # 0. Document Scope
@@ -30,7 +30,7 @@ The entity model describes the domain **as the business understands it**, not ho
 | BACKLOG | The ITEMs with Status OPEN or SCHEDULED, in the *current ordering*. |
 | ARCHIVE | The ITEMs with Status ARCHIVED. |
 | Current ordering | The single persisted sequence of the BACKLOG. Not an ITEM field. |
-| Draft | The unsaved copy of an ITEM edited on the editable ITEM PAGE. |
+| Draft | The unsaved copy of an ITEM edited on the editable ITEM PAGE. For a new ITEM it exists before the ITEM does. |
 | Expired | Said of a Deadline or Reminder whose date is today or earlier, "today" being the local calendar date at the moment the test is made. |
 | Data Path | The root folder holding all application data. |
 | Managed LINK file | A file created by the SYSTEM for a LINK (`.eml`, `.docx`), stored under the Data Path. |
@@ -50,7 +50,7 @@ An ITEM represents the main entity handled by the application.
 | Tags | ordered list of TAG names | no | empty | No duplicates. Order is user-defined. Stored **by name** (see §2.2). May be codified as a single text string like "#tag1, #tag2". |
 | Priority | Highest / High / Medium / Low | yes | Medium | Never unset. |
 | Status | OPEN / SCHEDULED / ARCHIVED | yes | OPEN | See §3.1. |
-| CreatedDate | date | yes | creation date | Immutable. |
+| CreatedDate | date | yes | creation date | Immutable. The creation date is that of the first save. |
 | LastModifiedDate | date | yes | creation date | Date of the last edit of the ITEM's own data. Set at creation, by *Save ITEM* and by *Reopen ITEM* (see `system-use-cases.md`). Not changed by Status toggle, archiving, TAG rename/delete or reordering. |
 | ArchivedDate | date | no | not set | Set when the ITEM is archived, cleared when it is reopened. |
 | Deadline | date | no | not set | Expired if the date is today or earlier. |
@@ -103,7 +103,7 @@ The current ordering is one persisted sequence over the BACKLOG. A new or reopen
 
 ## 3.2 Draft
 
-Edits made on the editable ITEM PAGE change only the draft. The draft is written to the ITEM only by saving.
+Edits made on the editable ITEM PAGE change only the draft. The draft is written to the ITEM only by saving. A new ITEM is created by the first save of its draft.
 
 # 4. Containers and Views
 

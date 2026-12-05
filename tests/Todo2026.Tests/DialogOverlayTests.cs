@@ -20,66 +20,6 @@ namespace Todo2026.Tests;
 public sealed class DialogOverlayTests
 {
     [TestMethod, TestCategory("Wpf")]
-    public void Tab_StaysInsideTheDialogPanel()
-    {
-        MainWindowHost.Run(window =>
-        {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            var overlay = WpfTestHost.Find<UserControl>(window, "Dialog.Overlay");
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Focus();
-            WpfTestHost.DoEvents();
-
-            for (var step = 0; step < 6; step++)
-            {
-                var focused = (UIElement)FocusManager.GetFocusedElement(window);
-                focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-                var now = FocusManager.GetFocusedElement(window) as DependencyObject;
-                Assert.IsNotNull(now, $"step {step}");
-                Assert.IsTrue(IsInside(now, overlay), $"focus left the dialog at step {step}: {now}");
-            }
-
-            for (var step = 0; step < 6; step++)
-            {
-                var focused = (UIElement)FocusManager.GetFocusedElement(window);
-                focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Down));
-                Assert.IsTrue(IsInside((DependencyObject)FocusManager.GetFocusedElement(window), overlay), $"arrow step {step}");
-            }
-        });
-    }
-
-    // UAT gap 1: Tab visits only the dialog's controls, never the panel or the element that hosts the dialog view.
-    [TestMethod, TestCategory("Wpf")]
-    public void TabWithATitle_CyclesTitleDescriptionCancelCreate()
-    {
-        MainWindowHost.Run(window =>
-        {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Text = "Pay rent";
-            title.Focus();
-            WpfTestHost.DoEvents();
-
-            AssertTabOrder(window, "Capture.Description", "Capture.Cancel", "Capture.Create", "Capture.Title");
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void TabWithABlankTitle_SkipsTheDisabledCreate()
-    {
-        MainWindowHost.Run(window =>
-        {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Text = "";
-            title.Focus();
-            WpfTestHost.DoEvents();
-
-            AssertTabOrder(window, "Capture.Description", "Capture.Cancel", "Capture.Title");
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
     public void ArchiveDialog_TabCyclesCancelDeleteArchive()
     {
         MainWindowHost.Run(window =>
@@ -104,9 +44,9 @@ public sealed class DialogOverlayTests
             newItem.Focus();
             WpfTestHost.DoEvents();
 
-            WpfTestHost.Click(newItem);
+            OpenDialog(window);
             Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Cancel"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Cancel"));
             WpfTestHost.DoIdle();
 
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
@@ -130,7 +70,7 @@ public sealed class DialogOverlayTests
             var invoker = new Button { Content = "Invoker" };
             invoker.Command = new AsyncRelayCommand(async () =>
             {
-                _ = await host.ShowAsync(new CaptureItemDialogViewModel());
+                _ = await host.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
                 await Dispatcher.Yield(DispatcherPriority.Background);
             });
             var page = new Border { Child = new StackPanel { Children = { first, invoker } } };
@@ -179,7 +119,7 @@ public sealed class DialogOverlayTests
                 Assert.IsTrue(holder.CaptureMouse(), "precondition: the capture can be taken in this host");
                 Assert.AreSame(holder, Mouse.Captured, "precondition: the holder has the capture");
 
-                _ = host.ShowAsync(new CaptureItemDialogViewModel());
+                _ = host.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
                 WpfTestHost.DoEvents();
 
                 Assert.IsTrue(host.IsOpen);
@@ -207,11 +147,11 @@ public sealed class DialogOverlayTests
             WpfTestHost.DoEvents();
 
             var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
+            OpenDialog(window);
             WpfTestHost.DoEvents();
             Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
 
-            WpfTestHost.PressKey(WpfTestHost.Find<TextBox>(window, "Capture.Title"), Key.Escape);
+            WpfTestHost.PressKey(WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive"), Key.Escape);
             WpfTestHost.DoIdle();
 
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
@@ -231,11 +171,11 @@ public sealed class DialogOverlayTests
                 Foreground.Ensure(window);
                 newItem.Focus();
                 WpfTestHost.DoEvents();
-                WpfTestHost.Click(newItem);
+                OpenDialog(window);
                 Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"), $"round {round}: the dialog is open");
 
                 Foreground.Ensure(window);
-                WpfTestHost.PressKey(WpfTestHost.Find<TextBox>(window, "Capture.Title"), Key.Escape);
+                WpfTestHost.PressKey(WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive"), Key.Escape);
                 WpfTestHost.DoIdle();
 
                 Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), $"round {round}");
@@ -255,9 +195,9 @@ public sealed class DialogOverlayTests
             Foreground.Ensure(window);
             newItem.Focus();
             WpfTestHost.DoEvents();
-            WpfTestHost.Click(newItem);
+            OpenDialog(window);
             Foreground.Ensure(window);
-            WpfTestHost.PressKey(WpfTestHost.Find<TextBox>(window, "Capture.Title"), Key.Escape);
+            WpfTestHost.PressKey(WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive"), Key.Escape);
 
             _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("x"));
             WpfTestHost.DoEvents();
@@ -266,29 +206,6 @@ public sealed class DialogOverlayTests
             Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
             var archive = WpfTestHost.Find<Button>(window, "ArchiveDialog.Archive");
             Assert.AreSame(archive, FocusManager.GetFocusedElement(window), $"the new dialog keeps its initial focus: {FocusManager.GetFocusedElement(window)}");
-        });
-    }
-
-    // Create closes the BACKLOG page (the invoker is unloaded with it): the restore falls back to the first control of the
-    // ITEM PAGE, its Close button.
-    [TestMethod, TestCategory("Wpf")]
-    public void EnterCreate_FocusLandsOnTheItemPageClose()
-    {
-        MainWindowHost.Run(window =>
-        {
-            var newItem = WpfTestHost.Find<Button>(window, "Backlog.NewItem");
-            newItem.Focus();
-            WpfTestHost.DoEvents();
-            WpfTestHost.Click(newItem);
-
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Text = "Pay rent";
-            WpfTestHost.PressKey(title, Key.Enter);
-            WpfTestHost.DoIdle();
-
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), $"overlay={WpfTestHost.Exists(window, "Dialog.Overlay")} backlog={WpfTestHost.Exists(window, "Page.Backlog")} card={WpfTestHost.Exists(window, "Backlog.Card")}");
-            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
-            Assert.AreSame(close, FocusManager.GetFocusedElement(window), $"focus is on the ITEM PAGE Close: {FocusManager.GetFocusedElement(window)}");
         });
     }
 
@@ -306,13 +223,13 @@ public sealed class DialogOverlayTests
             WpfTestHost.DoEvents();
 
             var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
+            OpenDialog(window);
             WpfTestHost.DoEvents();
             Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
 
             host.Children.Remove(temporary);
             WpfTestHost.DoEvents();
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Cancel"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Cancel"));
             WpfTestHost.DoIdle();
 
             var focused = FocusManager.GetFocusedElement(window) as DependencyObject;
@@ -331,7 +248,7 @@ public sealed class DialogOverlayTests
             var beforeDialog = HitAtCentre(window, navigation);
             Assert.IsTrue(IsInside(beforeDialog!, navigation), "without a dialog the menu entry is hit: " + Chain(beforeDialog));
 
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            OpenDialog(window);
             var overlay = WpfTestHost.Find<UserControl>(window, "Dialog.Overlay");
 
             var hit = HitAtCentre(window, navigation);
@@ -352,18 +269,25 @@ public sealed class DialogOverlayTests
                 Assert.IsTrue(dashboard.CommandsByActionId[id].CanExecute(null), $"{id} before");
             }
 
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
+            OpenDialog(window);
             foreach (var id in ids)
             {
                 Assert.IsFalse(dashboard.CommandsByActionId[id].CanExecute(null), $"{id} while the dialog is open");
             }
 
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Cancel"));
+            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "ArchiveDialog.Cancel"));
             foreach (var id in ids)
             {
                 Assert.IsTrue(dashboard.CommandsByActionId[id].CanExecute(null), $"{id} after Cancel");
             }
         });
+    }
+
+    // Any dialog will do for the host's own behavior: it remembers the element focused when it opens.
+    private static void OpenDialog(Window window)
+    {
+        _ = ((DashboardViewModel)window.DataContext).Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
+        WpfTestHost.DoEvents();
     }
 
     // MoveFocus(Next) runs the same KeyboardNavigation logic as the Tab key. Every step must land on an element with

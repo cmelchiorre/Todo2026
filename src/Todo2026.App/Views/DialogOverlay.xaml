@@ -7,9 +7,6 @@
              Visibility="{Binding IsOpen, Converter={StaticResource Converter.BoolToVisibility}}">
   <UserControl.Resources>
     <!-- Every dialog plugs in here: one typed template per DialogViewModel (D-08). -->
-    <DataTemplate DataType="{x:Type dialogs:CaptureItemDialogViewModel}">
-      <dialogviews:CaptureItemDialogView />
-    </DataTemplate>
     <DataTemplate DataType="{x:Type dialogs:ArchiveDeleteDialogViewModel}">
       <dialogviews:ArchiveDeleteDialogView />
     </DataTemplate>

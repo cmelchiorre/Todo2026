@@ -2,12 +2,12 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.66
+version: 1.67
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
 normative: true
-last-updated: 2026-12-04
+last-updated: 2026-12-05
 ---
 
 # 0. Document Scope
@@ -86,7 +86,7 @@ This document describes one system:
 * A step of the *session history* is a completed *Toggle ITEM Status*, *Unschedule All ITEMs* (the whole batch is one step), *Delete or Archive ITEM* (Archive), *Create New ITEM*, *Order BACKLOG, Default Ordering*, *Order BACKLOG, Manual Ordering* (each move is one step), *Reopen ITEM*, *Create new TAG*, *Edit TAG*, or *Delete TAG*.
 * A step of the *page history* is one edit of the unsaved draft made through the use cases of §3 (including the staging of a LINK removal), since the page was opened or since the last *Save ITEM*.
 * Not undoable, because they need a deliberate commit or act outside the application data: *Save ITEM*, *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM*, *Change Data Path*, *Export ARCHIVE*, *Create FILE and add LINK*.
-* A not undoable change that modifies the data empties the history it would otherwise contradict, so that an Undo can never overwrite later work: *Save ITEM* empties both histories, *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM* and *Change Data Path* empty the session history, *Create FILE and add LINK* empties the page history. *Export ARCHIVE* changes no data and leaves the histories as they are.
+* A not undoable change that modifies the data empties the history it would otherwise contradict, so that an Undo can never overwrite later work: *Save ITEM* empties both histories (except the first save of a new ITEM, see *Create New ITEM*), *Delete or Archive ITEM* (Delete), *Delete ARCHIVED ITEM* and *Change Data Path* empty the session history, *Create FILE and add LINK* empties the page history. *Export ARCHIVE* changes no data and leaves the histories as they are.
 * Closing the ITEM PAGE ends the page history (see *Close ITEM PAGE*); opening it starts an empty one. The session history is not affected by opening or closing the ITEM PAGE, but is not available while the ITEM PAGE is the active view.
 * Both histories live in the current session only: they are empty at *Start APPLICATION* and lost when the application closes.
 * Each history is bounded; its depth is an implementation choice, but not less than 20 steps (default: 50). When the limit is reached, the oldest step is dropped.
@@ -383,7 +383,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 ## Create New ITEM
 
 **Description:**
-* The USER creates a new ITEM in the BACKLOG and opens it for editing.
+* The USER fills in a new ITEM on the ITEM PAGE; it is created in the BACKLOG when first saved.
 
 **Preconditions:**
 * The application is running.
@@ -391,32 +391,26 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 
 **Main Flow:**
 1. The USER triggers <Action:Backlog.CreateItem> on the BACKLOG PAGE.
-2. The SYSTEM presents a capture dialog with two empty fields: Title (single line, required) and Description (single line, optional).
-3. The USER enters a Title, optionally a Description, and confirms with <Action:Backlog.CreateItem:Confirm>. Line breaks in pasted text become single spaces at confirmation.
-4. The SYSTEM creates a new ITEM with the following values:
-   - Title and Description as entered in step 3;
-   - Status OPEN;
-   - Priority Medium;
-   - CreatedDate and LastModifiedDate equal to the current date;
-   - Contents, Tags and Links empty; Deadline, Reminder and ArchivedDate not set.
-5. The SYSTEM inserts the ITEM at the first position of the BACKLOG, before all existing ITEMs.
-6. The SYSTEM persists the ITEM and the resulting BACKLOG ordering.
-7. The SYSTEM makes the ITEM PAGE the active view, in editable mode, on the new ITEM.
+2. The SYSTEM makes the ITEM PAGE the active view, in editable mode, on a new unsaved draft: Title, Description, Contents, Tags and Links empty; Priority Medium; Deadline and Reminder not set. The focus is in the Title field. Nothing is written.
+3. The USER fills in the draft through the ITEM PAGE actions.
+4. The USER saves with <Action:EditItem.Save>, <Action:EditItem.SaveAndClose> or <Action:EditItem.Close:Save>.
+5. The SYSTEM creates the ITEM from the draft, with Status OPEN, CreatedDate and LastModifiedDate equal to the current date and ArchivedDate not set, inserts it at the first position of the BACKLOG, and persists the ITEM and the resulting ordering.
 
 **Alternate Flows:**
-* 3a. The Title is blank or whitespace-only: the SYSTEM keeps the dialog open and rejects the confirmation; no ITEM is created.
-* 3b. The USER selects <Action:Backlog.CreateItem:Cancel> or dismisses the dialog: the SYSTEM closes the dialog without creating anything; the BACKLOG is unchanged and remains the active view.
-* 6a. The ITEM cannot be persisted: the SYSTEM shows a calm notice ("The ITEM could not be created.", the cause, "Your data is unchanged."); no ITEM is created and the dialog is closed.
+* 4a. The draft Title is blank or whitespace-only: the ITEM cannot be saved, as in *Save ITEM*; no ITEM is created.
+* 4b. The USER closes the ITEM PAGE without having changed the draft: it closes without a question; no ITEM is created.
+* 4c. The USER closes the ITEM PAGE with a changed draft and chooses Discard (*Close ITEM PAGE* 2b.3): no ITEM is created.
+* 5a. The ITEM cannot be persisted: as *Save ITEM* 2a; no ITEM is created and the page stays open with the draft.
 
 **Postconditions:**
-* *Confirmed*: the ITEM exists in the BACKLOG at the first position, and the ITEM PAGE is the active view, in editable mode, on that ITEM.
-* *Cancelled*: no ITEM exists; the BACKLOG is unchanged and remains the active view.
+* *Saved*: the ITEM exists in the BACKLOG at the first position; the ITEM PAGE shows it as for any ITEM, or has closed.
+* *Left unsaved*: no ITEM exists; the BACKLOG is unchanged.
 
 **Additional Information:**
 * Creation bypasses the criteria of *Order BACKLOG, Default Ordering*: the new ITEM is always placed first, no re-sorting is triggered, and the existing ITEMs keep their relative order, shifted down by one position.
-* Only Title and Description are captured at creation; every other field takes its default value and is modified through the ITEM PAGE use cases (§3).
-* Leaving the ITEM PAGE without saving (see *Close ITEM PAGE*) does not undo the creation: the ITEM remains in the BACKLOG with the data captured in the dialog.
-* The action can also be triggered while filtered results are shown (see *Filter BACKLOG*). The ITEM is created and inserted first in the persisted BACKLOG ordering regardless of the active filter, even if it does not match it. Opening the ITEM PAGE cancels the filter, as described in the BACKLOG PAGE shared behavior (§2); on return, the full BACKLOG is shown with the new ITEM first.
+* The first save is the *Create New ITEM* step of the session history: it can be undone and does not empty either history of earlier session steps (the page history is emptied). Every later save is a *Save ITEM* as for any ITEM.
+* TAGs and managed files created from the page behave as for any ITEM: a new TAG stays in the global set, and Discard deletes the files created since the last save.
+* The action can also be triggered while filtered results are shown (see *Filter BACKLOG*). The ITEM is inserted first in the persisted BACKLOG ordering regardless of the filter. Opening the ITEM PAGE cancels the filter, as described in the BACKLOG PAGE shared behavior (§2).
 
 
 # 3. Use Cases, ITEM PAGE
@@ -427,6 +421,8 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 The ITEM PAGE displays one selected ITEM in full. It is opened in **editable** mode from the BACKLOG PAGE, see *Open ITEM for Editing*, or in **read-only** mode from the ARCHIVE PAGE, see *Open ITEM for Viewing*.
 
 The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priority, Deadline, Reminder, Contents and Links. The field layout is specified in `ui-ux-specs.md` §1.11.
+
+**New ITEM:** until the first save of a new ITEM (see *Create New ITEM*) there is no persisted ITEM. Wherever this section speaks of the persisted ITEM or its persisted data, the initial draft of *Create New ITEM* step 2 applies, and nothing of the ITEM is persisted.
 
 **Page mode:** in read-only mode the ITEM's data is displayed but cannot be changed: the actions that modify the ITEM or its fields are shown disabled, while the actions that do not modify it — e.g. *Open LINK* — remain available. Every use case of this section that modifies the ITEM requires the page to be in editable mode.
 
@@ -1120,6 +1116,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * *Failed*: the persisted ITEM and the draft are as before the action.
 
 **Additional Information:**
+* The first save of a new ITEM creates it (see *Create New ITEM* step 5) instead of steps 2 and 4.
 * <Action:EditItem.Save> is disabled when the draft Title is invalid (see *Edit ITEM Title*) or when the draft has no changes since the last save or since the page was opened.
 * Saving never reorders the BACKLOG: the persisted current ordering is untouched until the USER runs *Order BACKLOG, Default Ordering*.
 * TAGs created through *Add TAG to ITEM* are already in the global set before the save; the save persists only the ITEM–TAG association.
@@ -1159,7 +1156,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * A file created on the ITEM PAGE that no LINK references at Save or at a leave without changes is deleted after the commit, best effort, as in *Save ITEM* (Postconditions).
 
 **Additional Information:**
-* Closing without saving does not undo ITEM creation (see *Create New ITEM*): the ITEM remains in the BACKLOG with the data persisted so far.
+* Closing a new ITEM that was never saved creates nothing (see *Create New ITEM*). Closing without saving never removes an ITEM that was saved: it remains with the data persisted so far.
 * On return, the BACKLOG PAGE or the ARCHIVE PAGE shows its full list with an empty filter field (see the BACKLOG PAGE shared behavior (§2) and *Filter ARCHIVE*).
 * While the ITEM PAGE is open, the DASHBOARD navigation menu is hidden: this UC is the only way out of the ITEM PAGE (see *Open ITEM for Editing*, *Open ITEM for Viewing*).
 * Closing the application window while the ITEM PAGE has unsaved changes runs the same check and dialog (alternate flow 2b): Save or Discard then closes the application, Cancel (or a failed save) keeps it open with the draft. A dialog already open is cancelled first; while the unsaved-changes dialog is open, a further close request changes nothing. With no unsaved changes the application closes at once.

@@ -252,7 +252,7 @@ public sealed class SettingsTagViewTests
     }
 
     [TestMethod, TestCategory("Wpf")]
-    public void CtrlN_OnTheSettingsPage_OpensTheTagDialog_AndOnTheBacklogTheCaptureDialog()
+    public void CtrlN_OnTheSettingsPage_OpensTheTagDialog_AndOnTheBacklogANewItem()
     {
         MainWindowHost.Run(window =>
         {
@@ -262,9 +262,8 @@ public sealed class SettingsTagViewTests
             Assert.IsInstanceOfType<BacklogPageViewModel>(dashboard.ActivePage);
             createItem.Execute(null);
             WpfTestHost.DoEvents();
-            Assert.IsInstanceOfType<CaptureItemDialogViewModel>(dashboard.Dialogs.Current, "the BACKLOG PAGE opens the capture dialog");
-            Assert.IsFalse(createItem.CanExecute(null), "nothing behind an open dialog");
-            dashboard.Dialogs.Current!.CancelCommand.Execute(null);
+            Assert.IsTrue(dashboard.IsItemPageOpen, "the BACKLOG PAGE opens a new ITEM");
+            WpfTestHost.PressKey(window, Key.Escape);
             WpfTestHost.DoIdle();
 
             OpenSettings(window);

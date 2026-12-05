@@ -146,38 +146,17 @@ public sealed partial class BacklogPageViewModel : ObservableObject, ICardPage, 
         }
     }
 
+    // Create New ITEM: the ITEM PAGE opens on a new draft. Nothing is written here.
     [RelayCommand]
-    private async Task NewItemAsync()
+    private void NewItem()
     {
-        var result = await _dialogs.ShowAsync(new CaptureItemDialogViewModel());
-        if (result is null)
-        {
-            return;
-        }
-
-        Item item;
         try
         {
-            item = _service.Create(result.Title, result.Description);
+            _navigator.NewItem();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _notifications.ShowError("The ITEM could not be created", StoreFailure.Describe(ex) + " Your data is unchanged.");
-            TryRefresh(dataChanged: false);
-            return;
-        }
-
-        TryRefresh(dataChanged: true);
-
-        // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE. If that fails the ITEM stays created and first on
-        // the BACKLOG (and undoable); nothing is rolled back.
-        try
-        {
-            _navigator.OpenItem(item.Id);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _notifications.ShowError("The ITEM could not be opened", StoreFailure.Describe(ex) + " The new ITEM is first on the BACKLOG.");
+            _notifications.ShowError("The page could not be opened", StoreFailure.Describe(ex) + " Your data is unchanged.");
         }
     }
 

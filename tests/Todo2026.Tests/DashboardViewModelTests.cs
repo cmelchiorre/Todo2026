@@ -462,7 +462,7 @@ public sealed class DashboardViewModelTests
             ActionRegistry.DashboardShowBacklog.Id,
             fixture.Notifications,
             fixture.Dialogs,
-            fixture.Navigator,
+            new PageNavigator(),
             null);
         var proxy = dashboard.CommandsByActionId.GetValueOrDefault("Backlog.CreateItem");
         Assert.IsNotNull(proxy, "the DASHBOARD provides a Backlog.CreateItem command");
@@ -471,8 +471,12 @@ public sealed class DashboardViewModelTests
 
         Assert.IsTrue(proxy.CanExecute(null), "BACKLOG page, no dialog");
 
+        var requests = 0;
+        fixture.Navigator.NewItemRequested += (_, _) => requests++;
         proxy.Execute(null);
-        Assert.IsTrue(fixture.Dialogs.IsOpen, "the proxy runs the New item command");
+        Assert.AreEqual(1, requests, "the proxy runs the New item command");
+
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
         Assert.IsFalse(proxy.CanExecute(null), "a dialog is open");
         Assert.IsTrue(changes >= 1, "CanExecuteChanged is raised when the dialog opens");
 
@@ -497,7 +501,7 @@ public sealed class DashboardViewModelTests
             Assert.IsTrue(command.CanExecute(null), "before");
         }
 
-        var dialog = new CaptureItemDialogViewModel();
+        var dialog = new ArchiveDeleteDialogViewModel("Stand-in");
         var pending = dialogs.ShowAsync(dialog);
         foreach (var command in commands)
         {
@@ -556,7 +560,7 @@ public sealed class DashboardViewModelTests
         page.Title = "Pay the rent";
         Assert.IsTrue(save.CanExecute(null), "changed draft with a valid Title");
 
-        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
         Assert.IsFalse(save.CanExecute(null), "a dialog is open");
         save.Execute(null);
         Assert.AreEqual("Pay rent", fixture.Items.FindById(item.Id)!.Title, "Execute behind a dialog writes nothing");
@@ -588,7 +592,7 @@ public sealed class DashboardViewModelTests
         editTitle.Execute(null);
         Assert.AreEqual(1, requests);
 
-        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
         Assert.IsFalse(editTitle.CanExecute(null), "a dialog is open");
         editTitle.Execute(null);
         Assert.AreEqual(1, requests, "nothing behind a dialog");
@@ -671,7 +675,7 @@ public sealed class DashboardViewModelTests
         Assert.AreEqual("Pay the rent", page.Title, "the shortcut redid the page step");
         Assert.AreEqual(1, fixture.History.UndoCount);
 
-        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
         Assert.IsFalse(undo.CanExecute(null), "nothing behind a dialog");
         Assert.IsFalse(redo.CanExecute(null));
         undo.Execute(null);
@@ -778,8 +782,7 @@ public sealed class DashboardViewModelTests
         var rig = new PageRig(fixture);
         var createItem = rig.Dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id];
 
-        createItem.Execute(null);
-        Assert.IsInstanceOfType<CaptureItemDialogViewModel>(fixture.Dialogs.Current, "BACKLOG PAGE: the capture dialog");
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
         Assert.IsFalse(createItem.CanExecute(null));
         fixture.Dialogs.Current!.CancelCommand.Execute(null);
 

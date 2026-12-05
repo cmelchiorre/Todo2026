@@ -340,20 +340,11 @@ public sealed class TabStopTests
         }
     }
 
-    // Leaves the window on the ITEM PAGE of the new ITEM.
-    private static void CreateItem(MainWindow window, string title)
-    {
-        var dashboard = (DashboardViewModel)window.DataContext;
-        dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
-        WpfTestHost.DoEvents();
+    // A new ITEM through the real Create flow; the window stays on its ITEM PAGE.
+    private static void CreateItem(MainWindow window, string title) =>
+        NewItems.CreateAndOpen(window, title);
 
-        var box = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-        box.Text = title;
-        WpfTestHost.PressKey(box, Key.Enter);
-        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), $"the ITEM PAGE of '{title}' is open");
-    }
-
-    // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the dialogs (capture,
+    // Every Tab stop of the live window in each state the USER can reach: BACKLOG with cards, the ITEM PAGE, the dialogs (
     // Archive/Delete, confirmation, unsaved changes with a valid and a blank Title, Reminder editor), ARCHIVE and SETTINGS.
     private static List<(string State, List<FrameworkElement> Stops)> AuditEveryState(MainWindow window)
     {
@@ -410,12 +401,6 @@ public sealed class TabStopTests
         WpfTestHost.Click(WpfTestHost.Find<Button>(window, "UnsavedDialog.Discard"));
         WpfTestHost.DoIdle();
         Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"), "back on the BACKLOG after discarding");
-
-        _ = dashboard.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
-        WpfTestHost.DoEvents();
-        states.Add(("CAPTURE dialog", TabCycle.StopsIn(window)));
-        dashboard.Dialogs.Current!.CancelCommand.Execute(null);
-        WpfTestHost.DoIdle();
 
         _ = dashboard.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("First"));
         WpfTestHost.DoEvents();

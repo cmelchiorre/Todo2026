@@ -21,97 +21,6 @@ public sealed class KeyboardFlowTests
     private static readonly string[] CtrlEnterOnly = ["Ctrl+Enter"];
 
     [TestMethod, TestCategory("Wpf")]
-    public void CtrlN_Enter_Esc_CreateOpenAndCloseTheItem()
-    {
-        MainWindowHost.Run(window =>
-        {
-            var dashboard = (DashboardViewModel)window.DataContext;
-            var ctrlN = WindowBindingFor(window, Key.N, ModifierKeys.Control);
-            Assert.AreSame(dashboard.CommandsByActionId["Backlog.CreateItem"], ctrlN.Command);
-
-            ctrlN.Command.Execute(null);
-            WpfTestHost.DoEvents();
-            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
-
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Text = "Pay rent";
-            WpfTestHost.PressKey(title, Key.Enter);
-
-            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "Enter in the Title field created the ITEM and opened it");
-            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text);
-
-            WpfTestHost.PressKey(window, Key.Escape);
-
-            Assert.IsFalse(WpfTestHost.Exists(window, "Page.Item"));
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"));
-            var firstCard = WpfTestHost.Find<UserControl>(window, "Backlog.Card");
-            Assert.AreEqual("Pay rent", AutomationProperties.GetName(firstCard));
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void EnterWithABlankTitle_DoesNothing()
-    {
-        MainWindowHost.Run(window =>
-        {
-            var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
-            WpfTestHost.DoEvents();
-
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Text = "   ";
-            WpfTestHost.PressKey(title, Key.Enter);
-
-            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"), "the dialog stays open");
-            Assert.IsFalse(WpfTestHost.Exists(window, "Page.Item"));
-            Assert.IsFalse(WpfTestHost.Exists(window, "Backlog.Card"), "no ITEM was created");
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void EscInTheDialog_CancelsTheDialog_AndStaysOnTheBacklog()
-    {
-        MainWindowHost.Run(window =>
-        {
-            var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
-            WpfTestHost.DoEvents();
-
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            title.Text = "Typed but cancelled";
-            WpfTestHost.PressKey(title, Key.Escape);
-
-            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"), "Esc cancelled the dialog");
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Backlog"), "Esc never reached EditItem.Close");
-            Assert.IsFalse(WpfTestHost.Exists(window, "Backlog.Card"));
-            Assert.IsFalse(dashboard.IsItemPageOpen);
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void CtrlNWhileTheDialogIsOpen_DoesNotOpenASecondDialog()
-    {
-        MainWindowHost.Run(window =>
-        {
-            var dashboard = (DashboardViewModel)window.DataContext;
-            var ctrlN = WindowBindingFor(window, Key.N, ModifierKeys.Control);
-            ctrlN.Command.Execute(null);
-            WpfTestHost.DoEvents();
-            var first = dashboard.Dialogs.Current;
-            Assert.IsNotNull(first);
-
-            Assert.IsFalse(ctrlN.Command.CanExecute(null), "Ctrl+N cannot execute behind a dialog");
-            if (ctrlN.Command.CanExecute(null))
-            {
-                ctrlN.Command.Execute(null);
-            }
-
-            Assert.AreSame(first, dashboard.Dialogs.Current);
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
     public void CtrlShiftN_HasNoBinding()
     {
         MainWindowHost.Run(window =>
@@ -125,18 +34,9 @@ public sealed class KeyboardFlowTests
         });
     }
 
-    // Creates an ITEM through the capture dialog and leaves the window on its ITEM PAGE.
-    private static void CreateAndOpen(MainWindow window, string title)
-    {
-        var dashboard = (DashboardViewModel)window.DataContext;
-        dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
-        WpfTestHost.DoEvents();
-        var capture = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-        capture.Text = title;
-        WpfTestHost.PressKey(capture, Key.Enter);
-        WpfTestHost.DoEvents();
-        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
-    }
+    // A new ITEM through the real Create flow; the window stays on its ITEM PAGE.
+    private static void CreateAndOpen(MainWindow window, string title) =>
+        NewItems.CreateAndOpen(window, title);
 
     [TestMethod, TestCategory("Wpf")]
     public void CtrlS_SavesTheTypedTitle_WhileTheFieldHasFocus()

@@ -15,23 +15,6 @@ public sealed class Phase3ReviewFixTests
     private static readonly DateOnly Today = new(2026, 11, 10);
     private static readonly string[] Boxes = ["TitleBox", "DescriptionBox"];
 
-    // CR-01: every box that takes a single line flattens pasted text before WPF cuts it at the first line break. The pasting
-    // event is raised directly, so the USER's clipboard is not touched.
-    [TestMethod, TestCategory("Wpf")]
-    public void PastedLineBreaks_BecomeSpaces_InTheCaptureDialogBoxes()
-    {
-        WpfTestHost.Run(() =>
-        {
-            var view = new CaptureItemDialogView();
-            foreach (var name in Boxes)
-            {
-                var box = (TextBox)view.FindName(name);
-                Assert.IsTrue(SingleLinePaste.GetIsEnabled(box), name);
-                Assert.AreEqual("one two three", Paste(box, "one\r\ntwo\u2028three"), name);
-            }
-        });
-    }
-
     [TestMethod, TestCategory("Wpf")]
     public void PastedLineBreaks_BecomeSpaces_OnTheItemPage()
     {

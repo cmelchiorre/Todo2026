@@ -762,20 +762,7 @@ public sealed class ItemPageViewTests
         return matches[0];
     }
 
-    // Creates an ITEM through the capture dialog and leaves the window on its ITEM PAGE.
-    private static void CreateAndOpen(MainWindow window, string title)
-    {
-        var dashboard = (DashboardViewModel)window.DataContext;
-        dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
-        WpfTestHost.DoEvents();
-        var capture = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-        capture.Text = title;
-        WpfTestHost.PressKey(capture, Key.Enter);
-        WpfTestHost.DoEvents();
-        Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
-
-        // The capture dialog's focus restore runs at ContextIdle, after everything else: let it finish, or it would steal the
-        // focus from a popup a test opens right away (no USER acts within that millisecond).
-        WpfTestHost.DoIdle();
-    }
+    // A new ITEM through the real Create flow; the window stays on its ITEM PAGE.
+    private static void CreateAndOpen(MainWindow window, string title) =>
+        NewItems.CreateAndOpen(window, title);
 }

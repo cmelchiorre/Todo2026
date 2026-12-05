@@ -236,13 +236,7 @@ public sealed class ItemPageTagBarViewTests
         MainWindowHost.Run((window, provider) =>
         {
             provider.GetRequiredService<TagService>().EnsureForItem("Work");
-            var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId["Backlog.CreateItem"].Execute(null);
-            WpfTestHost.DoEvents();
-            var capture = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            capture.Text = "Pay rent";
-            WpfTestHost.PressKey(capture, Key.Enter);
-            WpfTestHost.DoIdle();
+            NewItems.CreateAndOpen(window, "Pay rent");
             Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
 
             var entry = WpfTestHost.Find<TextBox>(window, "ItemPage.TagEntry");

@@ -61,7 +61,6 @@ internal static class KeyboardAuditChecklist
     public const string Settings = "SETTINGS";
 
     // Dialogs (DialogEntry.Name).
-    public const string CaptureDialog = "Capture dialog";
     public const string ArchiveDeleteDialog = "Archive/Delete dialog";
     public const string UndoConfirmation = "Undo confirmation";
     public const string RedoConfirmation = "Redo confirmation";
@@ -158,8 +157,6 @@ internal static class KeyboardAuditChecklist
         FieldKey(ActionRegistry.SettingsChangeDataPath, Settings, "Settings.DataPath"),
 
         // Dialogs
-        DialogKey(ActionRegistry.BacklogCreateItemConfirm, CaptureDialog, "Capture.Title"),
-        DialogKey(ActionRegistry.BacklogCreateItemCancel, CaptureDialog, null),
         DialogKey(ActionRegistry.BacklogUnscheduleAllConfirm, UnscheduleConfirmation, "ConfirmDialog.Confirm"),
         DialogKey(ActionRegistry.BacklogUnscheduleAllCancel, UnscheduleConfirmation, null),
         Tab(ActionRegistry.BacklogArchiveOrDeleteArchive, ArchiveDeleteDialog, "ArchiveDialog.Archive"),
@@ -177,13 +174,6 @@ internal static class KeyboardAuditChecklist
     // The facts a test needs to open each dialog. The same shapes the pages build (see the view models named in the comments).
     public static IReadOnlyList<DialogEntry> DialogEntries { get; } =
     [
-        new(
-            CaptureDialog,
-            host => Run(host, new CaptureItemDialogViewModel(), result => result is null ? "Cancel" : "Create"),
-            "Capture.Title",
-            [new EnterRule("Capture.Title", "Create", dialog => ((CaptureItemDialogViewModel)dialog).Title = "A title")],
-            "Cancel"),
-
         new(
             ArchiveDeleteDialog,
             host => Run(host, new ArchiveDeleteDialogViewModel("First"), choice => choice.ToString()),

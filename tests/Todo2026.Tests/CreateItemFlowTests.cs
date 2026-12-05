@@ -26,18 +26,15 @@ public sealed class CreateItemFlowTests
 
         RunInMainWindow(appData, baseDirectory, window =>
         {
-            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
-
             WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            Assert.IsTrue(WpfTestHost.Exists(window, "Dialog.Overlay"));
+            WpfTestHost.DoIdle();
 
-            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
-
-            // Create New ITEM step 7: the new ITEM opens on the ITEM PAGE with the menu hidden.
+            // Create New ITEM step 2: the ITEM PAGE on a new draft, Save disabled, the menu hidden.
             Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
-            Assert.AreEqual("Pay rent", WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text);
+            var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
+            Assert.IsFalse(save.IsEnabled, "empty Title");
+            WpfTestHost.Find<TextBox>(window, "ItemPage.Title").Text = "Pay rent";
+            WpfTestHost.Click(save);
             Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Backlog"));
             Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Archive"));
             Assert.IsFalse(WpfTestHost.Exists(window, "Nav.Settings"));
@@ -77,10 +74,7 @@ public sealed class CreateItemFlowTests
 
         RunInMainWindow(appData, baseDirectory, window =>
         {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"));
+            NewItems.CreateAndOpen(window, "Pay rent");
 
             var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
             Assert.IsFalse(save.IsEnabled, "nothing changed yet");
@@ -125,9 +119,7 @@ public sealed class CreateItemFlowTests
 
         RunInMainWindow(appData, baseDirectory, window =>
         {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Pay rent";
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Create"));
+            NewItems.CreateAndOpen(window, "Pay rent");
             var title = WpfTestHost.Find<TextBox>(window, "ItemPage.Title");
             var save = WpfTestHost.Find<Button>(window, "ItemPage.Save");
             Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.TitleRequired"), "a valid Title shows no message");
@@ -143,72 +135,6 @@ public sealed class CreateItemFlowTests
 
             Assert.IsFalse(WpfTestHost.Exists(window, "ItemPage.TitleRequired"), "the message is gone with a visible character");
             Assert.IsTrue(save.IsEnabled);
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void CreateButton_IsDisabled_UntilTheTitleHasAVisibleCharacter()
-    {
-        using var appData = new TempFolder();
-        using var baseDirectory = new TempFolder();
-
-        RunInMainWindow(appData, baseDirectory, window =>
-        {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            var create = WpfTestHost.Find<Button>(window, "Capture.Create");
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            Assert.IsFalse(create.IsEnabled, "empty Title");
-
-            title.Text = "   ";
-            Assert.IsFalse(create.IsEnabled, "spaces only");
-
-            title.Text = "\t";
-            Assert.IsFalse(create.IsEnabled, "tab only");
-
-            title.Text = " a ";
-            Assert.IsTrue(create.IsEnabled, "one visible character with surrounding spaces");
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void CancelButton_ClosesTheDialog_AndCreatesNothing()
-    {
-        using var appData = new TempFolder();
-        using var baseDirectory = new TempFolder();
-
-        RunInMainWindow(appData, baseDirectory, window =>
-        {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            WpfTestHost.Find<TextBox>(window, "Capture.Title").Text = "Typed";
-            WpfTestHost.Find<TextBox>(window, "Capture.Description").Text = "Never stored";
-
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Capture.Cancel"));
-
-            Assert.IsFalse(WpfTestHost.Exists(window, "Dialog.Overlay"));
-            Assert.IsFalse(WpfTestHost.Exists(window, "Backlog.Card"));
-            Assert.IsTrue(WpfTestHost.Exists(window, "Backlog.EmptyState"));
-        });
-    }
-
-    [TestMethod, TestCategory("Wpf")]
-    public void TitleField_HasInitialFocus()
-    {
-        using var appData = new TempFolder();
-        using var baseDirectory = new TempFolder();
-
-        RunInMainWindow(appData, baseDirectory, window =>
-        {
-            WpfTestHost.Click(WpfTestHost.Find<Button>(window, "Backlog.NewItem"));
-            WpfTestHost.DoEvents();
-
-            var title = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            Assert.AreSame(title, FocusManager.GetFocusedElement(window), "logical focus is in the Title field");
-
-            // Real keyboard focus needs an interactive desktop (research A7); assert it when the window is active.
-            if (window.IsActive)
-            {
-                Assert.IsTrue(title.IsKeyboardFocused, "keyboard focus is in the Title field");
-            }
         });
     }
 

@@ -16,7 +16,16 @@ public partial class ItemPageView : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         PreviewKeyDown += OnPreviewKeyDown;
-        Loaded += (_, _) => ScheduleNativeUndoReset();
+        Loaded += (_, _) =>
+        {
+            ScheduleNativeUndoReset();
+
+            // Create New ITEM step 2: a new ITEM starts with the caret in the Title.
+            if (_page?.IsNew == true)
+            {
+                _page.FocusTitle();
+            }
+        };
 
         // D-04: all the typing of one focus visit of a text field is one page-history step, so the visit opens when the field
         // takes the keyboard focus and is committed when it loses it. Native undo never reaches back across a visit.
@@ -184,7 +193,7 @@ public partial class ItemPageView : UserControl
         TitleBox.IsKeyboardFocused ? TitleBox : DescriptionBox.IsKeyboardFocused ? DescriptionBox : null;
 
     // Ctrl+T (EditItem.EditTitle, D-11): the caret goes to the Title with its text selected. Nothing takes the focus on
-    // load: the first Tab stop is the Close control.
+    // load of an existing ITEM: the first Tab stop is the Close control.
     private void OnTitleFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {

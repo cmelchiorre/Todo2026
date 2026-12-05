@@ -17,6 +17,11 @@ public sealed class PageNavigator
 
     public event EventHandler? ItemCloseRequested;
 
+    // Create New ITEM: the BACKLOG asks for the ITEM PAGE on a new, not yet saved ITEM.
+    public event EventHandler? NewItemRequested;
+
+    public void NewItem() => NewItemRequested?.Invoke(this, EventArgs.Empty);
+
     public void OpenItem(Guid itemId) => ItemOpenRequested?.Invoke(this, itemId);
 
     public void ViewItem(Guid itemId) => ItemViewRequested?.Invoke(this, itemId);

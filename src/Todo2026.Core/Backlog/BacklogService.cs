@@ -1,3 +1,4 @@
+using Todo2026.Core.Contents;
 using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Links;
@@ -28,6 +29,30 @@ public sealed class BacklogService(
         }
 
         var item = Item.Create(title, description, Today());
+        Insert(item);
+        return item;
+    }
+
+    // Create New ITEM step 5: the first Save of a new draft. The ITEM keeps the id the ITEM PAGE was opened with.
+    public Item Create(Guid id, ItemDraft draft)
+    {
+        ItemEditService.Validate(draft);
+        var normalized = draft.Normalized();
+        if (normalized.Contents.Length > 0 && !ContentsXaml.TryValidate(normalized.Contents, out var reason))
+        {
+            throw new ArgumentException("The Contents cannot be saved: " + reason, nameof(draft));
+        }
+
+        var item = Item.Create("", "", Today());
+        item.Id = id;
+        normalized.ApplyTo(item);
+        Insert(item);
+        return item;
+    }
+
+    // Writes a new ITEM, first on the BACKLOG, as one undoable step.
+    private void Insert(Item item)
+    {
         var (before, after) = data.InTransaction(() =>
         {
             Guid[] resolvedIds = [.. backlog.GetOrderedBacklog().Select(existing => existing.Id)];
@@ -39,8 +64,7 @@ public sealed class BacklogService(
 
         // Pushed only after the commit succeeded: a failed write leaves the history untouched.
         // Its Undo removes the ITEM, so Undo asks the USER first (Undo Last Change flow 1b(b)).
-        Record("Create " + StepNames.Quote(title), before, after, item.Id, new RemovedEntity(RemovedEntityKind.Item, StepNames.Shorten(title)));
-        return item;
+        Record("Create " + StepNames.Quote(item.Title), before, after, item.Id, new RemovedEntity(RemovedEntityKind.Item, StepNames.Shorten(item.Title)));
     }
 
     // Toggle ITEM Status: OPEN becomes SCHEDULED and back. The card keeps its position (the ordering is rewritten as it

@@ -10,6 +10,7 @@ using Todo2026.App.Views;
 using Todo2026.Core.Actions;
 using Todo2026.Core.Archive;
 using Todo2026.Core.Backlog;
+using Todo2026.Core.Domain;
 using Todo2026.Core.History;
 using Todo2026.Core.Startup;
 using Todo2026.Core.Storage;
@@ -102,9 +103,8 @@ public static class CompositionRoot
             };
 
             // One ITEM PAGE type with a mode (D-09): the BACKLOG opens it editable, the ARCHIVE for viewing (Pitfall 8).
-            ItemPageViewModel CreateItemPage(Guid id, bool readOnly) => new(
-                provider.GetRequiredService<ItemRepository>().FindById(id)
-                    ?? throw new InvalidOperationException("The ITEM no longer exists."),
+            ItemPageViewModel CreateItemPage(Item item, bool readOnly, Func<Guid, ItemDraft, Item>? create = null) => new(
+                item,
                 provider.GetRequiredService<ItemEditService>(),
                 provider.GetRequiredService<DialogHost>(),
                 provider.GetRequiredService<NotificationCenter>(),
@@ -115,10 +115,21 @@ public static class CompositionRoot
                 provider.GetRequiredService<IEmailConverter>())
             {
                 IsReadOnly = readOnly,
+                Create = create,
             };
 
-            Func<Guid, ObservableObject>? itemPage = ready ? id => CreateItemPage(id, readOnly: false) : null;
-            Func<Guid, ObservableObject>? viewPage = ready ? id => CreateItemPage(id, readOnly: true) : null;
+            Item Stored(Guid id) => provider.GetRequiredService<ItemRepository>().FindById(id)
+                ?? throw new InvalidOperationException("The ITEM no longer exists.");
+
+            Func<Guid, ObservableObject>? itemPage = ready ? id => CreateItemPage(Stored(id), readOnly: false) : null;
+            Func<Guid, ObservableObject>? viewPage = ready ? id => CreateItemPage(Stored(id), readOnly: true) : null;
+            Func<ObservableObject>? newPage = ready
+                ? () =>
+                {
+                    var service = provider.GetRequiredService<BacklogService>();
+                    return CreateItemPage(Item.Create("", "", service.Today()), readOnly: false, service.Create);
+                }
+                : null;
 
             var initial = entries.Any(entry => entry.ActionId == initialActionId && entry.IsEnabled)
                 ? initialActionId!
@@ -131,7 +142,8 @@ public static class CompositionRoot
                 provider.GetRequiredService<PageNavigator>(),
                 itemPage,
                 provider.GetRequiredService<SessionHistoryCommands>(),
-                viewPage);
+                viewPage,
+                newPage);
         });
 
         // The first build creates the window; a reload resolves only the DASHBOARD and rebinds the same window to it (D-28).

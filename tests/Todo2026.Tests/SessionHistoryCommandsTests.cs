@@ -468,7 +468,7 @@ public sealed class SessionHistoryCommandsTests
         fixture.Service.ToggleStatus(seeded[0].Id);
         fixture.Service.ToggleStatus(seeded[1].Id);
         fixture.History.Undo();
-        var capture = new CaptureItemDialogViewModel();
+        var capture = new ArchiveDeleteDialogViewModel("Stand-in");
         _ = fixture.Dialogs.ShowAsync(capture);
 
         // Checked one after the other: an Undo that ran would otherwise be redone by the Redo and hide itself.
@@ -573,11 +573,11 @@ public sealed class SessionHistoryCommandsTests
         fixture.Service.Create("Pay rent", "");
         Assert.IsTrue(fixture.SessionHistory.UndoCommand.CanExecute(null));
 
-        _ = fixture.Dialogs.ShowAsync(new CaptureItemDialogViewModel());
+        _ = fixture.Dialogs.ShowAsync(new ArchiveDeleteDialogViewModel("Stand-in"));
         Assert.IsFalse(fixture.SessionHistory.UndoCommand.CanExecute(null), "Undo while a dialog is open");
         Assert.IsFalse(fixture.SessionHistory.RedoCommand.CanExecute(null));
 
-        ((CaptureItemDialogViewModel)fixture.Dialogs.Current!).CancelCommand.Execute(null);
+        fixture.Dialogs.Current!.CancelCommand.Execute(null);
         Assert.IsTrue(fixture.SessionHistory.UndoCommand.CanExecute(null), "Undo after the dialog closed");
     }
 

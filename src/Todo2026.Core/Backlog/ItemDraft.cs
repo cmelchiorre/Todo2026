@@ -72,7 +72,7 @@ public sealed partial record ItemDraft(
     // The draft as it is saved: line breaks in Title and Description become single spaces (D-09).
     public ItemDraft Normalized() => this with { Title = SingleLine(Title), Description = SingleLine(Description) };
 
-    // The one single-line rule, shared with the capture dialog of Create New ITEM: each run of line breaks becomes
+    // The one single-line rule, for Title and Description: each run of line breaks becomes
     // one space and the text is otherwise kept exactly as typed.
     public static string SingleLine(string text) => LineBreaks().Replace(text, " ");
 

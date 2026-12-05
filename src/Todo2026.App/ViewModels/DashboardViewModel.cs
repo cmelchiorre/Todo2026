@@ -20,6 +20,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     // The ITEM PAGE in Viewing mode (Open ITEM for Viewing, D-09): the same page type, built by its own factory that sets the
     // mode, so the BACKLOG path can never open a page for viewing nor the ARCHIVE one for editing (Pitfall 8).
     private readonly Func<Guid, ObservableObject>? _viewPageFactory;
+    private readonly Func<ObservableObject>? _newItemPageFactory;
     private readonly List<RelayCommand> _windowCommands = [];
     private readonly bool _initialized;
     private bool _synchronizing;
@@ -64,8 +65,10 @@ public sealed partial class DashboardViewModel : ObservableObject
         PageNavigator navigator,
         Func<Guid, ObservableObject>? itemPageFactory,
         SessionHistoryCommands sessionHistory,
-        Func<Guid, ObservableObject>? viewPageFactory = null)
+        Func<Guid, ObservableObject>? viewPageFactory = null,
+        Func<ObservableObject>? newItemPageFactory = null)
     {
+        _newItemPageFactory = newItemPageFactory;
         SessionHistory = sessionHistory;
         Entries = entries;
         _notifications = notifications;
@@ -209,6 +212,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         navigator.ItemOpenRequested += (_, itemId) => ShowItemPage(itemId);
         navigator.ItemViewRequested += (_, itemId) => ShowItemPage(itemId, ItemPageMode.Viewing);
         navigator.ItemCloseRequested += (_, _) => CloseItemPage();
+        navigator.NewItemRequested += (_, _) => ShowNewItemPage();
 
         var initial = entries.Single(entry => entry.ActionId == initialActionId);
         ActivateCore(initial);
@@ -260,7 +264,15 @@ public sealed partial class DashboardViewModel : ObservableObject
             throw new InvalidOperationException("No ITEM PAGE factory is available.");
         }
 
-        var page = factory(itemId);
+        Show(factory(itemId));
+    }
+
+    // Create New ITEM step 2: the editable ITEM PAGE on a new draft; nothing is stored until the first Save.
+    public void ShowNewItemPage() =>
+        Show((_newItemPageFactory ?? throw new InvalidOperationException("No ITEM PAGE factory is available."))());
+
+    private void Show(ObservableObject page)
+    {
         var replaced = ActivePage;
         if (!IsItemPageOpen)
         {

@@ -307,13 +307,7 @@ public sealed class ContentsColorKeyboardTests
     {
         MainWindowHost.Run(window =>
         {
-            var dashboard = (DashboardViewModel)window.DataContext;
-            dashboard.CommandsByActionId[ActionRegistry.BacklogCreateItem.Id].Execute(null);
-            WpfTestHost.DoEvents();
-            var box = WpfTestHost.Find<TextBox>(window, "Capture.Title");
-            box.Text = "Palette";
-            WpfTestHost.PressKey(box, Key.Enter);
-            Assert.IsTrue(WpfTestHost.Exists(window, "Page.Item"), "the ITEM PAGE is open");
+            NewItems.CreateAndOpen(window, "Palette");
             WpfTestHost.DoIdle();
 
             Foreground.Ensure(window);

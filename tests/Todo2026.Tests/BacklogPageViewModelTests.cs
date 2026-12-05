@@ -86,56 +86,6 @@ public sealed class BacklogPageViewModelTests
     }
 
     [TestMethod, TestCategory("Unit")]
-    public void NewItem_ConfirmedDialog_PutsTheItemFirst()
-    {
-        using var fixture = BacklogFixture.Create(Today);
-        fixture.Seed("existing");
-        var viewModel = fixture.NewPage();
-
-        viewModel.NewItemCommand.Execute(null);
-        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-        dialog.Title = "Pay rent";
-        dialog.CreateCommand.Execute(null);
-
-        Assert.IsFalse(fixture.Dialogs.IsOpen);
-        Assert.AreEqual("Pay rent", viewModel.Items[0].Title);
-        Assert.AreEqual("existing", viewModel.Items[1].Title);
-        Assert.IsFalse(viewModel.IsEmpty);
-    }
-
-    [TestMethod, TestCategory("Unit")]
-    public void ConfirmedCreate_RequestsTheItemPageForTheNewItem()
-    {
-        using var fixture = BacklogFixture.Create(Today);
-        fixture.Seed("existing");
-        var viewModel = fixture.NewPage();
-        var opened = new List<Guid>();
-        fixture.Navigator.ItemOpenRequested += (_, id) => opened.Add(id);
-
-        viewModel.NewItemCommand.Execute(null);
-        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-        dialog.Title = "Pay rent";
-        dialog.CreateCommand.Execute(null);
-
-        Assert.AreEqual(viewModel.Items[0].Id, opened.Single());
-        Assert.AreEqual("Pay rent", viewModel.Items[0].Title);
-    }
-
-    [TestMethod, TestCategory("Unit")]
-    public void FailedOrCancelledCreate_DoesNotRequestTheItemPage()
-    {
-        using var fixture = BacklogFixture.Create(Today);
-        var viewModel = fixture.NewPage();
-        var requests = 0;
-        fixture.Navigator.ItemOpenRequested += (_, _) => requests++;
-
-        viewModel.NewItemCommand.Execute(null);
-        ((CaptureItemDialogViewModel)fixture.Dialogs.Current!).CancelCommand.Execute(null);
-
-        Assert.AreEqual(0, requests);
-    }
-
-    [TestMethod, TestCategory("Unit")]
     public void OpeningAndClosingTheItemPage_ChangesNothingInTheStore()
     {
         using var fixture = BacklogFixture.Create(Today);
@@ -168,11 +118,8 @@ public sealed class BacklogPageViewModelTests
         using var fixture = BacklogFixture.Create(Today);
         fixture.Seed("existing");
         var viewModel = fixture.NewPage();
-        viewModel.NewItemCommand.Execute(null);
-        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-        dialog.Title = "Pay rent";
-        dialog.CreateCommand.Execute(null);
-        var createdId = viewModel.Items[0].Id;
+        var createdId = fixture.Service.Create("Pay rent", "").Id;
+        viewModel.Refresh();
 
         viewModel.History.UndoCommand.Execute(null);
         fixture.AnswerConfirmation(true);
@@ -601,62 +548,6 @@ public sealed class BacklogPageViewModelTests
         CollectionAssert.AreEqual(cards, backlog.Items.ToArray());
     }
 
-    [TestMethod, TestCategory("Unit")]
-    public void CancelledDialog_LeavesTheStoreUnchanged()
-    {
-        using var fixture = BacklogFixture.Create(Today);
-        fixture.Seed("one", "two");
-        var viewModel = fixture.NewPage();
-        var before = fixture.StoreSnapshot();
-        var cards = viewModel.Items.ToArray();
-
-        viewModel.NewItemCommand.Execute(null);
-        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-        dialog.Title = "Typed but cancelled";
-        dialog.Description = "Never stored";
-        dialog.CancelCommand.Execute(null);
-        dialog.CancelCommand.Execute(null);
-
-        Assert.IsFalse(fixture.Dialogs.IsOpen);
-        Assert.AreEqual(before, fixture.StoreSnapshot());
-        CollectionAssert.AreEqual(cards, viewModel.Items.ToArray());
-        Assert.AreEqual(0, fixture.Notifications.Items.Count);
-    }
-
-    [TestMethod, TestCategory("Unit")]
-    public void FailedCreate_ShowsNotice_AndChangesNothing()
-    {
-        using var folder = new TempFolder();
-        using (var store = StoreFile.OpenOrCreate(folder.Path, mayCreateFolder: false))
-        {
-            using var seed = BacklogFixture.Over(store.Database!, Today);
-            seed.Seed("one", "two");
-        }
-
-        var readOnly = new ConnectionString
-        {
-            Filename = Path.Combine(folder.Path, StoreFile.FileName),
-            Connection = ConnectionType.Direct,
-            ReadOnly = true,
-        };
-        using var database = new LiteDatabase(readOnly, StoreMapper.Create());
-        using var fixture = BacklogFixture.Over(database, Today);
-        var viewModel = fixture.NewPage();
-        var before = fixture.StoreSnapshot();
-
-        viewModel.NewItemCommand.Execute(null);
-        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-        dialog.Title = "Will fail";
-        dialog.CreateCommand.Execute(null);
-
-        var notice = fixture.Notifications.Items.Single();
-        Assert.AreEqual("The ITEM could not be created", notice.Title);
-        Assert.IsTrue(notice.Detail.EndsWith("Your data is unchanged.", StringComparison.Ordinal), notice.Detail);
-        Assert.IsFalse(notice.Detail.Contains("Exception", StringComparison.Ordinal), notice.Detail);
-        Assert.AreEqual(before, fixture.StoreSnapshot());
-        CollectionAssert.AreEqual(ExpectedFailedTitles, viewModel.Items.Select(card => card.Title).ToArray());
-    }
-
     // A page over `fixture`'s service and history but reading through `other`'s repository: once `other`'s database is
     // disposed the page can still write (through the fixture) but its list refresh throws.
     private static BacklogPageViewModel PageWithFailingReads(BacklogFixture fixture, BacklogFixture other) =>
@@ -698,7 +589,6 @@ public sealed class BacklogPageViewModelTests
     [DataRow("move", "The ITEM could not be moved")]
     [DataRow("archive", "The ITEM could not be archived")]
     [DataRow("delete", "The ITEM could not be deleted")]
-    [DataRow("create", "The ITEM could not be created")]
     public async Task FailedWriteWithAFailingRefresh_ShowsOnlyTheWriteNotice(string command, string expectedTitle)
     {
         using var fixture = BacklogFixture.Create(Today);
@@ -725,12 +615,6 @@ public sealed class BacklogPageViewModelTests
             case "delete":
                 running = page.ArchiveOrDeleteAsync(seeded[0].Id);
                 ((ArchiveDeleteDialogViewModel)fixture.Dialogs.Current!).DeleteCommand.Execute(null);
-                break;
-            case "create":
-                running = page.NewItemCommand.ExecuteAsync(null);
-                var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-                dialog.Title = "Will fail";
-                dialog.CreateCommand.Execute(null);
                 break;
             default:
                 Assert.Fail("unknown command " + command);
@@ -761,28 +645,6 @@ public sealed class BacklogPageViewModelTests
         Assert.AreEqual("The list could not be refreshed", notice.Title);
         Assert.IsTrue(notice.Detail.EndsWith("Reopen the page to reload it.", StringComparison.Ordinal), notice.Detail);
         AssertPlainNotice(notice);
-    }
-
-    [TestMethod, TestCategory("Unit")]
-    public async Task FailingItemPageAfterCreate_KeepsTheItemFirst_AndShowsOneNotice()
-    {
-        using var fixture = BacklogFixture.Create(Today);
-        fixture.Seed("existing");
-        var page = fixture.NewPage();
-        fixture.Navigator.ItemOpenRequested += (_, _) => throw new InvalidOperationException("the page could not open");
-
-        var running = page.NewItemCommand.ExecuteAsync(null);
-        var dialog = (CaptureItemDialogViewModel)fixture.Dialogs.Current!;
-        dialog.Title = "Pay rent";
-        dialog.CreateCommand.Execute(null);
-        await running;
-
-        var notice = fixture.Notifications.Items.Single();
-        Assert.AreEqual("The ITEM could not be opened", notice.Title);
-        Assert.IsTrue(notice.Detail.EndsWith("The new ITEM is first on the BACKLOG.", StringComparison.Ordinal), notice.Detail);
-        AssertPlainNotice(notice);
-        Assert.AreEqual("Pay rent", fixture.Backlog.GetOrderedBacklog()[0].Title);
-        Assert.AreEqual("Pay rent", page.Items[0].Title);
     }
 
     [TestMethod, TestCategory("Unit")]

@@ -34,22 +34,6 @@ public static class ActionRegistry
         ["Ctrl+N"],
         "Primary button \"New item\" in the BACKLOG page header");
 
-    // The capture dialog rows use the dialog's own Surface (D-26): Esc is bound by several dialogs on the Backlog
-    // prefix, they are never open together, so each dialog is its own surface and Esc stays unique within it.
-    public static readonly ActionDefinition BacklogCreateItemConfirm = new(
-        "Backlog.CreateItem:Confirm",
-        "Backlog.CaptureDialog",
-        "Create",
-        ["Enter"],
-        "Primary button \"Create\" in the capture dialog; also Enter in the Title field");
-
-    public static readonly ActionDefinition BacklogCreateItemCancel = new(
-        "Backlog.CreateItem:Cancel",
-        "Backlog.CaptureDialog",
-        "Cancel",
-        ["Esc"],
-        "Secondary button \"Cancel\" in the capture dialog; also Esc, or dismissal");
-
     public static readonly ActionDefinition EditItemClose = new(
         "EditItem.Close",
         "EditItem",
@@ -532,8 +516,6 @@ public static class ActionRegistry
         DashboardShowArchive,
         DashboardShowSetting,
         BacklogCreateItem,
-        BacklogCreateItemConfirm,
-        BacklogCreateItemCancel,
         EditItemClose,
         BacklogOpenEditItem,
         BacklogToggleStatus,
