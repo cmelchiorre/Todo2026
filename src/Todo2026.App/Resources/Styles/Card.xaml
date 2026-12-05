@@ -56,6 +56,48 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
+  <!-- Priority icon after the Title (§1.6): a solid triangle glyph. Medium shows none and takes no space. A Label, so the
+       tooltip and the accessible name have an element with an automation peer. -->
+  <Style x:Key="Style.Card.Priority" TargetType="Label">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="{StaticResource Margin.IconGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Priority.High}" />
+    <Setter Property="AutomationProperties.Name" Value="{Binding PriorityText}" />
+    <Setter Property="ToolTip" Value="{Binding PriorityText}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Label">
+          <Path x:Name="Glyph"
+                Width="{StaticResource Size.IconCanvas}"
+                Height="{StaticResource Size.IconCanvas}"
+                LayoutTransform="{StaticResource Transform.IconSmall}"
+                Fill="{TemplateBinding Foreground}" />
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Priority}" Value="Highest">
+              <Setter TargetName="Glyph" Property="Data" Value="{StaticResource Icon.PriorityHighest}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Priority}" Value="High">
+              <Setter TargetName="Glyph" Property="Data" Value="{StaticResource Icon.PriorityHigh}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Priority}" Value="Low">
+              <Setter TargetName="Glyph" Property="Data" Value="{StaticResource Icon.PriorityLow}" />
+            </DataTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Priority}" Value="Medium">
+        <Setter Property="Visibility" Value="Collapsed" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Priority}" Value="Low">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Priority.Low}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- Description: italic, at most two lines, ellipsis on overflow (D-04). The full text is the tooltip. -->
   <Style x:Key="Style.Card.Description" TargetType="TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />

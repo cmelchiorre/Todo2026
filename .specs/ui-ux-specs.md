@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.40
+version: 1.41
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -48,9 +48,11 @@ All style values below are defined once as named design tokens (WPF `ResourceDic
 | `Color.Pastel.Peach` | `#FDE8DC` | Contextual surfaces |
 | `Color.Expiry.Deadline` | `#8B1E1E` | Icon and text of the expired Deadline pill (dark red) |
 | `Color.Expiry.Reminder` | `#1E5E34` | Icon and text of the expired Reminder pill (dark green) |
+| `Color.Priority.High` | `#8B1E1E` | Priority icon of a Highest or High card (dark red) |
+| `Color.Priority.Low` | `#1E5E34` | Priority icon of a Low card (dark green) |
 
 Rules:
-- Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used. The expiry pills of the BACKLOG card are the one exception to the pastel rule: dark text on white.
+- Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used. The expiry pills and the Priority icon of the BACKLOG card are the exceptions to the pastel rule: dark text or glyph on white or on the card background.
 - Pure black (`#000000`) MUST NOT be used for text, borders or shadows.
 - Derived brushes and opacities (scrim = `Color.Shadow` at 40 %, drag ghost, highlight) are style-level values, not additional palette colors.
 - The neutral badge (a TAG name with no TAG) uses `Color.Pastel.Lavender`; no TAG color equals it. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture. Its background is `Color.SurfaceRaised`; its icon and text are `Color.Expiry.Deadline` for a Deadline and `Color.Expiry.Reminder` for a Reminder.
@@ -89,8 +91,14 @@ Rules:
 - Minimal **outline** icons; preferred sets: Lucide, Phosphor, Heroicons (all MIT-licensed, vector).
 - Icons are drawn on a 24 unit canvas and scaled as a whole to **16 DIPs** (14 in badges, pills and compact buttons), so every glyph keeps its proportions; the stroke renders at about 1.2–1.5 DIPs.
 - Icons are embedded as vector geometry (`PathGeometry` resources), not as bitmaps, so they scale with DPI and take the text/accent color.
-- Filled, cartoonish, 3D or overly detailed icons MUST NOT be used.
-- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) is the one original glyph. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color) and `paint-brush` (background color). The text buttons "New item" and "New TAG" carry the `plus` icon, "Add link" the `link` icon and "New document" the `document-plus` icon.
+- Filled, cartoonish, 3D or overly detailed icons MUST NOT be used. The Priority triangles are the one exception to "filled".
+- **Priority icon.** On a BACKLOG card an icon follows the Title, on the same line, 14 DIPs:
+  - Highest: two solid upward triangles, one above the other, `Color.Priority.High`;
+  - High: one solid upward triangle, `Color.Priority.High`;
+  - Medium: no icon, and no space reserved;
+  - Low: one solid downward triangle, `Color.Priority.Low`.
+  A long Title is trimmed with an ellipsis so that the icon stays visible. The icon is not a control: it has no action and no Tab stop, and clicks and drags on it behave as on the card body. Its tooltip and accessible name are "Priority: <value>". ARCHIVE cards show no Priority icon.
+- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) and the Priority triangles are the original glyphs. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color) and `paint-brush` (background color). The text buttons "New item" and "New TAG" carry the `plus` icon, "Add link" the `link` icon and "New document" the `document-plus` icon.
 
 ## 1.7 Controls
 

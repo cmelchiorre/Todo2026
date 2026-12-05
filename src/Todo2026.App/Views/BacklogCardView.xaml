@@ -85,10 +85,16 @@
         </Thumb>
 
         <StackPanel Grid.Column="1" Margin="{StaticResource Margin.IconGap}" VerticalAlignment="Center">
-          <TextBlock AutomationProperties.AutomationId="Card.Title"
-                     Text="{Binding Title}"
-                     ToolTip="{Binding Title}"
-                     Style="{StaticResource Style.Card.Title}" />
+          <!-- The docked icon is measured first, so a long Title trims and the icon stays right after it. -->
+          <DockPanel HorizontalAlignment="Left">
+            <Label DockPanel.Dock="Right"
+                   AutomationProperties.AutomationId="Card.Priority"
+                   Style="{StaticResource Style.Card.Priority}" />
+            <TextBlock AutomationProperties.AutomationId="Card.Title"
+                       Text="{Binding Title}"
+                       ToolTip="{Binding Title}"
+                       Style="{StaticResource Style.Card.Title}" />
+          </DockPanel>
 
           <TextBlock AutomationProperties.AutomationId="Card.Description"
                      Text="{Binding Description}"

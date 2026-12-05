@@ -21,6 +21,8 @@
   <Color x:Key="Color.Pastel.Peach">#FDE8DC</Color>
   <Color x:Key="Color.Expiry.Deadline">#8B1E1E</Color>
   <Color x:Key="Color.Expiry.Reminder">#1E5E34</Color>
+  <Color x:Key="Color.Priority.High">#8B1E1E</Color>
+  <Color x:Key="Color.Priority.Low">#1E5E34</Color>
   <Color x:Key="Color.Shadow">#3C4B82</Color>
 
   <!-- Brushes: one frozen brush per color except the shadow color -->
@@ -38,6 +40,8 @@
   <SolidColorBrush x:Key="Brush.Pastel.Peach" Color="{StaticResource Color.Pastel.Peach}" po:Freeze="True" />
   <SolidColorBrush x:Key="Brush.Expiry.Deadline" Color="{StaticResource Color.Expiry.Deadline}" po:Freeze="True" />
   <SolidColorBrush x:Key="Brush.Expiry.Reminder" Color="{StaticResource Color.Expiry.Reminder}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Priority.High" Color="{StaticResource Color.Priority.High}" po:Freeze="True" />
+  <SolidColorBrush x:Key="Brush.Priority.Low" Color="{StaticResource Color.Priority.Low}" po:Freeze="True" />
 
   <!-- Typography (§1.5): Inter embedded, Segoe UI Variable and Segoe UI as fallbacks -->
   <FontFamily x:Key="FontFamily.Base">/Todo2026;component/Resources/Fonts/#Inter, Segoe UI Variable, Segoe UI</FontFamily>

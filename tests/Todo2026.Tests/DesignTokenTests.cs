@@ -33,6 +33,10 @@ public sealed class DesignTokenTests
         ["Color.Pastel.Yellow"] = "#FFF4D6",
         ["Color.Pastel.Green"] = "#E1F3E6",
         ["Color.Pastel.Peach"] = "#FDE8DC",
+        ["Color.Expiry.Deadline"] = "#8B1E1E",
+        ["Color.Expiry.Reminder"] = "#1E5E34",
+        ["Color.Priority.High"] = "#8B1E1E",
+        ["Color.Priority.Low"] = "#1E5E34",
         ["Color.Shadow"] = "#3C4B82",
     };
 

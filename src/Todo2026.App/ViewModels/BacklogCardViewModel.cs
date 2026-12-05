@@ -33,6 +33,13 @@ public sealed partial class BacklogCardViewModel : ObservableObject
     [ObservableProperty]
     public partial string? DescriptionToolTip { get; private set; }
 
+    // The icon after the Title (ui-ux-specs §1.6); Medium shows none.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PriorityText))]
+    public partial Priority Priority { get; private set; }
+
+    public string PriorityText => "Priority: " + Priority;
+
     // SCHEDULED shows the yellow background and the clock icon (D-02, D-03, D-23).
     [ObservableProperty]
     public partial bool IsScheduled { get; private set; }
@@ -76,6 +83,7 @@ public sealed partial class BacklogCardViewModel : ObservableObject
     {
         Title = item.Title;
         Description = item.Description;
+        Priority = item.Priority;
         DescriptionToolTip = item.Description.Length > 0 ? item.Description : null;
         IsScheduled = item.Status == ItemStatus.Scheduled;
         StatusToolTip = IsScheduled

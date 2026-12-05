@@ -28,8 +28,13 @@ Outline icons from Heroicons, embedded as `StreamGeometry` in `Tokens/Icons.xaml
 | Icon.Flag | flag |
 | Icon.Refresh | arrow-path |
 | Icon.Grip | original work (six dots), not from Heroicons |
+| Icon.PriorityHighest | original work (two solid triangles), not from Heroicons |
+| Icon.PriorityHigh | original work (solid upward triangle), not from Heroicons |
+| Icon.PriorityLow | original work (solid downward triangle), not from Heroicons |
 
 The grip icon is the one icon that is not a Heroicons glyph: six dots in two columns (x 9 and 15) and three rows (y 6, 12, 18), each a closed circle of radius 0.75 drawn with two arcs and stroked by `Style.Icon`.
+
+`Icon.PriorityHighest`, `Icon.PriorityHigh` and `Icon.PriorityLow` are also original work: solid triangles, filled by `Style.Card.Priority`.
 
 ## Icons added in Phase 4 (pinned source)
 
