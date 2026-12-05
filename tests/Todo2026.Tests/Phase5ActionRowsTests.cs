@@ -25,7 +25,7 @@ public sealed class Phase5ActionRowsTests
         ("EditItem.AddLink:CreateAndLink", "New document", None),
         ("EditItem.EditLink", "Edit link", None),
         ("EditItem.RemoveLink", "Remove link", None),
-        ("EditItem.MoveLink", "Grip handle", EscOnly),
+        ("EditItem.MoveLink", "Row or grip handle (drag)", EscOnly),
         ("EditItem.OpenLink", "Open link", None),
     ];
 

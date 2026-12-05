@@ -85,13 +85,13 @@ public static class ActionRegistry
         ["Ctrl+D"],
         "Button \"Default order\" in the filtering area, with a sort icon. Disabled while filtered results are shown.");
 
-    // Manual ordering is a mouse drag on the grip handle only; there is no keyboard alternative in Phase 2 (D-14).
+    // Manual ordering is a mouse drag only, of the grip handle or the card body; there is no keyboard alternative (D-14).
     public static readonly ActionDefinition BacklogMoveItem = new(
         "Backlog.MoveItem",
         "Backlog",
-        "Grip handle (drag)",
+        "Card or grip handle (drag)",
         [],
-        "Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then.");
+        "Drag the card, by its grip handle or anywhere on its surface except the Status and Archive/Delete buttons, to the target position. Disabled while filtered results are shown; the drag handle is hidden then.");
 
     // The Archive/Delete dialog has its own Surface (D-26), like the capture dialog: both bind Esc and are never open together.
     public static readonly ActionDefinition BacklogArchiveOrDeleteArchive = new(
@@ -328,9 +328,9 @@ public static class ActionRegistry
     public static readonly ActionDefinition EditItemMoveLink = new(
         "EditItem.MoveLink",
         "EditItem.Links",
-        "Grip handle",
+        "Row or grip handle (drag)",
         ["Esc"],
-        "Grip handle on each row of the Links list; drag to the target position. Esc while dragging");
+        "Drag a row of the Links list, by its grip handle or anywhere on it except the caption, the pencil and the \"×\", to the target position. Esc while dragging");
 
     public static readonly ActionDefinition EditItemOpenLink = new(
         "EditItem.OpenLink",

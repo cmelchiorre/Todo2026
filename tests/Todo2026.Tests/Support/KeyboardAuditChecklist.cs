@@ -20,12 +20,16 @@ internal enum AuditPath
     // A key of a dialog (Enter, Esc) written in the registry; the dialog tests of KeyboardAuditTests pin it.
     DialogKey,
 
+    // A registry shortcut the card handles in its own code, so there is no KeyBinding to find. AutomationId names the card;
+    // the audit of the page presses the key on it and checks what happens.
+    CardKey,
+
     // No keyboard path; Reason says why.
     NotPractical,
 }
 
 // One action of the registry and its keyboard path. PageOrDialog is the page state or the dialog (DialogEntry.Name) the path is
-// checked in; Key holds the registry shortcuts of a Shortcut or DialogKey entry, joined by ", ".
+// checked in; Key holds the registry shortcuts of a Shortcut, DialogKey or CardKey entry, joined by ", ".
 internal sealed record AuditEntry(string ActionId, string PageOrDialog, AuditPath Path, string? AutomationId, string? Key, string? Reason);
 
 // A key rule of a dialog: Enter pressed on the element TargetId (null: the element that has the initial focus) after Prepare ran,
@@ -135,7 +139,7 @@ internal static class KeyboardAuditChecklist
         // ARCHIVE
         Tab(ActionRegistry.ArchiveOpenItem, Archive, "Archive.Card"),
         Tab(ActionRegistry.ArchiveReopenItem, Archive, "Archive.Card.Reopen"),
-        FieldKey(ActionRegistry.ArchiveDeleteItem, Archive, "Archive.Card"),
+        CardKey(ActionRegistry.ArchiveDeleteItem, Archive, "Archive.Card"),
         FieldKey(ActionRegistry.ArchiveFilter, Archive, "Archive.FilterField"),
         FieldKey(ActionRegistry.ArchiveFilterClear, Archive, "Archive.FilterField"),
         Tab(ActionRegistry.ArchiveSortBy, Archive, "Archive.SortBy.ArchiveDate"),
@@ -306,6 +310,9 @@ internal static class KeyboardAuditChecklist
         tab
             ? new(action.Id, page, AuditPath.TabStop, fieldId, null, null)
             : new(action.Id, page, AuditPath.Shortcut, fieldId, string.Join(", ", action.Shortcuts), null);
+
+    private static AuditEntry CardKey(ActionDefinition action, string page, string cardId) =>
+        new(action.Id, page, AuditPath.CardKey, cardId, string.Join(", ", action.Shortcuts), null);
 
     private static AuditEntry Tab(ActionDefinition action, string pageOrDialog, string automationId) =>
         new(action.Id, pageOrDialog, AuditPath.TabStop, automationId, null, null);

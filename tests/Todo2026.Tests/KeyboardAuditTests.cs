@@ -64,6 +64,7 @@ public sealed class KeyboardAuditTests
                     break;
                 case AuditPath.Shortcut:
                 case AuditPath.DialogKey:
+                case AuditPath.CardKey:
                     Assert.AreNotEqual(0, action.Shortcuts.Count, $"{entry.ActionId}: the registry has no shortcut");
                     CollectionAssert.AreEquivalent(
                         action.Shortcuts.ToArray(),
@@ -246,6 +247,23 @@ public sealed class KeyboardAuditTests
 
             AssertCycle(window, WpfTestHost.Find<RadioButton>(window, "Nav.Archive"), KeyboardAuditChecklist.Archive);
             AssertKeysBound(window, KeyboardAuditChecklist.Archive);
+
+            // Archive.DeleteItem has no control and no KeyBinding: the card handles the key, so it is pressed on the card.
+            var delete = KeyboardAuditChecklist.Entries.Single(entry => entry.ActionId == ActionRegistry.ArchiveDeleteItem.Id);
+            var gesture = Gestures(delete).Single();
+            Assert.AreEqual(ModifierKeys.Control, gesture.Modifiers, "PressControlKey holds Ctrl only");
+            var card = WpfTestHost.Find<ArchiveCardView>(window, delete.AutomationId!);
+            card.Focus();
+            WpfTestHost.DoEvents();
+
+            WpfTestHost.PressControlKey(card, gesture.Key);
+            WpfTestHost.DoIdle();
+
+            var confirmation = dashboard.Dialogs.Current as ConfirmationDialogViewModel;
+            Assert.IsNotNull(confirmation, $"{delete.ActionId}: {delete.Key} on the card asks first");
+            confirmation.CancelCommand.Execute(null);
+            WpfTestHost.DoIdle();
+            Assert.AreEqual(2, ((ArchivePageViewModel)dashboard.ActivePage!).Items.Count, "Cancel deletes nothing");
         });
     }
 
