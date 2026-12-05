@@ -211,8 +211,11 @@
     <!-- Full-width single column, no labels, no max-width container (§1.11). The fields bind on every keystroke so
          Ctrl+S saves what is being typed. In Viewing mode Title and Description are read-only, not disabled (D-10): normal
          text color, focusable, the text can be selected and copied. -->
-    <StackPanel Grid.Row="1">
+    <!-- The fields above the Contents toolbar stay fixed; the Contents view takes the remaining height (the last child of the
+         DockPanel) and scrolls the text together with the Links (§1.11). -->
+    <DockPanel Grid.Row="1">
       <TextBox x:Name="TitleBox"
+               DockPanel.Dock="Top"
                AutomationProperties.AutomationId="ItemPage.Title"
                AutomationProperties.Name="Title"
                Tag="Title"
@@ -226,7 +229,8 @@
                Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
 
       <!-- D-01: a blank Title is accepted in the draft; a calm peach pill says why Save is disabled. -->
-      <Border Background="{StaticResource Brush.Pastel.Peach}"
+      <Border DockPanel.Dock="Top"
+              Background="{StaticResource Brush.Pastel.Peach}"
               CornerRadius="{StaticResource Radius.Badge}"
               Padding="{StaticResource Inset.Pill}"
               HorizontalAlignment="Left"
@@ -238,6 +242,7 @@
       </Border>
 
       <TextBox x:Name="DescriptionBox"
+               DockPanel.Dock="Top"
                AutomationProperties.AutomationId="ItemPage.Description"
                AutomationProperties.Name="Description"
                Tag="Add a description…"
@@ -249,13 +254,15 @@
                Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
 
       <!-- The tag bar (ITEM-03): between the Description and the Contents (§1.11 column order). -->
-      <views:TagBarView x:Name="TagBar" />
+      <views:TagBarView x:Name="TagBar" DockPanel.Dock="Top" />
 
-      <!-- Contents (ITEM-06): the rich-text editor under the Description, same width as the fields above. -->
-      <views:ContentsEditorView x:Name="ContentsEditor" />
-
-      <!-- Links (ITEM-11, D-05): the Links control closes the column, after the Contents (§1.11 column order). -->
-      <views:LinksView x:Name="Links" />
-    </StackPanel>
+      <!-- Contents (ITEM-06): the rich-text editor under the Description, same width as the fields above. The Links control
+           (ITEM-11, D-05) closes the column, after the Contents, inside the same scroll area. -->
+      <views:ContentsEditorView x:Name="ContentsEditor">
+        <views:ContentsEditorView.Footer>
+          <views:LinksView />
+        </views:ContentsEditorView.Footer>
+      </views:ContentsEditorView>
+    </DockPanel>
   </Grid>
 </UserControl>

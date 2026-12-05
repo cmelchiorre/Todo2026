@@ -24,19 +24,13 @@
 
     <!-- On a page opened for viewing (D-10) the whole toolbar is disabled and the editor is read-only: a plain click on an embedded
          link opens it (Phase 5 D-03), the formatting shortcuts do nothing and Ctrl+K cannot run (EditLinkCommand). -->
-    <!-- One box: the toolbar strip on top of the editor, inside a shared hairline border. -->
-    <Border Grid.RowSpan="2"
-            Background="{StaticResource Brush.SurfaceRaised}"
-            BorderBrush="{StaticResource Brush.Separator}"
-            BorderThickness="{StaticResource Border.Hairline}"
-            CornerRadius="{StaticResource Radius.Card}" />
+    <!-- The toolbar strip is the fixed header of the scroll area under it. -->
     <Border Grid.Row="0"
-            Margin="{StaticResource Border.Hairline}"
             Padding="{StaticResource Inset.Toolbar}"
             Background="{StaticResource Brush.Surface}"
             BorderBrush="{StaticResource Brush.Separator}"
-            BorderThickness="{StaticResource Border.Bottom}"
-            CornerRadius="{StaticResource Radius.EditorTop}">
+            BorderThickness="{StaticResource Border.Hairline}"
+            CornerRadius="{StaticResource Radius.Card}">
     <StackPanel Orientation="Horizontal"
                 IsEnabled="{Binding CanModifyContents, Mode=OneTime}"
                 Focusable="False">
@@ -192,7 +186,16 @@
 
     </Border>
 
-    <Grid Grid.Row="1" Margin="{StaticResource Border.Hairline}">
+    <!-- One scroll area for the text and the footer (the Links control). The editor grows with its content and has no scrollbar
+         of its own, so the view forwards the mouse wheel and keeps the caret in sight (code-behind). -->
+    <ScrollViewer x:Name="Scroller"
+                  Grid.Row="1"
+                  Focusable="False"
+                  IsTabStop="False"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+    <StackPanel>
+    <Grid>
       <RichTextBox x:Name="Editor"
                    AutomationProperties.AutomationId="ItemPage.Contents"
                    AutomationProperties.Name="Contents"
@@ -201,7 +204,7 @@
                    AcceptsTab="False"
                    IsReadOnly="{Binding IsReadOnly, Mode=OneTime}"
                    IsDocumentEnabled="False"
-                   VerticalScrollBarVisibility="Auto" />
+                   VerticalScrollBarVisibility="Disabled" />
       <!-- The spec label of EditItem.EditContent: shown only while the document is empty; never takes the mouse. The border
            padding is the reserved focus border of the editor, so the prompt sits where the typed text starts. It is drawn text,
            not a TextBlock, so the page's "no text but the fields" rule keeps holding. -->
@@ -217,5 +220,11 @@
                               Foreground="{StaticResource Brush.TextSecondary}" />
       </Border>
     </Grid>
+    <Border BorderBrush="{StaticResource Brush.Separator}"
+            BorderThickness="0,1,0,0">
+      <ContentPresenter Content="{Binding Footer, RelativeSource={RelativeSource AncestorType=views:ContentsEditorView}}" />
+    </Border>
+    </StackPanel>
+    </ScrollViewer>
   </Grid>
 </UserControl>

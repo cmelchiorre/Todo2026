@@ -105,9 +105,21 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
 
     public static void SetIsHighlighted(DependencyObject element, bool value) => element.SetValue(IsHighlightedProperty, value);
 
+    // What follows the text inside the scroll area (the Links control of the ITEM PAGE).
+    public static readonly DependencyProperty FooterProperty = DependencyProperty.Register(
+        nameof(Footer), typeof(object), typeof(ContentsEditorView));
+
+    public object? Footer
+    {
+        get => GetValue(FooterProperty);
+        set => SetValue(FooterProperty, value);
+    }
+
     public ContentsEditorView()
     {
         InitializeComponent();
+        Scroller.PreviewMouseWheel += OnScrollerPreviewMouseWheel;
+        Editor.SelectionChanged += (_, _) => ScheduleCaretIntoView();
         DataContextChanged += (_, _) => Attach(DataContext as ItemPageViewModel);
         Loaded += (_, _) => Attach(DataContext as ItemPageViewModel);
         Unloaded += (_, _) => Release();
@@ -152,6 +164,68 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
             ResetLinkPointer();
             HookWindow(null);
         };
+    }
+
+    // ----- The scroll area -----
+
+    // The editor and the Links list have scroll viewers of their own that would swallow the wheel even with nothing to scroll.
+    // The wheel scrolls this area, unless an inner viewer under the pointer can still move that way.
+    private void OnScrollerPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        for (var node = e.OriginalSource as DependencyObject;
+             node is not null && !ReferenceEquals(node, Scroller);
+             node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer inner
+                && (e.Delta > 0 ? inner.VerticalOffset > 0 : inner.VerticalOffset < inner.ScrollableHeight))
+            {
+                return;
+            }
+        }
+
+        // 48 DIPs per wheel notch, as a ScrollViewer does.
+        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - (e.Delta * 48.0 / Mouse.MouseWheelDeltaForOneLine));
+        e.Handled = true;
+    }
+
+    // Ctrl+End (with Shift too), wherever the focus is on the page, ends the whole scroll area, so the footer is fully in sight.
+    // The key stays with the focused control (the editor or a field moves its caret); the scroll runs at a lower priority than
+    // the caret following, so it has the last word. Nothing scrolls behind a dialog.
+    private void ScrollToEndOnCtrlEnd(KeyEventArgs e)
+    {
+        if (!e.Handled && e.Key == Key.End && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && _page is { IsDialogOpen: false })
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(Scroller.ScrollToEnd));
+        }
+    }
+
+    // Deferred until the layout has followed the change that moved the caret.
+    private void ScheduleCaretIntoView() =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(BringCaretIntoView));
+
+    private void BringCaretIntoView()
+    {
+        if (!Editor.IsKeyboardFocused)
+        {
+            return;
+        }
+
+        var caret = Editor.CaretPosition.GetCharacterRect(LogicalDirection.Forward);
+        if (caret.IsEmpty)
+        {
+            return;
+        }
+
+        var top = Editor.TranslatePoint(caret.TopLeft, Scroller).Y;
+        var bottom = top + caret.Height;
+        if (top < 0)
+        {
+            Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + top);
+        }
+        else if (bottom > Scroller.ViewportHeight)
+        {
+            Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + bottom - Scroller.ViewportHeight);
+        }
     }
 
     // Paste and drop keep the text and nothing else (D-OPEN-4, T-4-03). Formatting from Word or a web page bloats the stored
@@ -317,6 +391,7 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         }
 
         HandlePaletteKey(e);
+        ScrollToEndOnCtrlEnd(e);
     }
 
     private void OnWindowPreviewKeyUp(object sender, KeyEventArgs e)
