@@ -34,6 +34,7 @@ public sealed class ActionRegistryConformanceTests
         "Dashboard.ShowSetting",
         "Backlog.CreateItem",
         "Backlog.ApplyDefaultOrder",
+        "Backlog.Filter:Focus",
         "EditItem.Close",
         "EditItem.Save",
         "EditItem.SaveAndClose",

@@ -54,6 +54,11 @@ public sealed partial class BacklogPageViewModel
     // Asks the field to move its caret (after a completion the caret goes behind the inserted "#name ").
     public event EventHandler<int>? CaretRequested;
 
+    // Ctrl+F (Filter:Focus): the view focuses the field and selects its text.
+    public event EventHandler? FilterFocusRequested;
+
+    public void FocusFilter() => FilterFocusRequested?.Invoke(this, EventArgs.Empty);
+
     // The TAG names as of the last refresh: read once there, matched in memory per keystroke (T-4-33).
     private IReadOnlyList<string> _tagNames = [];
 

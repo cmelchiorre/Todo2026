@@ -101,6 +101,11 @@ public sealed partial class ArchivePageViewModel
     // Asks the field to move its caret (after a completion the caret goes behind the inserted "#name ").
     public event EventHandler<int>? CaretRequested;
 
+    // Ctrl+F (Filter:Focus): the view focuses the field and selects its text.
+    public event EventHandler? FilterFocusRequested;
+
+    public void FocusFilter() => FilterFocusRequested?.Invoke(this, EventArgs.Empty);
+
     // Called by the view on every text and caret change: the "#" token at the caret opens the list, anything else closes it.
     public void UpdateSuggestions(int caret)
     {

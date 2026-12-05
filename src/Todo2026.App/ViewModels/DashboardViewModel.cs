@@ -114,6 +114,23 @@ public sealed partial class DashboardViewModel : ObservableObject
             ActionRegistry.BacklogApplyDefaultOrder,
             () => (ActivePage as BacklogPageViewModel)?.ApplyDefaultOrderCommand.Execute(null),
             () => ActivePage is BacklogPageViewModel page && !Dialogs.IsOpen && page.ApplyDefaultOrderCommand.CanExecute(null));
+        // Ctrl+F is a router like Ctrl+N: Backlog.Filter:Focus and Archive.Filter:Focus share it on different pages.
+        AddProxy(
+            commands,
+            ActionRegistry.BacklogFilterFocus,
+            () =>
+            {
+                switch (ActivePage)
+                {
+                    case BacklogPageViewModel backlog:
+                        backlog.FocusFilter();
+                        break;
+                    case ArchivePageViewModel archive:
+                        archive.FocusFilter();
+                        break;
+                }
+            },
+            () => !Dialogs.IsOpen && ActivePage is BacklogPageViewModel or ArchivePageViewModel);
         // Close runs the page's own command: the page decides whether and how to close (plan 03-05 adds the
         // unsaved-changes flow there). CloseItemPage stays the unconditional close the navigator triggers.
         AddProxy(

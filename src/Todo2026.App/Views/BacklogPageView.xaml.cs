@@ -59,6 +59,7 @@ public partial class BacklogPageView : UserControl
         {
             old.RevealRequested -= OnRevealRequested;
             old.CaretRequested -= OnCaretRequested;
+            old.FilterFocusRequested -= OnFilterFocusRequested;
         }
 
         foreach (var binding in _filterBindings)
@@ -72,6 +73,7 @@ public partial class BacklogPageView : UserControl
         {
             current.RevealRequested += OnRevealRequested;
             current.CaretRequested += OnCaretRequested;
+            current.FilterFocusRequested += OnFilterFocusRequested;
 
             // Enter and Esc in the filter field come from the Backlog.Filter rows of the registry (DC-10), never from XAML.
             // Enter completes a highlighted suggestion before it filters (research Pitfall 11).
@@ -93,6 +95,12 @@ public partial class BacklogPageView : UserControl
     private void UpdateSuggestions() => (DataContext as BacklogPageViewModel)?.UpdateSuggestions(FilterBox.CaretIndex);
 
     private void OnCaretRequested(object? sender, int caret) => FilterBox.CaretIndex = caret;
+
+    private void OnFilterFocusRequested(object? sender, EventArgs e)
+    {
+        FilterBox.Focus();
+        FilterBox.SelectAll();
+    }
 
     private void OnFilterPreviewKeyDown(object sender, KeyEventArgs e)
     {

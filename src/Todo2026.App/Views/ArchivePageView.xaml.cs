@@ -46,6 +46,7 @@ public partial class ArchivePageView : UserControl
             old.ReopenFocusRequested -= OnReopenFocusRequested;
             old.DeleteFocusRequested -= OnDeleteFocusRequested;
             old.CaretRequested -= OnCaretRequested;
+            old.FilterFocusRequested -= OnFilterFocusRequested;
         }
 
         foreach (var binding in _filterBindings)
@@ -60,6 +61,7 @@ public partial class ArchivePageView : UserControl
             current.ReopenFocusRequested += OnReopenFocusRequested;
             current.DeleteFocusRequested += OnDeleteFocusRequested;
             current.CaretRequested += OnCaretRequested;
+            current.FilterFocusRequested += OnFilterFocusRequested;
 
             // Enter and Esc in the filter field come from the Archive.Filter rows of the registry (DC-10), never from XAML.
             // Enter completes a highlighted suggestion before it filters (research Pitfall 11); Esc closes an open suggestion list
@@ -81,6 +83,12 @@ public partial class ArchivePageView : UserControl
     private void UpdateSuggestions() => (DataContext as ArchivePageViewModel)?.UpdateSuggestions(FilterBox.CaretIndex);
 
     private void OnCaretRequested(object? sender, int caret) => FilterBox.CaretIndex = caret;
+
+    private void OnFilterFocusRequested(object? sender, EventArgs e)
+    {
+        FilterBox.Focus();
+        FilterBox.SelectAll();
+    }
 
     // D-02: Left and Right switch the segment of the sort toggle (a pointer-free path, §1.10), and the keyboard focus follows the
     // chosen segment, the toggle's only Tab stop. With two segments both arrows go to the other one; while Relevance is disabled

@@ -244,6 +244,15 @@ public static class ActionRegistry
         ["Esc"],
         "Circular \"×\" button shown inside the filter field while it is non-empty; also Esc while the field has focus");
 
+    // Window-level: Ctrl+F works wherever the focus is on the page. Archive.Filter:Focus shares the gesture and is reached through
+    // this binding, which routes to the current page (as Ctrl+N does).
+    public static readonly ActionDefinition BacklogFilterFocus = new(
+        "Backlog.Filter:Focus",
+        "Backlog",
+        "Search",
+        ["Ctrl+F"],
+        "Keyboard only");
+
     public static readonly ActionDefinition EditItemAddTag = new(
         "EditItem.AddTag",
         "EditItem.TagBar",
@@ -419,6 +428,13 @@ public static class ActionRegistry
         ["Esc"],
         "Circular \"×\" button shown inside the filter field while it is non-empty; also Esc while the field has focus");
 
+    public static readonly ActionDefinition ArchiveFilterFocus = new(
+        "Archive.Filter:Focus",
+        "Archive",
+        "Search",
+        ["Ctrl+F"],
+        "Keyboard only");
+
     public static readonly ActionDefinition ArchiveSortBy = new(
         "Archive.SortBy",
         "Archive",
@@ -479,6 +495,7 @@ public static class ActionRegistry
         DashboardShowSetting,
         BacklogCreateItem,
         BacklogApplyDefaultOrder,
+        BacklogFilterFocus,
         EditItemClose,
         EditItemSave,
         EditItemSaveAndClose,
@@ -521,6 +538,7 @@ public static class ActionRegistry
         EditItemCloseCancel,
         BacklogFilter,
         BacklogFilterClear,
+        BacklogFilterFocus,
         EditItemAddTag,
         EditItemAddTagSelectExisting,
         EditItemAddTagCancel,
@@ -544,6 +562,7 @@ public static class ActionRegistry
         ArchiveDeleteItem,
         ArchiveFilter,
         ArchiveFilterClear,
+        ArchiveFilterFocus,
         ArchiveSortBy,
         ArchiveExport,
         SettingsChangeDataPath,

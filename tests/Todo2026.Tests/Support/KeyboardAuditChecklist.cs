@@ -107,6 +107,7 @@ internal static class KeyboardAuditChecklist
         WindowKey(ActionRegistry.BacklogApplyDefaultOrder, Backlog),
         FieldKey(ActionRegistry.BacklogFilter, Backlog, "Backlog.Filter"),
         FieldKey(ActionRegistry.BacklogFilterClear, Backlog, "Backlog.Filter"),
+        WindowKey(ActionRegistry.BacklogFilterFocus, Backlog),
         NotPractical(ActionRegistry.BacklogMoveItem, Backlog),
 
         // ITEM PAGE, editable (the viewing state is the subset of ViewingPageActionIds and the read-only fields)
@@ -142,6 +143,8 @@ internal static class KeyboardAuditChecklist
         CardKey(ActionRegistry.ArchiveDeleteItem, Archive, "Archive.Card"),
         FieldKey(ActionRegistry.ArchiveFilter, Archive, "Archive.FilterField"),
         FieldKey(ActionRegistry.ArchiveFilterClear, Archive, "Archive.FilterField"),
+        // Ctrl+F reaches the ARCHIVE through the window binding of Backlog.Filter:Focus, so the field is the row's own path.
+        Tab(ActionRegistry.ArchiveFilterFocus, Archive, "Archive.FilterField"),
         Tab(ActionRegistry.ArchiveSortBy, Archive, "Archive.SortBy.ArchiveDate"),
         Tab(ActionRegistry.ArchiveExport, Archive, "Archive.Export"),
 

@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.63
+version: 1.64
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -236,6 +236,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 
 **Alternate Flows:**
 * 1a. While typing, the USER enters `#`: the SYSTEM suggests the existing TAGs whose names start with the characters typed after `#` (case-insensitive); with no characters after `#`, all TAGs are suggested. Selecting a suggestion (Enter on the highlighted entry, or a click) replaces the `#` token by `#Name` followed by one space and places the caret after it; the USER can continue typing, and the filter is not applied until <Action:Backlog.Filter> is triggered again.
+* 1b. The USER triggers <Action:Backlog.Filter:Focus>: the SYSTEM moves the focus to the filter field and selects its whole text. The text, the list and the filter state are unchanged. It does nothing while a dialog is open.
 * 2a. The filter field is empty or contains only whitespace: <Action:Backlog.Filter> behaves like <Action:Backlog.Filter:Clear> for the list (see 5a); the field is unchanged.
 * 3a. A TAG token matches no existing TAG: the filter does not create the TAG; no ITEM matches.
 * 4a. No ITEM matches: the SYSTEM shows a short "no matching items" message in place of the list; the filter remains active and the USER can edit the text or trigger <Action:Backlog.Filter:Clear>. This message is distinct from the empty-BACKLOG message of *Show BACKLOG PAGE*.
@@ -248,6 +249,7 @@ The BACKLOG PAGE lists the ITEMs whose Status is OPEN or SCHEDULED as cards, see
 
 **Additional Information:**
 * The filter field and its two actions, <Action:Backlog.Filter> and <Action:Backlog.Filter:Clear>, are in the filtering area of the BACKLOG PAGE.
+* <Action:Backlog.Filter:Focus> is available wherever the focus is on the BACKLOG PAGE, the navigation menu included.
 * While filtered results are shown, <Action:Backlog.ToggleStatus> and <Action:Backlog.ArchiveOrDelete> remain available. After a status toggle the ITEM stays in the results at its position; after Archive or Delete the ITEM leaves the results. Neither action changes the persisted ordering beyond removing the ITEM when it leaves the BACKLOG.
 * The filtered state is not persisted: leaving the BACKLOG PAGE and returning shows the full BACKLOG with an empty filter field (see *Show BACKLOG PAGE*).
 * This applies to every way of leaving the BACKLOG PAGE, including the ITEM PAGE opened by *Create New ITEM* and *Open ITEM for Editing*.
@@ -1275,6 +1277,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Alternate Flows:**
 * 1a. While typing, the USER enters `#`: the SYSTEM suggests the existing TAGs and the TAG names carried by ARCHIVED ITEMs, as in alternate flow 1a of *Filter BACKLOG*.
+* 1b. The USER triggers <Action:Archive.Filter:Focus>: the SYSTEM moves the focus to the filter field and selects its whole text. The text, the list and the filter state are unchanged. It does nothing while a dialog is open.
 * 2a. The filter field is empty or contains only whitespace: <Action:Archive.Filter> behaves like <Action:Archive.Filter:Clear> for the list and the sort choice (see 5a); the field is unchanged.
 * 3a. A TAG token matches no TAG name carried by the ARCHIVED ITEMs: the filter does not create the TAG; no ITEM matches.
 * 4a. No ITEM matches: the SYSTEM shows a short "no matching items" message in place of the list; the filter remains active and the USER can edit the text or trigger <Action:Archive.Filter:Clear>. This message is distinct from the empty-ARCHIVE message of *Show ARCHIVE PAGE*.
@@ -1288,6 +1291,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Additional Information:**
 * The filter field, <Action:Archive.Filter>, <Action:Archive.Filter:Clear> and <Action:Archive.SortBy> are in the filtering area of the ARCHIVE PAGE.
+* <Action:Archive.Filter:Focus> is available wherever the focus is on the ARCHIVE PAGE, the navigation menu included.
 * Unlike the BACKLOG, the ARCHIVE has no manual ordering: there are no move or default-ordering actions to disable, and the sort choice is the only ordering control. <Action:Archive.SortBy> is available also when no filter is active.
 * While filtered results are shown, <Action:Archive.OpenItem> and <Action:Archive.ReopenItem> remain available. After a Reopen the ITEM leaves the results.
 * The filtered state and the sort choice are not persisted: leaving the ARCHIVE PAGE, including to the ITEM PAGE opened by *Open ITEM for Viewing*, and returning shows the full ARCHIVE sorted by ArchivedDate, most recent first, with an empty filter field.

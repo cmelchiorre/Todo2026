@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.39
+version: 1.40
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -182,7 +182,7 @@ Rules:
 - Actions of a dialog form their own surface per dialog, so `Esc` in two dialogs is not a clash. Pointer-gesture rows (double-click, drag) are bound in the XAML views; keyboard shortcuts are bound only from the registry.
 - Rows are grouped by the action ID prefix, which names the surface where the action lives. `Undo` and `Redo` have no prefix and are grouped under *Application*.
 - Variants (`:Confirm`, `:Cancel`, `:Clear`, …) share the row of their parent action unless their trigger differs.
-- A shortcut written "in the field", "in the tag bar" or "in the editor" is bound on that element only, so it never clashes with a page-level key such as `EditItem.Close` (`Esc`). `Settings.CreateNewTag` and `Backlog.CreateItem` share `Ctrl+N` on different pages, which is allowed because the surfaces differ. `Backlog.OpenEditItem` and `EditItem.SaveAndClose` share `Ctrl+Enter` in the same way.
+- A shortcut written "in the field", "in the tag bar" or "in the editor" is bound on that element only, so it never clashes with a page-level key such as `EditItem.Close` (`Esc`). `Settings.CreateNewTag` and `Backlog.CreateItem` share `Ctrl+N` on different pages, which is allowed because the surfaces differ. `Backlog.OpenEditItem` and `EditItem.SaveAndClose` share `Ctrl+Enter` in the same way, and `Backlog.Filter:Focus` and `Archive.Filter:Focus` share `Ctrl+F`.
 - The Links actions (`EditItem.AddLink:Manual` to `EditItem.OpenLink`) form the surface of the Links control. `Esc` of `EditItem.MoveLink` cancels a drag on that control only and is consumed there, so it never clashes with `EditItem.Close` (`Esc`). None of these actions is bound at window level.
 - **Trigger:** the control and the gesture (e.g. "icon button in the top bar", "double-click on the card"). Several triggers for one action are listed in the same cell.
 - **Shortcut:** keyboard shortcut. Empty means none. A shortcut MUST be unique within its surface.
@@ -229,6 +229,7 @@ Rules:
 | `<Action:Backlog.OpenEditItem>` | Double-click on the card body; also `Enter` on the focused card. The shortcut acts on the selected card. Clicks on the card's own controls (Status, Archive/Delete, TAG badges) do not open the ITEM PAGE. A TAG badge on a card has no action: clicking it does nothing. | `Ctrl+Enter` | Edit |
 | `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Backlog.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
+| `<Action:Backlog.Filter:Focus>` | Keyboard only. | `Ctrl+F` | Search |
 | `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | `Ctrl+D` | Default order |
 | `<Action:Backlog.MoveItem>` | Drag the card, by its grip handle or anywhere on its surface except the Status and Archive/Delete buttons, to the target position. Disabled while filtered results are shown; the drag handle is hidden then. Feedback as in §1.10. | | Card or grip handle (drag) |
 | `<Action:Backlog.ToggleStatus>` | Icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. The shortcut acts on the selected card. | `Ctrl+P` | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
@@ -313,6 +314,7 @@ Rules:
 | `<Action:Archive.DeleteItem>` | Keyboard only, on the selected card. | `Ctrl+Delete` | Delete |
 | `<Action:Archive.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Archive.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
+| `<Action:Archive.Filter:Focus>` | Keyboard only. | `Ctrl+F` | Search |
 | `<Action:Archive.SortBy>` | Two-segment toggle (segmented control) in the filtering area: Archive date, Relevance. Tooltip and automation name "Sort by", no field label. One Tab stop (the chosen segment); Left/Right switch the segment; Relevance is disabled while the applied criteria carry no free text. | | Sort by |
 | `<Action:Archive.Export>` | Button "Export" in the ARCHIVE PAGE header, right of Undo/Redo, outside the filtering area: secondary style, `arrow-up-tray` icon plus the text "Export". Disabled while the ARCHIVE is empty or a dialog is open. Opens the export dialog. | | Export |
 
