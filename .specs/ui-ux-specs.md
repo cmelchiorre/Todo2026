@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.36
+version: 1.37
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -116,9 +116,9 @@ Rules:
 - Keyboard focus is shown as a ring in `Color.Accent` with `Border.Focus` thickness on the control's own bounds, only for keyboard focus (except a BACKLOG or ARCHIVE card, see the rules of §2.3 and §2.5); showing or hiding it never changes layout or moves content. It is the only focus mark: the Windows default dotted focus rectangle is never shown. Only interactive controls (buttons, menu entries, inputs) are Tab stops; pages, lists and hosts never are. A card is a Tab stop when it is the keyboard path to its open action (the BACKLOG and ARCHIVE cards): it comes before its own buttons, shows the same ring on the card's own bounds, and `Enter` on the focused card opens its ITEM; `Enter` on a button inside the card is that button's action only. `Enter` with a modifier (Ctrl, Shift, Alt) on a focused card does nothing.
 - Every item of a list (TAG badge, LINK row, card, TAG in the SETTINGS list) is exposed to assistive technology with its own name (TAG name, LINK caption, ITEM Title); a list announces new items at once.
 - After an Undo or Redo the affected card is scrolled into view and glows briefly (`Color.Pastel.Blue` at 60 % opacity: 150 ms in, 400 ms hold, 200 ms out).
-- Manual drag of a card: the grip rests at 40 % opacity and brightens on hover; while dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
+- Manual drag of a card: the grip rests at 40 % opacity and brightens on hover. A drag starts on the grip at once, or elsewhere on the card (not on the Status or Archive/Delete button) once the pointer, with the left button held, has moved beyond the system drag distance; a press released before that is a click. Over the card body the pointer keeps its normal shape until the drag starts. While dragging, the source card dims to 40 %, a 60 % translucent copy follows the pointer, a 2 DIP accent line shows the drop slot, the list scrolls when the pointer is within 40 DIPs of the top or bottom edge (up to 20 DIPs per 16 ms), and the cursor is the move cursor. `Esc` cancels; that first `Esc` is consumed by the drag.
 - Dragging a TAG badge uses the same feedback (dimmed source, translucent copy, a 2 DIP accent line, here vertical, between badges, following reading order across wrapped rows); the line is hidden while the pointer is outside the tag bar. `Esc` cancels and is consumed; a release outside the tag bar, a dialog that opens, an Undo or a Redo cancel with no change.
-- Dragging a LINK row by its grip uses the card feedback (dimmed source, translucent copy, a 2 DIP accent line between rows, scrolling inside the Links list); the line is hidden while the pointer is outside the list. `Esc` cancels and is consumed; a release outside the list, a dialog that opens, an Undo or a Redo cancel with no change. On a page opened for viewing the grip is disabled. When the drag starts while a text field has the focus, the focus moves to the LINK's caption, so Undo after the drop undoes the move.
+- Dragging a LINK row uses the card feedback (dimmed source, translucent copy, a 2 DIP accent line between rows, scrolling inside the Links list); the line is hidden while the pointer is outside the list. `Esc` cancels and is consumed; a release outside the list, a dialog that opens, an Undo or a Redo cancel with no change. On a page opened for viewing the grip is disabled. When the drag starts while a text field has the focus, the focus moves to the LINK's caption, so Undo after the drop undoes the move. A drag starts on the grip at once, or elsewhere on the row (not on the caption, the pencil or the "×", and not with `Ctrl` held) once the pointer, with the left button held, has moved beyond the system drag distance. Over the row the pointer keeps its normal shape until the drag starts.
 - Dragging one file, folder, URL or email over the Links control shows a 2 DIP accent border and a pale blue fill; an unacceptable drag shows the copy cursor without highlight.
 - While a dropped email is read from the application it was dragged from, the pointer shows the wait cursor.
 - A dialog that opens ends any drag in progress.
@@ -228,7 +228,7 @@ Rules:
 | `<Action:Backlog.Filter>` | Text field in the filtering area; triggered by `Enter` in the field, or by the small search button inside it. | `Enter` (in the field) | Filter by text or #tag |
 | `<Action:Backlog.Filter:Clear>` | Small "×" button shown inside the filter field while it is non-empty; also `Esc` while the field has focus. | `Esc` (in the field) | Clear filter |
 | `<Action:Backlog.ApplyDefaultOrder>` | Button "Default order" in a toolbar row under the BACKLOG header, on the right (the filtering area occupies the left), with a `bars-arrow-down` icon. Disabled while filtered results are shown. | `Ctrl+D` | Default order |
-| `<Action:Backlog.MoveItem>` | Drag the card by its grip handle on the left edge to the target position. Disabled while filtered results are shown; the drag handle is hidden then. Feedback as in §1.10. | | Grip handle (drag) |
+| `<Action:Backlog.MoveItem>` | Drag the card, by its grip handle or anywhere on its surface except the Status and Archive/Delete buttons, to the target position. Disabled while filtered results are shown; the drag handle is hidden then. Feedback as in §1.10. | | Card or grip handle (drag) |
 | `<Action:Backlog.ToggleStatus>` | Icon button on the card, next to the Archive/Delete control. Shows the current Status; click switches OPEN ↔ SCHEDULED. The shortcut acts on the selected card. | `Ctrl+P` | Status icon (OPEN / SCHEDULED); tooltip "Open. Click to schedule it." / "Scheduled. Click to set it back to open." |
 | `<Action:Backlog.ArchiveOrDelete>` | Icon button on the card (archive-box icon). Opens the three-choice dialog. The shortcut acts on the selected card. | `Ctrl+Delete` | Archive or delete |
 | `<Action:Backlog.ArchiveOrDelete:Archive>` | Button "Archive" in the dialog (primary). | | Archive |
@@ -237,7 +237,7 @@ Rules:
 
 Rules:
 - The filter field occupies the left of the toolbar row, with the small search button (`magnifying-glass`) inside its left edge and the clear "×" inside its right edge.
-- While filtered results are shown the grip handles are hidden; the cards keep their layout (the handles are invisible, not removed).
+- While filtered results are shown the grip handles are hidden and the card body cannot be dragged; the cards keep their layout (the handles are invisible, not removed).
 - The no-match message reads "No matching items." with "Change the filter or clear it to see the whole BACKLOG."
 - While a TAG suggestion list is open, the first `Esc` closes only the list; otherwise `Esc` in the filter field clears the filter (`Backlog.Filter:Clear`), and `Esc` in the tag bar cancels the entry (`EditItem.AddTag:Cancel`).
 - `Enter` on a highlighted suggestion completes the TAG token and does not trigger `Backlog.Filter`; Up and Down move the highlight while the list is open.
@@ -274,7 +274,7 @@ Rules:
 | `<Action:EditItem.AddLink:CreateAndLink>` | Button "New document" on the Links control; asks for a caption, creates a new Word note in the managed files folder, opens it and adds a LINK to it. | | New document |
 | `<Action:EditItem.EditLink>` | Pencil icon button on each row of the Links list. Also, Ctrl-click on the row of the link list (not on its "×"). | | Edit link |
 | `<Action:EditItem.RemoveLink>` | "×" icon button on each row of the Links list; opens the confirmation dialog. | | Remove link |
-| `<Action:EditItem.MoveLink>` | Grip handle on each row of the Links list; drag to the target position. | `Esc` (while dragging) | Grip handle |
+| `<Action:EditItem.MoveLink>` | Drag a row of the Links list, by its grip handle or anywhere on it except the caption, the pencil and the "×", to the target position. | `Esc` (while dragging) | Row or grip handle (drag) |
 | `<Action:EditItem.OpenLink>` | Click on the caption of a LINK in the Links list. The caption of a LINK is an accent-coloured, underlined button. It is a Tab stop, Space and Enter open it, and its tooltip shows the target. A Ctrl+Click on the row (the caption included) edits the LINK instead. On an embedded link in the Contents: Ctrl+Click while the Contents are editable (a plain click places the caret; the pointer is a hand while Ctrl is held over the link, and resting on the link shows the tooltip "Ctrl+Click to open", which any key or mouse button dismisses); a plain click in read-only mode (the pointer is a hand over the link and no tooltip is shown). | | Open link |
 | `<Action:EditItem.Save>` | Primary button "Save" at the end of the top bar. | `Ctrl+S` | Save |
 | `<Action:EditItem.SaveAndClose>` | Keyboard only, whatever has the focus on the ITEM PAGE (a focused button is not clicked). | `Ctrl+Enter` | Save and close |

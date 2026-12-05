@@ -100,6 +100,8 @@ public sealed class LinkReorderController
     private readonly EventHandler _draftRestored;
     private readonly PropertyChangedEventHandler _pageChanged;
 
+    private readonly BodyDrag _body;
+
     private Drag? _drag;
 
     // readPointer defaults to the mouse position relative to the scroller; a test passes a scripted position. The page, when given,
@@ -126,10 +128,14 @@ public sealed class LinkReorderController
         _rows.AddHandler(Thumb.DragDeltaEvent, _delta);
         _rows.AddHandler(Thumb.DragCompletedEvent, _completed);
         _rows.Unloaded += _unloaded;
+        _body = new BodyDrag(_rows, ModifierKeys.Control);
     }
 
     // True from DragStarted until the row is dropped or the drag is cancelled.
     public bool IsDragging => _drag is not null;
+
+    // The drag that starts on the body of an item rather than on its grip.
+    public BodyDrag Body => _body;
 
     // Removes the handlers; an unfinished drag ends without moving anything.
     public void Detach()
@@ -138,6 +144,7 @@ public sealed class LinkReorderController
         _rows.RemoveHandler(Thumb.DragDeltaEvent, _delta);
         _rows.RemoveHandler(Thumb.DragCompletedEvent, _completed);
         _rows.Unloaded -= _unloaded;
+        _body.Detach();
         CancelActiveDrag();
     }
 

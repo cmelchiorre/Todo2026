@@ -40,6 +40,8 @@ public sealed class CardReorderController
     private readonly EventHandler _tick;
     private readonly NotifyCollectionChangedEventHandler _listChanged;
 
+    private readonly BodyDrag _body;
+
     private Drag? _drag;
 
     // readPointer defaults to the mouse position relative to the scroller; a test passes a scripted position.
@@ -61,10 +63,14 @@ public sealed class CardReorderController
         _list.AddHandler(Thumb.DragDeltaEvent, _delta);
         _list.AddHandler(Thumb.DragCompletedEvent, _completed);
         _list.Unloaded += _unloaded;
+        _body = new BodyDrag(_list);
     }
 
     // True from DragStarted until the drag completes, is cancelled with Esc, or the page unloads.
     public bool IsDragging => _drag is not null;
+
+    // The drag that starts on the body of an item rather than on its grip.
+    public BodyDrag Body => _body;
 
     // Removes the handlers; an unfinished drag ends without moving anything.
     public void Detach()
@@ -73,6 +79,7 @@ public sealed class CardReorderController
         _list.RemoveHandler(Thumb.DragDeltaEvent, _delta);
         _list.RemoveHandler(Thumb.DragCompletedEvent, _completed);
         _list.Unloaded -= _unloaded;
+        _body.Detach();
         EndDrag();
     }
 
