@@ -12,13 +12,16 @@ public enum NotificationKind
 }
 
 // One in-app notice. A class, not a record: two notices with the same text must stay distinct when dismissed.
-public sealed class Notification(string title, string detail, NotificationKind kind = NotificationKind.Error)
+public sealed class Notification(string title, string detail, NotificationKind kind = NotificationKind.Error, bool isTransient = false)
 {
     public string Title { get; } = title;
 
     public string Detail { get; } = detail;
 
     public NotificationKind Kind { get; } = kind;
+
+    // True for a confirmation that removes itself (ShowTransientInfo).
+    public bool IsTransient { get; } = isTransient;
 }
 
 // The single notification mechanism (DC-09): non-modal, never auto-dismissed. Errors are the usual case; an informational
@@ -30,6 +33,27 @@ public sealed class NotificationCenter
     public void ShowError(string title, string detail) => Items.Add(new Notification(title, detail));
 
     public void ShowInfo(string title, string detail) => Items.Add(new Notification(title, detail, NotificationKind.Info));
+
+    // A calm confirmation of an action with nothing to read or fix ("Item copied"): an informational notice that dismisses itself
+    // after lifetime. A newer one replaces an older one, so repeating the action never stacks banners. Without a synchronization
+    // context to return to (no UI thread) it simply stays until dismissed.
+    public void ShowTransientInfo(string title, string detail, TimeSpan lifetime)
+    {
+        foreach (var previous in Items.Where(item => item.IsTransient).ToList())
+        {
+            Items.Remove(previous);
+        }
+
+        var notice = new Notification(title, detail, NotificationKind.Info, isTransient: true);
+        Items.Add(notice);
+
+        if (SynchronizationContext.Current is { } context)
+        {
+            _ = Task.Delay(lifetime).ContinueWith(
+                _ => context.Post(state => Dismiss((Notification)state!), notice),
+                TaskScheduler.Default);
+        }
+    }
 
     // Used when a change was saved but the view could not re-read it: the notice must not claim the data is unchanged.
     // The single place of this text.

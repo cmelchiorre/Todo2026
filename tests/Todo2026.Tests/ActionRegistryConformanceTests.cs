@@ -39,6 +39,7 @@ public sealed class ActionRegistryConformanceTests
         "EditItem.Close",
         "EditItem.Save",
         "EditItem.SaveAndClose",
+        "EditItem.CopyItem",
         "EditItem.EditTitle",
         "Undo",
         "Redo",

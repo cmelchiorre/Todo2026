@@ -115,6 +115,7 @@ internal static class KeyboardAuditChecklist
         WindowKey(ActionRegistry.EditItemClose, ItemPage),
         WindowKey(ActionRegistry.EditItemSave, ItemPage),
         WindowKey(ActionRegistry.EditItemSaveAndClose, ItemPage),
+        WindowKey(ActionRegistry.EditItemCopyItem, ItemPage),
         WindowKey(ActionRegistry.EditItemEditTitle, ItemPage),
         Tab(ActionRegistry.EditItemEditDescription, ItemPage, "ItemPage.Description"),
         Tab(ActionRegistry.EditItemEditPriority, ItemPage, "ItemPage.Priority"),

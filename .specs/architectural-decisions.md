@@ -2,7 +2,7 @@
 id: architectural-decisions
 title: Todo26 Architectural Decisions Document
 status: consolidated     # draft | in-review | consolidated | frozen
-version: 1.17
+version: 1.18
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -45,6 +45,7 @@ This document fixes only the **non-negotiable decisions and general directives**
 | Database | `LiteDB` (embedded, single file) |
 | YAML | `YamlDotNet`, only for `settings.yaml` |
 | Rich text (ITEM Contents) | WPF built-in `RichTextBox` (FlowDocument); no third-party editor |
+| ITEM clipboard export | In-house `HtmlWriter` and `MarkdownWriter` over one intermediate model read from the page and the serialized Contents; written to a single `DataObject` as `HTML Format` (CF_HTML) plus `UnicodeText`; no library, no RTF. |
 | DOCX generation | `DocumentFormat.OpenXml` (Open XML SDK) 3.5.1, MIT, with its pinned dependency `DocumentFormat.OpenXml.Framework` 3.5.1; referenced by the App project only; output checked with `OpenXmlValidator` (Office 2019) in tests. |
 | Fuzzy filter (BACKLOG) | In-house token-based scorer in a single service; no library |
 | UI font | Inter, embedded as a WPF resource (OFL license); fallback `Segoe UI Variable` / `Segoe UI` |

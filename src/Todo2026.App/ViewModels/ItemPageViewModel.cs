@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Todo2026.App.Services;
 using Todo2026.App.Services.Email;
+using Todo2026.App.Services.ItemExport;
 using Todo2026.App.Services.Links;
 using Todo2026.Core.Backlog;
 using Todo2026.Core.Domain;
@@ -39,8 +40,11 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
         TagService tagService,
         TargetOpener opener,
         ManagedFileStore files,
-        IEmailConverter? emailConverter = null)
+        IEmailConverter? emailConverter = null,
+        IItemClipboard? clipboard = null)
     {
+        // Where "Copy item" writes; the real clipboard unless a test passes its own.
+        _clipboard = clipboard ?? new SystemItemClipboard();
         _tagService = tagService;
         _opener = opener;
         _files = files;

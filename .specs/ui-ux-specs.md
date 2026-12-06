@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.47
+version: 1.48
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -296,6 +296,7 @@ Rules:
 | `<Action:EditItem.OpenLink>` | Click on the caption of a LINK in the Links list. The caption of a LINK is an accent-coloured, underlined button. It is a Tab stop, Space and Enter open it, and its tooltip shows the target. A Ctrl+Click on the row (the caption included) edits the LINK instead. On an embedded link in the Contents: Ctrl+Click while the Contents are editable (a plain click places the caret; the pointer is a hand while Ctrl is held over the link, and resting on the link shows the tooltip "Ctrl+Click to open", which any key or mouse button dismisses); a plain click in read-only mode (the pointer is a hand over the link and no tooltip is shown). | | Open link |
 | `<Action:EditItem.Save>` | Primary button "Save" at the end of the top bar. | `Ctrl+S` | Save |
 | `<Action:EditItem.SaveAndClose>` | Keyboard only, whatever has the focus on the ITEM PAGE (a focused button is not clicked). | `Ctrl+Enter` | Save and close |
+| `<Action:EditItem.CopyItem>` | Keyboard only, whatever has the focus on the ITEM PAGE, Contents editor included. `Ctrl+C` keeps copying the selection. | `Ctrl+Shift+C` | Copy item |
 | `<Action:EditItem.Close>` | "×" icon button as the first control of the top bar. | `Esc` (when no dialog is open) | Close |
 | `<Action:EditItem.Close:Save>` | Primary button "Save" in the unsaved-changes dialog. | | Save |
 | `<Action:EditItem.Close:Discard>` | Button "Discard" in the unsaved-changes dialog. | | Discard |
@@ -309,6 +310,7 @@ Rules:
 - The suggestion list of the tag bar follows the popup rules of §2.3: it lists every TAG whose name starts with the letters typed after `#`, also ones already on the ITEM; `#` alone lists every TAG; Enter on a highlighted suggestion or a click adds that TAG; Space, Tab and Enter after text add the typed name.
 - A name typed in the tag bar that breaks the TAG name rules (a control character, an invisible character, more than 100 characters) is not added; the rule's message is shown under the bar until the entry changes. Tab after text that adds no TAG moves the focus like Tab on an empty entry.
 - `Ctrl+T` also applies while the Contents editor has the focus, including inside a list (the editor's own indent shortcut yields to it).
+- **Copy item.** `Ctrl+Shift+C` puts the whole ITEM, as currently shown on the page (unsaved edits included), on the clipboard in two formats at once: `HTML Format` and plain text (Markdown). The receiving application picks the one it prefers: Word and LibreOffice Writer take the HTML, a text editor takes the Markdown. Layout, in order, each part omitted when empty: Title (HTML `<h2>`, Markdown `##`); Description (italic paragraph); TAGs as one line `#tag #tag`; Contents; a `Links` section (HTML `<h3>`, Markdown `###`) listing each LINK as a clickable caption. The Contents keep bold, italic, underline, text and background color, nested bulleted and numbered lists, and embedded links in the HTML; the Markdown keeps bold, italic, lists and links, and drops color and underline. A local-path Target is written as a `file:///` address. Once copied, a transient notice "Item copied" is shown.
 - The Contents editor's other built-in RichTextBox shortcuts (alignment `Ctrl+E`/`Ctrl+J`/`Ctrl+L`/`Ctrl+R`, font size `Ctrl+]`/`Ctrl+[`, subscript and superscript `Ctrl+=`/`Ctrl+Shift+=`) stay available; what they write is part of the stored Contents format.
 - **Lists in Contents.** A *line* is a paragraph of the Contents.
   - `BulletedList` / `NumberedList` (button or shortcut) act on the current line, or on every selected line, and never on the rest of the list. On a normal line they make it a list line of that kind; on a line of the other kind they switch it; on a line of the same kind they remove its list status. A list is split around the changed lines; numbering of a numbered part that follows keeps counting from where it was (1, 2, then 3 stays 3).

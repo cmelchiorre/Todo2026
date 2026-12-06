@@ -209,6 +209,14 @@ public static class ActionRegistry
         ["Ctrl+Enter"],
         "Keyboard only");
 
+    // Shortcut only, no control. Ctrl+C keeps copying the selection; this copies the whole ITEM as HTML plus Markdown.
+    public static readonly ActionDefinition EditItemCopyItem = new(
+        "EditItem.CopyItem",
+        "EditItem",
+        "Copy item",
+        ["Ctrl+Shift+C"],
+        "Keyboard only");
+
     // The unsaved-changes dialog is its own surface (ui-ux-specs §2 Rules): its Esc must not collide with EditItem.Close.
     public static readonly ActionDefinition EditItemCloseSave = new(
         "EditItem.Close:Save",
@@ -535,6 +543,7 @@ public static class ActionRegistry
         EditItemClose,
         EditItemSave,
         EditItemSaveAndClose,
+        EditItemCopyItem,
         EditItemEditTitle,
         Undo,
         Redo,
@@ -570,6 +579,7 @@ public static class ActionRegistry
         EditItemRefreshReminder,
         EditItemSave,
         EditItemSaveAndClose,
+        EditItemCopyItem,
         EditItemCloseSave,
         EditItemCloseDiscard,
         EditItemCloseCancel,

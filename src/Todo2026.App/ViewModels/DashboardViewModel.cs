@@ -156,6 +156,12 @@ public sealed partial class DashboardViewModel : ObservableObject
             ActionRegistry.EditItemSaveAndClose,
             () => (ActivePage as ItemPageViewModel)?.SaveAndCloseCommand.Execute(null),
             () => ActivePage is ItemPageViewModel page && !Dialogs.IsOpen && page.SaveAndCloseCommand.CanExecute(null));
+        // Copy item works on a viewed (read-only) page too: it changes nothing.
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemCopyItem,
+            () => (ActivePage as ItemPageViewModel)?.CopyItem(),
+            () => IsItemPageOpen && !Dialogs.IsOpen);
         AddProxy(
             commands,
             ActionRegistry.EditItemEditTitle,
