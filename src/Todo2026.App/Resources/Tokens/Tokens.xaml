@@ -90,6 +90,8 @@
   <Thickness x:Key="Inset.TopBar">24,0,24,12</Thickness>
   <Thickness x:Key="Inset.Toolbar">8,4</Thickness>
   <Thickness x:Key="Inset.Control">12,4</Thickness>
+  <!-- One nesting step of a list in the Contents editor: the marker starts at the left edge of the text, the text follows. -->
+  <Thickness x:Key="Inset.ListIndent">12,0,0,0</Thickness>
   <!-- Larger than the card shadow extent on the sides and bottom so the scrolling list does not crop shadows. -->
   <Thickness x:Key="Inset.CardList">0,0,0,8</Thickness>
   <Thickness x:Key="Inset.Pill">8,2</Thickness>
@@ -129,6 +131,8 @@
   <sys:Double x:Key="Size.DescriptionMaxHeight">40</sys:Double>
   <!-- The Contents editor of the ITEM PAGE is at least this tall (a multiple of 8), so an empty one still invites typing. -->
   <sys:Double x:Key="Size.ContentsMinHeight">160</sys:Double>
+  <!-- The distance between a list marker and its text in the Contents editor. -->
+  <sys:Double x:Key="Size.ListMarkerOffset">4</sys:Double>
   <!-- The Links list of the ITEM PAGE is at most this tall (a multiple of 8, D-28) and scrolls beyond it. -->
   <sys:Double x:Key="Size.LinkListMaxHeight">240</sys:Double>
   <sys:Double x:Key="Stroke.Icon">1.5</sys:Double>

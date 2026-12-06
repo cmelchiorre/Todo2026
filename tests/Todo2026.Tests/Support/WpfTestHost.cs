@@ -137,16 +137,52 @@ internal static class WpfTestHost
         DoEvents();
     }
 
-    private static void Raise(IInputElement target, Key key, bool isRepeat)
+    // PressKey with Ctrl and/or Shift held (the same thread-local key state as PressControlKey).
+    // True when the key was handled (by the preview or the key event).
+    public static bool PressModifiedKey(IInputElement target, Key key, ModifierKeys modifiers)
+    {
+        bool handled;
+        var before = new byte[256];
+        Assert.IsTrue(NativeMethods.GetKeyboardState(before), "the thread's key state could not be read");
+        var held = (byte[])before.Clone();
+        if ((modifiers & ModifierKeys.Control) != 0)
+        {
+            held[VirtualKeyControl] = held[VirtualKeyLeftControl] = KeyDownBit;
+        }
+
+        if ((modifiers & ModifierKeys.Shift) != 0)
+        {
+            held[VirtualKeyShift] = held[VirtualKeyLeftShift] = KeyDownBit;
+        }
+
+        Assert.IsTrue(NativeMethods.SetKeyboardState(held), "the thread's key state could not be set");
+        try
+        {
+            Assert.AreEqual(modifiers, Keyboard.Modifiers, "WPF sees the modifiers as held");
+            handled = Raise(target, key, isRepeat: false);
+        }
+        finally
+        {
+            NativeMethods.SetKeyboardState(before);
+        }
+
+        DoEvents();
+        return handled;
+    }
+
+    private static bool Raise(IInputElement target, Key key, bool isRepeat)
     {
         var source = PresentationSource.FromVisual((Visual)target)
             ?? throw new InvalidOperationException("The target is not connected to a presentation source.");
 
         var preview = Args(Keyboard.PreviewKeyDownEvent);
         target.RaiseEvent(preview);
+        var handled = preview.Handled;
         if (!preview.Handled)
         {
-            target.RaiseEvent(Args(Keyboard.KeyDownEvent));
+            var down = Args(Keyboard.KeyDownEvent);
+            target.RaiseEvent(down);
+            handled = down.Handled;
         }
 
         KeyEventArgs Args(RoutedEvent routedEvent)
@@ -160,6 +196,8 @@ internal static class WpfTestHost
 
             return args;
         }
+
+        return handled;
     }
 
     private static DependencyObject? TryFind(DependencyObject root, string automationId, bool visibleOnly)
@@ -242,6 +280,10 @@ internal static class WpfTestHost
         failure?.Throw();
         return dispatcher!;
     }
+
+    private const int VirtualKeyShift = 0x10;
+
+    private const int VirtualKeyLeftShift = 0xA0;
 
     private const int VirtualKeyControl = 0x11;
 

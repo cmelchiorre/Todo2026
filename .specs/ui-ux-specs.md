@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.44
+version: 1.47
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -98,7 +98,7 @@ Rules:
   - Medium: no icon, and no space reserved;
   - Low: one solid downward triangle, `Color.Priority.Low`.
   A long Title is trimmed with an ellipsis so that the icon stays visible. The icon is not a control: it has no action and no Tab stop, and clicks and drags on it behave as on the card body. Its tooltip and accessible name are "Priority: <value>". ARCHIVE cards show no Priority icon.
-- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) and the Priority triangles are the original glyphs. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color) and `paint-brush` (background color). The text buttons "New item" and "New TAG" carry the `plus` icon, "Add link" the `link` icon and "New document" the `document-plus` icon.
+- Status icons: `play-circle` (OPEN) and `clock` (SCHEDULED); `calendar` and `bell` mark Deadline and Reminder. All Heroicons. The drag grip (six dots) and the Priority triangles are the original glyphs. The icons of the TAG and Contents controls are `pencil`, `magnifying-glass`, `link`, `bold`, `italic`, `underline`, `swatch` (text color), `paint-brush` (background color), `list-bullet` (bulleted list) and `numbered-list` (numbered list). The text buttons "New item" and "New TAG" carry the `plus` icon, "Add link" the `link` icon and "New document" the `document-plus` icon.
 
 ## 1.7 Controls
 
@@ -276,6 +276,10 @@ Rules:
 | `<Action:EditItem.ReorderTags>` | Click on the body of a TAG badge in the tag bar and drag it to the target position. | | Tag (drag) |
 | `<Action:EditItem.EditContent>` | Click in the Contents editor; focus goes into the editor. | | Add content… |
 | `<Action:EditItem.EditContent:EditLink>` | Link icon button in the Contents toolbar; opens the link dialog for the current selection or embedded link. | `Ctrl+K` | Link |
+| `<Action:EditItem.EditContent:BulletedList>` | `list-bullet` icon toggle button in the Contents toolbar, in a group of its own between the color buttons and the link button. Not a Tab stop. Checked while the caret line (or every selected line) is a bulleted line. | `Ctrl+Shift+L`, `Ctrl+-` | Bulleted list |
+| `<Action:EditItem.EditContent:NumberedList>` | `numbered-list` icon toggle button, next to the one above, same rules. | `Ctrl+Shift+N` | Numbered list |
+| `<Action:EditItem.EditContent:IndentListItem>` | Keyboard only, while the caret or selection is on a list line. | `Tab` | Nest list line |
+| `<Action:EditItem.EditContent:OutdentListItem>` | Keyboard only, while the caret or selection is on a list line. | `Shift+Tab` | Un-nest list line |
 | `<Action:EditItem.EditPriority>` | Priority control in the top bar (icon + value); opens a selector with Highest, High, Medium, Low. | | Priority |
 | `<Action:EditItem.SetDeadline>` | Deadline control in the top bar (calendar icon, plus the date when set); opens the date selection control. | | Deadline |
 | `<Action:EditItem.SetDeadline:ClearDeadline>` | Button "Clear" inside the open date selection control. | | Clear |
@@ -305,7 +309,12 @@ Rules:
 - The suggestion list of the tag bar follows the popup rules of §2.3: it lists every TAG whose name starts with the letters typed after `#`, also ones already on the ITEM; `#` alone lists every TAG; Enter on a highlighted suggestion or a click adds that TAG; Space, Tab and Enter after text add the typed name.
 - A name typed in the tag bar that breaks the TAG name rules (a control character, an invisible character, more than 100 characters) is not added; the rule's message is shown under the bar until the entry changes. Tab after text that adds no TAG moves the focus like Tab on an empty entry.
 - `Ctrl+T` also applies while the Contents editor has the focus, including inside a list (the editor's own indent shortcut yields to it).
-- The Contents editor's other built-in RichTextBox shortcuts (lists `Ctrl+Shift+L`/`Ctrl+Shift+N`, alignment `Ctrl+E`/`Ctrl+J`/`Ctrl+L`/`Ctrl+R`, font size `Ctrl+]`/`Ctrl+[`, subscript and superscript `Ctrl+=`/`Ctrl+Shift+=`) stay available; what they write is part of the stored Contents format.
+- The Contents editor's other built-in RichTextBox shortcuts (alignment `Ctrl+E`/`Ctrl+J`/`Ctrl+L`/`Ctrl+R`, font size `Ctrl+]`/`Ctrl+[`, subscript and superscript `Ctrl+=`/`Ctrl+Shift+=`) stay available; what they write is part of the stored Contents format.
+- **Lists in Contents.** A *line* is a paragraph of the Contents.
+  - `BulletedList` / `NumberedList` (button or shortcut) act on the current line, or on every selected line, and never on the rest of the list. On a normal line they make it a list line of that kind; on a line of the other kind they switch it; on a line of the same kind they remove its list status. A list is split around the changed lines; numbering of a numbered part that follows keeps counting from where it was (1, 2, then 3 stays 3).
+  - `Tab` on a list line nests it one level deeper, under the line above it at its own level; `Shift+Tab` moves it one level up. `Shift+Tab` on a first-level line removes its list status. The lines below a moved line keep their level. With a selection, the key acts on every selected list line. On a line that is not a list line (and in a selection with no list line) `Tab` and `Shift+Tab` move the focus as before. `Tab` on a line that cannot nest (the first line of its list, or already at level 8) does nothing and keeps the focus in the editor.
+  - The marker depends on the level (level 1 is the outermost) and repeats after the last: bullets •, □, ▪, ○; numbers 1., a., i. (decimal, lower-case letters, lower-case roman numerals). The editor sets it after every list command, so a line that moves takes the marker of its new level.
+  - The marker starts at the left edge of normal text, and the line's text follows it at a fixed distance; every nesting level shifts both right by that same step. This indentation is a style of the editor and is not stored with the Contents.
 - When focus enters Contents by keyboard from another element of the page, the caret goes to its start; a click places the caret where clicked, and focus returning from a dialog, or a window that is activated again, keeps the caret where it was. A Tab from a color button is such an entry; the editor taking the focus back after a color choice keeps the selection.
 - A field that cannot take the focus (the disabled tag entry of a page opened for viewing) is skipped; the focus goes on to the next field in the order Title, Description, Tags, Contents.
 - When the ITEM PAGE opens, no field has focus; the first Tab stop is the close control. Exception: for a new ITEM (*Create New ITEM*) the focus is in the Title field.

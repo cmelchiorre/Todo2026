@@ -16,6 +16,15 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
         <Setter Property="TextDecorations" Value="Underline" />
       </Style>
+      <!-- The indentation of a list (ui-ux-specs 2.4, "Lists in Contents"): the marker starts at the left edge of normal text and the
+           text follows it; each nesting level shifts both by the same step. WPF indents a list by 2 em with the marker far from
+           the edge; the style is a resource, never part of the stored document. A bullet is drawn at the left edge of the list, a
+           number ends MarkerOffset before the text, so the padding is the width of "1." plus the offset. -->
+      <Style TargetType="List">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="{StaticResource Inset.ListIndent}" />
+        <Setter Property="MarkerOffset" Value="{StaticResource Size.ListMarkerOffset}" />
+      </Style>
     </Grid.Resources>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -169,6 +178,30 @@
           </StackPanel>
         </Border>
       </Popup>
+
+      <!-- EditItem.EditContent:BulletedList / :NumberedList (Ctrl+Shift+L, Ctrl+Shift+N): toggles whose checked state follows the
+           caret line. Not focusable, like bold and italic, so a click leaves the caret and the selection in the editor. -->
+      <Border Style="{StaticResource Style.Divider}" />
+      <ToggleButton x:Name="BulletedToggle"
+                    Margin="{StaticResource Margin.IconGap}"
+                    AutomationProperties.AutomationId="ItemPage.Contents.BulletedList"
+                    AutomationProperties.Name="Bulleted list"
+                    ToolTip="Bulleted list (Ctrl+Shift+L)"
+                    Focusable="False"
+                    Style="{StaticResource Style.IconToggle.Circular}"
+                    Checked="OnListToggled" Unchecked="OnListToggled">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.ListBullet}" />
+      </ToggleButton>
+      <ToggleButton x:Name="NumberedToggle"
+                    Margin="{StaticResource Margin.IconGap}"
+                    AutomationProperties.AutomationId="ItemPage.Contents.NumberedList"
+                    AutomationProperties.Name="Numbered list"
+                    ToolTip="Numbered list (Ctrl+Shift+N)"
+                    Focusable="False"
+                    Style="{StaticResource Style.IconToggle.Circular}"
+                    Checked="OnListToggled" Unchecked="OnListToggled">
+        <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.NumberedList}" />
+      </ToggleButton>
 
       <!-- EditItem.EditContent:EditLink (Ctrl+K): the circular link icon opens the link dialog for the selection or the embedded
            link at it. -->

@@ -29,7 +29,7 @@ public sealed class ContentsToolbarTests
     private const string TextPrimary = "#1F2A44";
     private const double MinimumContrast = 4.5;
 
-    private static readonly string[] ToolbarControls = ["Bold", "Italic", "Underline", "TextColor", "Background", "Link"];
+    private static readonly string[] ToolbarControls = ["Bold", "Italic", "Underline", "TextColor", "Background", "BulletedList", "NumberedList", "Link"];
 
     // ----- The palettes (D-OPEN-3) -----
 
@@ -187,7 +187,7 @@ public sealed class ContentsToolbarTests
     // ui-ux-specs 1.11 (D-29): bold, italic, underline and link have shortcuts and never take the keyboard focus (P4-07); the two
     // color buttons are the only Tab stops of the toolbar, so the palettes can be reached from the keyboard.
     [TestMethod, TestCategory("Wpf")]
-    public void TheToolbarHasSixRoundButtons_OnlyTheTwoColorButtonsAreTabStops()
+    public void TheToolbarHasEightRoundButtons_OnlyTheTwoColorButtonsAreTabStops()
     {
         using var fixture = BacklogFixture.Create(Today);
         var id = SeedWithText(fixture, "Pay rent today");
@@ -195,7 +195,7 @@ public sealed class ContentsToolbarTests
         WpfTestHost.Run(() =>
         {
             using var host = ToolbarHost.Open(fixture, id);
-            Assert.AreEqual(6, ToolbarControls.Length, "six round buttons");
+            Assert.AreEqual(8, ToolbarControls.Length, "eight round buttons");
             foreach (var name in ToolbarControls)
             {
                 var control = WpfTestHost.Find<ButtonBase>(host.View, "ItemPage.Contents." + name);

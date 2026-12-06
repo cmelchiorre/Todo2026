@@ -77,6 +77,10 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
     // Ctrl+T on the editor itself (assumption A2): see Attach.
     private KeyBinding? _titleBinding;
 
+    // The list keys on the editor itself (Ctrl+Shift+L / N, Tab, Shift+Tab): see Attach.
+    private readonly List<KeyBinding> _listBindings = [];
+    private readonly List<CommandBinding> _listCommandBindings = [];
+
     // The tip of an embedded link (D-03, D-25) and the rest delay that opens it: see RefreshLinkTip.
     private const string CtrlClickTip = "Ctrl+Click to open";
     private readonly ToolTip _linkTip;
@@ -814,6 +818,61 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         BoldToggle.IsChecked = IsBold();
         ItalicToggle.IsChecked = IsItalic();
         UnderlineToggle.IsChecked = IsUnderlined();
+        var kind = Editor.Selection.Start.Paragraph is { } line ? ContentsLists.KindOf(line) : ContentsListKind.None;
+        BulletedToggle.IsChecked = kind == ContentsListKind.Bulleted;
+        NumberedToggle.IsChecked = kind == ContentsListKind.Numbered;
+    }
+
+    // ----- Lists (EditItem.EditContent:BulletedList / NumberedList / IndentListItem / OutdentListItem) -----
+
+    // A routed command, not a plain ICommand: WPF marks the key handled for an ICommand even when it cannot execute, which would
+    // keep Tab from moving the focus off a normal line. A routed command can let the key go on (ContinueRouting).
+    private void AddListBinding(ActionDefinition action, Action run, Func<bool> canRun)
+    {
+        var command = new RoutedCommand(action.Id, typeof(ContentsEditorView));
+        var commandBinding = new CommandBinding(
+            command,
+            (_, e) => run(),
+            (_, e) =>
+            {
+                e.CanExecute = canRun();
+                e.ContinueRouting = !e.CanExecute;
+            });
+        Editor.CommandBindings.Add(commandBinding);
+        _listCommandBindings.Add(commandBinding);
+        foreach (var binding in ActionKeyBindings.CreateScoped(action, command))
+        {
+            Editor.InputBindings.Add(binding);
+            _listBindings.Add(binding);
+        }
+    }
+
+    private bool OnListLine() => !Editor.IsReadOnly && ContentsLists.HasListLine(Editor.Selection);
+
+    private void ToggleList(ContentsListKind kind) => ChangeList(editor => ContentsLists.Toggle(editor, kind));
+
+    private void ChangeList(Func<RichTextBox, bool> change)
+    {
+        KeepTheEditorFocused();
+        change(Editor);
+        RefreshToggles();
+    }
+
+    // A click, Space or UI Automation changed one of the two toggles, or the refresh set it from the caret line. The refresh never
+    // differs from the caret line, so only a real change runs the command (the rule of OnFormatToggled).
+    private void OnListToggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton button)
+        {
+            return;
+        }
+
+        var kind = ReferenceEquals(button, BulletedToggle) ? ContentsListKind.Bulleted : ContentsListKind.Numbered;
+        var current = Editor.Selection.Start.Paragraph is { } line && ContentsLists.KindOf(line) == kind;
+        if (button.IsChecked != current)
+        {
+            ToggleList(kind);
+        }
     }
 
     // Edit ITEM Contents 3a / 3b: the embedded link at the selection, or the selected text as the caption of a new one. A new
@@ -900,6 +959,14 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
         _titleBinding = ActionKeyBindings.CreateScoped(ActionRegistry.EditItemEditTitle, focusTitle)[0];
         Editor.InputBindings.Add(_titleBinding);
 
+        // The list keys (ui-ux-specs 2.4, "Lists in Contents"), from the registry rows. Instance bindings, so they come before the
+        // editor's own class bindings: Ctrl+Shift+L / N would switch the whole list, Tab would leave the editor. Tab and Shift+Tab
+        // only apply on a list line (CanExecute); on any other line they are not handled and the focus moves as before.
+        AddListBinding(ActionRegistry.EditItemBulletedList, () => ToggleList(ContentsListKind.Bulleted), () => !Editor.IsReadOnly);
+        AddListBinding(ActionRegistry.EditItemNumberedList, () => ToggleList(ContentsListKind.Numbered), () => !Editor.IsReadOnly);
+        AddListBinding(ActionRegistry.EditItemIndentListItem, () => ChangeList(ContentsLists.Indent), OnListLine);
+        AddListBinding(ActionRegistry.EditItemOutdentListItem, () => ChangeList(ContentsLists.Outdent), OnListLine);
+
         page.AttachContentsEditor(this);
         page.DraftRestored += OnDraftRestored;
         page.Saved += OnSaved;
@@ -938,6 +1005,19 @@ public partial class ContentsEditorView : UserControl, IContentsEditor
             Editor.InputBindings.Remove(_titleBinding);
             _titleBinding = null;
         }
+
+        foreach (var binding in _listBindings)
+        {
+            Editor.InputBindings.Remove(binding);
+        }
+
+        _listBindings.Clear();
+        foreach (var binding in _listCommandBindings)
+        {
+            Editor.CommandBindings.Remove(binding);
+        }
+
+        _listCommandBindings.Clear();
 
         _page = null;
     }

@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.67
+version: 1.68
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -620,6 +620,8 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 **Alternate Flows:**
 * 3a. The USER triggers <Action:EditItem.EditContent:EditLink> with no embedded link at the current selection or cursor: the SYSTEM presents a link dialog with the caption pre-filled with the current selected text, if any, and a target — a local file path or a URL; on confirmation the SYSTEM inserts the link into the Contents in the draft and displays it; on cancellation or dismissal the Contents are unchanged.
 * 3b. The USER triggers <Action:EditItem.EditContent:EditLink> with an embedded link at the current selection or cursor: the SYSTEM presents the link dialog pre-filled with that link's current caption and target; on confirmation the SYSTEM replaces the link in the Contents in the draft and displays it; on cancellation or dismissal the Contents are unchanged.
+* 3c. The USER triggers <Action:EditItem.EditContent:BulletedList> or <Action:EditItem.EditContent:NumberedList> on the current line or the selected lines: the SYSTEM turns them into list lines of that kind, switches them from the other kind, or removes their list status when they are already of that kind, leaves the other lines of the list as they were, and displays the result.
+* 3d. The USER triggers <Action:EditItem.EditContent:IndentListItem> or <Action:EditItem.EditContent:OutdentListItem> on list lines: the SYSTEM moves them one level deeper or up, gives each level its marker, removes the list status of a first-level line moved up, and displays the result.
 
 **Postconditions:**
 * The ITEM PAGE's draft contains the new Contents, including its text, formatting and embedded links.
@@ -630,7 +632,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * Contents is a multiline rich-text field. Its formatting capabilities include, at minimum, bold, italic, underline, text color and text background color.
 * Embedded links are inline elements of the Contents, each consisting of a caption and a target — a local file path or a URL. They are distinct from the ITEM's Links, which are listed separately in the Links field.
 * In the link dialog, the caption and the target are both mandatory: the SYSTEM rejects confirmation while either is empty, or while the target is neither a local path nor a URL with the scheme http, https or mailto.
-* The editor provides the ordinary text-editing operations of a rich-text editor, including text selection, select all, replacing the selection and deleting the selection. Formatting commands and their triggers are provided by the editor component and are not specified here.
+* The editor provides the ordinary text-editing operations of a rich-text editor, including text selection, select all, replacing the selection and deleting the selection. Character formatting commands are provided by the editor component and are not specified here; the list commands and their levels are specified in ui-ux-specs 2.4.
 * Editing the Contents does not persist anything by itself; the draft is written to the ITEM only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. Discarding the changes (see *Close ITEM PAGE*) restores the persisted Contents.
 * Contents may be cleared entirely; an empty Contents is valid for saving.
 * Text pasted or dropped into the Contents is inserted as plain text; formatting, images and files from other applications are not kept (this also reduces a drag-move of formatted text inside the editor to plain text).

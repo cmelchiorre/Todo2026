@@ -50,6 +50,7 @@ public static class ActionKeyBindings
         var key = keyText switch
         {
             "Esc" => Key.Escape,
+            "-" => Key.OemMinus,
             _ when keyText.Length == 1 && char.IsAsciiDigit(keyText[0]) => Enum.Parse<Key>("D" + keyText),
             _ => Enum.Parse<Key>(keyText, ignoreCase: true),
         };

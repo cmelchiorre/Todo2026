@@ -26,6 +26,10 @@ public sealed class Phase4ActionRowsTests
         ("EditItem.ReorderTags", "EditItem.TagBar", "Tag (drag)", None),
         ("EditItem.EditContent", "EditItem", "Add content…", None),
         ("EditItem.EditContent:EditLink", "EditItem.Contents", "Link", ["Ctrl+K"]),
+        ("EditItem.EditContent:BulletedList", "EditItem.Contents", "Bulleted list", ["Ctrl+Shift+L", "Ctrl+-"]),
+        ("EditItem.EditContent:NumberedList", "EditItem.Contents", "Numbered list", ["Ctrl+Shift+N"]),
+        ("EditItem.EditContent:IndentListItem", "EditItem.Contents", "Nest list line", ["Tab"]),
+        ("EditItem.EditContent:OutdentListItem", "EditItem.Contents", "Un-nest list line", ["Shift+Tab"]),
         ("Settings.CreateNewTag", "Settings", "New TAG", ["Ctrl+N"]),
         ("Settings.EditTag", "Settings", "Edit TAG", None),
         ("Settings.DeleteTag", "Settings", "Delete TAG", None),
@@ -80,6 +84,8 @@ public sealed class Phase4ActionRowsTests
         ("Icon.Underline", "underline"),
         ("Icon.TextColor", "swatch"),
         ("Icon.Highlight", "paint-brush"),
+        ("Icon.ListBullet", "list-bullet"),
+        ("Icon.NumberedList", "numbered-list"),
     ];
 
     [TestMethod, TestCategory("Unit")]

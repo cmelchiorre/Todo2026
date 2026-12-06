@@ -308,6 +308,36 @@ public static class ActionRegistry
         ["Ctrl+K"],
         "Circular link icon in the Contents toolbar; opens the link dialog for the current selection or embedded link");
 
+    // The list rows of the Contents editor (ui-ux-specs §2.4, "Lists in Contents"). The editor handles these keys itself: the
+    // native list commands act on the whole list, and the native Tab leaves the editor.
+    public static readonly ActionDefinition EditItemBulletedList = new(
+        "EditItem.EditContent:BulletedList",
+        "EditItem.Contents",
+        "Bulleted list",
+        ["Ctrl+Shift+L", "Ctrl+-"],
+        "list-bullet icon toggle in the Contents toolbar");
+
+    public static readonly ActionDefinition EditItemNumberedList = new(
+        "EditItem.EditContent:NumberedList",
+        "EditItem.Contents",
+        "Numbered list",
+        ["Ctrl+Shift+N"],
+        "numbered-list icon toggle in the Contents toolbar");
+
+    public static readonly ActionDefinition EditItemIndentListItem = new(
+        "EditItem.EditContent:IndentListItem",
+        "EditItem.Contents",
+        "Nest list line",
+        ["Tab"],
+        "Keyboard only, while the caret or selection is on a list line");
+
+    public static readonly ActionDefinition EditItemOutdentListItem = new(
+        "EditItem.EditContent:OutdentListItem",
+        "EditItem.Contents",
+        "Un-nest list line",
+        ["Shift+Tab"],
+        "Keyboard only, while the caret or selection is on a list line");
+
     // Phase 5 rows (ui-ux-specs §2.4). The Links actions form the surface of the Links control: the Esc of EditItem.MoveLink
     // cancels a drag on that control only and is consumed there, so it never clashes with the page-level EditItem.Close (Esc).
     // None of these rows is window-level and none is added to WindowLevel.
@@ -553,6 +583,10 @@ public static class ActionRegistry
         EditItemReorderTags,
         EditItemEditContent,
         EditItemEditLink,
+        EditItemBulletedList,
+        EditItemNumberedList,
+        EditItemIndentListItem,
+        EditItemOutdentListItem,
         EditItemAddLinkManual,
         EditItemAddLinkCreateAndLink,
         EditItemEditLinkRow,

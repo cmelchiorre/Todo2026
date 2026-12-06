@@ -50,6 +50,8 @@ Same source, same rules as above, copied from the release tag only (never from a
 | Icon.Underline | underline | v2.2.0 | 78c3d74ba0a9e4a65c51fddd512b1f3c7ebf4b495b7e2359e9d4075c119aac0c |
 | Icon.TextColor | swatch | v2.2.0 | 6eb75b404e11adf4e0a69f142fe820f773ae108d1a63069c93958e893046e7d7 |
 | Icon.Highlight | paint-brush | v2.2.0 | 8f9bb33451de00096fce80ce3f0950a40c511ee442cc9802d51ff8f017b89199 |
+| Icon.ListBullet | list-bullet | v2.2.0 | f150cf43a6e918baeea56929bed05936cacda9a92107601a6e7f6d4c8bb20544 |
+| Icon.NumberedList | numbered-list | v2.2.0 | 8acf4e2d531d3da9627d14edf6a68a4278ece15cded411e8c704ac8b643c0d6b |
 
 Their use: `Icon.Pencil` edits a TAG, `Icon.Search` is the filter button, `Icon.Link`, `Icon.Bold`, `Icon.Italic` and `Icon.Underline` are Contents toolbar buttons, `Icon.TextColor` (swatch) sets the text color and `Icon.Highlight` (paint-brush) the background color. The source SVG of `bold` strokes at width 2 and the others at 1.5; the geometry is copied unchanged and `Style.Icon` strokes every icon at `Stroke.Icon`.
 
