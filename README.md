@@ -1,55 +1,95 @@
 # Todo2026
 
-Windows desktop application (WPF, .NET 10) that keeps an ITEM connected to the rest of your work: files, folders, web pages and Outlook emails are attached as LINKs by drag and drop and open with one click.
+**What happens when the specifications are the product and an AI agent writes all the code?**
 
-## Prerequisites
+Todo2026 is my first serious experiment in **spec-driven development (SDD) with an AI agent**, run with the [Get Shit Done (GSD)](https://github.com/gsd-build/get-shit-done) workflow for Claude Code. The vehicle is a native Windows to-do manager I actually use every day. But the app is the excuse; the process is the point.
 
-Install the .NET 10 SDK (system-wide, needs a UAC approval):
+![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
+![.NET](https://img.shields.io/badge/.NET-10%20·%20WPF-512BD4)
+![Specs](https://img.shields.io/badge/specs-consolidated-blue)
+![Built with](https://img.shields.io/badge/built%20with-Claude%20Code%20%2B%20GSD-D97757)
 
-```
-winget install --id Microsoft.DotNet.SDK.10 --exact --source winget --silent --accept-package-agreements --accept-source-agreements
-```
+![The BACKLOG page](docs/images/backlog_page.png)
 
-## Build and test
+## The experiment
 
-```
-scripts/verify.ps1
-```
+AI coding assistants are very good at producing code, and very good at producing *plausible* code. Left alone with a loose prompt, they drift: decisions get made silently, behavior changes between sessions, and after a while nobody, human or machine, can say what the system is *supposed* to do. That style is often called "vibe coding", and it was exactly what I wanted to avoid.
 
-Runs `dotnet build Todo2026.slnx` and the full test suite. Prints `VERIFY PASSED` on success. Warnings are errors.
+So I turned the usual relationship upside down:
 
-## Publish
+> **The specifications are the source of truth. The code is their consequence.**
 
-```
-scripts/publish.ps1
-```
+I did not write the application. I wrote, reviewed, argued with and tightened the specifications, and I made the decisions. The agent turned them into code, and any code that contradicts a spec counts as a defect, even if it compiles and the tests are green.
 
-Produces a self-contained `Todo2026.exe` in `artifacts/publish/win-x64`.
+The question I wanted to answer: *can this be rigorous enough to build something real, and what does the process feel like from the human side?*
 
-## Smoke test
+## The ground rules
 
-```
-scripts/smoke-phase1.ps1 -ExeDir artifacts/publish/win-x64 -Scenario All
-```
+Five documents in [`.specs/`](.specs/) describe the system, each answering exactly one question and never repeating what another already says:
 
-Copies the published output into a temp sandbox and drives the real window with UI Automation. `-Scenario` takes a named scenario or `All`.
+| Spec | Answers |
+| --- | --- |
+| [`requirements.md`](.specs/requirements.md) | *What* does the system do? |
+| [`entity-model.md`](.specs/entity-model.md) | What is the shared vocabulary? (ITEM, BACKLOG, LINK… used in capitals everywhere) |
+| [`system-use-cases.md`](.specs/system-use-cases.md) | How does a user reach each goal, flow by flow? These double as acceptance criteria |
+| [`ui-ux-specs.md`](.specs/ui-ux-specs.md) | How does it look and feel, and which control and shortcut triggers each action? |
+| [`architectural-decisions.md`](.specs/architectural-decisions.md) | How is it built, with which stack, and *why*? |
 
-## Where things live
+Each file declares a `status` (`draft → in-review → consolidated → frozen`), a `version`, and whether it is `normative`. A draft is expected to have gaps; a consolidated document is authoritative; a frozen one is untouchable.
 
-- Settings are stored in `%APPDATA%\Todo2026\settings.yaml`. They hold only the Data Path.
-- The default Data Path is the `Data` folder next to `Todo2026.exe`. Put the application in a folder you can write to, not under `Program Files`.
+The agent works under rules I wrote down in [`CLAUDE.md`](CLAUDE.md). The three that mattered most:
 
-## If the Data Path is unavailable
+1. **Specs win.** The agent builds strictly from them.
+2. **Conflicts are flagged, never resolved silently.** If two specs disagree, the agent must cite both sections, explain the impact and propose a resolution.
+3. **Decisions flow back into the specs.** When implementation reaches something the specs leave open, the agent doesn't improvise: it raises a *decision request* with the intended spec change as a diff. Only after I confirm is it written into the spec, with the version bumped. A decision is never allowed to live only in code or in a planning file.
 
-When the folder that holds your data cannot be used, Todo2026 shows a "Data Path unavailable" notice that names the folder and the cause. It then opens on the SETTINGS PAGE, which shows the cause and how to recover. The BACKLOG and ARCHIVE entries stay disabled until the data can be read. Nothing is created, changed or deleted on the way.
+## How GSD fits in
 
-To recover, do one of these, then restart Todo2026:
+Specs say *what* and *why*; they don't organize the work. That's the job of [GSD](https://github.com/gsd-build/get-shit-done), a workflow that breaks a project into phases and runs each one through the same loop: **discuss** the phase, **plan** it into small tasks, **execute** them with atomic commits, **verify** the result against the goal. It also keeps the agent's context fresh, so quality doesn't decay as a long session fills up.
 
-- Reconnect the drive, or restore the folder.
-- Or set `dataPath` in `%APPDATA%\Todo2026\settings.yaml` to another folder you can write to, for example `dataPath: 'D:\Todo2026\Data'`.
+Everything GSD produced along the way is committed in [`.planning/`](.planning/): the roadmap, every plan and its summary, the verification reports, the milestone audit. You can open any phase and see what was intended, what was done, and how it was checked.
 
-Changing the Data Path from inside the app arrives in a later version.
+## What it produced
 
-## Where to put Todo2026
+The experiment ran as **six GSD phases**:
 
-Put the application in a folder you can write to. The default Data Path is the `Data` folder next to `Todo2026.exe`, so the application folder must be writable. Avoid cloud-synced folders for the Data Path: sync clients can lock the data file while Todo2026 is running.
+| | |
+| --- | --- |
+| Phases · plans · tasks | 6 · 89 · 164 |
+| Commits | about 800 |
+| Specifications | about 2,300 lines across five documents |
+| Application code | about 25,000 lines of C#/XAML |
+| Test code | about 47,000 lines, more than the application itself |
+| Automated tests | 2,364 passing at the v1.0 milestone |
+| Requirements | 83 of 83 delivered |
+
+Along the way, the phases walked from a walking skeleton and data storage, through backlog management, the draft-based ITEM page, rich-text editing, and LINK handling by drag and drop, to the archive, keyboard conformance and a movable data folder. The full account is in the [milestone summary](.planning/MILESTONES.md) and the [milestone audit](.planning/milestones/v1.0-MILESTONE-AUDIT.md), including the honest part: which verifications were overridden or went stale, and what remained open.
+
+## Two phases, kept apart on purpose
+
+If you read the git history, you'll see the project has two very different halves, and I want to be upfront about it.
+
+**Phase 1: the experiment.** Strict SDD with GSD, specs first, everything above. This is the part that answers the research question, and the part to read if you care about the method.
+
+**Phase 2: daily-use polish (after v1.0).** Once the app was stable and I started using it for real, I made a series of small improvements (UI styles, keyboard shortcuts, little conveniences) by simply prompting the agent. This was deliberately **outside** the SDD/GSD process: it was never part of the learning goal, only a way to make the tool nicer to live with. Judge the method on Phase 1, not on these commits.
+
+
+## Why a to-do list, then?
+
+A to-do app is a small, familiar domain, so the difficulty comes from the process and not from the problem. But I picked *this* one for a reason.
+
+I have tried many to-do apps, free and paid, and each is complete in its own way. Yet each forces me to adapt to how it works. What I kept missing is the **context of a task**. Every time I work on an item I need the same few things within reach: a document, a folder, a web page, an email. So in Todo2026 an ITEM is a task *plus its working set*. Drag a file from Explorer, or an email from Outlook, onto an ITEM, and it becomes a LINK that opens with one click, in the right application.
+
+That is also why it is a standalone desktop app rather than a web page. Deep integration with Windows (Explorer drag and drop, Outlook emails, files opened by their associated programs) is a stated, critical requirement of the project, and it is one of the reasons for the technology choice.
+
+<p>
+  <img src="docs/images/edit_page.png" alt="The ITEM PAGE: title, TAGs, rich-text contents">
+</p>
+
+It also turned out to be a good test subject for SDD: a real user (me) with strong opinions, behavior full of small details, and a spec that had to say them all precisely.
+
+## Where to look
+
+- **To judge the method:** start with [`requirements.md`](.specs/requirements.md), then skim a use case in [`system-use-cases.md`](.specs/system-use-cases.md), then open a phase in [`.planning/milestones/`](.planning/milestones/).
+- **To see the rules the agent follows:** [`CLAUDE.md`](CLAUDE.md).
+- **To run the app:** the build, install and data-folder notes are in [`docs/operations.md`](docs/operations.md).
