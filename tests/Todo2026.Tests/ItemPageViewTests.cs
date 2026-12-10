@@ -507,7 +507,6 @@ public sealed class ItemPageViewTests
 
     private static readonly string[] TopBarOrder =
     [
-        "ItemPage.Close",
         "ItemPage.Priority",
         "ItemPage.Deadline",
         "ItemPage.Deadline.Clear",
@@ -517,6 +516,7 @@ public sealed class ItemPageViewTests
         "History.Undo",
         "History.Redo",
         "ItemPage.Save",
+        "ItemPage.Close",
     ];
 
     // Opens a fresh ITEM PAGE with a Deadline and an expired recurring Reminder (the widest top bar the page can have).
@@ -653,17 +653,17 @@ public sealed class ItemPageViewTests
         MainWindowHost.Run(window =>
         {
             OpenWithEveryPropertySet(window);
-            var close = WpfTestHost.Find<Button>(window, "ItemPage.Close");
-            close.Focus();
+            var first = WpfTestHost.Find<Button>(window, "ItemPage.Priority");
+            first.Focus();
             WpfTestHost.DoEvents();
-            Assert.AreSame(close, FocusManager.GetFocusedElement(window));
+            Assert.AreSame(first, FocusManager.GetFocusedElement(window));
 
             // The top bar controls that can take focus: a disabled one (Redo, nothing undone yet) is skipped.
             var expected = TopBarOrder
                 .Where(id => WpfTestHost.Find<Button>(window, id).IsEnabled)
                 .Concat(["ItemPage.Title", "ItemPage.Description"])
                 .ToList();
-            var visited = new List<string> { "ItemPage.Close" };
+            var visited = new List<string> { "ItemPage.Priority" };
             for (var step = 0; step < expected.Count - 1; step++)
             {
                 ((UIElement)FocusManager.GetFocusedElement(window)).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));

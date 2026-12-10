@@ -5,6 +5,45 @@
     <ResourceDictionary Source="/Todo2026;component/Resources/Tokens/Tokens.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
+  <!-- The Close button of the ITEM PAGE top bar (§1.7): a filled 32 DIP rounded square in the dark rose Color.Close with a white icon;
+       hover darkens it over Duration.Fast; accent focus ring offset by the same square. -->
+  <Style x:Key="Style.IconButton.Close" TargetType="Button">
+    <Setter Property="Width" Value="{StaticResource Size.IconButton}" />
+    <Setter Property="Height" Value="{StaticResource Size.IconButton}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid x:Name="Root">
+            <Border x:Name="Fill"
+                    Background="{StaticResource Brush.Close}"
+                    CornerRadius="{StaticResource Radius.Card}" />
+            <Border x:Name="Ring"
+                    BorderBrush="{StaticResource Brush.Accent}"
+                    BorderThickness="{StaticResource Border.Focus}"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    IsHitTestVisible="False"
+                    Visibility="Hidden" />
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Fill" Property="Background" Value="{StaticResource Brush.CloseHover}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="{StaticResource Opacity.Muted}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Icon button (§1.7), a rounded square: hover tint over Duration.Fast, accent focus ring. -->
   <Style x:Key="Style.IconButton.Circular" TargetType="Button">
     <Setter Property="Width" Value="{StaticResource Size.IconButton}" />

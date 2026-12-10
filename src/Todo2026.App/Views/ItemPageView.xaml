@@ -10,7 +10,7 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <!-- Top bar (§1.11): the circular Close is its first control, Save is at the end. -->
+    <!-- Top bar (§1.11): the circular Close is its last control, at the right of Save. -->
     <Border Grid.Row="0"
             Style="{StaticResource Style.Rule}"
             Margin="{StaticResource Margin.TopBar}"
@@ -21,16 +21,6 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <StackPanel Grid.Column="0" Orientation="Horizontal">
-        <Button AutomationProperties.AutomationId="ItemPage.Close"
-                AutomationProperties.Name="Close"
-                ToolTip="Close (Esc)"
-                Style="{StaticResource Style.IconButton.Circular}"
-                Command="{Binding CloseCommand}">
-          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
-        </Button>
-
-        <Border Style="{StaticResource Style.Divider}" />
-
         <!-- Priority (ITEM-07, D-07): the flag icon plus the value, always (there is no unset Priority). It opens the four
              choices as a popup anchored under it; the choice of the draft is marked (D-02). On a page opened for viewing the
              Priority, Deadline and Reminder controls and their small buttons are disabled (D-10): muted, not Tab stops, the
@@ -204,6 +194,14 @@
                 ToolTipService.ShowOnDisabled="True"
                 Style="{StaticResource Style.Button.Primary}"
                 Command="{Binding SaveCommand}" />
+        <Button Margin="{StaticResource Margin.IconGap}"
+                AutomationProperties.AutomationId="ItemPage.Close"
+                AutomationProperties.Name="Close"
+                ToolTip="Close (Esc)"
+                Style="{StaticResource Style.IconButton.Close}"
+                Command="{Binding CloseCommand}">
+          <Path Style="{StaticResource Style.Icon}" Data="{StaticResource Icon.Close}" />
+        </Button>
       </StackPanel>
     </Grid>
     </Border>

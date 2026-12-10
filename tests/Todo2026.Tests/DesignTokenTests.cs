@@ -37,6 +37,8 @@ public sealed class DesignTokenTests
         ["Color.Expiry.Reminder"] = "#1E5E34",
         ["Color.Priority.High"] = "#8B1E1E",
         ["Color.Priority.Low"] = "#1E5E34",
+        ["Color.Close"] = "#9B2F45",
+        ["Color.CloseHover"] = "#7F2438",
         ["Color.Shadow"] = "#3C4B82",
     };
 
