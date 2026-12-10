@@ -97,8 +97,15 @@ public sealed class ItemEditService(DataStore data, ItemRepository items, Change
                 throw new ArgumentException("The Contents cannot be saved: " + reason, nameof(draft));
             }
 
+            // A draft whose only change is the Status keeps LastModifiedDate, like the BACKLOG toggle (entity-model 2.1).
+            var statusOnly = ItemDraft.From(current) with { Status = normalized.Status }
+                == normalized with { StagedDeletions = StagedDeletions.Empty };
             normalized.ApplyTo(current);
-            current.LastModifiedDate = Today();
+            if (!statusOnly)
+            {
+                current.LastModifiedDate = Today();
+            }
+
             if (!items.Update(current))
             {
                 throw new InvalidOperationException("The ITEM no longer exists.");

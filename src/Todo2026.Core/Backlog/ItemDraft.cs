@@ -32,6 +32,10 @@ public sealed partial record ItemDraft(
     // (same captions and targets, same order, ordinal). Duplicates are allowed.
     public LinkList Links { get; init; } = LinkList.Empty;
 
+    // OPEN or SCHEDULED (ui-ux-specs EditItem.ToggleStatus, Ctrl+P); an init property for the same reason. ARCHIVED appears only in the
+    // draft of a page opened for viewing, which never changes or saves it. Compared by value, so a toggle is an unsaved change.
+    public ItemStatus Status { get; init; } = ItemStatus.Open;
+
     // The managed files this draft will delete at Save (D-24; Remove LINK from ITEM 2a.2a). Part of the draft value, so it is an
     // unsaved change (Close ITEM PAGE 2) and the page history's snapshots carry it (an Undo of the removal unstages the file).
     // Never written by ApplyTo (the record has no such field) and empty in From; Save's no-op test ignores it (Pitfall 10).
@@ -51,11 +55,13 @@ public sealed partial record ItemDraft(
         item.Reminder is null ? null : new ReminderDraft(item.Reminder.Date, item.Reminder.IntervalDays))
     {
         Contents = item.Contents,
+        Status = item.Status,
         Tags = TagList.From(item.Tags),
         Links = LinkList.From(item.Links.Select(link => new LinkDraft(link.Caption, link.Target))),
     };
 
-    // Writes exactly the draft fields and nothing else: Status and the dates stay as they are. The Links are a draft field since
+    // Writes exactly the draft fields and nothing else: the dates stay as they are, and so does an ARCHIVED Status (the draft can
+    // only switch OPEN and SCHEDULED). The Links are a draft field since
     // Phase 5 (D-14): the stored list becomes the draft's list, in its order.
     public void ApplyTo(Item item)
     {
@@ -65,6 +71,11 @@ public sealed partial record ItemDraft(
         item.Tags = [.. Tags.Names];
         item.Links = [.. Links.Items.Select(link => new Link { Caption = link.Caption, Target = link.Target })];
         item.Priority = Priority;
+        if (item.Status != ItemStatus.Archived && Status != ItemStatus.Archived)
+        {
+            item.Status = Status;
+        }
+
         item.Deadline = Deadline;
         item.Reminder = Reminder is null ? null : new Reminder { Date = Reminder.Date, IntervalDays = Reminder.IntervalDays };
     }

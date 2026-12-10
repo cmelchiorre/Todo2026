@@ -156,6 +156,12 @@ public sealed partial class DashboardViewModel : ObservableObject
             ActionRegistry.EditItemSaveAndClose,
             () => (ActivePage as ItemPageViewModel)?.SaveAndCloseCommand.Execute(null),
             () => ActivePage is ItemPageViewModel page && !Dialogs.IsOpen && page.SaveAndCloseCommand.CanExecute(null));
+        // Toggle Scheduled changes the draft, so it is enabled on an editable page only.
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemToggleStatus,
+            () => (ActivePage as ItemPageViewModel)?.ToggleStatus(),
+            () => ActivePage is ItemPageViewModel { IsReadOnly: false } && !Dialogs.IsOpen);
         // Copy item works on a viewed (read-only) page too: it changes nothing.
         AddProxy(
             commands,

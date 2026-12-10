@@ -285,6 +285,67 @@ public sealed class ItemPageViewingTests
         Assert.AreEqual("", editable.ReadOnlyIndicatorText);
     }
 
+    // §1.11: the "Scheduled" pill shows on an editable page of a SCHEDULED ITEM only; not for OPEN, not in Viewing mode.
+    [TestMethod, TestCategory("Unit")]
+    public void ScheduledIndicator_ShowsForAScheduledItem_OnAnEditablePageOnly()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var scheduled = Item.Create("Scheduled one", "", Today);
+        scheduled.Status = ItemStatus.Scheduled;
+        fixture.Items.Insert(scheduled);
+        var open = Item.Create("Open one", "", Today);
+        fixture.Items.Insert(open);
+        var archived = Archived(fixture, "Archived one");
+
+        using var scheduledPage = fixture.NewItemPage(scheduled.Id);
+        using var openPage = fixture.NewItemPage(open.Id);
+        using var viewing = fixture.NewViewPage(archived.Id);
+
+        Assert.IsTrue(scheduledPage.IsScheduledIndicatorVisible);
+        Assert.IsFalse(openPage.IsScheduledIndicatorVisible);
+        Assert.IsFalse(viewing.IsScheduledIndicatorVisible);
+    }
+
+    // Toggle ITEM Status on the ITEM PAGE: the draft flips (pill included), Undo restores it, nothing is persisted before Save, and a
+    // Save whose only change is the Status writes it but keeps LastModifiedDate. A viewed page ignores the toggle.
+    [TestMethod, TestCategory("Unit")]
+    public void ToggleStatus_ChangesTheDraft_IsUndoable_AndSaveKeepsLastModifiedDate()
+    {
+        using var fixture = BacklogFixture.Create(Today);
+        var item = Item.Create("Pay rent", "", Today.AddDays(-5));
+        item.LastModifiedDate = Today.AddDays(-3);
+        fixture.Items.Insert(item);
+        var archived = Archived(fixture, "Archived one");
+
+        using var page = fixture.NewItemPage(item.Id);
+        page.ToggleStatus();
+
+        Assert.IsTrue(page.IsScheduledIndicatorVisible);
+        Assert.IsTrue(page.HasChanges);
+        Assert.AreEqual(ItemStatus.Open, fixture.Items.FindById(item.Id)!.Status, "nothing is persisted before Save");
+
+        page.History.UndoCommand.Execute(null);
+        Assert.IsFalse(page.IsScheduledIndicatorVisible, "Undo restores the previous Status");
+        Assert.IsFalse(page.HasChanges);
+
+        page.ToggleStatus();
+        page.SaveCommand.Execute(null);
+        var saved = fixture.Items.FindById(item.Id)!;
+        Assert.AreEqual(ItemStatus.Scheduled, saved.Status);
+        Assert.AreEqual(Today.AddDays(-3), saved.LastModifiedDate, "a Status-only Save keeps LastModifiedDate");
+
+        page.ToggleStatus();
+        Assert.IsFalse(page.IsScheduledIndicatorVisible);
+        page.Title = "Pay the rent";
+        page.SaveCommand.Execute(null);
+        Assert.AreEqual(Today, fixture.Items.FindById(item.Id)!.LastModifiedDate, "any other change sets it");
+
+        using var viewing = fixture.NewViewPage(archived.Id);
+        viewing.ToggleStatus();
+        Assert.IsFalse(viewing.IsScheduledIndicatorVisible);
+        Assert.IsFalse(viewing.HasChanges);
+    }
+
     // In the real window (D-10, D-11): the pill is shown with its text, Title and Description are read-only but focusable, Ctrl+T
     // focuses the read-only Title, Save, Undo and Redo are disabled and Ctrl+S does nothing.
     [TestMethod, TestCategory("Wpf")]

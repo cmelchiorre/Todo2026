@@ -98,6 +98,25 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(CanModifyProperties))]
     private void SetPriority(Priority value) => Edit($"Set priority '{value}'", draft => draft with { Priority = value });
 
+    // *Toggle ITEM Status on the ITEM PAGE* (Ctrl+P, EditItem.ToggleStatus): OPEN becomes SCHEDULED and back, in the draft only; the
+    // step is named with the NEW state. Not offered on a page opened for viewing (the draft then holds ARCHIVED, which is left alone).
+    public void ToggleStatus()
+    {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
+        Edit(
+            Draft.Status == ItemStatus.Scheduled ? "Set back to open" : "Schedule",
+            draft => draft.Status switch
+            {
+                ItemStatus.Open => draft with { Status = ItemStatus.Scheduled },
+                ItemStatus.Scheduled => draft with { Status = ItemStatus.Open },
+                _ => draft,
+            });
+    }
+
     // True while the draft has a Reminder: the control then shows its text (icon only otherwise, ui-ux-specs §1.11).
     public bool HasReminder => Draft.Reminder is not null;
 
@@ -171,6 +190,7 @@ public sealed partial class ItemPageViewModel
             option.IsSelected = option.Value == Draft.Priority;
         }
 
+        OnPropertyChanged(nameof(IsScheduledIndicatorVisible));
         OnPropertyChanged(nameof(HasDeadline));
         OnPropertyChanged(nameof(DeadlineText));
         OnPropertyChanged(nameof(DeadlineSelection));

@@ -2,7 +2,7 @@
 id: entity-model
 title: Todo26 Entity Model
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.10
+version: 1.11
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -96,7 +96,7 @@ The current ordering is one persisted sequence over the BACKLOG. A new or reopen
 
 ## 3.1 Status lifecycle
 
-* OPEN ⇄ SCHEDULED: toggled on the BACKLOG PAGE.
+* OPEN ⇄ SCHEDULED: toggled on the BACKLOG PAGE (immediately), or in the draft of the ITEM PAGE (persisted by saving).
 * OPEN or SCHEDULED → ARCHIVED: archive; sets ArchivedDate.
 * ARCHIVED → OPEN: reopen, whatever the Status was before archiving; clears ArchivedDate.
 * An ITEM can be deleted permanently, from the BACKLOG, from the ARCHIVE PAGE, or through an ARCHIVE export that deletes the exported ITEMs.

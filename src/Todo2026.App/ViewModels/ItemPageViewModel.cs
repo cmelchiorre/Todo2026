@@ -105,6 +105,10 @@ public sealed partial class ItemPageViewModel : ObservableObject, IPendingEdit, 
 
     public bool IsReadOnlyIndicatorVisible => IsReadOnly;
 
+    // The "Scheduled" pill of the top bar (§1.11): shown on an editable page whose DRAFT has Status SCHEDULED (Ctrl+P changes it).
+    // An archived ITEM (Viewing) has the lock pill instead.
+    public bool IsScheduledIndicatorVisible => !IsReadOnly && Draft.Status == ItemStatus.Scheduled;
+
     [ObservableProperty]
     public partial ItemDraft Draft { get; private set; }
 

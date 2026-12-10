@@ -39,6 +39,7 @@ public sealed class ActionRegistryConformanceTests
         "EditItem.Close",
         "EditItem.Save",
         "EditItem.SaveAndClose",
+        "EditItem.ToggleStatus",
         "EditItem.CopyItem",
         "EditItem.EditTitle",
         "Undo",
@@ -50,6 +51,8 @@ public sealed class ActionRegistryConformanceTests
     private static readonly string[] ArchiveDialogButtonIds = ["Backlog.ArchiveOrDelete:Archive", "Backlog.ArchiveOrDelete:Delete"];
 
     private static readonly string[] CtrlTOnly = ["Ctrl+T"];
+    private static readonly string[] CtrlDOnly = ["Ctrl+D"];
+    private static readonly string[] CtrlGOnly = ["Ctrl+G"];
 
     private static readonly string[] CtrlSOnly = ["Ctrl+S"];
 
@@ -337,7 +340,12 @@ public sealed class ActionRegistryConformanceTests
 
         CollectionAssert.AreEqual(CtrlTOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.EditTitle").Shortcuts.ToArray());
         CollectionAssert.AreEqual(CtrlSOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.Save").Shortcuts.ToArray());
-        foreach (var id in ids.Where(id => id is not ("EditItem.EditTitle" or "EditItem.Save")))
+        // EditDescription (Ctrl+D) and EditTags (Ctrl+G) have a shortcut but are bound on the page view, never window-level
+        // (Ctrl+D is the window key of Backlog.ApplyDefaultOrder).
+        CollectionAssert.AreEqual(CtrlDOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.EditDescription").Shortcuts.ToArray());
+        CollectionAssert.AreEqual(CtrlGOnly, ActionRegistry.All.Single(a => a.Id == "EditItem.EditTags").Shortcuts.ToArray());
+        CollectionAssert.DoesNotContain(ActionRegistry.WindowLevel.Select(a => a.Id).ToArray(), "EditItem.EditTags");
+        foreach (var id in ids.Where(id => id is not ("EditItem.EditTitle" or "EditItem.Save" or "EditItem.EditDescription")))
         {
             Assert.AreEqual(0, ActionRegistry.All.Single(a => a.Id == id).Shortcuts.Count, id);
         }

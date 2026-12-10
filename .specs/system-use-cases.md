@@ -2,7 +2,7 @@
 id: system-use-cases
 title: Todo26 System Use Cases
 status: consolidated           # draft | in-review | consolidated | frozen
-version: 1.68
+version: 1.69
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -672,6 +672,30 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 * In read-only mode the Priority is displayed but cannot be changed (see §3 shared behavior).
 
 
+## Toggle ITEM Status on the ITEM PAGE
+
+**Description:**
+* The USER switches the Status of the ITEM loaded on the ITEM PAGE between OPEN and SCHEDULED. The change is held in the page's unsaved draft until the USER saves or discards it.
+
+**Preconditions:**
+* The ITEM PAGE is the active view.
+* The ITEM PAGE is in editable mode.
+* An ITEM is loaded on the ITEM PAGE.
+
+**Main Flow:**
+1. The USER triggers <Action:EditItem.ToggleStatus> on the ITEM PAGE.
+2. The SYSTEM switches the Status of the ITEM PAGE's draft (OPEN becomes SCHEDULED, SCHEDULED becomes OPEN) and updates the Scheduled indicator.
+
+**Postconditions:**
+* The ITEM PAGE's draft contains the new Status.
+* The persisted ITEM is unchanged, including its Status, LastModifiedDate and position in the BACKLOG ordering.
+* No other ITEM field is changed.
+
+**Additional Information:**
+* The toggle is one step of the *page history*: Undo and Redo restore the previous Status.
+* The Status is persisted only through *Save ITEM* or the Save choice of *Close ITEM PAGE*. A Save whose only change is the Status keeps the ITEM's LastModifiedDate, like *Toggle ITEM Status* on the BACKLOG.
+* Not available in read-only mode (see §3 shared behavior).
+
 ## Set ITEM Deadline
 
 **Description:**
@@ -1099,9 +1123,9 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Main Flow:**
 1. The USER triggers <Action:EditItem.Save> on the ITEM PAGE.
-2. The SYSTEM writes the draft to the persisted ITEM: Title, Description, Contents, Tags, Priority, Deadline, Reminder and Links.
+2. The SYSTEM writes the draft to the persisted ITEM: Title, Description, Contents, Tags, Priority, Deadline, Reminder, Links and Status (OPEN or SCHEDULED).
 3. The SYSTEM deletes from disk the managed LINK files staged for deletion (see *Remove LINK from ITEM*), except any file that, after the save, is still referenced by a LINK or an embedded link in the Contents of this ITEM or of any other ITEM; such a file stays on disk. Staged file deletions do not count as a change to the ITEM's own data.
-4. The SYSTEM sets the ITEM's LastModifiedDate to the current date (a draft whose only change is a staged file deletion writes no ITEM record and keeps its LastModifiedDate; the file is still deleted).
+4. The SYSTEM sets the ITEM's LastModifiedDate to the current date (a draft whose only change is a staged file deletion writes no ITEM record and keeps its LastModifiedDate; the file is still deleted; a draft whose only change is the Status is written but keeps the LastModifiedDate).
 5. The SYSTEM takes the saved state as the new baseline of the page: the draft no longer differs from the persisted ITEM, and no file deletion remains staged.
 6. The ITEM PAGE remains the active view, in editable mode, on the same ITEM, with the saved data displayed.
 
@@ -1111,7 +1135,7 @@ The ITEM PAGE shows the ITEM's persisted data: Title, Description, Tags, Priorit
 
 **Postconditions:**
 * The persisted ITEM equals the draft; its LastModifiedDate is the date of the action.
-* The ITEM's Status, CreatedDate, ArchivedDate and position in the BACKLOG ordering are unchanged.
+* The ITEM's CreatedDate, ArchivedDate and position in the BACKLOG ordering are unchanged.
 * The ITEM PAGE is still the active view, in editable mode.
 * Managed LINK files created in the page session before the save are no longer deleted when the changes are discarded (see *Close ITEM PAGE*); only changes made after this save can be discarded.
 * A file created on the ITEM PAGE (New document, an email copy) that no LINK references at Save, or at a leave without changes (for example its "Add LINK" was undone), is deleted after the commit, best effort, like a staged file. "Remove link only" of such a file is the USER's choice to keep it: it is then never deleted.

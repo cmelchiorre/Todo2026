@@ -133,8 +133,17 @@ public static class ActionRegistry
         "EditItem.EditDescription",
         "EditItem",
         "Add a description…",
-        [],
+        ["Ctrl+D"],
         "Click in the Description field, below the Title");
+
+    // Ctrl+G reaches the tag entry whatever has the focus on the ITEM PAGE. Like Ctrl+D it is bound on the page view, not on the
+    // window (Ctrl+D is the window-level key of Backlog.ApplyDefaultOrder).
+    public static readonly ActionDefinition EditItemEditTags = new(
+        "EditItem.EditTags",
+        "EditItem",
+        "Tags",
+        ["Ctrl+G"],
+        "Click in the entry of the tag bar, below the Description");
 
     public static readonly ActionDefinition EditItemEditPriority = new(
         "EditItem.EditPriority",
@@ -207,6 +216,15 @@ public static class ActionRegistry
         "EditItem",
         "Save and close",
         ["Ctrl+Enter"],
+        "Keyboard only");
+
+    // Shortcut only, no control: toggles the Status of the draft OPEN / SCHEDULED. Ctrl+P is also Backlog.ToggleStatus on a card; the
+    // two never coexist (the BACKLOG PAGE is not active while the ITEM PAGE is open).
+    public static readonly ActionDefinition EditItemToggleStatus = new(
+        "EditItem.ToggleStatus",
+        "EditItem",
+        "Toggle Scheduled",
+        ["Ctrl+P"],
         "Keyboard only");
 
     // Shortcut only, no control. Ctrl+C keeps copying the selection; this copies the whole ITEM as HTML plus Markdown.
@@ -543,6 +561,7 @@ public static class ActionRegistry
         EditItemClose,
         EditItemSave,
         EditItemSaveAndClose,
+        EditItemToggleStatus,
         EditItemCopyItem,
         EditItemEditTitle,
         Undo,
@@ -569,6 +588,7 @@ public static class ActionRegistry
         BacklogMoveItem,
         EditItemEditTitle,
         EditItemEditDescription,
+        EditItemEditTags,
         EditItemEditPriority,
         EditItemSetDeadline,
         EditItemSetDeadlineClear,
@@ -579,6 +599,7 @@ public static class ActionRegistry
         EditItemRefreshReminder,
         EditItemSave,
         EditItemSaveAndClose,
+        EditItemToggleStatus,
         EditItemCopyItem,
         EditItemCloseSave,
         EditItemCloseDiscard,

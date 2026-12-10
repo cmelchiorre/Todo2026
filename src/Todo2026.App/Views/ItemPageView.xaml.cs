@@ -3,7 +3,10 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CommunityToolkit.Mvvm.Input;
+using Todo2026.App.Services;
 using Todo2026.App.ViewModels;
+using Todo2026.Core.Actions;
 
 namespace Todo2026.App.Views;
 
@@ -34,6 +37,16 @@ public partial class ItemPageView : UserControl
         DescriptionBox.GotKeyboardFocus += (_, _) => _page?.BeginTextEdit(ItemTextField.Description);
         DescriptionBox.LostKeyboardFocus += (_, _) => LeaveField(DescriptionBox);
 
+        // Ctrl+D (EditItem.EditDescription) and Ctrl+G (EditItem.EditTags): bound on this view, from the registry rows (DC-10), and
+        // not on the window: Ctrl+D is also the window key of Backlog.ApplyDefaultOrder. The keys bubble up from every field, the
+        // Contents editor included, which has no Ctrl+D or Ctrl+G of its own. Nothing happens behind a dialog.
+        AddFocusBinding(ActionRegistry.EditItemEditDescription, () =>
+        {
+            DescriptionBox.Focus();
+            DescriptionBox.SelectAll();
+        });
+        AddFocusBinding(ActionRegistry.EditItemEditTags, () => TagBar.FocusEntry());
+
         // D-07: the property controls of the top bar open popups anchored under them; a click on the control toggles its popup.
         _ = new PopupAnchorToggle(PriorityPopup, PriorityButton);
         _ = new PopupAnchorToggle(DeadlinePopup, DeadlineButton);
@@ -44,6 +57,15 @@ public partial class ItemPageView : UserControl
         // The refresh icon and the "x" of the Reminder disappear with what they act on: the focus stays on the Reminder control.
         ReminderRefreshButton.Click += (_, _) => ReminderButton.Focus();
         ReminderClearButton.Click += (_, _) => ReminderButton.Focus();
+    }
+
+    private void AddFocusBinding(ActionDefinition action, Action focus)
+    {
+        var command = new RelayCommand(focus, () => _page is { IsDialogOpen: false });
+        foreach (var binding in ActionKeyBindings.CreateScoped(action, command))
+        {
+            InputBindings.Add(binding);
+        }
     }
 
     // Up and Down walk the column Title, Description, Tags, Contents (ITEM-23, ui-ux-specs 2.4 Rules). Rules, not registry rows,

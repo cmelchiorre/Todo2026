@@ -164,6 +164,28 @@
           <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.Close}" />
         </Button>
 
+        <!-- Scheduled (§1.11): the card's SCHEDULED look in small, the clock icon and "Scheduled" in secondary text on pastel yellow
+             with a peach hairline. Shows the DRAFT Status, which Ctrl+P toggles. Not a control: no Tab stop. Collapsed while the draft
+             is OPEN and in Viewing mode. -->
+        <Border Margin="{StaticResource Margin.IconGap}"
+                VerticalAlignment="Center"
+                Background="{StaticResource Brush.Pastel.Yellow}"
+                BorderBrush="{StaticResource Brush.Pastel.Peach}"
+                BorderThickness="{StaticResource Border.Hairline}"
+                CornerRadius="{StaticResource Radius.Badge}"
+                Padding="{StaticResource Inset.Pill}"
+                AutomationProperties.AutomationId="ItemPage.Scheduled"
+                AutomationProperties.Name="Scheduled"
+                Visibility="{Binding IsScheduledIndicatorVisible, Converter={StaticResource Converter.BoolToVisibility}}">
+          <StackPanel Orientation="Horizontal" TextElement.Foreground="{StaticResource Brush.TextSecondary}">
+            <Path Style="{StaticResource Style.Icon.Small}" Data="{StaticResource Icon.StatusScheduled}" VerticalAlignment="Center" />
+            <TextBlock Text="Scheduled"
+                       Margin="{StaticResource Margin.IconGap}"
+                       VerticalAlignment="Center"
+                       Style="{StaticResource Style.Text.Secondary}" />
+          </StackPanel>
+        </Border>
+
         <!-- Viewing mode (D-11): after the properties, a calm pill with the lock-closed icon and "Read only · archived <date>" in
              secondary text on a neutral pastel. Not a control: no Tab stop. Collapsed on an editable page. -->
         <Border Margin="{StaticResource Margin.IconGap}"
