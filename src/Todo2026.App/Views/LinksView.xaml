@@ -121,20 +121,29 @@
                      command, which checks it before anything is launched (D-01, D-04). The tooltip is the Target, so the USER
                      sees where a LINK points before opening it (T-5-10). A Ctrl+Click on it is the row's Edit gesture, taken by the
                      row before the button sees it. -->
-                <Button Grid.Column="2"
-                        AutomationProperties.AutomationId="ItemPage.Link.Open"
-                        AutomationProperties.Name="{Binding OpenAutomationName}"
-                        ToolTip="{Binding Target}"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource Style.Button.LinkCaption}"
-                        Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                        CommandParameter="{Binding Target}">
-                  <TextBlock AutomationProperties.AutomationId="ItemPage.Link.Caption"
-                             AutomationProperties.Name="{Binding Caption}"
-                             Text="{Binding Caption}"
-                             TextDecorations="Underline"
-                             TextTrimming="CharacterEllipsis" />
-                </Button>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <Button AutomationProperties.AutomationId="ItemPage.Link.Open"
+                          AutomationProperties.Name="{Binding OpenAutomationName}"
+                          ToolTip="{Binding Target}"
+                          HorizontalAlignment="Left"
+                          Style="{StaticResource Style.Button.LinkCaption}"
+                          Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                          CommandParameter="{Binding Target}">
+                    <TextBlock AutomationProperties.AutomationId="ItemPage.Link.Caption"
+                               AutomationProperties.Name="{Binding Caption}"
+                               Text="{Binding Caption}"
+                               TextDecorations="Underline"
+                               TextTrimming="CharacterEllipsis" />
+                  </Button>
+                  <!-- The path or URL of the LINK, in secondary gray under the caption. -->
+                  <TextBlock AutomationProperties.AutomationId="ItemPage.Link.Target"
+                             Text="{Binding Target}"
+                             Foreground="{StaticResource Brush.TextSecondary}"
+                             Opacity="0.8"
+                             FontSize="{StaticResource FontSize.Secondary}"
+                             TextTrimming="CharacterEllipsis"
+                             Margin="{StaticResource Margin.IconGap}" />
+                </StackPanel>
                 <!-- EditItem.EditLink: the circular small pencil (Size.IconButtonSmall, 28 DIP) opens "Edit link" for this row. -->
                 <Button Grid.Column="3"
                         AutomationProperties.AutomationId="ItemPage.Link.Edit"
