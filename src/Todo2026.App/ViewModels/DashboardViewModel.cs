@@ -162,6 +162,17 @@ public sealed partial class DashboardViewModel : ObservableObject
             ActionRegistry.EditItemToggleStatus,
             () => (ActivePage as ItemPageViewModel)?.ToggleStatus(),
             () => ActivePage is ItemPageViewModel { IsReadOnly: false } && !Dialogs.IsOpen);
+        // Priority up / down change the draft: editable page only, and not while a popup (calendar, Priority) or a dialog is open.
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemPriorityUp,
+            () => (ActivePage as ItemPageViewModel)?.StepPriority(1),
+            () => ActivePage is ItemPageViewModel { IsReadOnly: false, IsPopupOpen: false } && !Dialogs.IsOpen);
+        AddProxy(
+            commands,
+            ActionRegistry.EditItemPriorityDown,
+            () => (ActivePage as ItemPageViewModel)?.StepPriority(-1),
+            () => ActivePage is ItemPageViewModel { IsReadOnly: false, IsPopupOpen: false } && !Dialogs.IsOpen);
         // Copy item works on a viewed (read-only) page too: it changes nothing.
         AddProxy(
             commands,

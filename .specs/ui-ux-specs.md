@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.54
+version: 1.55
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -302,6 +302,8 @@ Rules:
 | `<Action:EditItem.Save>` | Primary button "Save" at the end of the top bar. | `Ctrl+S` | Save |
 | `<Action:EditItem.SaveAndClose>` | Keyboard only, whatever has the focus on the ITEM PAGE (a focused button is not clicked). | `Ctrl+Enter` | Save and close |
 | `<Action:EditItem.ToggleStatus>` | Keyboard only, whatever has the focus on the ITEM PAGE (a focused button is not clicked). Switches the Status of the page's draft OPEN ↔ SCHEDULED; the "Scheduled" pill (§1.11) shows it. Does nothing on a page opened for viewing and while a dialog is open. | `Ctrl+P` | Toggle Scheduled |
+| `<Action:EditItem.PriorityUp>` | Keyboard only, on the ITEM PAGE. Raises the Priority of the page's draft one level (Low → Medium → High → Highest); at Highest it does nothing. One step of the page history, like the Priority selector. | `Ctrl+Up` | Raise priority |
+| `<Action:EditItem.PriorityDown>` | Keyboard only, on the ITEM PAGE. Lowers the Priority of the page's draft one level (Highest → High → Medium → Low); at Low it does nothing. | `Ctrl+Down` | Lower priority |
 | `<Action:EditItem.CopyItem>` | Keyboard only, whatever has the focus on the ITEM PAGE, Contents editor included. `Ctrl+C` keeps copying the selection. | `Ctrl+Shift+C` | Copy item |
 | `<Action:EditItem.Close>` | "×" icon button (filled `Color.Close` square, §1.7) as the last control of the top bar, to the right of Save. | `Esc` (when no dialog is open) | Close |
 | `<Action:EditItem.Close:Save>` | Primary button "Save" in the unsaved-changes dialog. | | Save |
@@ -327,6 +329,7 @@ Rules:
 - A field that cannot take the focus (the disabled tag entry of a page opened for viewing) is skipped; the focus goes on to the next field in the order Title, Description, Tags, Contents.
 - When the ITEM PAGE opens, no field has focus; the first Tab stop is the close control. Exception: for a new ITEM (*Create New ITEM*) the focus is in the Title field.
 - `Ctrl+T` (`EditItem.EditTitle`) moves focus to the Title field and selects its text. `Ctrl+D` (`EditItem.EditDescription`) does the same for the Description field, and `Ctrl+G` (`EditItem.EditTags`) moves focus to the entry of the tag bar. Like `Ctrl+T` they work whatever has the focus on the ITEM PAGE, the Contents editor included, and do nothing while a dialog is open; on a page opened for viewing `Ctrl+G` does nothing (the tag entry is disabled). `Ctrl+D` on the ITEM PAGE does not trigger `Backlog.ApplyDefaultOrder`, which applies on the BACKLOG PAGE only.
+- `Ctrl+Up` and `Ctrl+Down` (`EditItem.PriorityUp`, `EditItem.PriorityDown`) work wherever the focus is on the ITEM PAGE, except in the Contents editor, which keeps them as its paragraph-move keys. They do nothing while a dialog or a popup (Priority selector, Deadline date selection control) is open, where the calendar uses them, and on a page opened for viewing. The Priority never wraps around.
 - The Priority selector and the Deadline date selection control open as popups anchored below their top-bar control. A click outside, or the first `Esc`, closes the popup without a change (that `Esc` does not close the ITEM PAGE); choosing a value closes it and returns focus to the control.
 - In the date selection control, the arrow keys move between days; a click, `Enter` or `Space` chooses the day. Its "Clear" button is shown only while a Deadline is set.
 

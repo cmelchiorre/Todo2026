@@ -40,6 +40,8 @@ public sealed class ActionRegistryConformanceTests
         "EditItem.Save",
         "EditItem.SaveAndClose",
         "EditItem.ToggleStatus",
+        "EditItem.PriorityUp",
+        "EditItem.PriorityDown",
         "EditItem.CopyItem",
         "EditItem.EditTitle",
         "Undo",

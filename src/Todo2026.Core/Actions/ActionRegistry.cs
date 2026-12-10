@@ -227,6 +227,22 @@ public static class ActionRegistry
         ["Ctrl+P"],
         "Keyboard only");
 
+    // Shortcut only, no control: raises / lowers the Priority of the draft one level. Window-level, but the Contents editor
+    // keeps Ctrl+Up / Ctrl+Down (paragraph move) because the focused editor handles the key before the window binding sees it.
+    public static readonly ActionDefinition EditItemPriorityUp = new(
+        "EditItem.PriorityUp",
+        "EditItem",
+        "Raise priority",
+        ["Ctrl+Up"],
+        "Keyboard only");
+
+    public static readonly ActionDefinition EditItemPriorityDown = new(
+        "EditItem.PriorityDown",
+        "EditItem",
+        "Lower priority",
+        ["Ctrl+Down"],
+        "Keyboard only");
+
     // Shortcut only, no control. Ctrl+C keeps copying the selection; this copies the whole ITEM as HTML plus Markdown.
     public static readonly ActionDefinition EditItemCopyItem = new(
         "EditItem.CopyItem",
@@ -562,6 +578,8 @@ public static class ActionRegistry
         EditItemSave,
         EditItemSaveAndClose,
         EditItemToggleStatus,
+        EditItemPriorityUp,
+        EditItemPriorityDown,
         EditItemCopyItem,
         EditItemEditTitle,
         Undo,
@@ -600,6 +618,8 @@ public static class ActionRegistry
         EditItemSave,
         EditItemSaveAndClose,
         EditItemToggleStatus,
+        EditItemPriorityUp,
+        EditItemPriorityDown,
         EditItemCopyItem,
         EditItemCloseSave,
         EditItemCloseDiscard,

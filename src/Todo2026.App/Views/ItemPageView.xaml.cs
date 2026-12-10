@@ -51,6 +51,13 @@ public partial class ItemPageView : UserControl
         _ = new PopupAnchorToggle(PriorityPopup, PriorityButton);
         _ = new PopupAnchorToggle(DeadlinePopup, DeadlineButton);
 
+        // Ctrl+Up / Ctrl+Down (EditItem.PriorityUp / PriorityDown) are inert while a popup is open: the calendar uses them.
+        foreach (var popup in new[] { PriorityPopup, DeadlinePopup })
+        {
+            popup.Opened += (_, _) => SetPopupOpen(true);
+            popup.Closed += (_, _) => SetPopupOpen(false);
+        }
+
         // The "x" disappears with the Deadline it clears: the keyboard focus stays in the top bar, on the Deadline control.
         DeadlineClearButton.Click += (_, _) => DeadlineButton.Focus();
 
@@ -152,6 +159,15 @@ public partial class ItemPageView : UserControl
         if (e.OriginalSource is Button)
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () => PriorityPopup.IsOpen = false);
+        }
+    }
+
+    private void SetPopupOpen(bool open)
+    {
+        if (_page is not null)
+        {
+            _page.IsPopupOpen = open;
+            CommandManager.InvalidateRequerySuggested();
         }
     }
 

@@ -98,6 +98,31 @@ public sealed partial class ItemPageViewModel
     [RelayCommand(CanExecute = nameof(CanModifyProperties))]
     private void SetPriority(Priority value) => Edit($"Set priority '{value}'", draft => draft with { Priority = value });
 
+    // Set by the view while the Priority or the Deadline popup is open: Ctrl+Up / Ctrl+Down then do nothing (the calendar uses them).
+    public bool IsPopupOpen { get; set; }
+
+    // *Raise / Lower ITEM Priority on the ITEM PAGE* (Ctrl+Up / Ctrl+Down): one level, clamped at Low and Highest (no wrap).
+    // Highest is the first of PriorityOptions, so a positive direction moves towards index 0.
+    public void StepPriority(int direction)
+    {
+        var index = -1;
+        for (var i = 0; i < PriorityOptions.Count; i++)
+        {
+            if (PriorityOptions[i].Value == Draft.Priority)
+            {
+                index = i;
+            }
+        }
+
+        var target = index - direction;
+        if (index < 0 || target < 0 || target >= PriorityOptions.Count)
+        {
+            return;
+        }
+
+        SetPriority(PriorityOptions[target].Value);
+    }
+
     // *Toggle ITEM Status on the ITEM PAGE* (Ctrl+P, EditItem.ToggleStatus): OPEN becomes SCHEDULED and back, in the draft only; the
     // step is named with the NEW state. Not offered on a page opened for viewing (the draft then holds ARCHIVED, which is left alone).
     public void ToggleStatus()
