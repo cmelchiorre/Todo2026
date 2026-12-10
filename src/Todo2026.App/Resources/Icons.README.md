@@ -67,7 +67,7 @@ Same source, same rules and same hash method as the Phase 4 table. Before use, e
 | Icon.DocumentText | document-text | v2.2.0 | 2a060078cf0f8feadab550fd50d6be9647c71060a0f7e40e831ebda70e910cf8 |
 | Icon.Envelope | envelope | v2.2.0 | 4874809507f817c633a7f1059ad8d5262b42af6d92d7cdbe585ad4681cfe672f |
 
-Their use: the kind icon before the caption of each row of the ITEM PAGE Links control (D-06). `Icon.Globe` is a web address, `Icon.Envelope` a mail address or a saved email, `Icon.DocumentText` a note, `Icon.Folder` a folder, `Icon.Document` any other file; a target that cannot be opened shows `Icon.Link`. Each source SVG is one path stroked at width 1.5.
+Their use: the kind icon before the caption of each row of the ITEM PAGE Links control (D-06). `Icon.Globe` is a web address, `Icon.Envelope` a mail address or a saved email, `Icon.DocumentText` a note, `Icon.Folder` a folder, `Icon.Document` any other file; a target that cannot be opened shows `Icon.Link`. A web address, a folder and a file are shown with a coloured icon instead (a drawn globe, the yellow shell folder, the shell icon of the extension); `Icon.Globe`, `Icon.Folder` and `Icon.Document` remain as the fallback when no coloured icon is available. Each source SVG is one path stroked at width 1.5.
 
 ## Icons added in Phase 6 (pinned source)
 

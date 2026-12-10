@@ -96,8 +96,27 @@
                       Focusable="False"
                       Margin="{StaticResource Margin.IconGap}"
                       VerticalAlignment="Center"
-                      Style="{StaticResource Style.Icon.Small}"
-                      Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}" />
+                      Data="{Binding IconKey, Converter={StaticResource Converter.IconKey}}">
+                  <Path.Style>
+                    <Style TargetType="Path" BasedOn="{StaticResource Style.Icon.Small}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasColorIcon}" Value="True">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Path.Style>
+                </Path>
+                <!-- The coloured icon of a file (its Explorer icon), a folder (yellow) or a web address (coloured globe). -->
+                <Image Grid.Column="1"
+                       AutomationProperties.AutomationId="ItemPage.Link.ColorIcon"
+                       Focusable="False"
+                       Margin="{StaticResource Margin.IconGap}"
+                       VerticalAlignment="Center"
+                       Width="16"
+                       Height="16"
+                       Source="{Binding ColorIcon}"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
                 <!-- EditItem.OpenLink: the caption is a link-styled button; a click (or Space, Enter) hands the Target to the page's open
                      command, which checks it before anything is launched (D-01, D-04). The tooltip is the Target, so the USER
                      sees where a LINK points before opening it (T-5-10). A Ctrl+Click on it is the row's Edit gesture, taken by the

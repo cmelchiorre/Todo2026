@@ -1,3 +1,5 @@
+using System.Windows.Media;
+using Todo2026.App.Services;
 using Todo2026.Core.Links;
 
 namespace Todo2026.App.ViewModels;
@@ -20,6 +22,12 @@ public sealed record LinkRowViewModel(int Index, string Caption, string Target)
     // The icon resource of the row (D-06, D-27), from the target text only (LinkKinds never touches the disk). Derived from
     // Target, so it takes no part in the value equality of the record.
     public string IconKey => IconKeyOf(LinkKinds.Of(Target));
+
+    // The coloured icon of a file (its shell icon), a folder (the yellow shell folder) or a web address (a coloured globe); null
+    // for the other kinds, which keep the outline icon of IconKey. Derived from Target, so outside the record's value equality.
+    public ImageSource? ColorIcon => LinkIcons.Of(Target);
+
+    public bool HasColorIcon => ColorIcon is not null;
 
     public static string IconKeyOf(LinkKind kind) => kind switch
     {
