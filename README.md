@@ -64,6 +64,8 @@ That is also why it is a standalone desktop app rather than a web page. Deep int
 
 The other pieces of my workflow are: an optional deadline on ITEMs, reminders that can recur every N days so routine chores come back on their own, a priority, and colored TAGs to group ITEMs by context. The BACKLOG can be ordered by hand, with drag-and-drop, or reset at any time to a default ordering: scheduled ITEMs first, then those with an expired deadline or reminder, then by priority. Finally, a fuzzy text filter on the BACKLOG PAGE finds ITEMs quickly.
 
+To see how all of this works together over a working day, read the **[Usage Guide](docs/usage_guide.md)**.
+
 <p>
   <img src="docs/images/edit_page.png" alt="The ITEM PAGE: title, TAGs, rich-text contents">
 </p>
