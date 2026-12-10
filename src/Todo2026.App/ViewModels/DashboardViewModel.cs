@@ -185,6 +185,19 @@ public sealed partial class DashboardViewModel : ObservableObject
             () => (ActivePage as ItemPageViewModel)?.FocusTitle(),
             () => IsItemPageOpen && !Dialogs.IsOpen);
 
+        // Help: the BACKLOG, ARCHIVE and ITEM PAGE have one; the SETTINGS PAGE does not. Informational, so it is open to a viewed ITEM.
+        AddProxy(
+            commands,
+            ActionRegistry.ShowHelp,
+            () =>
+            {
+                if (HelpContent.For(ActivePage) is { } help)
+                {
+                    _ = Dialogs.ShowAsync(help);
+                }
+            },
+            () => ActivePage is BacklogPageViewModel or ArchivePageViewModel or ItemPageViewModel && !Dialogs.IsOpen);
+
         // Undo and Redo are routers (D-04): on the ITEM PAGE the shortcut reaches the focused field's native undo or the page
         // history; on every other page it runs the very command objects of the header buttons, so button and shortcut can
         // never disagree there (D-20 of Phase 2, confirmations included). On the ITEM PAGE they are enabled whenever no

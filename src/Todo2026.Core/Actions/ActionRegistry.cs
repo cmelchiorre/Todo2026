@@ -555,6 +555,15 @@ public static class ActionRegistry
         ["Ctrl+Y", "Ctrl+Shift+Z"],
         "Circular icon button next to Undo, with the same rules");
 
+    // Shortcut only, no control: shows the commands and keyboard shortcuts of the active page (BACKLOG, ARCHIVE, ITEM PAGE).
+    // Window-level and taken before the focused element, because TextBox and RichTextBox read Ctrl+H as Backspace.
+    public static readonly ActionDefinition ShowHelp = new(
+        "ShowHelp",
+        "Application",
+        "Help",
+        ["Ctrl+H"],
+        "Keyboard only");
+
     // The DASHBOARD main menu actions.
     public static IReadOnlyList<ActionDefinition> Dashboard { get; } =
     [
@@ -584,6 +593,7 @@ public static class ActionRegistry
         EditItemEditTitle,
         Undo,
         Redo,
+        ShowHelp,
     ];
 
     public static IReadOnlyList<ActionDefinition> All { get; } =
@@ -661,5 +671,6 @@ public static class ActionRegistry
         SettingsChangeDataPathMove,
         Undo,
         Redo,
+        ShowHelp,
     ];
 }

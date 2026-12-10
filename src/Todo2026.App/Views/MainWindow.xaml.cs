@@ -18,8 +18,12 @@ public partial class MainWindow : Window
     private bool _firstPlacementOpen = true;
     private bool _firstDpiChangeSeen;
 
-    private static readonly KeyGesture SaveAndCloseGesture =
-        ActionKeyBindings.ParseGesture(ActionRegistry.EditItemSaveAndClose.Shortcuts[0]);
+    // The window-level keys taken before the focused element sees them.
+    private static readonly (KeyGesture Gesture, string ActionId)[] PreviewGestures =
+    [
+        (ActionKeyBindings.ParseGesture(ActionRegistry.EditItemSaveAndClose.Shortcuts[0]), ActionRegistry.EditItemSaveAndClose.Id),
+        (ActionKeyBindings.ParseGesture(ActionRegistry.ShowHelp.Shortcuts[0]), ActionRegistry.ShowHelp.Id),
+    ];
 
     public MainWindow(DashboardViewModel viewModel)
     {
@@ -46,21 +50,30 @@ public partial class MainWindow : Window
     // Ctrl+Enter (EditItem.SaveAndClose) is taken before the focused element sees it: a focused button would treat it as a
     // click and the window binding would never run. Where the action is not available the key goes on as usual. A held key
     // acts once: the same keys open a BACKLOG card, so a repeat would close the ITEM PAGE it has just opened.
+    // Ctrl+H (ShowHelp) is taken the same way: TextBox and RichTextBox read it as Backspace, so the window binding would never run
+    // while a field has the focus. Where Help is not available (SETTINGS PAGE, a dialog is open) the key goes on as usual.
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (!e.Handled
-            && SaveAndCloseGesture.Matches(this, e)
-            && DataContext is DashboardViewModel dashboard
-            && dashboard.CommandsByActionId[ActionRegistry.EditItemSaveAndClose.Id] is { } command
-            && command.CanExecute(null))
+        if (e.Handled || DataContext is not DashboardViewModel dashboard)
         {
-            if (!e.IsRepeat)
-            {
-                command.Execute(null);
-            }
+            return;
+        }
 
-            e.Handled = true;
+        foreach (var (gesture, actionId) in PreviewGestures)
+        {
+            if (gesture.Matches(this, e)
+                && dashboard.CommandsByActionId[actionId] is { } command
+                && command.CanExecute(null))
+            {
+                if (!e.IsRepeat)
+                {
+                    command.Execute(null);
+                }
+
+                e.Handled = true;
+                return;
+            }
         }
     }
 

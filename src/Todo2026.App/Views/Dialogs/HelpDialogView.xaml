@@ -1,0 +1,47 @@
+<UserControl x:Class="Todo2026.App.Views.Dialogs.HelpDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock AutomationProperties.AutomationId="HelpDialog.Heading"
+               Text="{Binding Heading}"
+               Style="{StaticResource Style.Text.Subtitle}"
+               Margin="{StaticResource Margin.StackItem}" />
+
+    <!-- Long pages (the ITEM PAGE) scroll inside the panel instead of growing past the window. -->
+    <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="{StaticResource Margin.StackItem}">
+      <!-- The right margin keeps the shortcut text clear of the scrollbar. -->
+      <ItemsControl ItemsSource="{Binding Sections}" Focusable="False" Margin="0,0,16,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Margin="0,0,0,12">
+              <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Style="{StaticResource Style.Text.Body}" Margin="0,0,0,4" />
+              <ItemsControl ItemsSource="{Binding Entries}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,2">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Style="{StaticResource Style.Text.Body}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Keys}" TextWrapping="Wrap" MaxWidth="190"
+                                 Margin="16,0,0,0" TextAlignment="Right" Style="{StaticResource Style.Text.Secondary}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="CloseButton"
+              AutomationProperties.AutomationId="HelpDialog.Close"
+              Content="Close"
+              Style="{StaticResource Style.Button.Primary}"
+              Command="{Binding CloseCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

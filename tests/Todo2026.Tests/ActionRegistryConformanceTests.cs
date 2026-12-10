@@ -46,6 +46,7 @@ public sealed class ActionRegistryConformanceTests
         "EditItem.EditTitle",
         "Undo",
         "Redo",
+        "ShowHelp",
     ];
 
     private static readonly string[] CardActionIds = ["Backlog.ToggleStatus", "Backlog.OpenEditItem"];

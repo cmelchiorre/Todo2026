@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.55
+version: 1.56
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -207,6 +207,7 @@ Rules:
 | --- | --- | --- | --- |
 | `<Action:Undo>` | Icon button, shown on every page where a history applies; it is disabled when the applicable history is empty. Placement on the page is not mandated, except on the ITEM PAGE, where §1.11 fixes it. Tooltip `Undo: <step>`; `Nothing to undo` when disabled. | `Ctrl+Z` | Undo |
 | `<Action:Redo>` | Icon button next to Undo, with the same rules. Tooltip `Redo: <step>`; `Nothing to redo` when disabled. | `Ctrl+Y`, `Ctrl+Shift+Z` | Redo |
+| `<Action:ShowHelp>` | Keyboard only, on the BACKLOG, ARCHIVE and ITEM PAGE, whatever has the focus (a text field included: `Ctrl+H` is not Backspace there). Opens a modal Help dialog listing the commands and keyboard shortcuts of the active page. Does nothing on the SETTINGS PAGE and while a dialog is open. `Esc`, the Close button or `Ctrl+H` again closes it. | `Ctrl+H` | Help |
 
 Rules:
 - Undo and Redo act on the history that applies to the active view: the *session history* on the BACKLOG, ARCHIVE and SETTINGS pages, and the *page history* on the editable ITEM PAGE.

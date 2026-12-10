@@ -100,6 +100,8 @@ internal static class KeyboardAuditChecklist
         WindowKey(ActionRegistry.Redo, AnyPage),
 
         // BACKLOG
+        // Help is open on the BACKLOG, the ARCHIVE and the ITEM PAGE, not on the SETTINGS PAGE.
+        WindowKey(ActionRegistry.ShowHelp, Backlog),
         WindowKey(ActionRegistry.BacklogCreateItem, Backlog),
         Tab(ActionRegistry.BacklogOpenEditItem, Backlog, "Backlog.Card"),
         Tab(ActionRegistry.BacklogToggleStatus, Backlog, "Card.Toggle"),
