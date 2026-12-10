@@ -2,7 +2,7 @@
 id: ui-ux-specs
 title: Todo26 UI/UX Specifications
 status: consolidated            # draft | in-review | consolidated | frozen
-version: 1.48
+version: 1.49
 owners: [Christian Melchiorre]
 contributors: [Christian Melchiorre]
 language: en
@@ -55,7 +55,7 @@ Rules:
 - Semantic and contextual colors MUST be soft pastels. Saturated colors MUST NOT be used. The expiry pills and the Priority icon of the BACKLOG card are the exceptions to the pastel rule: dark text or glyph on white or on the card background.
 - Pure black (`#000000`) MUST NOT be used for text, borders or shadows.
 - Derived brushes and opacities (scrim = `Color.Shadow` at 40 %, drag ghost, highlight) are style-level values, not additional palette colors.
-- The neutral badge (a TAG name with no TAG) uses `Color.Pastel.Lavender`; no TAG color equals it. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture. Its background is `Color.SurfaceRaised`; its icon and text are `Color.Expiry.Deadline` for a Deadline and `Color.Expiry.Reminder` for a Reminder.
+- The neutral badge (a TAG name with no TAG) uses `Color.Pastel.Lavender`; no TAG color equals it. An expiry pill reads "Deadline <date>" or "Reminder <date>" with the short date of the current culture. Its background is transparent, so the pill shows the card background (white for an unscheduled ITEM, the scheduled tint for a scheduled one); its icon and text are `Color.Expiry.Deadline` for a Deadline and `Color.Expiry.Reminder` for a Reminder.
 - The text of a TAG badge is `Color.TextPrimary` on light TAG colors and `Color.SurfaceRaised` on dark ones: whichever of the two has the higher contrast ratio (WCAG relative luminance) against the TAG color. This applies to every TAG badge, including the neutral badge of a TAG that no longer exists.
 - TAG colors are chosen from a fixed palette of soft pastels and deep muted tones whose relative luminance is at most 0.10 or at least 0.45, so the badge text rule always yields readable text; a TAG created implicitly gets a random palette color no TAG uses, or a generated light color when all are used.
 

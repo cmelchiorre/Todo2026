@@ -114,7 +114,7 @@
   <!-- Expired Deadline or Reminder: a white pill with an icon and the date; the two styles below color
        them dark red and dark green (ui-ux-specs §1.2). -->
   <Style x:Key="Style.Card.Pill" TargetType="Border">
-    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Badge}" />
     <Setter Property="Padding" Value="{StaticResource Inset.Pill}" />
     <Setter Property="Margin" Value="{StaticResource Margin.Badge}" />
