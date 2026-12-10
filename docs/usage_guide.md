@@ -56,7 +56,7 @@ You move between pages with the menu on the left, or with the keys `Ctrl+1` (Bac
 
 ## 3. A day with Todo2026
 
-The best way to understand the app is to follow one person through a day. Let's call him Christian. He is about to start his week.
+The best way to understand the app is to follow one person through a day. That's me, Christian. He is about to start his week.
 
 ### Morning: look at the Backlog
 
@@ -67,13 +67,13 @@ Christian opens the app and lands on the **Backlog**.
 Each row is a **card**, and each card is one ITEM. Reading one from left to right:
 
 - **The title** in bold, with a small **priority** arrow next to it when the priority is High or Highest (the double arrow means *Highest*).
-- **The description**, a short italic subtitle that explains the task.
+- **The description**, a short italic subtitle that gives more details about the task.
 - **TAG badges**, small colored labels such as *work*, *finance* or *travel*. They are how Christian groups tasks by context.
 - **A deadline or reminder pill** (like the red *Deadline 04/12/2026* on the second card). It appears only when a date has arrived or passed, so a red pill means "this needs your attention now".
-- **On the right, two buttons:** a *play/clock* button to schedule the ITEM, and an *archive box* to finish it.
+- **On the right, two buttons:** a *play/clock* button to schedule the ITEM for the day, and an *archive box* to finish it.
 - **On the left, a faint grip** of six dots. You drag the card by it.
 
-Two cards in the picture have a **warm yellow background**. That means they are **scheduled**: Christian has decided to do them today. We'll come back to this, because it is the heart of the workflow.
+Two cards in the picture have a **warm yellow background**. That means they are **scheduled**: Christian has decided to do them today (or maybe as last thing yesterday, he decided to deal with these items for the following day). We'll come back to this, because it is the heart of the workflow.
 
 At the top, Christian can see:
 
@@ -168,7 +168,7 @@ After a few weeks the Backlog has thirty cards. Christian has three tools to kee
 
 Press `Enter` to apply it, `Esc` to clear it. `Ctrl+F` jumps to the box from anywhere. While a filter is active, dragging and the Default order button are switched off, so you can't accidentally reshuffle a partial list.
 
-**2. Manual order.** Drag a card by its grip to wherever it belongs. The list stays exactly as you left it, and the order is remembered.
+**2. Manual order.** Drag a card by its grip (or clicking and dragging from  some empty area of the card) to wherever it belongs. The list stays exactly as you left it, and the order is remembered.
 
 **3. Default order.** When the list becomes a mess, press **Default order** (`Ctrl+D`) and the app sorts it for you by these rules, in this order:
 
@@ -199,8 +199,6 @@ At the end of the day, or the next morning, `Ctrl+Shift+P` (**Unschedule all**) 
 Christian double-clicks the *Prepare the quarterly planning review* card (or selects it and presses `Enter`, or `Ctrl+Enter`). The Item page opens. He clicks *Planning template*, and Word opens the file. He clicks *Team wiki*, and his browser opens the page. He clicks *Project folder*, and Explorer opens. He jots progress into the Contents, then presses `Ctrl+S`.
 
 If he needs a different priority while he's there, `Ctrl+Up` and `Ctrl+Down` raise and lower it without touching the mouse.
-
-Need to paste the whole ITEM into an email or a Word document? `Ctrl+Shift+C` copies it (title, description, tags, contents and links) in a form that Word, an email editor or a plain text editor will all understand.
 
 ### Finishing: Archive
 
